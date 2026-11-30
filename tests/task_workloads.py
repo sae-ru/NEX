@@ -179,8 +179,16 @@ server fn handle(request:http::Request)->http::Response!{ffi}{return http::text_
                 if not children.exists():
                     out,err=process.communicate(timeout=10);self.fail('native callback was not reached: '+out+err)
                 parent,group,child=workload_process_ids(children);self.assertNotEqual(parent,group);self.assertNotEqual(child,group)
-                if mode=='interrupt':interrupt_task(process)
-                out,err=process.communicate(timeout=30);report=json.loads(out);rows={row['id']:row for row in report['checks']}
+                if mode == 'interrupt':
+                    interrupt_task(process)
+                # Let the task enforce its own deadline before bounding the time for
+                # stopping the server, running later checks and writing the receipt.
+                result_timeout = 30
+                if mode == 'timeout':
+                    result_timeout += measure['timeout_seconds']
+                out, err = process.communicate(timeout=result_timeout)
+                report = json.loads(out)
+                rows = {row['id']: row for row in report['checks']}
                 self.assertEqual(rows['warm-build']['status'],'passed');self.assertFalse(report['ok'])
                 if mode=='timeout':
                     self.assertEqual(rows['measure']['code'],'E_TASK_TIMEOUT',out+err);self.assertEqual(rows['later']['status'],'passed')
