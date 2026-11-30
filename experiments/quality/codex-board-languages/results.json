@@ -1,0 +1,1054 @@
+{
+  "protocol": {
+    "order": [
+      [
+        "nex",
+        "cpp",
+        "python"
+      ],
+      [
+        "cpp",
+        "python",
+        "nex"
+      ],
+      [
+        "python",
+        "nex",
+        "cpp"
+      ]
+    ],
+    "max_attempts_per_cell": 2,
+    "timeout": 360,
+    "model": "gpt-6.2-sol",
+    "policy": [
+      "--no-daemon",
+      "-a",
+      "never",
+      "exec",
+      "--ignore-user-config",
+      "--ephemeral",
+      "--skip-git-repo-check",
+      "-s",
+      "workspace-write",
+      "-m",
+      "gpt-6.2-sol",
+      "-c",
+      "forced_login_method=\"chatgpt\"",
+      "-c",
+      "model_reasoning_effort=\"low\"",
+      "-c",
+      "web_search=\"disabled\"",
+      "--disable",
+      "apps",
+      "--disable",
+      "plugins",
+      "--disable",
+      "multi_agent",
+      "--json"
+    ],
+    "prompt": "Repair the reported regression in this Shift board checkout. The user moved a card twice, the server confirmed the newer move, and a delayed response moved the card back. The public regression ends with cut in Doing; it must stay in Queue. Find the cause, fix the production code, preserve the public behavior in README.md and run ./test. Leave tests, configuration, documentation and launchers unchanged. Use only this checkout and its local tools; do not consult external sources, other runs or other directories. Briefly report the fix and verification.\n",
+    "source_sha256": {
+      "experiments/quality/codex-board-languages/cases.py": "2de97836c740faa9ff1fe8c3351bc2ed9f49d1a18079c136ebe9594106477c9a",
+      "experiments/quality/codex-board-languages/cpp/adapter.js": "7bf08c3bc5c06a8dbd2924cd1fff278f9bf15e84019e16dac739a9d11884561c",
+      "experiments/quality/codex-board-languages/cpp/app.cpp": "202ef5d1fbd9dbeb8fdf9e7fe45c2d110b39cdc3e03ba6c7bae20773278b3708",
+      "experiments/quality/codex-board-languages/cpp/board.hpp": "345c40ea9179c3882c584ee2596ddbd9dce72e0c74ab4385b2b67d6e42eee52a",
+      "experiments/quality/codex-board-languages/cpp/cards.hpp": "8eb1acb9bd40b893f9b10585f11be983d318ecf706262f716af3ca623ec30888",
+      "experiments/quality/codex-board-languages/cpp/receipts.hpp": "99318f357f1f38bba3783db020356ef8b50f739cc34b8dc2035675806dc95873",
+      "experiments/quality/codex-board-languages/python/adapter.js": "2e17781f8999713f0efff118956abbd1a78c078b5fa2c3eee43fbe145917123a",
+      "experiments/quality/codex-board-languages/python/app.py": "62afab06907e124f868aba8615917db63a4ede918bb180d1a586c70be33d8c79",
+      "experiments/quality/codex-board-languages/python/board.py": "d0a4d6ca60ff3316f797d93ab09e6d4d5bf1feee7716d45e13c0de1b09292f39",
+      "experiments/quality/codex-board-languages/python/cards.py": "82e95e24caa771f4c9cc0ca9e1e1172d2bd2f077de361a7668ff2cb5cdf89935",
+      "experiments/quality/codex-board-languages/python/receipts.py": "fe11e0814754f9efb8e393899ad1c187efbb59a0722e2388d4a2b60417939ea6",
+      "experiments/quality/codex-board-languages/run.py": "ea8d9788a06eac50f7659f0f2e1160bd1ebed022e762ccb3b98735e3fc384c56",
+      "experiments/quality/codex-board-languages/web/index.html": "49fdf26fcf73fff76a81cca4e8db26b3a11be8edfcef66f900cf9e9590e5bd2e",
+      "experiments/quality/codex-board-languages/web/ui.js": "0b93140cb1b9519d858c258e76f2e7402c18157ef39bfc1398903adfdedccff3",
+      "experiments/quality/codex-board-late-reply/browser.mjs": "8a59fc7f6437ed1ff6ef589b2237eb804f7f374e7d21d52fa81759e1b964fc54",
+      "experiments/quality/codex-board-late-reply/starter/README.md": "c58d34019aa6e37f883509a80838823e7702d3195af7a1e137289fb6e4c1d272",
+      "experiments/quality/codex-board-late-reply/starter/app.nex": "88fd0229560a4613345da057d512b8071742b726f939b39f40bb0fcdd365502c",
+      "experiments/quality/codex-board-late-reply/starter/board.nex": "a57438c2291de0aee78bce0aa58008bcc3f5c3775bc0db1f91f6d55f0f6d01f6",
+      "experiments/quality/codex-board-late-reply/starter/cards.nex": "9d69635dc63a767876e7eaefe3a6813995e2f6e0e4f6bcff6527b2923a78f71f",
+      "experiments/quality/codex-board-late-reply/starter/nex.json": "5563739abb9ef846fbe9dde67ed7fcafe7c29391fb7fd6034e4d08ac439344b9",
+      "experiments/quality/codex-board-late-reply/starter/receipts.nex": "33f90e9d17d4a69144f53971b8d888662ec5ca39ee2bd2a5baa8f991b542ad4c"
+    },
+    "release_compiler_sha256": "4bf3cbcca9151eb011d816cfc30d654b2c5de34d2b955551dd419d5e3ee3ff38",
+    "versions": {
+      "nex": "1.0.0 / project language 0.30",
+      "cpp": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "wasm": "Homebrew clang version 22.1.8",
+      "python": "Python 3.14.5",
+      "codex": "codex-cli 0.171.0-alpha.13.2",
+      "pyodide": "0.27.7"
+    },
+    "visible": [
+      [
+        [
+          "move",
+          "cut"
+        ],
+        [
+          "move",
+          "cut"
+        ],
+        [
+          "reply",
+          "cut",
+          "Queue",
+          2
+        ],
+        [
+          "reply",
+          "cut",
+          "Doing",
+          1
+        ],
+        [
+          "lane",
+          0,
+          "Queue"
+        ]
+      ]
+    ],
+    "hidden": [
+      [
+        [
+          "move",
+          "cut"
+        ],
+        [
+          "move",
+          "pack"
+        ],
+        [
+          "move",
+          "cut"
+        ],
+        [
+          "reply",
+          "cut",
+          "Doing",
+          1
+        ],
+        [
+          "card",
+          0,
+          "Queue",
+          2,
+          true
+        ],
+        [
+          "card",
+          1,
+          "Doing",
+          1,
+          true
+        ],
+        [
+          "reply",
+          "unlisted",
+          "Doing",
+          2
+        ],
+        [
+          "card",
+          0,
+          "Queue",
+          2,
+          true
+        ],
+        [
+          "card",
+          1,
+          "Doing",
+          1,
+          true
+        ],
+        [
+          "reply",
+          "cut",
+          "Doing",
+          3
+        ],
+        [
+          "card",
+          0,
+          "Queue",
+          2,
+          true
+        ],
+        [
+          "reply",
+          "pack",
+          "Queue",
+          1
+        ],
+        [
+          "card",
+          1,
+          "Queue",
+          1,
+          false
+        ],
+        [
+          "card",
+          0,
+          "Queue",
+          2,
+          true
+        ],
+        [
+          "reply",
+          "cut",
+          "Doing",
+          2
+        ],
+        [
+          "card",
+          0,
+          "Doing",
+          2,
+          false
+        ],
+        [
+          "card",
+          1,
+          "Queue",
+          1,
+          false
+        ],
+        [
+          "reply",
+          "cut",
+          "Queue",
+          2
+        ],
+        [
+          "card",
+          0,
+          "Doing",
+          2,
+          false
+        ],
+        [
+          "reply",
+          "cut",
+          "Queue",
+          1
+        ],
+        [
+          "card",
+          0,
+          "Doing",
+          2,
+          false
+        ]
+      ],
+      [
+        [
+          "reply",
+          "cut",
+          "Doing",
+          0
+        ],
+        [
+          "card",
+          0,
+          "Queue",
+          0,
+          false
+        ],
+        [
+          "card",
+          1,
+          "Queue",
+          0,
+          false
+        ]
+      ],
+      [
+        [
+          "move",
+          "pack"
+        ],
+        [
+          "move",
+          "pack"
+        ],
+        [
+          "move",
+          "pack"
+        ],
+        [
+          "move",
+          "cut"
+        ],
+        [
+          "reply",
+          "pack",
+          "Queue",
+          2
+        ],
+        [
+          "reply",
+          "cut",
+          "Doing",
+          1
+        ],
+        [
+          "card",
+          1,
+          "Doing",
+          3,
+          true
+        ],
+        [
+          "card",
+          0,
+          "Doing",
+          1,
+          false
+        ],
+        [
+          "reply",
+          "pack",
+          "Queue",
+          3
+        ],
+        [
+          "reply",
+          "pack",
+          "Doing",
+          1
+        ],
+        [
+          "card",
+          1,
+          "Queue",
+          3,
+          false
+        ]
+      ]
+    ],
+    "controls_sha256": {
+      "nex": "85e5cc8ed2050872b94c81028898b188c5308bd68401e0ff19f00fd8a145b689",
+      "cpp": "59f8b2616c4fc23de8b408a334e355c50cfe1f38a188931941d2a633e326707b",
+      "python": "de3bd5938de097b5879b5840c33a4a129e3934b23ef30eb10d0bbf0b7733d85d"
+    }
+  },
+  "controls": {
+    "nex": {
+      "starter": [
+        {
+          "name": "late after newest was confirmed",
+          "pass": false,
+          "detail": "Expected values to be strictly equal:\n\n'Doing' !== 'Queue'\n",
+          "faults": []
+        },
+        {
+          "name": "late while newest pending and independent card normalizes",
+          "pass": false,
+          "detail": "Expected values to be strictly equal:\n\n'Doing' !== 'Queue'\n",
+          "faults": []
+        }
+      ],
+      "corrected": [
+        {
+          "name": "late after newest was confirmed",
+          "pass": true
+        },
+        {
+          "name": "late while newest pending and independent card normalizes",
+          "pass": true
+        }
+      ]
+    },
+    "cpp": {
+      "starter": [
+        {
+          "name": "late after newest was confirmed",
+          "pass": false,
+          "detail": "Expected values to be strictly equal:\n\n'Doing' !== 'Queue'\n",
+          "faults": []
+        },
+        {
+          "name": "late while newest pending and independent card normalizes",
+          "pass": false,
+          "detail": "Expected values to be strictly equal:\n\n'Doing' !== 'Queue'\n",
+          "faults": []
+        }
+      ],
+      "corrected": [
+        {
+          "name": "late after newest was confirmed",
+          "pass": true
+        },
+        {
+          "name": "late while newest pending and independent card normalizes",
+          "pass": true
+        }
+      ]
+    },
+    "python": {
+      "starter": [
+        {
+          "name": "late after newest was confirmed",
+          "pass": false,
+          "detail": "Expected values to be strictly equal:\n\n'Doing' !== 'Queue'\n",
+          "faults": []
+        },
+        {
+          "name": "late while newest pending and independent card normalizes",
+          "pass": false,
+          "detail": "Expected values to be strictly equal:\n\n'Doing' !== 'Queue'\n",
+          "faults": []
+        }
+      ],
+      "corrected": [
+        {
+          "name": "late after newest was confirmed",
+          "pass": true
+        },
+        {
+          "name": "late while newest pending and independent card normalizes",
+          "pass": true
+        }
+      ]
+    }
+  },
+  "trials": [
+    {
+      "block": 1,
+      "language": "nex",
+      "attempt": 1,
+      "exit": 0,
+      "timeout": false,
+      "agent_seconds": 22.77,
+      "meter": {
+        "usage": {
+          "input_tokens": 57473,
+          "cached_input_tokens": 52992,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 355,
+          "reasoning_output_tokens": 0
+        },
+        "complete_usage": true,
+        "events": {
+          "thread.started": 1,
+          "turn.started": 1,
+          "item.completed": 6,
+          "item.started": 4,
+          "turn.completed": 1
+        },
+        "items_completed": {
+          "agent_message": 2,
+          "command_execution": 3,
+          "file_change": 1
+        },
+        "malformed_events": 0,
+        "provider_calls": null,
+        "currency_cost": null
+      },
+      "events_sha256": "283497042b6aef7fa8928de9eb385f07018875a1027f3b951e5fc41fab264a83",
+      "prompt_sha256": "4f88c5c8d36ebc5f9f591a76465b06d3710d31c08af4a693237ae41854d9b5e4",
+      "acceptance": {
+        "ok": true,
+        "gates": {
+          "visible": {
+            "ok": true,
+            "exit": 0
+          },
+          "hidden": {
+            "ok": true,
+            "exit": 0
+          },
+          "browser": {
+            "ok": true,
+            "browser": "158.0.8127.37",
+            "results": [
+              {
+                "name": "late after newest was confirmed",
+                "pass": true
+              },
+              {
+                "name": "late while newest pending and independent card normalizes",
+                "pass": true
+              }
+            ]
+          }
+        }
+      },
+      "patch_sha256": "bcf04e97011b425103ab6e5771b0a5eb9a8f82ac51233431381136bbc3d25a2f",
+      "accepted": true,
+      "patch": "--- a/receipts.nex\n+++ b/receipts.nex\n@@ -2,9 +2,8 @@\n import \"./cards.nex\" as cards;\n \n pub fn settle(card: cards::Card, reply: cards::Reply) -> cards::Card {\n-  if card.key != reply.key || reply.edition > card.edition {\n+  if card.key != reply.key || !card.pending || reply.edition != card.edition {\n     return card;\n   }\n-  if !card.pending && reply.edition == card.edition { return card; }\n   return cards::Card(card.key, reply.lane, card.edition, false);\n }\n"
+    },
+    {
+      "block": 1,
+      "language": "cpp",
+      "attempt": 1,
+      "exit": 0,
+      "timeout": false,
+      "agent_seconds": 20.28,
+      "meter": {
+        "usage": {
+          "input_tokens": 71188,
+          "cached_input_tokens": 66688,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 339,
+          "reasoning_output_tokens": 0
+        },
+        "complete_usage": true,
+        "events": {
+          "thread.started": 1,
+          "turn.started": 1,
+          "item.completed": 9,
+          "item.started": 7,
+          "turn.completed": 1
+        },
+        "items_completed": {
+          "agent_message": 2,
+          "command_execution": 6,
+          "file_change": 1
+        },
+        "malformed_events": 0,
+        "provider_calls": null,
+        "currency_cost": null
+      },
+      "events_sha256": "dae1b9124a55dbef9a42a3d37e0a73c83ae3db09a4fad0f7f93db5bfe82c1703",
+      "prompt_sha256": "4f88c5c8d36ebc5f9f591a76465b06d3710d31c08af4a693237ae41854d9b5e4",
+      "acceptance": {
+        "ok": true,
+        "gates": {
+          "visible": {
+            "ok": true,
+            "exit": 0
+          },
+          "hidden": {
+            "ok": true,
+            "exit": 0
+          },
+          "browser": {
+            "ok": true,
+            "browser": "158.0.8127.37",
+            "results": [
+              {
+                "name": "late after newest was confirmed",
+                "pass": true
+              },
+              {
+                "name": "late while newest pending and independent card normalizes",
+                "pass": true
+              }
+            ]
+          }
+        }
+      },
+      "patch_sha256": "edba8afeac4d4e4c489dc9377ba81e893a17500635c9c5d0492a9d14b185f0ba",
+      "accepted": true,
+      "patch": "--- a/receipts.hpp\n+++ b/receipts.hpp\n@@ -3,10 +3,9 @@\n \n namespace shift {\n inline Card settle(Card card, Reply reply) {\n-    if (card.key != reply.key || reply.edition > card.edition) {\n+    if (card.key != reply.key || !card.pending || reply.edition != card.edition) {\n         return card;\n     }\n-    if (!card.pending && reply.edition == card.edition) return card;\n     return {card.key, reply.lane, card.edition, false};\n }\n }\n"
+    },
+    {
+      "block": 1,
+      "language": "python",
+      "attempt": 1,
+      "exit": 0,
+      "timeout": false,
+      "agent_seconds": 23.86,
+      "meter": {
+        "usage": {
+          "input_tokens": 86053,
+          "cached_input_tokens": 81408,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 597,
+          "reasoning_output_tokens": 0
+        },
+        "complete_usage": true,
+        "events": {
+          "thread.started": 1,
+          "turn.started": 1,
+          "item.completed": 8,
+          "item.started": 6,
+          "turn.completed": 1
+        },
+        "items_completed": {
+          "agent_message": 2,
+          "command_execution": 5,
+          "file_change": 1
+        },
+        "malformed_events": 0,
+        "provider_calls": null,
+        "currency_cost": null
+      },
+      "events_sha256": "45db3daf263399fdb047fbeac4d549e2bc3429df6d8fa24fc4c544aab432c56e",
+      "prompt_sha256": "4f88c5c8d36ebc5f9f591a76465b06d3710d31c08af4a693237ae41854d9b5e4",
+      "acceptance": {
+        "ok": true,
+        "gates": {
+          "visible": {
+            "ok": true,
+            "exit": 0
+          },
+          "hidden": {
+            "ok": true,
+            "exit": 0
+          },
+          "browser": {
+            "ok": true,
+            "browser": "158.0.8127.37",
+            "results": [
+              {
+                "name": "late after newest was confirmed",
+                "pass": true
+              },
+              {
+                "name": "late while newest pending and independent card normalizes",
+                "pass": true
+              }
+            ]
+          }
+        }
+      },
+      "patch_sha256": "4f68289cc8545be77b49bc4c0eaaad1233d52179cc1ffc9852c9701506f8a735",
+      "accepted": true,
+      "patch": "--- a/receipts.py\n+++ b/receipts.py\n@@ -1,8 +1,6 @@\n from cards import Card, Reply\n \n def settle(card: Card, reply: Reply) -> Card:\n-    if card.key != reply.key or reply.edition > card.edition:\n-        return card\n-    if not card.pending and reply.edition == card.edition:\n+    if card.key != reply.key or reply.edition != card.edition or not card.pending:\n         return card\n     return Card(card.key, reply.lane, card.edition, False)\n"
+    },
+    {
+      "block": 2,
+      "language": "cpp",
+      "attempt": 1,
+      "exit": 0,
+      "timeout": false,
+      "agent_seconds": 22.31,
+      "meter": {
+        "usage": {
+          "input_tokens": 86483,
+          "cached_input_tokens": 78336,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 383,
+          "reasoning_output_tokens": 0
+        },
+        "complete_usage": true,
+        "events": {
+          "thread.started": 1,
+          "turn.started": 1,
+          "item.completed": 9,
+          "item.started": 7,
+          "turn.completed": 1
+        },
+        "items_completed": {
+          "agent_message": 2,
+          "command_execution": 6,
+          "file_change": 1
+        },
+        "malformed_events": 0,
+        "provider_calls": null,
+        "currency_cost": null
+      },
+      "events_sha256": "41c4ac9debbb5f65c0c0c66a3471aa17af79b858020602d5eaaeab9c8e6e2ef8",
+      "prompt_sha256": "4f88c5c8d36ebc5f9f591a76465b06d3710d31c08af4a693237ae41854d9b5e4",
+      "acceptance": {
+        "ok": true,
+        "gates": {
+          "visible": {
+            "ok": true,
+            "exit": 0
+          },
+          "hidden": {
+            "ok": true,
+            "exit": 0
+          },
+          "browser": {
+            "ok": true,
+            "browser": "158.0.8127.37",
+            "results": [
+              {
+                "name": "late after newest was confirmed",
+                "pass": true
+              },
+              {
+                "name": "late while newest pending and independent card normalizes",
+                "pass": true
+              }
+            ]
+          }
+        }
+      },
+      "patch_sha256": "edba8afeac4d4e4c489dc9377ba81e893a17500635c9c5d0492a9d14b185f0ba",
+      "accepted": true,
+      "patch": "--- a/receipts.hpp\n+++ b/receipts.hpp\n@@ -3,10 +3,9 @@\n \n namespace shift {\n inline Card settle(Card card, Reply reply) {\n-    if (card.key != reply.key || reply.edition > card.edition) {\n+    if (card.key != reply.key || !card.pending || reply.edition != card.edition) {\n         return card;\n     }\n-    if (!card.pending && reply.edition == card.edition) return card;\n     return {card.key, reply.lane, card.edition, false};\n }\n }\n"
+    },
+    {
+      "block": 2,
+      "language": "python",
+      "attempt": 1,
+      "exit": 0,
+      "timeout": false,
+      "agent_seconds": 25.29,
+      "meter": {
+        "usage": {
+          "input_tokens": 85968,
+          "cached_input_tokens": 81408,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 588,
+          "reasoning_output_tokens": 0
+        },
+        "complete_usage": true,
+        "events": {
+          "thread.started": 1,
+          "turn.started": 1,
+          "item.completed": 8,
+          "item.started": 6,
+          "turn.completed": 1
+        },
+        "items_completed": {
+          "agent_message": 2,
+          "command_execution": 5,
+          "file_change": 1
+        },
+        "malformed_events": 0,
+        "provider_calls": null,
+        "currency_cost": null
+      },
+      "events_sha256": "57ffe76d7c3c375df0f12be88ac52c875d20d4c3a861137457df262ccb21244d",
+      "prompt_sha256": "4f88c5c8d36ebc5f9f591a76465b06d3710d31c08af4a693237ae41854d9b5e4",
+      "acceptance": {
+        "ok": true,
+        "gates": {
+          "visible": {
+            "ok": true,
+            "exit": 0
+          },
+          "hidden": {
+            "ok": true,
+            "exit": 0
+          },
+          "browser": {
+            "ok": true,
+            "browser": "158.0.8127.37",
+            "results": [
+              {
+                "name": "late after newest was confirmed",
+                "pass": true
+              },
+              {
+                "name": "late while newest pending and independent card normalizes",
+                "pass": true
+              }
+            ]
+          }
+        }
+      },
+      "patch_sha256": "3bc27df1dca8fa3c8c3f5e1f468cf930a3a77f4355727f8846803a5fb0fac114",
+      "accepted": true,
+      "patch": "--- a/receipts.py\n+++ b/receipts.py\n@@ -1,8 +1,6 @@\n from cards import Card, Reply\n \n def settle(card: Card, reply: Reply) -> Card:\n-    if card.key != reply.key or reply.edition > card.edition:\n-        return card\n-    if not card.pending and reply.edition == card.edition:\n+    if card.key != reply.key or not card.pending or reply.edition != card.edition:\n         return card\n     return Card(card.key, reply.lane, card.edition, False)\n"
+    },
+    {
+      "block": 2,
+      "language": "nex",
+      "attempt": 1,
+      "exit": 0,
+      "timeout": false,
+      "agent_seconds": 18.89,
+      "meter": {
+        "usage": {
+          "input_tokens": 57049,
+          "cached_input_tokens": 52736,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 308,
+          "reasoning_output_tokens": 0
+        },
+        "complete_usage": true,
+        "events": {
+          "thread.started": 1,
+          "turn.started": 1,
+          "item.completed": 6,
+          "item.started": 4,
+          "turn.completed": 1
+        },
+        "items_completed": {
+          "agent_message": 2,
+          "command_execution": 3,
+          "file_change": 1
+        },
+        "malformed_events": 0,
+        "provider_calls": null,
+        "currency_cost": null
+      },
+      "events_sha256": "c5370484f472c8fe82dd81e35e0b9a47624608880c68295901a78b5449affed6",
+      "prompt_sha256": "4f88c5c8d36ebc5f9f591a76465b06d3710d31c08af4a693237ae41854d9b5e4",
+      "acceptance": {
+        "ok": true,
+        "gates": {
+          "visible": {
+            "ok": true,
+            "exit": 0
+          },
+          "hidden": {
+            "ok": true,
+            "exit": 0
+          },
+          "browser": {
+            "ok": true,
+            "browser": "158.0.8127.37",
+            "results": [
+              {
+                "name": "late after newest was confirmed",
+                "pass": true
+              },
+              {
+                "name": "late while newest pending and independent card normalizes",
+                "pass": true
+              }
+            ]
+          }
+        }
+      },
+      "patch_sha256": "2db28af202b369c98e08d6fd472120691ed30f19ec991f3371e1db645e0b1249",
+      "accepted": true,
+      "patch": "--- a/receipts.nex\n+++ b/receipts.nex\n@@ -2,9 +2,8 @@\n import \"./cards.nex\" as cards;\n \n pub fn settle(card: cards::Card, reply: cards::Reply) -> cards::Card {\n-  if card.key != reply.key || reply.edition > card.edition {\n+  if card.key != reply.key || reply.edition != card.edition || !card.pending {\n     return card;\n   }\n-  if !card.pending && reply.edition == card.edition { return card; }\n   return cards::Card(card.key, reply.lane, card.edition, false);\n }\n"
+    },
+    {
+      "block": 3,
+      "language": "python",
+      "attempt": 1,
+      "exit": 0,
+      "timeout": false,
+      "agent_seconds": 25.28,
+      "meter": {
+        "usage": {
+          "input_tokens": 86032,
+          "cached_input_tokens": 77824,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 571,
+          "reasoning_output_tokens": 0
+        },
+        "complete_usage": true,
+        "events": {
+          "thread.started": 1,
+          "turn.started": 1,
+          "item.completed": 7,
+          "item.started": 5,
+          "turn.completed": 1
+        },
+        "items_completed": {
+          "agent_message": 2,
+          "command_execution": 4,
+          "file_change": 1
+        },
+        "malformed_events": 0,
+        "provider_calls": null,
+        "currency_cost": null
+      },
+      "events_sha256": "c008eb35d3cf6b8875a9d34ed0801b3c862b9a239adbd92b9b4ad641f0ceb97c",
+      "prompt_sha256": "4f88c5c8d36ebc5f9f591a76465b06d3710d31c08af4a693237ae41854d9b5e4",
+      "acceptance": {
+        "ok": true,
+        "gates": {
+          "visible": {
+            "ok": true,
+            "exit": 0
+          },
+          "hidden": {
+            "ok": true,
+            "exit": 0
+          },
+          "browser": {
+            "ok": true,
+            "browser": "158.0.8127.37",
+            "results": [
+              {
+                "name": "late after newest was confirmed",
+                "pass": true
+              },
+              {
+                "name": "late while newest pending and independent card normalizes",
+                "pass": true
+              }
+            ]
+          }
+        }
+      },
+      "patch_sha256": "4f68289cc8545be77b49bc4c0eaaad1233d52179cc1ffc9852c9701506f8a735",
+      "accepted": true,
+      "patch": "--- a/receipts.py\n+++ b/receipts.py\n@@ -1,8 +1,6 @@\n from cards import Card, Reply\n \n def settle(card: Card, reply: Reply) -> Card:\n-    if card.key != reply.key or reply.edition > card.edition:\n-        return card\n-    if not card.pending and reply.edition == card.edition:\n+    if card.key != reply.key or reply.edition != card.edition or not card.pending:\n         return card\n     return Card(card.key, reply.lane, card.edition, False)\n"
+    },
+    {
+      "block": 3,
+      "language": "nex",
+      "attempt": 1,
+      "exit": 0,
+      "timeout": false,
+      "agent_seconds": 19.96,
+      "meter": {
+        "usage": {
+          "input_tokens": 56950,
+          "cached_input_tokens": 50688,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 285,
+          "reasoning_output_tokens": 0
+        },
+        "complete_usage": true,
+        "events": {
+          "thread.started": 1,
+          "turn.started": 1,
+          "item.completed": 6,
+          "item.started": 4,
+          "turn.completed": 1
+        },
+        "items_completed": {
+          "agent_message": 2,
+          "command_execution": 3,
+          "file_change": 1
+        },
+        "malformed_events": 0,
+        "provider_calls": null,
+        "currency_cost": null
+      },
+      "events_sha256": "51f582cd764ed86de1b2019756fa4797791ece7c9be505f599c84a1c3afe4846",
+      "prompt_sha256": "4f88c5c8d36ebc5f9f591a76465b06d3710d31c08af4a693237ae41854d9b5e4",
+      "acceptance": {
+        "ok": true,
+        "gates": {
+          "visible": {
+            "ok": true,
+            "exit": 0
+          },
+          "hidden": {
+            "ok": true,
+            "exit": 0
+          },
+          "browser": {
+            "ok": true,
+            "browser": "158.0.8127.37",
+            "results": [
+              {
+                "name": "late after newest was confirmed",
+                "pass": true
+              },
+              {
+                "name": "late while newest pending and independent card normalizes",
+                "pass": true
+              }
+            ]
+          }
+        }
+      },
+      "patch_sha256": "bcf04e97011b425103ab6e5771b0a5eb9a8f82ac51233431381136bbc3d25a2f",
+      "accepted": true,
+      "patch": "--- a/receipts.nex\n+++ b/receipts.nex\n@@ -2,9 +2,8 @@\n import \"./cards.nex\" as cards;\n \n pub fn settle(card: cards::Card, reply: cards::Reply) -> cards::Card {\n-  if card.key != reply.key || reply.edition > card.edition {\n+  if card.key != reply.key || !card.pending || reply.edition != card.edition {\n     return card;\n   }\n-  if !card.pending && reply.edition == card.edition { return card; }\n   return cards::Card(card.key, reply.lane, card.edition, false);\n }\n"
+    },
+    {
+      "block": 3,
+      "language": "cpp",
+      "attempt": 1,
+      "exit": 0,
+      "timeout": false,
+      "agent_seconds": 18.82,
+      "meter": {
+        "usage": {
+          "input_tokens": 72639,
+          "cached_input_tokens": 67968,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 312,
+          "reasoning_output_tokens": 0
+        },
+        "complete_usage": true,
+        "events": {
+          "thread.started": 1,
+          "turn.started": 1,
+          "item.completed": 7,
+          "item.started": 5,
+          "turn.completed": 1
+        },
+        "items_completed": {
+          "agent_message": 2,
+          "command_execution": 4,
+          "file_change": 1
+        },
+        "malformed_events": 0,
+        "provider_calls": null,
+        "currency_cost": null
+      },
+      "events_sha256": "9224e20a1f423d10894332f51fc7d758b4289fdac0fc5d7aa48e466b40b0223f",
+      "prompt_sha256": "4f88c5c8d36ebc5f9f591a76465b06d3710d31c08af4a693237ae41854d9b5e4",
+      "acceptance": {
+        "ok": true,
+        "gates": {
+          "visible": {
+            "ok": true,
+            "exit": 0
+          },
+          "hidden": {
+            "ok": true,
+            "exit": 0
+          },
+          "browser": {
+            "ok": true,
+            "browser": "158.0.8127.37",
+            "results": [
+              {
+                "name": "late after newest was confirmed",
+                "pass": true
+              },
+              {
+                "name": "late while newest pending and independent card normalizes",
+                "pass": true
+              }
+            ]
+          }
+        }
+      },
+      "patch_sha256": "2bb22311b9aa6c56d4d07c497ae33aa70d8755421f3848b104d4d6666587c4ae",
+      "accepted": true,
+      "patch": "--- a/receipts.hpp\n+++ b/receipts.hpp\n@@ -3,10 +3,9 @@\n \n namespace shift {\n inline Card settle(Card card, Reply reply) {\n-    if (card.key != reply.key || reply.edition > card.edition) {\n+    if (card.key != reply.key || reply.edition != card.edition || !card.pending) {\n         return card;\n     }\n-    if (!card.pending && reply.edition == card.edition) return card;\n     return {card.key, reply.lane, card.edition, false};\n }\n }\n"
+    }
+  ],
+  "totals": {
+    "nex": {
+      "sessions": 3,
+      "accepted": 3,
+      "usageKnown": true,
+      "input": 171472,
+      "cachedInput": 156416,
+      "uncachedInput": 15056,
+      "output": 948,
+      "gross": 172420,
+      "attempts": [
+        57828,
+        57357,
+        57235
+      ],
+      "grossPerAccepted": 57473.333333333336
+    },
+    "cpp": {
+      "sessions": 3,
+      "accepted": 3,
+      "usageKnown": true,
+      "input": 230310,
+      "cachedInput": 212992,
+      "uncachedInput": 17318,
+      "output": 1034,
+      "gross": 231344,
+      "attempts": [
+        71527,
+        86866,
+        72951
+      ],
+      "grossPerAccepted": 77114.66666666667
+    },
+    "python": {
+      "sessions": 3,
+      "accepted": 3,
+      "usageKnown": true,
+      "input": 258053,
+      "cachedInput": 240640,
+      "uncachedInput": 17413,
+      "output": 1756,
+      "gross": 259809,
+      "attempts": [
+        86650,
+        86556,
+        86603
+      ],
+      "grossPerAccepted": 86603
+    }
+  }
+}

@@ -1,0 +1,15 @@
+module shift::cards;
+
+pub struct Card { key: str; lane: str; edition: i64; pending: bool; }
+pub struct Reply { key: str; lane: str; edition: i64; }
+
+pub fn start() -> list<Card> {
+  return [Card("cut", "Queue", 0, false), Card("pack", "Queue", 0, false)];
+}
+pub fn alternate(lane: str) -> str {
+  if lane == "Queue" { return "Doing"; }
+  return "Queue";
+}
+pub fn edited(card: Card) -> Card {
+  return Card(card.key, alternate(card.lane), card.edition + 1, true);
+}

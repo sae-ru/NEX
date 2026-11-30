@@ -1,0 +1,323 @@
+{
+  "protocol": {
+    "hashes": {
+      "starter/receipts.nex": "33f90e9d17d4a69144f53971b8d888662ec5ca39ee2bd2a5baa8f991b542ad4c",
+      "starter/cards.nex": "9d69635dc63a767876e7eaefe3a6813995e2f6e0e4f6bcff6527b2923a78f71f",
+      "starter/checks.nex": "8282318859c91efaaa754c2e88db66ae9339121e244930a9285d9cd0d997c083",
+      "starter/board.nex": "a57438c2291de0aee78bce0aa58008bcc3f5c3775bc0db1f91f6d55f0f6d01f6",
+      "starter/README.md": "c58d34019aa6e37f883509a80838823e7702d3195af7a1e137289fb6e4c1d272",
+      "starter/.gitignore": "470395561b11ac795b245d804fee3d50c97a25e46d8b8f8ce5c608aa3c808e83",
+      "starter/app.nex": "88fd0229560a4613345da057d512b8071742b726f939b39f40bb0fcdd365502c",
+      "starter/nex.json": "5563739abb9ef846fbe9dde67ed7fcafe7c29391fb7fd6034e4d08ac439344b9",
+      "acceptance.nex": "63973c307eca7448200f4184777f5e334ecd95cc1ec7f09e6f4789b1a2b6d01c",
+      "browser.mjs": "8a59fc7f6437ed1ff6ef589b2237eb804f7f374e7d21d52fa81759e1b964fc54",
+      "benchmark.py": "633bf438aad7c34622e7dd2489b42a4ed116028d34c74394388feb3e3a1a732c"
+    },
+    "sdk_sha256": "88de66e1e8eccddb92ded411743b43ef97d3f96e88878c5176e6a0ed7cfe37db",
+    "cli": "codex-cli 0.171.0-alpha.13.2",
+    "model": "gpt-6.2-sol",
+    "policy": [
+      "--no-daemon",
+      "-a",
+      "never",
+      "exec",
+      "--ignore-user-config",
+      "--ephemeral",
+      "--skip-git-repo-check",
+      "-s",
+      "workspace-write",
+      "-m",
+      "gpt-6.2-sol",
+      "-c",
+      "forced_login_method=\"chatgpt\"",
+      "-c",
+      "model_reasoning_effort=\"low\"",
+      "-c",
+      "web_search=\"disabled\"",
+      "--disable",
+      "apps",
+      "--disable",
+      "plugins",
+      "--disable",
+      "multi_agent",
+      "--json"
+    ],
+    "source_language": "0.30",
+    "order": [
+      "brief",
+      "plain"
+    ],
+    "max_attempts_each": 2,
+    "prompt": "Fix the reported incident in this unfamiliar NEX 0.30 task board. A delayed server response can undo a more recent move. Preserve the public contract in README.md and repair production code. Leave all tests, manifest, documentation and the SDK launcher unchanged. Run ./nex test checks.nex --json. Work only in this directory with these files and ./nex, without external sources or other trials. Give a short repair and verification summary. Initial SDK diagnostic follows.\n",
+    "criterion": "unchanged visible and held-out NEX tests and both headless Chrome scenarios on rebuilt release JS",
+    "measure": "sum input_tokens (includes cached_input_tokens) plus output_tokens across attempts / accepted fixes"
+  },
+  "controls": {
+    "starter": {
+      "ok": false,
+      "checks": {
+        "checks": {
+          "ok": false,
+          "diagnostic": "E_ASSERT",
+          "tests": null,
+          "message": "assertion failed"
+        },
+        "acceptance": {
+          "ok": false,
+          "diagnostic": "E_ASSERT",
+          "tests": null,
+          "message": "assertion failed"
+        },
+        "web": {
+          "ok": false,
+          "browser": "158.0.8127.37",
+          "results": [
+            {
+              "name": "late after newest was confirmed",
+              "pass": false,
+              "detail": "Expected values to be strictly equal:\n\n'Doing' !== 'Queue'\n",
+              "faults": []
+            },
+            {
+              "name": "late while newest pending and independent card normalizes",
+              "pass": false,
+              "detail": "Expected values to be strictly equal:\n\n'Doing' !== 'Queue'\n",
+              "faults": []
+            }
+          ]
+        }
+      }
+    },
+    "reference": {
+      "ok": true,
+      "checks": {
+        "checks": {
+          "ok": true,
+          "diagnostic": null,
+          "tests": [
+            {
+              "name": "shift::checks::delayed_move_reply",
+              "native": true,
+              "ok": true,
+              "web": false
+            }
+          ],
+          "message": null
+        },
+        "acceptance": {
+          "ok": true,
+          "diagnostic": null,
+          "tests": [
+            {
+              "name": "shift::acceptance::interleaved_replies",
+              "native": true,
+              "ok": true,
+              "web": false
+            }
+          ],
+          "message": null
+        },
+        "web": {
+          "ok": true,
+          "browser": "158.0.8127.37",
+          "results": [
+            {
+              "name": "late after newest was confirmed",
+              "pass": true
+            },
+            {
+              "name": "late while newest pending and independent card normalizes",
+              "pass": true
+            }
+          ]
+        }
+      }
+    }
+  },
+  "trials": [
+    {
+      "arm": "brief",
+      "attempt": 1,
+      "elapsed_agent_seconds": 20.76,
+      "exit": 0,
+      "timeout": false,
+      "meter": {
+        "usage": {
+          "input_tokens": 74664,
+          "cached_input_tokens": 66944,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 319,
+          "reasoning_output_tokens": 0
+        },
+        "complete_usage": true,
+        "events": {
+          "thread.started": 1,
+          "turn.started": 1,
+          "item.completed": 6,
+          "item.started": 4,
+          "turn.completed": 1
+        },
+        "items_completed": {
+          "agent_message": 2,
+          "command_execution": 3,
+          "file_change": 1
+        },
+        "malformed_events": 0,
+        "provider_calls": null,
+        "currency_cost": null
+      },
+      "diagnostic_sha256": "0969dcf2b5cc3f6f13c17af752d3f994d6162253ef5a8835f029e26904ae47f9",
+      "prompt_sha256": "3e548f23face7946b139f2962f85e818e4b3145aee72c2874f43691db77c2b4e",
+      "raw_sha256": "6afba74d1c678ad10dc0e5d249487da717eee610a46bd95992cd4869de0d4d48",
+      "acceptance": {
+        "ok": true,
+        "checks": {
+          "checks": {
+            "ok": true,
+            "diagnostic": null,
+            "tests": [
+              {
+                "name": "shift::checks::delayed_move_reply",
+                "native": true,
+                "ok": true,
+                "web": false
+              }
+            ],
+            "message": null
+          },
+          "acceptance": {
+            "ok": true,
+            "diagnostic": null,
+            "tests": [
+              {
+                "name": "shift::acceptance::interleaved_replies",
+                "native": true,
+                "ok": true,
+                "web": false
+              }
+            ],
+            "message": null
+          },
+          "web": {
+            "ok": true,
+            "browser": "158.0.8127.37",
+            "results": [
+              {
+                "name": "late after newest was confirmed",
+                "pass": true
+              },
+              {
+                "name": "late while newest pending and independent card normalizes",
+                "pass": true
+              }
+            ]
+          }
+        }
+      },
+      "accepted": true
+    },
+    {
+      "arm": "plain",
+      "attempt": 1,
+      "elapsed_agent_seconds": 21.58,
+      "exit": 0,
+      "timeout": false,
+      "meter": {
+        "usage": {
+          "input_tokens": 72892,
+          "cached_input_tokens": 64128,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 371,
+          "reasoning_output_tokens": 0
+        },
+        "complete_usage": true,
+        "events": {
+          "thread.started": 1,
+          "turn.started": 1,
+          "item.completed": 12,
+          "item.started": 10,
+          "turn.completed": 1
+        },
+        "items_completed": {
+          "agent_message": 2,
+          "command_execution": 9,
+          "file_change": 1
+        },
+        "malformed_events": 0,
+        "provider_calls": null,
+        "currency_cost": null
+      },
+      "diagnostic_sha256": "0969dcf2b5cc3f6f13c17af752d3f994d6162253ef5a8835f029e26904ae47f9",
+      "prompt_sha256": "9ab94e947bd44f680a687dcfb837748a2e3cbc47edcebb4945933bf0d01b5334",
+      "raw_sha256": "cdb8bfc45076c8be1918cfdff56ff73da6ef5e4636c0a9fa2395da61f545e3e6",
+      "acceptance": {
+        "ok": true,
+        "checks": {
+          "checks": {
+            "ok": true,
+            "diagnostic": null,
+            "tests": [
+              {
+                "name": "shift::checks::delayed_move_reply",
+                "native": true,
+                "ok": true,
+                "web": false
+              }
+            ],
+            "message": null
+          },
+          "acceptance": {
+            "ok": true,
+            "diagnostic": null,
+            "tests": [
+              {
+                "name": "shift::acceptance::interleaved_replies",
+                "native": true,
+                "ok": true,
+                "web": false
+              }
+            ],
+            "message": null
+          },
+          "web": {
+            "ok": true,
+            "browser": "158.0.8127.37",
+            "results": [
+              {
+                "name": "late after newest was confirmed",
+                "pass": true
+              },
+              {
+                "name": "late while newest pending and independent card normalizes",
+                "pass": true
+              }
+            ]
+          }
+        }
+      },
+      "accepted": true
+    }
+  ],
+  "tokens": {
+    "brief": {
+      "accepted": 1,
+      "attempts": 1,
+      "uncached_input": 7720,
+      "cached_input": 66944,
+      "output": 319,
+      "total_per_accepted": 74983
+    },
+    "plain": {
+      "accepted": 1,
+      "attempts": 1,
+      "uncached_input": 8764,
+      "cached_input": 64128,
+      "output": 371,
+      "total_per_accepted": 73263
+    }
+  },
+  "brief_minus_plain": 1720,
+  "gross_change_percent": 2.348,
+  "both_sessions_total": 148246,
+  "accepted_patch_sha256": "2db28af202b369c98e08d6fd472120691ed30f19ec991f3371e1db645e0b1249"
+}

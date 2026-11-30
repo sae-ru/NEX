@@ -1,0 +1,56 @@
+module shift::ui;
+import "./board.nex" as board;
+import "./cards.nex" as cards;
+import "std/web.nex" as web;
+import "std/net.nex" as net;
+
+struct State { rows: list<cards::Card>; received: i64; }
+client fn title() -> str { return "Shift board"; }
+client fn initial() -> State { return State(cards::start(), 0); }
+client fn update(state: State, event: web::Event) -> State {
+  if event.name == "cut" || event.name == "pack" { return State(board::move(state.rows, event.name), state.received); }
+  if event.name == "receipt" {
+    let resp: result<net::Response> = net::response(event);
+    if !is_ok(resp) { return state; }
+    let wire: net::Response = unwrap(resp);
+    if wire.status != 200 || !is_ok(wire.body) { return state; }
+    let reply: result<cards::Reply> = decode_json<cards::Reply>(unwrap(wire.body));
+    if is_ok(reply) { return State(board::apply(state.rows, unwrap(reply)), state.received + 1); }
+  }
+  return state;
+}
+client fn commands(before: State, after: State, event: web::Event) -> list<net::Command> {
+  if event.name == "cut" || event.name == "pack" {
+    var i: i64 = 0;
+    while i < len(after.rows) {
+      let row: cards::Card = after.rows[i];
+      if row.key == event.name {
+        let packet: cards::Reply = cards::Reply(row.key, row.lane, row.edition);
+        return [net::request(row.key + "-" + str(row.edition), "PUT", "/api/shift/" + row.key,
+          encode_json(packet), "", "receipt", 45000)];
+      }
+      i = i + 1;
+    }
+  }
+  return [];
+}
+client fn view(state: State) -> web::View {
+  let lanes: list<str> = ["Queue", "Doing"];
+  let columns: list<web::View> = list(2, fn(i: i64) -> web::View {
+    var items: list<web::View> = [web::element("h2", [], [], [web::text(lanes[i])])];
+    var k: i64 = 0;
+    while k < len(state.rows) {
+      let row: cards::Card = state.rows[k];
+      if row.lane == lanes[i] {
+        var status: str = "saved";
+        if row.pending { status = "pending"; }
+        let action: web::View = web::element("button", [web::attr("value", row.key), web::attr("data-key", row.key)],
+          [web::on("click", row.key)], [web::text(row.key + " " + status)]);
+        items = push(items, action);
+      }
+      k = k + 1;
+    }
+    return web::element("section", [web::attr("id", lanes[i])], [], items);
+  });
+  return web::element("main", [], [], [web::element("p", [web::attr("id", "received")], [], [web::text(str(state.received))]), columns[0], columns[1]]);
+}

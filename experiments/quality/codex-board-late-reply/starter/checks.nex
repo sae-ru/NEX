@@ -1,0 +1,11 @@
+module shift::checks;
+import "./board.nex" as board;
+import "./cards.nex" as cards;
+
+test fn delayed_move_reply() -> unit {
+  let first: list<cards::Card> = board::move(cards::start(), "cut");
+  let second: list<cards::Card> = board::move(first, "cut");
+  let settled: list<cards::Card> = board::apply(second, cards::Reply("cut", "Queue", 2));
+  let after: list<cards::Card> = board::apply(settled, cards::Reply("cut", "Doing", 1));
+  assert(after[0].lane == "Queue");
+}

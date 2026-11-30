@@ -1,0 +1,10 @@
+module shift::receipts;
+import "./cards.nex" as cards;
+
+pub fn settle(card: cards::Card, reply: cards::Reply) -> cards::Card {
+  if card.key != reply.key || reply.edition > card.edition {
+    return card;
+  }
+  if !card.pending && reply.edition == card.edition { return card; }
+  return cards::Card(card.key, reply.lane, card.edition, false);
+}

@@ -1,0 +1,20 @@
+module shift::acceptance;
+import "./board.nex" as board;
+import "./cards.nex" as cards;
+
+test fn interleaved_replies() -> unit {
+  let rows: list<cards::Card> = board::move(board::move(board::move(cards::start(), "cut"), "pack"), "cut");
+  let late: list<cards::Card> = board::apply(rows, cards::Reply("cut", "Doing", 1));
+  assert(late == rows);
+  assert(board::apply(rows, cards::Reply("unlisted", "Doing", 2)) == rows);
+  assert(board::apply(rows, cards::Reply("cut", "Doing", 3)) == rows);
+  let pack: list<cards::Card> = board::apply(late, cards::Reply("pack", "Queue", 1));
+  assert(pack[1] == cards::Card("pack", "Queue", 1, false));
+  assert(pack[0] == rows[0]);
+  let cut: list<cards::Card> = board::apply(pack, cards::Reply("cut", "Doing", 2));
+  assert(cut[0] == cards::Card("cut", "Doing", 2, false));
+  assert(cut[1] == pack[1]);
+  assert(board::apply(cut, cards::Reply("cut", "Queue", 2)) == cut);
+  assert(board::apply(cut, cards::Reply("cut", "Queue", 1)) == cut);
+  assert(board::apply(cards::start(), cards::Reply("cut", "Doing", 0)) == cards::start());
+}

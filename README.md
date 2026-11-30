@@ -33,15 +33,27 @@ test fn answer_is_42() -> unit { assert(answer(21) == 42); }
 - **Compiled execution.** Native applications execute machine code. Explicit CPU
   mapping and device providers cover their advertised, measured scopes.
 
-The repository includes [measurements and limitations](docs/overview.en.md#measurements).
-A [recorded 0.162.2 checked-integer benchmark](docs/evidence/macos-e63-sdk-complete-0.162.2-2026-11-09.json)
-measured median wall times of 0.296170 s for NEX, 0.290189 s for checked C++ and
-7.610111 s for Python on one Mac. These are one-workload observations.
-The [latest local Qwen3.8 27B task comparison](docs/llm-cost-qwen38-27b-2026-11-17.en.md)
-accepted6/20 NEX,18/20 C++ and20/20 Python attempts. Two NEX calls have unknown
-usage; no NEX token saving is established. A separate [Codex before/after maintenance pilot](docs/codex-maintenance-2026-11-22.ru.md) accepted all three NEX changes in each arm. Reported tokens fell from 529,630 to 353,520. The pilot compares two NEX workflows on the same model. A [second Codex experiment](docs/codex-multimodule-2026-11-22.ru.md) measures context and assertion diagnostics separately on a failing multi-module billing project.
+### Tokens per accepted task-board fix
 
-A [cross-language Codex benchmark](docs/codex-billing-languages-2026-11-23.ru.md) measures time and tokens per accepted repair of the same invoice in NEX, C++ and Python, including cached input.
+On 24 November 2026, Codex (`gpt-6.2-sol`) fixed a bug in three implementations of Shift board.
+A late server reply moved a card back to its previous column. All nine fixes passed the visible
+test, the hidden checks and the same two Chrome scenarios on the first attempt.
+
+| Language | Accepted / attempted | Uncached input | Cached input | Output | Total for 3 runs | Per accepted fix |
+|---|---:|---:|---:|---:|---:|---:|
+| NEX SDK 1.0.0 | 3/3 | 15,056 | 156,416 | 948 | 172,420 | 57,473 |
+| C++20 | 3/3 | 17,318 | 212,992 | 1,034 | 231,344 | 77,115 |
+| Python | 3/3 | 17,413 | 240,640 | 1,756 | 259,809 | 86,603 |
+
+On this bug, NEX used **25.5% fewer tokens than C++20 and 33.6% fewer than Python**.
+Totals include all input and output across all attempts. Cached input counts once.
+[Method and results by run](experiments/quality/codex-board-languages/README.md) · [Codex token counts and patches](experiments/quality/codex-board-languages/results.json)
+
+### Other measurements
+
+Other Codex studies cover [warehouse billing in three languages](docs/codex-billing-languages-2026-11-23.ru.md), [three NEX maintenance tasks](docs/codex-maintenance-2026-11-22.ru.md) and [diagnostics on a multi-module project](docs/codex-multimodule-2026-11-22.ru.md). The language overview also covers the local Qwen task suite, rebuild times and native execution benchmarks. [Other measurements](docs/overview.en.md#measurements)
+
+On one Mac, the checked-integer benchmark took a median of 0.296170 s in NEX 0.162.2, 0.290189 s in checked C++ and 7.610111 s in Python. [Runtime benchmark](docs/evidence/macos-e63-sdk-complete-0.162.2-2026-11-09.json)
 
 ## What you can build
 

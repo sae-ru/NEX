@@ -1,0 +1,13 @@
+module shift::board;
+import "./cards.nex" as cards;
+import "./receipts.nex" as receipts;
+
+pub fn apply(rows: list<cards::Card>, reply: cards::Reply) -> list<cards::Card> {
+  return list(len(rows), fn(i: i64) -> cards::Card { return receipts::settle(rows[i], reply); });
+}
+pub fn move(rows: list<cards::Card>, key: str) -> list<cards::Card> {
+  return list(len(rows), fn(i: i64) -> cards::Card {
+    if rows[i].key == key { return cards::edited(rows[i]); }
+    return rows[i];
+  });
+}

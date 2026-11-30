@@ -80,9 +80,23 @@ FFI providers retain explicit lifetimes, ABI versions and trust boundaries.
 
 ## Measurements
 
-Acceleration has three independent dimensions: time to produce an accepted
-change, rebuild latency, and application execution. A shorter source file alone
-does not measure any complete development task.
+### Tokens per accepted task-board fix
+
+On 24 November 2026, Codex (`gpt-6.2-sol`) fixed a bug in three implementations of Shift board.
+A late server reply moved a card back to its previous column. All nine fixes passed the visible
+test, the hidden checks and the same two Chrome scenarios on the first attempt.
+
+| Language | Accepted / attempted | Uncached input | Cached input | Output | Total for 3 runs | Per accepted fix |
+|---|---:|---:|---:|---:|---:|---:|
+| NEX SDK 1.0.0 | 3/3 | 15,056 | 156,416 | 948 | 172,420 | 57,473 |
+| C++20 | 3/3 | 17,318 | 212,992 | 1,034 | 231,344 | 77,115 |
+| Python | 3/3 | 17,413 | 240,640 | 1,756 | 259,809 | 86,603 |
+
+On this bug, NEX used **25.5% fewer tokens than C++20 and 33.6% fewer than Python**.
+Totals include all input and output across all attempts. Cached input counts once.
+[Method and results by run](../experiments/quality/codex-board-languages/README.md) · [Codex token counts and patches](../experiments/quality/codex-board-languages/results.json)
+
+### Other measurements
 
 A [historical checked-core observation](evidence/checked-core-0.134.4-current.json)
 used toolchain 0.134.4 / language 0.24, one checked-integer recurrence, 100 million
@@ -104,19 +118,9 @@ single-function-edit builds compiled 9,900, 0 and 1 functions respectively. Obse
 latencies were 585.43 s, 25.48 s and 84.38 s on one Mac with a compiler observer.
 That demonstrates reuse in the recorded corpus, not model-token savings.
 
-The user-selected [local Qwen3.8 27B study](llm-cost-qwen38-27b-2026-11-11.en.md)
-completed60 attempts: NEX4/20 accepted, C++14/20 and Python20/20. Including all
-failures, NEX used821,214 tokens, C++254,634 and Python212,556. No saving was
-demonstrated in that study. The
-[quality protocol](quality.md) counts full context/tools/retries/correctness;
-the project's30% reduction objective is not an achieved result.
+In the first local Qwen3.8 27B study on ten tasks, 4 of 20 NEX attempts passed, compared with 14 of 20 for C++ and 20 of 20 for Python. Token totals including failed attempts were 821,214, 254,634 and 212,556 respectively. [11 November Qwen report](llm-cost-qwen38-27b-2026-11-11.en.md) · [Quality protocol](quality.md)
 
-The [version2 study on0.280.1](llm-cost-qwen38-27b-2026-11-17.en.md) completed
-60 slots: NEX6/20, C++18/20 and Python20/20 accepted. Its known token totals are
-890724,278472 and128922 respectively, but two NEX calls have unknown usage;
-an exact NEX total or ratio is unavailable. Source-review limitations and
-explicit suffix-only execution amendments are retained. Runtime, source language
-and references changed from version1, so a prompt-only causal claim is invalid.
+In the follow-up on SDK 0.280.1, 6 of 20 NEX attempts passed, compared with 18 of 20 for C++ and 20 of 20 for Python. NEX used at least 890,724 tokens. Two calls returned no usage data. The C++ total was 278,472 and the Python total was 128,922. The model runtime, NEX language version and reference materials changed between studies. [17 November Qwen report](llm-cost-qwen38-27b-2026-11-17.en.md)
 
 Codex repaired the same warehouse invoice defect three times per language.
 All nine changes passed the same acceptance scenarios. Mean time through
