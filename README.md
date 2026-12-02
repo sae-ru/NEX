@@ -1,26 +1,38 @@
 # NEX — Neural Execution Language
 
-[Русский](README.ru.md) · [Language overview](docs/overview.en.md) · [Get started](docs/getting-started.en.md) · [For LLMs](llm/LEARNING.md) · [Codex skill/plugin](https://github.com/sae-ru/NEX/blob/main/plugins/nex/README.md) · [Current status](docs/STATUS.current.md)
+[Download SDK 1.0.0](https://github.com/sae-ru/NEX/releases/tag/v1.0.0) · [Install and run](docs/getting-started.en.md) · [For coding agents](llms.txt) · [Русский](README.ru.md)
 
-**Precise programs, bounded context, native execution.**
+**NEX is an open-source programming language and SDK for building command-line tools, servers and web applications with or without a coding agent.**
 
-NEX is a programming language and development toolchain for humans and language
-models. Its central idea is to communicate the greatest amount of exact meaning
-with the fewest necessary tokens, while pursuing high execution performance and
-safe runtime behavior. These are engineering goals with explicit acceptance
-criteria.
+When a test fails, a developer or agent can ask NEX for the relevant function,
+its direct dependencies and the failing assertion. That gives the agent a
+concrete place to start and a test to run after the edit. NEX is designed to
+reduce the context needed for a verified change. The compiler checks types,
+effects and client/server boundaries, then generates native code or TypeScript.
+The resulting application runs independently of the agent. [Language overview](docs/overview.en.md) · [Current status](docs/STATUS.current.md)
 
-You write readable `.nex` source. The compiler checks types, effects and execution
-boundaries, keeps a versioned semantic graph, and generates native code through
-MLIR/LLVM or TypeScript for the browser. The compiled application runs independently
-of an LLM.
+## Run your first NEX program
 
-```nex
-module hello;
-fn answer(x: i64) -> i64 { return x * 2; }
-fn main() -> unit !{io} { print(answer(21)); }
-test fn answer_is_42() -> unit { assert(answer(21) == 42); }
+Install the SDK for macOS ARM64, Linux x86-64/ARM64 or Windows x64.
+Then run these commands in a directory where you can create a project.
+[Installation guide](docs/getting-started.en.md)
+
+```sh
+nex init nex-demo
+cd nex-demo
+nex test
+nex run
 ```
+
+The starter test `app::sum_test` passes and the program prints `55`. Change
+`total + i` to `total - i` in `src/main.nex` and run `nex test --json` to
+see the failing assertion. For a larger example, Workboard combines a browser
+UI, native HTTP server and SQLite.
+[Workboard sources and setup](examples/workboard/README.md)
+
+In Codex, use `$nex-programming`. In DeepSeek Harness, use `/nex-programming`.
+Other agents can start from the same coding contract and compiler commands.
+[Agent entry point](llms.txt) · [Codex plugin and Harness skill](https://github.com/sae-ru/NEX/blob/main/plugins/nex/README.md)
 
 ## Where the acceleration comes from
 

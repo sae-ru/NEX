@@ -1,44 +1,33 @@
 # NEX — Neural Execution Language
 
-NEX is a checked programming language and toolchain for humans and LLMs.
-SDK 1.0.0 creates new projects in language 0.30. The compiler fallback for a
-project without a version is 0.28. Projects can explicitly select 0.28, 0.29 or
-0.30 in `nex.json`. Task ABIs are 7 and 8. SDK archives are available for macOS
-ARM64, Windows x64, Linux x86-64 and Linux ARM64.
-[Install the SDK](docs/getting-started.en.md) · [Инструкция по установке](docs/getting-started.ru.md)
+> Open-source language and SDK for native programs, servers and browser applications.
+> The compiler exposes focused source context and diagnostics so coding agents can
+> inspect, change and test a project using its exact language version.
 
-Typed cells
-and state have reference/native/TypeScript execution, guarded graph migration,
-static components, request-owned HTTP contexts and versioned task capture/replay.
-The source libraries include persistent sequences, queues, stacks, heaps, hash
-maps and sets. Use `std/insertion_ordered_map.nex` when iteration must follow
-key insertion order. [Map operations and costs](docs/insertion-ordered-map.md)
-Persistent 0.30 browser state uses serialized source tasks and copied wire views.
-Checked native tasks can share an application-owned heap across static libraries
-and fixed shared libraries using ABI8. Keep each library loaded until its tasks
-and returned values retire. Query `managed_references.source030_development.native_providers`
-for the installed compiler's capabilities. Parallel reference transfer, runtime
-library unloading and full Java/Python semantics remain pending.
-[Native provider lifetime](docs/reference-task-providers.md)
-Executables run without an LLM. Precise semantics and small retrieved contexts are design goals;
-the first local Qwen3.8 27B comparison found no NEX token savings.
+## Start a task
 
-## Start
+1. Read the project's instructions, `nex.json`, the affected source and its test.
+   Run `nex doctor --json` to identify the SDK and `nex guide --kind prompt` for
+   its coding contract. SDK 1.0.0 creates language 0.30 projects. Preserve the
+   selected language in existing projects.
+2. Use `nex context ENTRY --kind brief --symbol QUALIFIED_NAME --json` to inspect
+   a function. For an unfamiliar feature, query `nex describe --field PATH --json`.
+3. For a failing test, use `nex test ENTRY --repair-context --json` when
+   `nex help test` lists the flag. With the SDK 1.0.0 release archive, place
+   the linked helper next to `nex.json` and run `python3 nex-repair-context.py`
+   (Windows: `py -3 nex-repair-context.py`). After editing, run the affected
+   `nex test ENTRY --json` and check the requested behavior.
 
-- [Documentation index](docs/INDEX.md)
-
-- [English introduction](README.md)
-- [Русское описание](README.ru.md)
-- [Model-independent learning entry](llm/LEARNING.md)
-- [Repository instructions](AGENTS.md)
-- [Compact bootstrap](llm/BOOTSTRAP.md)
+- [SDK installation and first program](docs/getting-started.en.md)
+- [Русская инструкция](docs/getting-started.ru.md)
 - [Coding contract](llm/SYSTEM_PROMPT.md)
-- [Sequential list construction](docs/list-construction.md)
-- [Source formatting](docs/formatting.md)
-- [Compiled command help and completion](docs/cli.md)
-- [Measured local Qwen task results](docs/llm-cost-qwen38-27b-2026-11-17.en.md)
-- [Codex before/after maintenance pilot](docs/codex-maintenance-2026-11-22.ru.md)
-- [Factorial Codex multi-module repair experiment](docs/codex-multimodule-2026-11-22.ru.md)
+- [Model-independent guide](llm/LEARNING.md)
+- [Repository instructions](AGENTS.md)
+- [Codex plugin and DeepSeek Harness skill](https://github.com/sae-ru/NEX/blob/main/plugins/nex/README.md)
+- [Standalone skill ZIP](https://github.com/sae-ru/NEX/releases/download/v1.0.0/nex-programming.zip)
+- [Repair helper for SDK 1.0.0](https://github.com/sae-ru/NEX/releases/download/v1.0.0/nex-repair-context.py)
+- [Small checked program](examples/learn/hello/main.nex)
+- [Workboard web and server example](examples/workboard/README.md)
 
 ## Authority
 
@@ -53,14 +42,18 @@ the first local Qwen3.8 27B comparison found no NEX token savings.
 - [Stable CLI fields for project tools](docs/cli-consumer-contract.md)
 - [0.281.0 beta to SDK 1.0.0 compatibility results](https://github.com/sae-ru/NEX/releases/download/v1.0.0/compatibility.json)
 
-Start with the affected source, test and coding contract. Query `nex describe --field PATH --json` for a needed feature, or the index for unknown fields.
-Read a live function with `nex context ENTRY --kind brief --symbol NAME --json`.
-For native hosts, query the bounded
-[`native_entry_abi`](docs/native-entry-abi.md) in library build JSON. Retrieve the
-actual physical signature and hidden error output; a symbol name alone is not
-a host prototype. Discover availability in the selected compiler first.
-Query the selected compiler and run the affected project's tests. PLAN describes
-future work. For device work, query `gpu_codegen` and `gpu_codegen.owned_provider`,
-then look up the target device and operation in the release's qualification
-record. The release covers selected Metal, CUDA, Mali GPU and board NPU
-operations. General GPU/NPU compilation and Apple NPU support remain open.
+For native hosts or devices, query the corresponding compiler capabilities and
+consult the host ABI or release qualification record for the exact target.
+[Native entry ABI](docs/native-entry-abi.md) · [Native provider lifetimes](docs/reference-task-providers.md)
+
+## Optional
+
+- [Documentation index](docs/INDEX.md)
+- [Compact bootstrap](llm/BOOTSTRAP.md)
+- [CLI reference](docs/cli.md)
+- [English introduction](README.md)
+- [Русское описание](README.ru.md)
+- [Task-board benchmark and reproduction](https://github.com/sae-ru/NEX/tree/main/experiments/quality/codex-board-languages)
+- [Codex maintenance study](docs/codex-maintenance-2026-11-22.ru.md)
+- [Multi-module repair study](docs/codex-multimodule-2026-11-22.ru.md)
+- [Local Qwen study](docs/llm-cost-qwen38-27b-2026-11-17.en.md)
