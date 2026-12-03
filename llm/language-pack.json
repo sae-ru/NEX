@@ -5264,6 +5264,52 @@
         "guide": "docs/sequence-containers.md",
         "example": "examples/sequence-containers/nex.json",
         "sha256": "526123f6895bf952e9c9ed3285e2d0be83bd21a0c4f2aa34115e04b34f9deb4f"
+      },
+      "csv": {
+        "dialect": "strict UTF-8, comma, double quotes and doubled escapes; CRLF, LF or CR; quoted line breaks preserved; LF output",
+        "functions": [
+          "open",
+          "next_row",
+          "close",
+          "write_row"
+        ],
+        "guide": "docs/stdlib.md",
+        "import": "std/csv.nex",
+        "introduced_toolchain": "1.1.0",
+        "lookup": "next_row returns a list of fields including the header; [] denotes EOF. Read errors close the reader.",
+        "module": "std::csv",
+        "project_language": "0.30",
+        "resource": "lib/csv.nex",
+        "sha256": "5835ed1a2368d75922b8ed59538cf6ad30cd134c1292e13ce11d8cff70b721b8",
+        "types": [
+          "Cursor",
+          "Reader"
+        ]
+      },
+      "decimal": {
+        "errors": "E_INTEGER_FORMAT for a missing or invalid digit, E_RANGE on i64 overflow",
+        "functions": [
+          "parse_i64"
+        ],
+        "guide": "docs/stdlib.md",
+        "import": "std/decimal.nex",
+        "introduced_toolchain": "1.1.0",
+        "module": "std::decimal",
+        "resource": "lib/decimal.nex",
+        "sha256": "effd842d6388b8d5cbb9c2bbb5ecd61661726ceca6b3827367ada71cfeb66e8e",
+        "syntax": "optional ASCII sign and at least one decimal digit"
+      },
+      "file_io": {
+        "functions": [
+          "write_all"
+        ],
+        "guide": "docs/stdlib.md",
+        "import": "std/file_io.nex",
+        "introduced_toolchain": "1.1.0",
+        "module": "std::file_io",
+        "resource": "lib/file_io.nex",
+        "sha256": "d5c9ee2ca29d133dd9d028f234074c3363adefeebb5139f4c28ac95dc406fe32",
+        "write": "retries positive short writes; returns byte count or original error; zero progress gives E_FILE"
       }
     },
     "pending": [
@@ -5303,6 +5349,7 @@
     }
   },
   "cli_interface": {
+    "sample_command": "nex sample [FILE] --input PATH --output PATH [--json]",
     "command_help": "nex COMMAND --help [--json]",
     "compiled": true,
     "completion_JSON_maximum_bytes": 16384,

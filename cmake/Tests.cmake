@@ -1770,6 +1770,9 @@ set_tests_properties(llm_quick_reference PROPERTIES TIMEOUT 600)
 add_test(NAME standard_library COMMAND ${Python3_EXECUTABLE} -B
   ${CMAKE_CURRENT_SOURCE_DIR}/tests/standard_library.py $<TARGET_FILE:nex>)
 set_tests_properties(standard_library PROPERTIES TIMEOUT 800)
+add_test(NAME stdlib_csv_streams COMMAND ${Python3_EXECUTABLE} -B
+  ${CMAKE_CURRENT_SOURCE_DIR}/tests/stdlib_csv_streams.py $<TARGET_FILE:nex>)
+set_tests_properties(stdlib_csv_streams PROPERTIES TIMEOUT 500)
 
 
 add_test(NAME stdlib_queue_stack COMMAND ${Python3_EXECUTABLE} -B

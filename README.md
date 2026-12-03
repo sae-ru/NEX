@@ -30,9 +30,16 @@ see the failing assertion. For a larger example, Workboard combines a browser
 UI, native HTTP server and SQLite.
 [Workboard sources and setup](examples/workboard/README.md)
 
-In Codex, use `$nex-programming`. In DeepSeek Harness, use `/nex-programming`.
+Install NEX Developer Tools 0.1.8 directly from GitHub with the Codex CLI.
+
+```sh
+codex plugin marketplace add sae-ru/NEX --ref codex-plugin-v0.1.8 --sparse .agents/plugins --sparse plugins/nex
+codex plugin add nex-developer-tools@nex-plugins
+```
+
+In a new Codex chat, use `$nex-developer-tools:nex-programming`. In DeepSeek Harness, use `/nex-programming`.
 Other agents can start from the same coding contract and compiler commands.
-[Agent entry point](llms.txt) · [Codex plugin and Harness skill](https://github.com/sae-ru/NEX/blob/main/plugins/nex/README.md)
+[Agent entry point](llms.txt) · [Plugin ZIP and checksums](https://github.com/sae-ru/NEX/releases/tag/codex-plugin-v0.1.8) · [Offline installation](docs/codex-plugin-install.md#installation) · [DeepSeek Harness skill](https://github.com/sae-ru/NEX/tree/main/plugins/nex/README.md#deepseek-harness)
 
 ## Where the acceleration comes from
 
@@ -88,6 +95,8 @@ macOS ARM64, Windows x64, Linux x86-64 or Linux ARM64. The compiler reports
 for projects without a language selection. Projects can select 0.28, 0.29 or
 0.30 in `nex.json`. Changing the language of a stored graph requires an explicit
 migration. [Download the SDK](https://github.com/sae-ru/NEX/releases/tag/v1.0.0) · [Installation guide](docs/getting-started.en.md)
+
+The development build reports **toolchain 1.1.0 / language 0.28** and also defaults new projects to 0.30. SDK 1.1 adds [streaming CSV, decimal parsing and complete file writes](docs/stdlib.md#streaming-csv-and-file-io).
 
 The 1.x compatibility contract covers documented 0.30 source behavior, public
 standard-library declarations, specified CLI fields and project history. On each

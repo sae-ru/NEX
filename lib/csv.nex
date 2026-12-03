@@ -1,0 +1,114 @@
+module std::csv;
+import "./sequence.nex" as seq;
+import "./text.nex" as text;
+import "./file_io.nex" as output;
+
+pub struct Cursor { block: bytes; offset: i64; skip_lf: bool; eof: bool; }
+pub struct Reader { input: file; cursor: cell<Cursor>; }
+
+pub server fn open(path: str) -> result<Reader> !{fs,state} {
+  let input: file = file_open_read(path)?;
+  return ok(Reader(input, cell_new(Cursor(utf8_bytes(""), 0, false, false))));
+}
+
+pub server fn close(reader: Reader) -> bool !{fs} {
+  return file_close(reader.input);
+}
+
+// Join large fields as a balanced tree. Only the current field can span blocks.
+fn join_range(parts: list<bytes>, first: i64, count: i64) -> bytes {
+  if count == 1 { return parts[first]; }
+  let half: i64 = count / 2;
+  return join_range(parts, first, half) + join_range(parts, first + half, count - half);
+}
+
+fn field_value(parts: seq::Sequence<bytes>, tail: bytes, quoted: bool) -> result<str> {
+  var data: bytes = tail;
+  if !seq::is_empty(parts) {
+    let pieces: list<bytes> = seq::items(parts);
+    data = join_range(pieces, 0, len(pieces)) + tail;
+  }
+  if !quoted { return decode_utf8(data); }
+  let field: str = decode_utf8(slice(data, 1, len(data) - 2))?;
+  return ok(text::replace(field, "\"\"", "\""));
+}
+
+enum Phase { Start; Bare; Quoted; AfterQuote; }
+
+server fn read_row(reader: Reader, cursor: Cursor) -> result<list<str>> !{fs,state} {
+  var block: bytes = cursor.block;
+  var pos: i64 = cursor.offset;
+  var start: i64 = pos;
+  var skip_lf: bool = cursor.skip_lf;
+  var phase: Phase = Phase::Start();
+  var parts: seq::Sequence<bytes> = seq::empty<bytes>();
+  var fields: seq::Sequence<str> = seq::empty<str>();
+  while true {
+    if pos == len(block) {
+      if pos > start { parts = seq::push_back(parts, slice(block, start, pos - start)); }
+      block = file_read(reader.input, 65536)?;
+      pos = 0;
+      start = 0;
+      if len(block) == 0 {
+        if phase == Phase::Quoted() { return err<list<str>>("E_CSV", "unterminated quoted field"); }
+        if phase != Phase::Start() || !seq::is_empty(fields) {
+          let last: str = field_value(parts, block, phase == Phase::AfterQuote())?;
+          fields = seq::push_back(fields, last);
+        }
+        cell_write(reader.cursor, Cursor(block, 0, false, true));
+        return ok(seq::items(fields));
+      }
+    }
+    let octet: i64 = block[pos];
+    if skip_lf && octet == 10 {
+      start = pos + 1;
+    } else {
+      if octet == 34 {
+        if phase == Phase::Bare() { return err<list<str>>("E_CSV", "quote inside unquoted field"); }
+        if phase == Phase::Quoted() { phase = Phase::AfterQuote(); }
+        else { phase = Phase::Quoted(); }
+      } else {
+        if phase != Phase::Quoted() && (octet == 44 || octet == 13 || octet == 10) {
+          let value: str = field_value(parts, slice(block, start, pos - start), phase == Phase::AfterQuote())?;
+          fields = seq::push_back(fields, value);
+          if octet != 44 {
+            cell_write(reader.cursor, Cursor(block, pos + 1, octet == 13, false));
+            return ok(seq::items(fields));
+          }
+          parts = seq::empty<bytes>();
+          phase = Phase::Start();
+          start = pos + 1;
+        } else {
+          if phase == Phase::AfterQuote() { return err<list<str>>("E_CSV", "unexpected byte after closing quote"); }
+          if phase == Phase::Start() { phase = Phase::Bare(); }
+        }
+      }
+    }
+    skip_lf = false;
+    pos = pos + 1;
+  }
+  return err<list<str>>("E_CSV", "unreachable parser state");
+}
+
+// One or more fields per record; an empty list is end of input.
+pub server fn next_row(reader: Reader) -> result<list<str>> !{fs,state} {
+  if !file_is_open(reader.input) { return err<list<str>>("E_CSV_CLOSED", "CSV reader is closed"); }
+  let cursor: Cursor = cell_read(reader.cursor);
+  if cursor.eof { let empty: list<str> = []; return ok(empty); }
+  let row: result<list<str>> = read_row(reader, cursor);
+  if !is_ok(row) { file_close(reader.input); }
+  return row;
+}
+
+fn quote_field(field: str) -> str {
+  if contains(field, ",") || contains(field, "\"") || contains(field, "\r") || contains(field, "\n") {
+    return "\"" + text::replace(field, "\"", "\"\"") + "\"";
+  }
+  return field;
+}
+
+pub server fn write_row(file_out: file, fields: list<str>) -> result<i64> !{fs} {
+  if len(fields) == 0 { return err<i64>("E_CSV", "a record needs at least one field"); }
+  let values: list<str> = list(fields, quote_field);
+  return output::write_all(file_out, utf8_bytes(text::join(values, ",") + "\n"));
+}

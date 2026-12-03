@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate and reproducibly package the public NEX skill/plugin (stdlib only)."""
+"""Build reproducible ZIPs for the NEX plugin and the installable Codex marketplace."""
 
 import argparse
 import hashlib
@@ -19,6 +19,7 @@ FILES = (
     "assets/icon-dark.svg", "assets/icon.svg", "plugin.json",
     "skills/nex-programming/LICENSE",
     "skills/nex-programming/SKILL.md",
+    "skills/nex-programming/scripts/api.py",
     "skills/nex-programming/agents/openai.yaml",
     "skills/nex-programming/assets/hello.nex",
     "skills/nex-programming/references/sdk-setup.md",
@@ -68,17 +69,10 @@ def validate():
     require(len(interface["defaultPrompt"]) <= 3, "Too many starter prompts")
     require(all(0 < len(value) <= 128 for value in interface["defaultPrompt"]),
             "Invalid starter prompt")
-    marketplace = json.loads((ROOT / ".agents/plugins/marketplace.json").read_text())
-    entries = [entry for entry in marketplace["plugins"] if entry["name"] == manifest["name"]]
-    require(len(entries) == 1, "Missing unique marketplace entry")
-    require(entries[0]["source"] == {"source": "local", "path": "./plugins/nex"},
-            "Marketplace points to a different package")
     return manifest, contents
 
 
-def build_package(destination, manifest, contents):
-    stem = manifest["name"] + "-" + manifest["version"]
-    archive = destination / (stem + ".zip")
+def write_archive(archive, contents):
     # Fixed timestamp, permissions, ordering and storage avoid platform/zlib variance.
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_STORED) as bundle:
         for name in sorted(contents):
@@ -88,28 +82,48 @@ def build_package(destination, manifest, contents):
             bundle.writestr(entry, contents[name])
     with zipfile.ZipFile(archive) as bundle:
         require(bundle.testzip() is None, "Damaged ZIP")
-        require(set(bundle.namelist()) == set(FILES), "ZIP inventory differs")
+        require(bundle.namelist() == sorted(contents), "ZIP inventory differs")
         require(all(bundle.read(name) == data for name, data in contents.items()), "ZIP data differs")
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+    archive.with_suffix(".sha256").write_bytes((digest + "  " + archive.name + "\n").encode("ascii"))
+    return {"archive": archive.name, "bytes": archive.stat().st_size, "sha256": digest}
+
+
+def build_package(destination, manifest, contents):
+    stem = manifest["name"] + "-" + manifest["version"]
+    metadata = write_archive(destination / (stem + ".zip"), contents)
     inventory = {
         "schema": "nex.codex-plugin-package/1", "name": manifest["name"],
-        "version": manifest["version"], "archive": archive.name,
-        "bytes": archive.stat().st_size, "sha256": digest,
+        "version": manifest["version"], **metadata,
         "files": [{"path": name, "bytes": len(contents[name]),
                    "sha256": hashlib.sha256(contents[name]).hexdigest()} for name in sorted(contents)],
         "directory_submitted": False, "directory_approved": False,
     }
     (destination / (stem + ".inventory.json")).write_bytes(
         (json.dumps(inventory, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
-    (destination / (stem + ".sha256")).write_bytes((digest + "  " + archive.name + "\n").encode("ascii"))
     return inventory
+
+
+def build_codex_distribution(destination, manifest, contents):
+    catalogue_name = ".agents/plugins/marketplace.json"
+    catalogue = json.loads((ROOT / catalogue_name).read_bytes())
+    entries = [entry for entry in catalogue["plugins"] if entry["name"] == manifest["name"]]
+    require(len(entries) == 1, "Missing unique marketplace entry")
+    require(entries[0]["source"] == {"source": "local", "path": "./plugins/nex"},
+            "Marketplace points to a different package")
+    catalogue["plugins"] = entries
+    files = {"plugins/nex/" + path: data for path, data in contents.items()}
+    files[catalogue_name] = (json.dumps(catalogue, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    files["README.md"] = (ROOT / "docs/codex-plugin-install.md").read_bytes()
+    archive = destination / f"{manifest['name']}-{manifest['version']}-codex.zip"
+    return write_archive(archive, files)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--output", type=Path, help="Write the package to this directory")
-    mode.add_argument("--check", action="store_true", help="Verify the checked-in release against the plugin source")
+    mode.add_argument("--output", type=Path, help="Write both ZIPs, their checksums and the plugin inventory")
+    mode.add_argument("--check", action="store_true", help="Verify both versioned release archives and their metadata")
     args = parser.parse_args()
     manifest, contents = validate()
     releases = ROOT / "plugins" / "releases"
@@ -121,6 +135,7 @@ def main():
     with tempfile.TemporaryDirectory(dir=None if args.check else destination) as work:
         staged = Path(work)
         inventory = build_package(staged, manifest, contents)
+        codex = build_codex_distribution(staged, manifest, contents)
         for artifact in sorted(staged.iterdir()):
             target = destination / artifact.name
             # Published filenames stay immutable. A changed package gets a new version.
@@ -139,7 +154,8 @@ def main():
                 else:
                     os.replace(artifact, target)
     print(json.dumps({"archive": str(destination / inventory["archive"]), "files": len(contents),
-                      "bytes": inventory["bytes"], "sha256": inventory["sha256"]}))
+                      "bytes": inventory["bytes"], "sha256": inventory["sha256"],
+                      "codex_distribution": {**codex, "archive": str(destination / codex["archive"])}}))
 
 
 if __name__ == "__main__":

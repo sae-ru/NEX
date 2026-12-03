@@ -86,7 +86,7 @@ Options options(int argc,char **argv) {
         o.flags.insert(a);
       }else{
         if(i+1==argc)throw Error("E_OPTION",definition->restrictionMessage.empty()?"missing value for "+a:definition->restrictionMessage);
-        if(o.values.contains(a)&&(definition->unique||a.starts_with("--task-")||o.command=="cost"||o.command=="explain"))
+        if(o.values.contains(a)&&(definition->unique||a.starts_with("--task-")||o.command=="cost"||o.command=="explain"||o.command=="sample"))
           throw Error("E_OPTION",definition->restrictionMessage.empty()?"duplicate option "+a:definition->restrictionMessage);
         o.values[a]=argv[++i];
       }
@@ -397,6 +397,15 @@ int run(const Options &o) {
     auto result=index?diagnosticCatalogueIndex(NEX_VERSION,NEX_BUILD_ID):explainDiagnostic(o.positional.front(),NEX_VERSION,NEX_BUILD_ID);
     if(o.has("--json"))print(std::move(result));else std::cout<<diagnosticExplanationText(result);
     return 0;
+  }
+  if(o.command=="sample"){
+    if(o.get("--input").empty()||o.get("--output").empty()||o.values.size()!=2||!o.extra.empty()||
+       std::any_of(o.flags.begin(),o.flags.end(),[](const auto &flag){return flag!="--json";}))
+      throw Error("E_OPTION","sample requires [FILE] --input PATH --output PATH [--json] and JSON pairs on stdin");
+    std::vector<std::string> args{pythonProgram(),"-I","-B","-X","utf8",resourceFile("tools/nex_sample.py"),
+      o.compiler,o.get("--input"),o.get("--output"),o.positional.empty()?"":o.positional.front(),
+      o.has("--json")?"json":"text"};
+    return execute(args);
   }
   if(o.command=="cost"){
     for(const auto &[key,value]:o.values){

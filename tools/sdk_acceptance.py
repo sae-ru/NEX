@@ -413,12 +413,13 @@ TYPED_SOURCE_RESOURCE_PINS = (
 )
 
 
-def language_resource_inventory(resources, resource_names, language, include_stdlib=False):
+def language_resource_inventory(resources, resource_names, language, include_stdlib=False, sdk_version=None):
     """Capture real text bytes required by both discovery and final validation."""
     resources = Path(resources).resolve()
     names = list(resource_names)
     if include_stdlib and language in ('0.27','0.28'):
-        names.extend(path for path in sdk_stdlib.resource_names() if path not in names)
+        streams=sdk_version is None or sdk_stdlib.has_stream_library(sdk_version)
+        names.extend(path for path in sdk_stdlib.resource_names(streams) if path not in names)
     if language in ('0.27','0.28'):
         names.extend(path for _, path in TYPED_SOURCE_RESOURCE_PINS if path not in names)
     if language == '0.28':
@@ -2233,7 +2234,8 @@ test fn examples() -> unit {
             origin = source_errors['handler_migration_fixture']
             resource_names += [source_errors['handler_sdk_helper'], source_errors['handler_test_source'],
                                origin['metadata'], origin['sql']]
-        inventory = language_resource_inventory(resources, resource_names, doctor['language'], include_stdlib=True)
+        inventory = language_resource_inventory(resources, resource_names, doctor['language'],
+                                                include_stdlib=True, sdk_version=doctor['version'])
         if tuple(map(int, doctor['version'].split('.'))) >= (0,279,0):
             inventory.update(language_resource_inventory(resources, sdk_references.resource_names(resources), doctor['language']))
         if tuple(map(int, doctor['version'].split('.'))) >= (0,280,0):

@@ -1,13 +1,13 @@
 # Focused NEX documentation routing
 
-Use this table after reading the selected compiler's capability index. Query
-only advertised fields and retrieve their indicated guide. These names route
+Use the row matching the task to choose a search term. Filter the field or
+guide to the operation in question before returning its output. These names route
 discovery; they do not assert that every feature is available in an older SDK.
 
 | Task | Descriptor fields | Typical guide kinds |
 |---|---|---|
 | Values, generic functions and errors | `types`, `generic_features`, `trait_features`, `result_propagation`, `source_exceptions` | `language`, `grammar`, `trait`, `result`, `exception` |
-| Collections and output construction | `standard_library`, `list_construction`, `text_construction`, `bytes_construction` | `stdlib`, `list-build`, `text-construction`, `bytes-construction` |
+| Collections and output construction | `standard_library.modules.<module>`, `list_construction`, `text_construction`, `bytes_construction` | `stdlib`, `list-build`, `text-construction`, `bytes-construction` |
 | Cells and shared identity | `managed_references`, `project_languages` | `references` |
 | Contracts or a language upgrade | `source_contracts`, `project_languages` | `source-contract`, `source-contract-migration` |
 | Graph changes and recovery | `graph_features`, `patch_features`, `history_features`, `snapshot_features` | `graph`, `history`, `snapshot` |
@@ -36,3 +36,27 @@ The maintained [model-independent language pack](https://github.com/sae-ru/NEX/t
 and [language specification](https://github.com/sae-ru/NEX/blob/main/docs/language.md)
 are source references. Prefer the corresponding installed compiler's guides
 when their versions differ from GitHub main.
+
+## Symbol context and repair
+
+For a larger change, request `nex context ENTRY --kind brief --symbol NAME --json`.
+On older SDKs run `nex check ENTRY`, then `nex context --symbol NAME --json`. Expand
+to related types, imports or callers when there is a concrete uncertainty.
+Bounded context complements the physical source and tests. Graph-local IDs,
+content hashes and revisions have different meanings; use the advertised
+revision/source guards when applying graph operations.
+
+
+For a failing source test, check `nex help test` once per compiler. If it lists
+`--repair-context`, run `nex test ENTRY --repair-context --json` from the project
+root, using the entry from `nex.json`. If the SDK ships the separate
+[`nex-repair-context.py` helper](https://github.com/sae-ru/NEX/releases/download/v1.0.0/nex-repair-context.py),
+run it there with `python3` (Windows: `py -3`) when the flag is absent.
+Read the failed comparison and function excerpt. When the excerpt delegates the
+behavior, follow the corresponding named callee in `repair_context.inspect`.
+Recent SDKs follow calls inside lambdas to their source definitions. After the
+edit, replay the diagnostic's test entry and symbol against the physical source.
+
+If the failure has no repair context, use its code, span and a brief for the
+failing symbol. Query `nex explain CODE --json` for an unfamiliar diagnostic.
+Preserve the test's expected behavior.

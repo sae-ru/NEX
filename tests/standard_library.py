@@ -156,9 +156,9 @@ class StandardLibrary(h.ToolchainCase):
         self.assertEqual(sdk.resource_pins(h.REPO,cap),{name:hashlib.sha256((h.REPO/name).read_bytes()).hexdigest() for name in sdk.FILES})
         total=0
         for module in cap['modules'].values():
-            names=re.findall(r'\bpub\s+fn\s+(\w+)',(h.REPO/module['resource']).read_text())
+            names=re.findall(r'\bpub\s+(?:server\s+)?fn\s+(\w+)',(h.REPO/module['resource']).read_text())
             self.assertEqual(set(names),set(module['functions']));total+=len(names)
-        self.assertEqual(total,217);self.assertFalse(cap['source_language_changed'])
+        self.assertEqual(total,223);self.assertFalse(cap['source_language_changed'])
         self.assertTrue(cap['modules']['list']['linear_bulk_construction'])
         self.assertEqual(self.cli('guide','--kind','stdlib')['text'],(h.REPO/'docs/stdlib.md').read_text())
         self.assertFalse((self.root/'.nex').exists())
@@ -197,13 +197,36 @@ class StandardLibrary(h.ToolchainCase):
         with self.assertRaises(RuntimeError):sdk.validate(bad)
         bad=copy.deepcopy(report);bad['evidence']['standard_library']['schema']='nex.standard-library-consumption/1'
         with self.assertRaises(RuntimeError):sdk.validate(bad)
+        old=copy.deepcopy(report)
+        old_proof=old['evidence']['standard_library']
+        old_proof['schema']='nex.standard-library-consumption/2'
+        for name in sdk.STREAM_FILES:
+            del old['resource_hashes'][name]
+            del old_proof['compiled_source_pins'][name]
+        with self.assertRaises(RuntimeError):sdk.validate(old)
+        old_proof['toolchain']=old['version']='1.0.0'
+        sdk.validate(old)
         self.strict_ts(self.root/'insertion-ordered-map-typescript-main')
         self.strict_ts(self.root/'standard-library-typescript')
         self.strict_ts(self.root/'hash-containers-typescript-main')
         self.strict_ts(self.root/'hash-containers-typescript-tasks')
         self.strict_ts(self.root/'sequence-containers-typescript-main')
         self.strict_ts(self.root/'sequence-containers-typescript-tasks')
-        print(json.dumps({'stdlib_SDK_subworkflow':proof,'strict_typescript':True,'receipt_rejection_controls':21,'complete_SDK_executed':False}))
+        print(json.dumps({'stdlib_SDK_subworkflow':proof,'strict_typescript':True,'receipt_rejection_controls':22,'complete_SDK_executed':False}))
+
+    def test_decimal_parse_reference_native_and_typescript(self):
+        lines = ['module numbers;', 'import "std/decimal.nex" as decimal;', 'fn main()->unit !{io} {']
+        for text in ('0', '-0', '+0003', '-42', '9223372036854775807', '-9223372036854775808'):
+            lines.append(f'assert(unwrap(decimal::parse_i64({literal(text)})) == {int(text)});')
+        for text in ('', '+', '-', ' 1', '1 ', '1.0', '1_0', '0x10', '１２', '1\x00'):
+            lines.append(f'assert(error_code(decimal::parse_i64({literal(text)})) == "E_INTEGER_FORMAT");')
+        for text in ('9223372036854775808', '-9223372036854775809', '9' * 64):
+            lines.append(f'assert(error_code(decimal::parse_i64({literal(text)})) == "E_RANGE");')
+        lines.extend(['print("decimal-ok");', '}'])
+        self.source('\n'.join(lines))
+        self.assertEqual(self.cli('eval')['stdout'], 'decimal-ok\n')
+        self.assertEqual(self.cli('run', timeout=180)['stdout'], 'decimal-ok\n')
+        self.assertEqual(self.typescript(), 'decimal-ok\n')
 
     def test_independent_oracles_reference_native_profiles_and_typescript(self):
         program,count=corpus();self.source(program);self.cli('check')

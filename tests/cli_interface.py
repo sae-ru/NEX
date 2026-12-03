@@ -8,7 +8,7 @@ import sys
 import unittest
 import support as h
 
-PUBLIC=set('analyze api apply build changes check context contract core cost debug declarations describe diagnose doctor emit eval explain export ffi fmt foreign graph guide help fix bench history identities import init inspect lock lsp migrate operations package profile project recover restore run search snapshot subgraph task test token toolchain verify web completion'.split())
+PUBLIC=set('analyze api apply build changes check context contract core cost debug declarations describe diagnose doctor emit eval explain export ffi fmt foreign graph guide help fix bench history identities import init inspect lock lsp migrate operations package profile project recover restore run sample search snapshot subgraph task test token toolchain verify web completion'.split())
 
 
 class CLI(h.ToolchainCase):
@@ -189,6 +189,45 @@ class CLI(h.ToolchainCase):
         pack=json.loads((h.REPO/'llm/language-pack.json').read_text())
         self.assertEqual(cap,pack['cli_interface'])
         self.assertIn('nex help',json.dumps(self.cli('guide','--kind','cli')))
+
+    def test_native_sample_isolates_cases_and_reports_first_difference(self):
+        self.source('''module app;
+import "./copy.nex" as lib;
+server fn main() -> unit !{fs} { lib::copy(); }
+''')
+        (self.root/'copy.nex').write_text('''module copy;
+import "std/file_io.nex" as io;
+pub server fn copy() -> unit !{fs} {
+  let src: file = unwrap(file_open_read("in/data"));
+  let data: bytes = unwrap(file_read(src, 1024));
+  assert(file_close(src));
+  if data == utf8_bytes("skip") { return; }
+  let dst: file = unwrap(file_open_write("out/result"));
+  unwrap(io::write_all(dst, data));
+  assert(file_close(dst));
+}
+''', encoding='utf-8')
+        def sample(cases, *, output='out/result', extra=()):
+            return subprocess.run([h.NEX, 'sample', *extra, '--input', 'in/data', '--output', output],
+                                  cwd=self.root, input=json.dumps(cases), capture_output=True, text=True, timeout=120)
+        cases = [['é\r\n', 'é\r\n'], ['', '']]
+        success = sample(cases)
+        self.assertEqual((success.returncode, success.stdout), (0, 'PASS 2\n'), success.stderr)
+        failure = sample(cases + [['ab', 'ac']], extra=(str(self.file), '--json'))
+        self.assertNotEqual(failure.returncode, 0)
+        result = json.loads(failure.stdout)
+        self.assertEqual((result['passed'], result['case']), (2, 3))
+        self.assertIn('byte 1', result['message'])
+        missing = sample([['first','first'], ['skip','first']], extra=('--json',))
+        self.assertNotEqual(missing.returncode, 0)
+        result = json.loads(missing.stdout)
+        self.assertEqual((result['passed'], result['case']), (1, 2))
+        self.assertIn('missing', result['message'])
+        for invalid in ('in/data', '../result'):
+            self.assertNotEqual(sample(cases, output=invalid).returncode, 0)
+        self.assertNotEqual(sample([]).returncode, 0)
+        self.assertFalse((self.root/'in').exists())
+        self.assertFalse((self.root/'out').exists())
 
 
 if __name__=='__main__':unittest.main()

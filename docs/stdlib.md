@@ -6,7 +6,7 @@ source. The 0.167 additions remain ordinary source helpers; 0.170 list helpers u
 the separately advertised [list constructor](list-construction.md). No authority
 or automatic language migration is introduced. Discover the selected compiler before importing:
 
-This capability indexes text/list/math and collection helpers. Network, UI,
+This capability indexes streaming CSV, file writes, decimal integers, text, lists, math and collections. Network, UI,
 compute, model and provider modules retain their separate descriptor sections;
 absence from this small index does not disable those libraries.
 
@@ -25,6 +25,24 @@ Use `seq` or `lists` as the list import alias: `list` is a reserved type keyword
 The module's logical name is `std::lists`. Imports are checked source dependencies,
 not implicit globals. The [runnable project](../examples/stdlib/nex.json) includes
 its reviewed dependency lock.
+
+## Streaming CSV and file I/O
+
+SDK 1.1 provides these imports for ordinary applications. The CSV reader uses typed cells and requires a language 0.30 project.
+
+```nex
+import "std/csv.nex" as csv;
+import "std/decimal.nex" as decimal;
+import "std/file_io.nex" as stream;
+```
+
+Open a reader with `csv::open(path) -> result<csv::Reader> !{fs,state}`. Each `csv::next_row(reader) -> result<list<str>> !{fs,state}` returns one record, including the first. The application decides whether that record is a header. An empty list means end of input. A blank record contains one empty string. The reader keeps a 64 KiB input block and the record under construction in memory. Handles copied from one reader share its position. Call `csv::close(reader) -> bool !{fs}` when finished. A read or parse error closes the input and subsequent reads report `E_CSV_CLOSED`.
+
+Fields are UTF-8, separated by commas. Double quotes delimit fields and two consecutive quotes encode a literal quote. Quoted fields may contain line breaks. Records may end in LF, CRLF, CR or end of file. Invalid quoting returns `E_CSV` and invalid UTF-8 propagates the decoder error. Whitespace is part of a field.
+
+`csv::write_row(output, fields) -> result<i64> !{fs}` quotes fields as needed, emits an LF and returns the byte count. Supply at least one field. For arbitrary bytes use `stream::write_all(output, data) -> result<i64> !{fs}`. It retries the unwritten suffix on a short write and reports `E_FILE` on zero or impossible progress. Both calls can leave a prefix in the file on an I/O error. The caller owns the output handle and checks flush and close where needed.
+
+`decimal::parse_i64(value) -> result<i64>` accepts an optional ASCII sign followed by ASCII decimal digits. Leading zeroes are accepted. For example, `"-005"` produces `-5`. Parsing reports the first failure from left to right. A missing digit, whitespace or a non-digit produces `E_INTEGER_FORMAT`. Exceeding the signed 64-bit range produces `E_RANGE`.
 
 ## Text
 

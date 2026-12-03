@@ -33,6 +33,27 @@ query remain addressable through explicit help, without appearing in the public
 command index. `nex lsp` retains its protocol: use `nex lsp --help --json` for
 JSON help, rather than adding `--json` to an actual LSP session.
 
+## File examples with a native executable
+
+From the project directory, pass UTF-8 input and expected output as JSON pairs
+on standard input. Use the relative filenames the application opens.
+
+```sh
+nex sample --input input.txt --output output.txt <<'JSON'
+[["one\r\n","ONE\n"],["",""]]
+JSON
+```
+
+The command uses the usual project imports, lock and build cache. It builds the
+manifest entry (or the specified `.nex` file) in release mode once, then runs
+that host executable in a fresh directory for each pair. The directory is both
+the working directory and the writable NEX file root. Each run has 30 seconds.
+The command compares UTF-8 bytes exactly, reports the first failing case and
+byte offset for a mismatch, and removes the fixtures. Success prints `PASS n`.
+`--json` returns a `nex.sample/1` record with `ok`, `passed`, and, on a
+case failure, the one-based `case` and a diagnostic. Exercise a custom launcher
+separately when its behavior is part of the application contract.
+
 ## Completion
 
 Print a script, inspect it, and source it in the selected shell. NEX writes no

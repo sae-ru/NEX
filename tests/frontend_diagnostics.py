@@ -262,6 +262,24 @@ class FrontendDiagnostics(harness.ToolchainCase):
                 callee = self.cli(*inspect[1:-1])
                 self.assertIn('return 41;', callee['source'])
 
+    def test_repair_navigation_through_lowered_lambda(self):
+        self.source('module app; import "./logic.nex" as logic; fn main()->unit{} '
+                    'test fn delayed()->unit{assert(logic::apply()==7);}')
+        (self.root/'logic.nex').write_text('module logic; fn settle(i:i64)->i64{return i+1;} '
+            'pub fn apply()->i64{let rows:list<i64> = list(2,fn(i:i64)->i64{return settle(i);}); return rows[0];}',
+            encoding='utf-8')
+        revision = self.cli('check', 'main.nex')['revision']
+        for entry in [('main.nex',), ('--revision', revision)]:
+            error = self.cli('test', *entry, '--repair-context', '--interpreter-only', ok=False)
+            brief = error['repair_context']
+            self.assertEqual(brief['symbol'], 'logic::apply')
+            self.assertFalse(brief['callees_truncated'])
+            inspect, = brief['inspect']
+            self.assertEqual(inspect, ['nex','context',*entry,'--kind','brief','--symbol','logic::settle','--json'])
+            source = self.cli(*inspect[1:-1])
+            self.assertTrue(source['editable'])
+            self.assertIn('return i+1;', source['source'])
+
     def test_repair_context_falls_back_to_test_and_bounds_source(self):
         self.source('module app;fn main()->unit{}test fn check()->unit{' +
                     '// ' + '🙂' * 600 + '\nassert(false);}')

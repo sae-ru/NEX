@@ -164,6 +164,7 @@ Register-ArgumentCompleter -Native -CommandName nex -ScriptBlock {
 llvm::json::Value cliCapability(){
   return llvm::json::Object{{"help_command","nex help [COMMAND] [--json]"},
     {"command_help","nex COMMAND --help [--json]"},{"help_schema","nex.cli-help/1"},
+    {"sample_command","nex sample [FILE] --input PATH --output PATH [--json]"},
     {"completion_command","nex completion --kind bash|zsh|fish|powershell [--json]"},
     {"query_command","nex complete [--json] -- WORDS..."},{"query_schema","nex.cli-completion/1"},
     {"script_schema","nex.cli-completion-script/1"},{"guide","docs/cli.md"},

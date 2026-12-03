@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "nex-developer-tools",
-  "version": "0.1.2",
+  "version": "0.1.8",
   "description": "Write and maintain NEX applications using the installed compiler's language guides, bounded symbol context and diagnostics.",
   "author": {
     "name": "sae-ru",
@@ -36,7 +36,7 @@
         "logoDark": "./assets/icon-dark.svg"
       },
       "publication": {
-        "release_notes": "Initial skills-only release. Compiler-led NEX application authoring, focused documentation routing, SDK setup guidance and a small checked source example. Requires local execution and a separate NEX SDK."
+        "release_notes": "Use nex sample to check file examples during an edit and follow source-level calls in test repair diagnostics. Startup lookup discovers sample support in the selected SDK."
       }
     }
   }

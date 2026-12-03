@@ -1,6 +1,6 @@
 # Publish NEX Developer Tools
 
-Package version: **0.1.2**. Package type: **skills only, local executor required**.
+Package version: **0.1.8**. Package type: **skills only, local executor required**.
 GitHub distribution and public-directory approval are separate. No directory
 submission or approval is implied by the files in this repository.
 
@@ -19,7 +19,7 @@ submission or approval is implied by the files in this repository.
    missing SDK behavior and that an unrelated-language task does not select it.
    Compiler smoke checks do not prove an agent followed the skill or saved tokens.
 4. Inspect the ZIP inventory and listing metadata. The archive contains only
-   plugin instructions, references, example, artwork, documentation and licenses.
+   plugin instructions, references, a read-only SDK lookup script, example, artwork, documentation and licenses.
    The packager is outside the plugin; no installation script executes on import.
 
 The SVG icons are original vector artwork supplied under MIT. The base listing

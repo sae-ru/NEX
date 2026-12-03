@@ -13,6 +13,8 @@ TypeScript. Готовое приложение исполняется само�
 
 ## Запустите первую программу
 
+В разрабатываемом SDK 1.1.0 для языка 0.30 появились потоковое чтение и запись CSV, строгий разбор десятичных целых и запись всех байтов при частичной записи в файл. [Справочник стандартной библиотеки](docs/stdlib.md#streaming-csv-and-file-io)
+
 Установите SDK для macOS ARM64, Linux x86-64/ARM64 или Windows x64.
 Выполните команды в каталоге, где можно создать проект. [Инструкция по установке](docs/getting-started.ru.md)
 
@@ -29,9 +31,16 @@ nex run
 В примере Workboard есть браузерный интерфейс, нативный HTTP-сервер и SQLite.
 [Исходники и запуск Workboard](examples/workboard/README.md)
 
-В Codex вызовите `$nex-programming`, в DeepSeek Harness — `/nex-programming`.
+Чтобы установить NEX Developer Tools 0.1.8 прямо с GitHub, выполните в терминале
+
+```sh
+codex plugin marketplace add sae-ru/NEX --ref codex-plugin-v0.1.8 --sparse .agents/plugins --sparse plugins/nex
+codex plugin add nex-developer-tools@nex-plugins
+```
+
+В новом чате Codex вызовите `$nex-developer-tools:nex-programming`, в DeepSeek Harness — `/nex-programming`.
 Для других агентов доступны те же правила программирования и команды компилятора.
-[Инструкции для агентов](llms.txt) · [Плагин Codex и навык Harness](https://github.com/sae-ru/NEX/blob/main/plugins/nex/README.ru.md)
+[Инструкции для агентов](llms.txt) · [ZIP плагина и контрольные суммы](https://github.com/sae-ru/NEX/releases/tag/codex-plugin-v0.1.8) · [Установка из архива](docs/codex-plugin-install.md#установка) · [Навык для DeepSeek Harness](https://github.com/sae-ru/NEX/tree/main/plugins/nex/README.ru.md#deepseek-harness)
 
 ## За счёт чего ускоряется работа
 

@@ -1,0 +1,27 @@
+module std::decimal;
+
+// Accumulate a negative value so the i64 minimum is representable throughout.
+pub fn parse_i64(value: str) -> result<i64> {
+  let data: bytes = utf8_bytes(value);
+  var pos: i64 = 0;
+  var negative: bool = false;
+  if len(data) > 0 && (data[0] == 43 || data[0] == 45) {
+    negative = data[0] == 45;
+    pos = 1;
+  }
+  if pos == len(data) { return err<i64>("E_INTEGER_FORMAT", "expected decimal digits"); }
+  var limit: i64 = -9223372036854775807;
+  if negative { limit = -9223372036854775808; }
+  var number: i64 = 0;
+  while pos < len(data) {
+    let digit: i64 = data[pos] - 48;
+    if digit < 0 || digit > 9 { return err<i64>("E_INTEGER_FORMAT", "expected an ASCII digit"); }
+    if number < limit / 10 { return err<i64>("E_RANGE", "decimal integer outside i64"); }
+    number = number * 10;
+    if number < limit + digit { return err<i64>("E_RANGE", "decimal integer outside i64"); }
+    number = number - digit;
+    pos = pos + 1;
+  }
+  if negative { return ok(number); }
+  return ok(0 - number);
+}

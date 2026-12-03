@@ -366,16 +366,37 @@ struct BriefCallee {
   std::string signature;
 };
 
-std::vector<BriefCallee> briefCallees(const Program &program, const Function &function) {
-  std::vector<BriefCallee> result;
+struct BriefCallees {
+  std::vector<BriefCallee> entries;
+  bool truncated = false;
+};
+
+BriefCallees briefCallees(const Program &program, const Function &function) {
+  BriefCallees result;
+  // Lowering moves source calls inside lambdas into generated functions. Follow
+  // those edges until the next named function, keeping direct calls first.
+  std::vector<const Function *> scopes{&function};
+  std::set<std::string> seen;
   size_t remaining = 3072;
-  for (const auto &name : function.dependencies) {
-    if (result.size() == 12 || remaining == 0) break;
-    const Function &callee = program.function(name);
-    auto signature = Index::sourceSignature(callee);
-    size_t bytes = json(signature, false).size() + 1;
-    if (bytes <= remaining) {
-      result.push_back({&callee, std::move(signature)});
+  for (size_t i = 0; i < scopes.size(); ++i) {
+    for (const auto &name : scopes[i]->dependencies) {
+      if (!seen.insert(name).second) continue;
+      const Function &callee = program.function(name);
+      if (callee.closure) {
+        scopes.push_back(&callee);
+        continue;
+      }
+      if (result.entries.size() == 12) {
+        result.truncated = true;
+        return result;
+      }
+      auto signature = Index::sourceSignature(callee);
+      size_t bytes = json(signature, false).size() + 1;
+      if (bytes > remaining) {
+        result.truncated = true;
+        continue;
+      }
+      result.entries.push_back({&callee, std::move(signature)});
       remaining -= bytes;
     }
   }
@@ -383,16 +404,16 @@ std::vector<BriefCallee> briefCallees(const Program &program, const Function &fu
 }
 
 Object functionExcerpt(const Program &program, const Function &function,
-                       const std::vector<BriefCallee> &dependencies) {
+                       const BriefCallees &dependencies) {
   const auto source=program.definition(function);
   size_t end=std::min<size_t>(2048,source.size());
   while(end<source.size()&&end>0&&(static_cast<unsigned char>(source[end])&0xc0)==0x80)--end;
 
   Array callees;
-  for (const auto &callee : dependencies) callees.push_back(callee.signature);
+  for (const auto &callee : dependencies.entries) callees.push_back(callee.signature);
   return Object{{"symbol",function.name},{"file",function.unit},{"line",int64_t(function.span.line)},
     {"source",source.substr(0,end)},{"source_bytes",int64_t(source.size())},{"source_truncated",end!=source.size()},
-    {"callees_truncated",callees.size()!=function.dependencies.size()},{"callees",std::move(callees)}};
+    {"callees_truncated",dependencies.truncated},{"callees",std::move(callees)}};
 }
 }
 
@@ -400,7 +421,7 @@ llvm::json::Value testRepairContext(const Program &program, const Function &test
                                     const std::vector<std::string> &contextArguments) {
   auto dependencies = briefCallees(program, test);
   const Function *selected = &test;
-  for (const auto &callee : dependencies) {
+  for (const auto &callee : dependencies.entries) {
     if (callee.function->exported && !callee.function->traitSignature) {
       selected = callee.function;
       break;
@@ -410,11 +431,11 @@ llvm::json::Value testRepairContext(const Program &program, const Function &test
   auto result = functionExcerpt(program, *selected, dependencies);
   result.erase("source_bytes");
   Array inspect;
-  for (size_t i = 0; i < std::min<size_t>(3, dependencies.size()); ++i) {
+  for (size_t i = 0; i < std::min<size_t>(3, dependencies.entries.size()); ++i) {
     Array args{"nex", "context"};
     for (const auto &arg : contextArguments) args.push_back(arg);
     args.push_back("--kind"); args.push_back("brief"); args.push_back("--symbol");
-    args.push_back(dependencies[i].function->name); args.push_back("--json");
+    args.push_back(dependencies.entries[i].function->name); args.push_back("--json");
     inspect.push_back(std::move(args));
   }
   result["inspect"] = std::move(inspect);

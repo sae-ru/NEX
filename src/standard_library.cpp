@@ -8,6 +8,27 @@ llvm::json::Object standardLibraryCapability(){
     {"existing_dependency_pins_enforced",true},{"automatic_lock_updates",false},
     {"callback_effects",llvm::json::Array{"pure","io"}},{"effect_parameters","?E inferred from callable effects; caller must declare them"},{"implicit_worker_threads",false},
     {"modules",llvm::json::Object{
+      {"csv",llvm::json::Object{
+        {"import","std/csv.nex"},{"module","std::csv"},{"resource","lib/csv.nex"},
+        {"sha256",NEX_STDLIB_CSV_SHA256},{"introduced_toolchain","1.1.0"},{"project_language","0.30"},
+        {"functions",llvm::json::Array{"open","next_row","close","write_row"}},
+        {"types",llvm::json::Array{"Cursor","Reader"}},
+        {"lookup","next_row returns a list of fields including the header; [] denotes EOF. Read errors close the reader."},
+        {"dialect","strict UTF-8, comma, double quotes and doubled escapes; CRLF, LF or CR; quoted line breaks preserved; LF output"},
+        {"guide","docs/stdlib.md"}}},
+      {"decimal",llvm::json::Object{
+        {"import","std/decimal.nex"},{"module","std::decimal"},{"resource","lib/decimal.nex"},
+        {"sha256",NEX_STDLIB_DECIMAL_SHA256},{"introduced_toolchain","1.1.0"},
+        {"functions",llvm::json::Array{"parse_i64"}},
+        {"syntax","optional ASCII sign and at least one decimal digit"},
+        {"errors","E_INTEGER_FORMAT for a missing or invalid digit, E_RANGE on i64 overflow"},
+        {"guide","docs/stdlib.md"}}},
+      {"file_io",llvm::json::Object{
+        {"import","std/file_io.nex"},{"module","std::file_io"},{"resource","lib/file_io.nex"},
+        {"sha256",NEX_STDLIB_FILE_IO_SHA256},{"introduced_toolchain","1.1.0"},
+        {"functions",llvm::json::Array{"write_all"}},
+        {"write","retries positive short writes; returns byte count or original error; zero progress gives E_FILE"},
+        {"guide","docs/stdlib.md"}}},
       {"text",llvm::json::Object{{"import","std/text.nex"},{"module","std::text"},
         {"resource","lib/text.nex"},{"sha256",NEX_STDLIB_TEXT_SHA256},
         {"functions",llvm::json::Array{"starts_with","ends_with","join","find","split","replace","trim"}},

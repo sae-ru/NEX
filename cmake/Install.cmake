@@ -15,7 +15,8 @@ install(FILES AGENTS.md README.md README.ru.md LICENSE llms.txt STATUS.md PLAN.m
 install(FILES tests/sqlite_fixture.py tests/host_fixture.py tests/host_test.h tests/ffi_marker.h DESTINATION share/nex/tests)
 install(FILES tests/fixtures/java-int32/Oracle.java tests/fixtures/java-int32/oracle.json DESTINATION share/nex/tests/fixtures/java-int32)
 install(FILES tests/fixtures/java-long/Oracle.java tests/fixtures/java-long/oracle.json DESTINATION share/nex/tests/fixtures/java-long)
-install(FILES tests/java_long.py tests/java_long_cases.py tests/support.py tests/standard_library.py DESTINATION share/nex/tests)
+install(FILES tests/java_long.py tests/java_long_cases.py tests/support.py tests/standard_library.py
+  tests/stdlib_csv_streams.py DESTINATION share/nex/tests)
 install(FILES tests/ieee_numeric.cpp tests/ieee_numeric.py tests/ieee_numeric_cases.py tests/ieee_numeric_build.py DESTINATION share/nex/tests)
 install(DIRECTORY tests/fixtures/java-ieee DESTINATION share/nex/tests/fixtures PATTERN __pycache__ EXCLUDE)
 install(FILES tests/cells.cpp tests/managed_cell_resources.cpp tests/managed_references.cpp DESTINATION share/nex/tests)
@@ -59,6 +60,7 @@ install(DIRECTORY tools/macos DESTINATION share/nex/tools PATTERN __pycache__ EX
 install(FILES tools/sdk_acceptance.py tools/sdk_host.py tools/sdk_stdlib.py tools/sdk_references.py tools/sdk_workboard.py tools/sdk_source_contracts.py tools/sdk_typed_source.py tools/sdk_task_limits.py tools/sdk_source_exceptions.py tools/sdk_source_handlers.py tools/server_workload.py tools/provider_sdk.py DESTINATION share/nex/tools)
 install(FILES tools/compiler_cohort.py DESTINATION share/nex/tools)
 install(FILES tools/nex_rename.py DESTINATION share/nex/tools)
+install(FILES tools/nex_sample.py DESTINATION share/nex/tools)
 install(FILES tools/ctest_report.py DESTINATION share/nex/tools)
 install(DIRECTORY tools/llm/ DESTINATION share/nex/tools/llm PATTERN __pycache__ EXCLUDE)
 install(FILES tests/task_http_server.py DESTINATION share/nex/tests)
