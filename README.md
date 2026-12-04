@@ -1,14 +1,12 @@
+![NEX. A failing test leads to a source function in the task-board example.](docs/assets/nex-header.svg)
+
 # NEX — Neural Execution Language
 
-[Download SDK 1.0.0](https://github.com/sae-ru/NEX/releases/tag/v1.0.0) · [Install and run](docs/getting-started.en.md) · [For coding agents](llms.txt) · [Русский](README.ru.md)
+**A language and SDK for building software with a coding agent.** A fresh agent can open an unfamiliar repository, follow a failing test to a source function and build a checked native binary. The application runs independently of the model.
 
-**NEX is an open-source programming language and SDK for building and maintaining software with a coding agent.** Use it for command-line tools, servers and web applications. A compiled native application runs without a model.
+[Download the stable SDK](https://github.com/sae-ru/NEX/releases/tag/v1.0.0) · [Quickstart](docs/getting-started.en.md) · [Codex and DeepSeek](#develop-with-an-agent) · [Русский](README.ru.md)
 
-Imagine a new agent opens your repository six months from now with a single bug report: “A late server reply moved the card back to its old column.” The goal of NEX is to give that agent enough information to find the cause, make a small edit, verify it on the required platforms and identify the source revision behind a shipped binary. Your chat history need not survive the handoff.
-
-- **Find the code to change.** The SDK reports the failing assertion. Given a function name, an agent can retrieve its source, direct callees and related tests. That narrows the investigation to code that can explain the failure. [Task-board repair study](experiments/quality/codex-board-languages/README.md)
-- **Check the result.** The compiler checks types, effects and client/server boundaries. An acceptance test checks the requested behavior. We measure tokens through acceptance, including failed attempts and repeated context. [CSV study and accounting](experiments/quality/codex-native-csv/README.md)
-- **Hand off the build.** `nex check --json` returns the source graph revision. `nex build --revision <revision> --json` pins the build to it and reports the target. Keep that report alongside the binary, its SHA-256, the SDK version and the Git commit. A later maintainer can use those records to identify the file that shipped. [Project history](docs/getting-started.en.md#keep-a-project-in-git) · [CLI contract](docs/cli-consumer-contract.md)
+[![Core CI](https://github.com/sae-ru/NEX/actions/workflows/core.yml/badge.svg?branch=main)](https://github.com/sae-ru/NEX/actions/workflows/core.yml) · [MIT](LICENSE) · [Language 0.30](docs/language.md)
 
 ## Run your first NEX program
 
@@ -29,20 +27,33 @@ see the failing assertion. For a larger example, Workboard combines a browser
 UI, native HTTP server and SQLite.
 [Workboard sources and setup](examples/workboard/README.md)
 
-Install NEX Developer Tools 0.1.10 directly from GitHub with the Codex CLI.
+## Try a real repair
+
+Move a card twice on the task board. The server confirms the second move, then the first reply arrives late and sends the card back. The repository includes a starter with that bug. From the root of a NEX checkout, reproduce it with:
+
+```sh
+cd experiments/quality/codex-board-late-reply/starter
+nex test checks.nex --json
+```
+
+The `delayed_move_reply` test should fail. Open this folder in a fresh agent session and give it one task:
+
+> Fix the late server reply. Keep the public signatures and wire protocol. Run the same test after the edit.
+
+The SDK can show a function’s source, its callees and related tests. To hand off a build, keep the Git commit, the revision from `nex check --json`, the report from `nex build --revision <revision> --json` and the binary’s SHA-256. [Task and accepted patch](experiments/quality/codex-board-late-reply/README.md) · [CLI contract](docs/cli-consumer-contract.md)
+
+## Develop with an agent
+
+**Codex.** Add the GitHub marketplace and install the plugin. In a new chat, invoke `$nex-developer-tools:nex-programming`.
 
 ```sh
 codex plugin marketplace add sae-ru/NEX --ref codex-plugin-v0.1.10 --sparse .agents/plugins --sparse plugins/nex
 codex plugin add nex-developer-tools@nex-plugins
 ```
 
-In a new Codex chat, use `$nex-developer-tools:nex-programming`. In DeepSeek Harness, use `/nex-programming`.
-Other agents can start from the same coding contract and compiler commands.
-[Agent entry point](llms.txt) · [Plugin ZIP and checksums](https://github.com/sae-ru/NEX/releases/tag/codex-plugin-v0.1.10) · [Offline installation](docs/codex-plugin-install.md#installation) · [DeepSeek Harness skill](https://github.com/sae-ru/NEX/tree/main/plugins/nex/README.md#deepseek-harness)
+**DeepSeek Harness.** Extract the skill ZIP into `~/.dsh/skills/` or the project’s `.agents/skills/`, then invoke `/nex-programming`. [Download the skill](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.10/nex-programming-0.1.10.zip)
 
-For DeepSeek Harness, extract the [standalone skill ZIP](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.10/nex-programming-0.1.10.zip) into `~/.dsh/skills/` or the project’s `.agents/skills/`, then invoke `/nex-programming`.
-
-In a development SDK with `nex prompt`, prepare the task before starting Codex. The first message includes the project context and an edit-and-test command. [Usage](docs/cli.md#prepare-a-coding-task-before-starting-the-agent)
+**SDK 1.1.** `nex prompt` adds selected API signatures, available entry source and an edit-and-test command to an assignment. Pass the resulting text to any agent as its first message. [Example invocation](docs/cli.md#prepare-a-coding-task-before-starting-the-agent) · [Agent instructions](llms.txt) · [Offline installation](docs/codex-plugin-install.md#installation)
 
 ## What the measurements show
 

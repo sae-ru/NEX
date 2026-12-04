@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="248" viewBox="0 0 1200 248" role="img" aria-labelledby="title desc">
+  <title id="title">NEX · Neural Execution Language</title>
+  <desc id="desc">The task-board example as a graph: its test reaches board::apply, which calls receipts::settle.</desc>
+  <defs>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#c8bff4" opacity=".19"/></pattern>
+  </defs>
+  <rect width="1200" height="248" rx="16" fill="#19182d"/>
+  <rect x="450" width="750" height="248" rx="16" fill="url(#grid)"/>
+  <g transform="translate(-5 -131) scale(1.02)">
+    <path d="M64 316V196h24l48 75v-75h25v120h-24l-48-75v75zm124 0V196h80v24h-54v23h47v24h-47v25h54v24z" fill="#f5f2ff"/>
+    <path d="m290 196 79 120h-31l-79-120z" fill="#f5f2ff"/><path d="m369 196-79 120h31l79-120z" fill="#b59cff"/>
+  </g>
+  <text x="65" y="223" fill="#d8ccff" font-family="system-ui,sans-serif" font-size="22" letter-spacing="1">Neural Execution Language</text>
+  <g fill="none" stroke="#a48ccf" stroke-width="3">
+    <path d="M671 69h20q15 0 21 12l11 28q5 13 20 13h19"/>
+    <path d="M895 122h16q16 0 22 15l9 22q6 15 23 15h12"/>
+  </g>
+  <g font-family="ui-monospace,Menlo,Consolas,monospace" font-size="16">
+    <rect x="463" y="46" width="210" height="46" rx="9" fill="#252139" stroke="#64557e"/><text x="478" y="75" fill="#e4dcf0">delayed_move_reply</text>
+    <rect x="746" y="99" width="155" height="46" rx="9" fill="#2b223e" stroke="#8f77be"/><text x="761" y="128" fill="#f3edff">board::apply</text>
+    <rect x="965" y="151" width="209" height="46" rx="9" fill="#382951" stroke="#c2a4ff"/><text x="980" y="180" fill="#f5eeff">receipts::settle</text>
+  </g>
+</svg>
