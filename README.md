@@ -4,15 +4,15 @@
 
 **A language and SDK for building software with a coding agent.** A fresh agent can open an unfamiliar repository, follow a failing test to a source function and build a checked native binary. The application runs independently of the model.
 
-[Download the stable SDK](https://github.com/sae-ru/NEX/releases/tag/v1.0.0) · [Quickstart](docs/getting-started.en.md) · [Codex and DeepSeek](#develop-with-an-agent) · [Русский](README.ru.md)
+[Try SDK 1.1 RC1](https://github.com/sae-ru/NEX/releases/tag/v1.1.0-rc.1) · [Stable SDK 1.0.0](https://github.com/sae-ru/NEX/releases/tag/v1.0.0) · [Quickstart](docs/getting-started.en.md) · [Codex and DeepSeek](#develop-with-an-agent) · [Русский](README.ru.md)
 
 [![Core CI](https://github.com/sae-ru/NEX/actions/workflows/core.yml/badge.svg?branch=main)](https://github.com/sae-ru/NEX/actions/workflows/core.yml) · [MIT](LICENSE) · [Language 0.30](docs/language.md)
 
 ## Run your first NEX program
 
-Install the SDK for macOS ARM64, Linux x86-64/ARM64 or Windows x64.
-Then run these commands in a directory where you can create a project.
-[Installation guide](docs/getting-started.en.md)
+**Download SDK 1.1 RC1** to try `nex prompt` and `nex sample`. [Windows x64](https://github.com/sae-ru/NEX/releases/download/v1.1.0-rc.1/nex-sdk-1.1.0-windows-x86_64.tar.gz) · [macOS ARM64](https://github.com/sae-ru/NEX/releases/download/v1.1.0-rc.1/nex-sdk-1.1.0-macos-arm64.tar.gz) · [Linux x86-64](https://github.com/sae-ru/NEX/releases/download/v1.1.0-rc.1/nex-sdk-1.1.0-linux-x86_64.tar.gz) · [Linux ARM64](https://github.com/sae-ru/NEX/releases/download/v1.1.0-rc.1/nex-sdk-1.1.0-linux-arm64.tar.gz)
+
+Verify the archive, extract it and add its `bin` directory to your PATH. Then run the commands below. [Checksums and host prerequisites](https://github.com/sae-ru/NEX/releases/tag/v1.1.0-rc.1) · [Stable SDK installation](docs/getting-started.en.md)
 
 ```sh
 nex init nex-demo
@@ -66,7 +66,7 @@ NEX gives a coding agent a short assignment grounded in the application itself. 
 | Previous workflow with plugin 0.1.8 | 148,081 | 87,378 | 235,459 |
 | Assignment prepared by `nex prompt` | 22,819 | 23,651 | **46,470** |
 
-This task used **80.3% fewer tokens**, including cached input and all attempts. Each stage used one tool call to write the program and check examples. Independent acceptance compared the output bytes for three and six cases, respectively. Each workflow was measured once on macOS. To use `nex prompt`, build the SDK 1.1 source at this release tag. [Method and token counts](experiments/quality/codex-native-csv/README.md)
+This task used **80.3% fewer tokens**, including cached input and all attempts. Each stage used one tool call to write the program and check examples. Independent acceptance compared the output bytes for three and six cases, respectively. Each workflow was measured once on macOS. [Method and token counts](experiments/quality/codex-native-csv/README.md)
 
 ### Tokens per accepted task-board fix
 
@@ -114,7 +114,7 @@ for projects without a language selection. Projects can select 0.28, 0.29 or
 0.30 in `nex.json`. Changing the language of a stored graph requires an explicit
 migration. [Download the SDK](https://github.com/sae-ru/NEX/releases/tag/v1.0.0) · [Installation guide](docs/getting-started.en.md)
 
-The development build reports **toolchain 1.1.0 / language 0.28** and also defaults new projects to 0.30. SDK 1.1 adds [streaming CSV, decimal parsing and complete file writes](docs/stdlib.md#streaming-csv-and-file-io).
+SDK 1.1 RC1 reports **toolchain 1.1.0 / language 0.28** and also defaults new projects to 0.30. SDK 1.1 adds [streaming CSV, decimal parsing and complete file writes](docs/stdlib.md#streaming-csv-and-file-io).
 
 The 1.x compatibility contract covers documented 0.30 source behavior, public
 standard-library declarations, specified CLI fields and project history. On each

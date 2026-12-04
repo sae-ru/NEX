@@ -19,7 +19,7 @@ for projects without a language selection. Projects can select 0.28, 0.29 or
 0.30 in `nex.json`. Changing the language of a stored graph requires an explicit
 migration. [Download the SDK](https://github.com/sae-ru/NEX/releases/tag/v1.0.0) · [Installation guide](getting-started.en.md)
 
-The development build reports **toolchain 1.1.0 / language 0.28** and also defaults new projects to 0.30. SDK 1.1 adds [streaming CSV, decimal parsing and complete file writes](stdlib.md#streaming-csv-and-file-io).
+SDK 1.1 RC1 reports **toolchain 1.1.0 / language 0.28** and also defaults new projects to 0.30. SDK 1.1 adds [streaming CSV, decimal parsing and complete file writes](stdlib.md#streaming-csv-and-file-io).
 
 The 1.x compatibility contract covers documented 0.30 source behavior, public
 standard-library declarations, specified CLI fields and project history. On each

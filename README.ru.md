@@ -4,14 +4,15 @@
 
 **Язык и SDK для разработки с ИИ-агентом.** Новый агент получает незнакомый репозиторий, находит функцию по упавшему тесту и собирает проверенный бинарник. Рабочему приложению модель не нужна.
 
-[Скачать стабильный SDK](https://github.com/sae-ru/NEX/releases/tag/v1.0.0) · [Быстрый старт](docs/getting-started.ru.md) · [Codex и DeepSeek](#разработка-с-агентом) · [English](README.md)
+[Попробовать SDK 1.1 RC1](https://github.com/sae-ru/NEX/releases/tag/v1.1.0-rc.1) · [Стабильный SDK 1.0.0](https://github.com/sae-ru/NEX/releases/tag/v1.0.0) · [Быстрый старт](docs/getting-started.ru.md) · [Codex и DeepSeek](#разработка-с-агентом) · [English](README.md)
 
 [![Core CI](https://github.com/sae-ru/NEX/actions/workflows/core.yml/badge.svg?branch=main)](https://github.com/sae-ru/NEX/actions/workflows/core.yml) · [MIT](LICENSE) · [Language 0.30](docs/language.md)
 
 ## Запустите первую программу
 
-Установите SDK для macOS ARM64, Linux x86-64/ARM64 или Windows x64.
-Выполните команды в каталоге, где можно создать проект. [Инструкция по установке](docs/getting-started.ru.md)
+**Скачайте SDK 1.1 RC1**, чтобы попробовать `nex prompt` и `nex sample`. [Windows x64](https://github.com/sae-ru/NEX/releases/download/v1.1.0-rc.1/nex-sdk-1.1.0-windows-x86_64.tar.gz) · [macOS ARM64](https://github.com/sae-ru/NEX/releases/download/v1.1.0-rc.1/nex-sdk-1.1.0-macos-arm64.tar.gz) · [Linux x86-64](https://github.com/sae-ru/NEX/releases/download/v1.1.0-rc.1/nex-sdk-1.1.0-linux-x86_64.tar.gz) · [Linux ARM64](https://github.com/sae-ru/NEX/releases/download/v1.1.0-rc.1/nex-sdk-1.1.0-linux-arm64.tar.gz)
+
+Сверьте контрольную сумму, распакуйте архив и добавьте каталог `bin` в PATH. Затем выполните команды ниже. [Контрольные суммы и требования к системе](https://github.com/sae-ru/NEX/releases/tag/v1.1.0-rc.1) · [Установка стабильного SDK](docs/getting-started.ru.md)
 
 ```sh
 nex init nex-demo
@@ -65,7 +66,7 @@ NEX даёт агенту короткое задание с контексто�
 | Прежний процесс с плагином 0.1.8 | 148 081 | 87 378 | 235 459 |
 | Задание через `nex prompt` | 22 819 | 23 651 | **46 470** |
 
-На этой задаче расход сократился на **80,3%**, включая кешированный вход и все попытки. На каждом этапе один вызов инструмента записал код и проверил примеры. Независимая приёмка сравнила результаты побайтно на 3 и 6 примерах. Измерен один прогон каждого варианта на macOS. Для `nex prompt` нужен SDK 1.1, собранный из исходников этого выпуска. [Методика и счётчики](experiments/quality/codex-native-csv/README.md)
+На этой задаче расход сократился на **80,3%**, включая кешированный вход и все попытки. На каждом этапе один вызов инструмента записал код и проверил примеры. Независимая приёмка сравнила результаты побайтно на 3 и 6 примерах. Измерен один прогон каждого варианта на macOS. [Методика и счётчики](experiments/quality/codex-native-csv/README.md)
 
 ### Расход токенов на примере доски задач
 
@@ -112,7 +113,7 @@ Windows x64, Linux x86-64 и Linux ARM64. В `nex.json` можно явно вы
 переходит на другую версию языка через явную миграцию. ABI задач — 7 и 8.
 [Скачать SDK](https://github.com/sae-ru/NEX/releases/tag/v1.0.0) · [Установить](docs/getting-started.ru.md)
 
-В разрабатываемом SDK 1.1.0 для языка 0.30 появились потоковое чтение и запись CSV, строгий разбор десятичных целых и запись всех байтов при частичной записи в файл. [Справочник стандартной библиотеки](docs/stdlib.md#streaming-csv-and-file-io)
+В SDK 1.1 RC1 для языка 0.30 появились потоковое чтение и запись CSV, строгий разбор десятичных целых и запись всех байтов при частичной записи в файл. [Справочник стандартной библиотеки](docs/stdlib.md#streaming-csv-and-file-io)
 
 Совместимость 1.x охватывает документированное поведение исходников 0.30,
 публичные сигнатуры стандартной библиотеки, поля ответов CLI и восстановление
