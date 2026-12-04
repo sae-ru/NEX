@@ -33,7 +33,21 @@ query remain addressable through explicit help, without appearing in the public
 command index. `nex lsp` retains its protocol: use `nex lsp --help --json` for
 JSON help, rather than adding `--json` to an actual LSP session.
 
+## Prepare a coding task before starting the agent
+
+Run `nex prompt` in the project directory. It writes the assignment and a compact, local project card to stdout. Feed the result to a new Codex session on stdin, paste it into a desktop chat or pass it as the initial message to another harness. The generating command does not contact a model. Point both shells at the SDK used for the project.
+
+```sh
+nex prompt 'Write a CSV revenue report. Read orders.csv and write report.csv.' --input orders.csv --output report.csv -- csv.open,next_row,close decimal.parse_i64 file_io.write_all | codex exec --sandbox workspace-write --skip-git-repo-check -
+```
+
+Supply the actual task contract and acceptance examples in the assignment. You can also pipe a task file into `nex prompt` in place of its text argument. After `--`, list just the SDK modules or members needed. With no file pair the card includes a project test. An empty project gets an initializer and edit/check template. An existing project gets its manifest entry (up to 6 KiB) and a small text launcher, so the agent can go straight to the edit. For a larger entry the card directs the agent to inspect the affected symbol first. POSIX and Windows hosts emit shell and PowerShell templates respectively. The first tool call fills in the application and its expected examples. The agent can follow up if a check fails. `--json` returns the prompt string in `nex.prompt/1`.
+
 ## File examples with a native executable
+
+On SDK 1.1, `nex init` returns the project directory, entry path and a ready
+`test_command`. Run that command (`nex test --json`) in the returned directory
+to exercise the starter test or tests you add to the project.
 
 From the project directory, pass UTF-8 input and expected output as JSON pairs
 on standard input. Use the relative filenames the application opens.

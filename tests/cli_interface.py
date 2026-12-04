@@ -8,7 +8,7 @@ import sys
 import unittest
 import support as h
 
-PUBLIC=set('analyze api apply build changes check context contract core cost debug declarations describe diagnose doctor emit eval explain export ffi fmt foreign graph guide help fix bench history identities import init inspect lock lsp migrate operations package profile project recover restore run sample search snapshot subgraph task test token toolchain verify web completion'.split())
+PUBLIC=set('analyze api apply build changes check context contract core cost debug declarations describe diagnose doctor emit eval explain export ffi fmt foreign graph guide help fix bench history identities import init inspect lock lsp migrate operations package profile project prompt recover restore run sample search snapshot subgraph task test token toolchain verify web completion'.split())
 
 
 class CLI(h.ToolchainCase):
@@ -17,6 +17,27 @@ class CLI(h.ToolchainCase):
             text=True,timeout=120,env=None if env is None else {**os.environ,**env})
         self.assertEqual(result.returncode==0,ok,result.stdout+result.stderr)
         return result
+
+    def test_prompt_can_edit_and_test_an_empty_or_existing_project(self):
+        card = self.cli('prompt', 'Create a small app')
+        self.assertEqual(card['schema'], 'nex.prompt/1')
+        self.assertFalse(list(self.root.iterdir()))
+        template = card['prompt'].rsplit('\n\n', 1)[-1]
+        source = 'module app; fn main()->i64{return 42;} test fn answer()->unit{assert(main()==42);}'
+        script = template.replace('// Fill in the complete NEX source here.', source)
+        shell = ['powershell', '-NoProfile', '-Command'] if os.name == 'nt' else ['sh', '-c']
+        result = subprocess.run([*shell, script], cwd=self.root, capture_output=True, text=True, timeout=120)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual((self.root/'src/main.nex').read_text().strip(), source)
+        existing = subprocess.run([h.NEX, 'prompt', '--input', 'orders.csv', '--output', 'report.csv',
+                                   '--json', '--', 'decimal.parse_i64'], cwd=self.root, input='Extend it',
+                                  text=True, capture_output=True, timeout=60, check=True)
+        prompt = json.loads(existing.stdout)['prompt']
+        self.assertTrue(prompt.startswith('Extend it'))
+        for expected in (source, 'orders.csv', 'report.csv', 'sample', 'parse_i64'):
+            self.assertIn(expected, prompt)
+        self.assertNotIn('init .', prompt)
+        self.assertEqual(self.cli('prompt', 'Task', '--input', 'orders.csv', ok=False)['code'], 'E_OPTION')
 
     def compiler_for_empty_path(self):
         if os.name!='nt':
@@ -143,6 +164,20 @@ class CLI(h.ToolchainCase):
         self.assertTrue((selected/'nex.build.json').is_file())
         self.assertEqual(self.cli('project','--kind','plan',cwd=selected)['ok'],True)
         self.assertEqual(self.raw('init',self.root/'init-bad','--quiet','--language-version','0.31',ok=False).returncode,1)
+
+    def test_init_reports_entry_and_runnable_test(self):
+        created = self.root / 'nested' / 'NEX demo'
+        receipt = self.cli('init', created)
+        directory = Path(receipt['directory'])
+        self.assertEqual(directory, created)
+        manifest = json.loads((directory / 'nex.json').read_text(encoding='utf-8'))
+        self.assertEqual(receipt['entry'], manifest['entry'])
+        self.assertTrue((directory / receipt['entry']).is_file())
+        command, *args = receipt['test_command'].split()
+        self.assertEqual(command, 'nex')
+        result = json.loads(self.cli(*args, cwd=directory, machine=False).stdout)
+        self.assertTrue(result['ok'])
+        self.assertEqual([test['name'] for test in result['tests'] if test['ok']], ['app::sum_test'])
 
     def test_shell_scripts_and_actual_bash_zsh_callbacks(self):
         scripts={shell:self.cli('completion','--kind',shell)['script']

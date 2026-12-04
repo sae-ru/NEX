@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build reproducible ZIPs for the NEX plugin and the installable Codex marketplace."""
+"""Build reproducible plugin, Codex marketplace and standalone skill ZIPs."""
 
 import argparse
 import hashlib
@@ -20,6 +20,7 @@ FILES = (
     "skills/nex-programming/LICENSE",
     "skills/nex-programming/SKILL.md",
     "skills/nex-programming/scripts/api.py",
+    "skills/nex-programming/scripts/prompt.py",
     "skills/nex-programming/agents/openai.yaml",
     "skills/nex-programming/assets/hello.nex",
     "skills/nex-programming/references/sdk-setup.md",
@@ -122,8 +123,8 @@ def build_codex_distribution(destination, manifest, contents):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--output", type=Path, help="Write both ZIPs, their checksums and the plugin inventory")
-    mode.add_argument("--check", action="store_true", help="Verify both versioned release archives and their metadata")
+    mode.add_argument("--output", type=Path, help="Write the release ZIPs, checksums and plugin inventory")
+    mode.add_argument("--check", action="store_true", help="Verify the versioned release archives and metadata")
     args = parser.parse_args()
     manifest, contents = validate()
     releases = ROOT / "plugins" / "releases"
@@ -136,6 +137,9 @@ def main():
         staged = Path(work)
         inventory = build_package(staged, manifest, contents)
         codex = build_codex_distribution(staged, manifest, contents)
+        skill_files = {path.removeprefix("skills/"): data for path, data in contents.items()
+                       if path.startswith("skills/nex-programming/")}
+        skill = write_archive(staged / f"nex-programming-{manifest['version']}.zip", skill_files)
         for artifact in sorted(staged.iterdir()):
             target = destination / artifact.name
             # Published filenames stay immutable. A changed package gets a new version.
@@ -155,7 +159,7 @@ def main():
                     os.replace(artifact, target)
     print(json.dumps({"archive": str(destination / inventory["archive"]), "files": len(contents),
                       "bytes": inventory["bytes"], "sha256": inventory["sha256"],
-                      "codex_distribution": {**codex, "archive": str(destination / codex["archive"])}}))
+                      "standalone_skill": skill, "codex_distribution": {**codex, "archive": str(destination / codex["archive"])}}))
 
 
 if __name__ == "__main__":

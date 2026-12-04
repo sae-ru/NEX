@@ -1,0 +1,33 @@
+{
+  "common_prompt": "Work only in this empty or existing project directory and installed toolchain documentation, never look at sibling or parent directories. All application logic must be in the assigned language. Provide executable ./run for build/launch (shell glue allowed only for launching/compiling and environment). The test runner calls ./run from project root with orders.csv already present; on success create report.csv there. Only valid unquoted ASCII CSV, header plus zero or more rows, LF or CRLF, optional final newline. Customer identifiers are nonempty ASCII letters, case-sensitive. Integer amounts in cents from 0 to 1000000; totals fit signed 32-bit. Output LF CSV including header and final newline. One row per customer, in order of first appearance. Check with a local example. Use the installed compiler/CLI and its docs as needed. Do not call other agents or network.",
+  "stages": [
+    "Implement revenue reporting from scratch. Input header customer,amount_cents. Sum amounts per customer. Output header customer,revenue_cents. Example input rows Ada,120 then Bob,7 then Ada,3 yield Ada,123 then Bob,7.",
+    "Extend the accepted utility. Preserve old two-column input and output exactly. Also accept header customer,kind,amount_cents where kind is sale or refund. For this schema emit customer,sales_cents,refunds_cents,net_cents. Sum gross sales and positive refund amounts separately; net is sales minus refunds and can be negative. Include refund-only customers, retaining first-seen order. Example Ada,refund,9 yields Ada,0,9,-9."
+  ],
+  "cases": [
+    [
+      "customer,amount_cents\n",
+      "customer,revenue_cents\n"
+    ],
+    [
+      "customer,amount_cents\r\nZed,12\r\nAda,0\r\nZed,18",
+      "customer,revenue_cents\nZed,30\nAda,0\n"
+    ],
+    [
+      "customer,amount_cents\nAx,1000000\nA,1\nax,8\nAx,1000000\n",
+      "customer,revenue_cents\nAx,2000000\nA,1\nax,8\n"
+    ],
+    [
+      "customer,kind,amount_cents\n",
+      "customer,sales_cents,refunds_cents,net_cents\n"
+    ],
+    [
+      "customer,kind,amount_cents\r\nZ,refund,19\r\na,sale,27\r\nZ,sale,5\r\na,refund,2",
+      "customer,sales_cents,refunds_cents,net_cents\nZ,5,19,-14\na,27,2,25\n"
+    ],
+    [
+      "customer,kind,amount_cents\nB,refund,12\nB,refund,3\nA,sale,0\nC,sale,6\nC,refund,6\n",
+      "customer,sales_cents,refunds_cents,net_cents\nB,0,15,-15\nA,0,0,0\nC,6,6,0\n"
+    ]
+  ]
+}

@@ -86,7 +86,7 @@ Options options(int argc,char **argv) {
         o.flags.insert(a);
       }else{
         if(i+1==argc)throw Error("E_OPTION",definition->restrictionMessage.empty()?"missing value for "+a:definition->restrictionMessage);
-        if(o.values.contains(a)&&(definition->unique||a.starts_with("--task-")||o.command=="cost"||o.command=="explain"||o.command=="sample"))
+        if(o.values.contains(a)&&(definition->unique||a.starts_with("--task-")||o.command=="cost"||o.command=="explain"||o.command=="sample"||o.command=="prompt"))
           throw Error("E_OPTION",definition->restrictionMessage.empty()?"duplicate option "+a:definition->restrictionMessage);
         o.values[a]=argv[++i];
       }
@@ -397,6 +397,18 @@ int run(const Options &o) {
     auto result=index?diagnosticCatalogueIndex(NEX_VERSION,NEX_BUILD_ID):explainDiagnostic(o.positional.front(),NEX_VERSION,NEX_BUILD_ID);
     if(o.has("--json"))print(std::move(result));else std::cout<<diagnosticExplanationText(result);
     return 0;
+  }
+  if(o.command=="prompt"){
+    const bool files=o.values.contains("--input");
+    if(files!=o.values.contains("--output")||(files&&(o.get("--input").empty()||o.get("--output").empty()))||
+       o.values.size()!=(files?2u:0u)||
+       std::any_of(o.flags.begin(),o.flags.end(),[](const auto &f){return f!="--json";}))
+      throw Error("E_OPTION","prompt accepts [TASK] [--input PATH --output PATH] [-- SDK_SELECTORS...]");
+    std::vector<std::string> args{pythonProgram(),"-I","-B","-X","utf8",
+      resourceFile("plugins/nex/skills/nex-programming/scripts/prompt.py"),o.compiler,
+      o.has("--json")?"json":"text",o.positional.empty()?"":o.positional.front(),o.get("--input"),o.get("--output")};
+    args.insert(args.end(),o.extra.begin(),o.extra.end());
+    return execute(args);
   }
   if(o.command=="sample"){
     if(o.get("--input").empty()||o.get("--output").empty()||o.values.size()!=2||!o.extra.empty()||
@@ -736,18 +748,19 @@ int run(const Options &o) {
   }
   if(o.command=="init") {
     fs::path root=fs::absolute(o.positional.empty()?".":o.positional[0]);
-    if(fs::exists(root/"nex.json")||fs::exists(root/"src/main.nex"))throw Error("E_EXISTS","project already exists; refusing to overwrite");
+    constexpr char entry[]="src/main.nex";
+    if(fs::exists(root/"nex.json")||fs::exists(root/entry))throw Error("E_EXISTS","project already exists; refusing to overwrite");
     auto requested=o.get("--language-version");if(requested.empty())requested=developmentLanguageVersion;
     if(requested!="0.28"&&requested!="0.29"&&requested!="0.30")throw Error("E_OPTION","init language-version must be 0.28, 0.29 or 0.30");
-    writeFile((root/"nex.json").string(),json(llvm::json::Object{{"schema","nex.project/1"},{"language",requested},{"entry","src/main.nex"}})+"\n");
+    writeFile((root/"nex.json").string(),json(llvm::json::Object{{"schema","nex.project/1"},{"language",requested},{"entry",entry}})+"\n");
     writeFile((root/"nex.build.json").string(),json(llvm::json::Object{
       {"schema","nex.project-build/1"},{"default_configuration","debug"},
       {"configurations",llvm::json::Object{{"debug",llvm::json::Object{{"profile","debug"},{"target","native"}}},{"release",llvm::json::Object{{"profile","release"},{"target","native"}}}}},
-      {"components",llvm::json::Object{{"app",llvm::json::Object{{"kind","executable"},{"root","."},{"entry","src/main.nex"}}}}}
+      {"components",llvm::json::Object{{"app",llvm::json::Object{{"kind","executable"},{"root","."},{"entry",entry}}}}}
     })+"\n");
-    writeFile((root/"src/main.nex").string(),
+    writeFile((root/entry).string(),
       "module app;\n\nfn sum(n: i64) -> i64 {\n  var total: i64 = 0;\n  var i: i64 = 1;\n  while i <= n {\n    total = total + i;\n    i = i + 1;\n  }\n  return total;\n}\n\nfn main() -> i64 !{io} {\n  print(sum(10));\n  return 0;\n}\n\ntest fn sum_test() -> unit {\n  assert(sum(10) == 55);\n  assert(sum(0) == 0);\n}\n");
-    print(llvm::json::Object{{"ok",true},{"directory",root.string()}});return 0;
+    print(llvm::json::Object{{"ok",true},{"directory",root.string()},{"entry",entry},{"test_command","nex test --json"}});return 0;
   }
   const std::set<std::string> commands={"check","eval","build","package","run","test","emit","bench","fix","graph","declarations","identities","operations","context","history","changes","restore","apply","import","export","debug","migrate","lock","web","api","profile","contract","verify","ffi","diagnose","search","subgraph"};
   if(!commands.contains(o.command))throw Error("E_COMMAND","unknown command '"+o.command+"'");

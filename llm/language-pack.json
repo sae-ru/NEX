@@ -5349,6 +5349,7 @@
     }
   },
   "cli_interface": {
+    "prompt_command": "nex prompt [TASK] [--input PATH --output PATH] [-- SDK_SELECTORS...]",
     "sample_command": "nex sample [FILE] --input PATH --output PATH [--json]",
     "command_help": "nex COMMAND --help [--json]",
     "compiled": true,

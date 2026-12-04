@@ -30,16 +30,20 @@ see the failing assertion. For a larger example, Workboard combines a browser
 UI, native HTTP server and SQLite.
 [Workboard sources and setup](examples/workboard/README.md)
 
-Install NEX Developer Tools 0.1.8 directly from GitHub with the Codex CLI.
+Install NEX Developer Tools 0.1.10 directly from GitHub with the Codex CLI.
 
 ```sh
-codex plugin marketplace add sae-ru/NEX --ref codex-plugin-v0.1.8 --sparse .agents/plugins --sparse plugins/nex
+codex plugin marketplace add sae-ru/NEX --ref codex-plugin-v0.1.10 --sparse .agents/plugins --sparse plugins/nex
 codex plugin add nex-developer-tools@nex-plugins
 ```
 
 In a new Codex chat, use `$nex-developer-tools:nex-programming`. In DeepSeek Harness, use `/nex-programming`.
 Other agents can start from the same coding contract and compiler commands.
-[Agent entry point](llms.txt) · [Plugin ZIP and checksums](https://github.com/sae-ru/NEX/releases/tag/codex-plugin-v0.1.8) · [Offline installation](docs/codex-plugin-install.md#installation) · [DeepSeek Harness skill](https://github.com/sae-ru/NEX/tree/main/plugins/nex/README.md#deepseek-harness)
+[Agent entry point](llms.txt) · [Plugin ZIP and checksums](https://github.com/sae-ru/NEX/releases/tag/codex-plugin-v0.1.10) · [Offline installation](docs/codex-plugin-install.md#installation) · [DeepSeek Harness skill](https://github.com/sae-ru/NEX/tree/main/plugins/nex/README.md#deepseek-harness)
+
+For DeepSeek Harness, extract the [standalone skill ZIP](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.10/nex-programming-0.1.10.zip) into `~/.dsh/skills/` or the project’s `.agents/skills/`, then invoke `/nex-programming`.
+
+In a development SDK with `nex prompt`, prepare the task before starting Codex. The first message includes the project context and an edit-and-test command. [Usage](docs/cli.md#prepare-a-coding-task-before-starting-the-agent)
 
 ## Where the acceleration comes from
 
@@ -51,6 +55,17 @@ Other agents can start from the same coding contract and compiler commands.
   let unchanged code and runtime objects be reused.
 - **Compiled execution.** Native applications execute machine code. Explicit CPU
   mapping and device providers cover their advertised, measured scopes.
+
+### Creating a program and extending it in a fresh session
+
+NEX gives a coding agent a short assignment grounded in the application itself. For a new program, the SDK supplies the selected API signatures and a command to write the source and check examples. For an existing program, it includes the current entry point and launcher. A fresh agent can start with the edit even without chat history.
+
+| Native NEX workflow | CSV revenue utility | Add refunds | Total tokens |
+|---|---:|---:|---:|
+| Previous workflow with plugin 0.1.8 | 148,081 | 87,378 | 235,459 |
+| Assignment prepared by `nex prompt` | 22,819 | 23,651 | **46,470** |
+
+This task used **80.3% fewer tokens**, including cached input and all attempts. Each stage used one tool call to write the program and check examples. Independent acceptance compared the output bytes for three and six cases, respectively. Each workflow was measured once on macOS. To use `nex prompt`, build the SDK 1.1 source at this release tag. [Method and token counts](experiments/quality/codex-native-csv/README.md)
 
 ### Tokens per accepted task-board fix
 

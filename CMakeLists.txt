@@ -91,6 +91,8 @@ list(APPEND NEX_COMPILER_FILES
   "${CMAKE_CURRENT_SOURCE_DIR}/lib/decimal.nex"
   "${CMAKE_CURRENT_SOURCE_DIR}/lib/file_io.nex"
   "${CMAKE_CURRENT_SOURCE_DIR}/tools/nex_sample.py"
+  "${CMAKE_CURRENT_SOURCE_DIR}/plugins/nex/skills/nex-programming/scripts/api.py"
+  "${CMAKE_CURRENT_SOURCE_DIR}/plugins/nex/skills/nex-programming/scripts/prompt.py"
   "${CMAKE_CURRENT_SOURCE_DIR}/lib/sequence.nex"
   "${CMAKE_CURRENT_SOURCE_DIR}/lib/fifo.nex"
   "${CMAKE_CURRENT_SOURCE_DIR}/lib/lifo.nex"

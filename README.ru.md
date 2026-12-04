@@ -31,16 +31,20 @@ nex run
 В примере Workboard есть браузерный интерфейс, нативный HTTP-сервер и SQLite.
 [Исходники и запуск Workboard](examples/workboard/README.md)
 
-Чтобы установить NEX Developer Tools 0.1.8 прямо с GitHub, выполните в терминале
+Чтобы установить NEX Developer Tools 0.1.10 прямо с GitHub, выполните в терминале
 
 ```sh
-codex plugin marketplace add sae-ru/NEX --ref codex-plugin-v0.1.8 --sparse .agents/plugins --sparse plugins/nex
+codex plugin marketplace add sae-ru/NEX --ref codex-plugin-v0.1.10 --sparse .agents/plugins --sparse plugins/nex
 codex plugin add nex-developer-tools@nex-plugins
 ```
 
 В новом чате Codex вызовите `$nex-developer-tools:nex-programming`, в DeepSeek Harness — `/nex-programming`.
 Для других агентов доступны те же правила программирования и команды компилятора.
-[Инструкции для агентов](llms.txt) · [ZIP плагина и контрольные суммы](https://github.com/sae-ru/NEX/releases/tag/codex-plugin-v0.1.8) · [Установка из архива](docs/codex-plugin-install.md#установка) · [Навык для DeepSeek Harness](https://github.com/sae-ru/NEX/tree/main/plugins/nex/README.ru.md#deepseek-harness)
+[Инструкции для агентов](llms.txt) · [ZIP плагина и контрольные суммы](https://github.com/sae-ru/NEX/releases/tag/codex-plugin-v0.1.10) · [Установка из архива](docs/codex-plugin-install.md#установка) · [Навык для DeepSeek Harness](https://github.com/sae-ru/NEX/tree/main/plugins/nex/README.ru.md#deepseek-harness)
+
+Для DeepSeek Harness распакуйте [архив навыка](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.10/nex-programming-0.1.10.zip) в `~/.dsh/skills/` или в `.agents/skills/` проекта. Затем вызовите `/nex-programming`.
+
+В SDK разработки команда `nex prompt` готовит задание до открытия сеанса агента. В первом сообщении уже есть контекст проекта и команда для правки и проверки. [Пример запуска](docs/cli.md#prepare-a-coding-task-before-starting-the-agent)
 
 ## За счёт чего ускоряется работа
 
@@ -52,6 +56,17 @@ codex plugin add nex-developer-tools@nex-plugins
   повторно использовать неизменённые нативные функции и объекты среды исполнения.
 - **Нативное исполнение.** Приложение выполняет машинный код. Параллельные CPU-
   операции и провайдеры устройств имеют явно описанные границы проверки.
+
+### Создание программы и доработка в новом сеансе
+
+NEX даёт агенту короткое задание с контекстом из самого проекта. Для новой программы SDK подставляет сигнатуры выбранных операций и команду для записи исходника и проверки примеров. При доработке он прикладывает текущую точку входа и сценарий запуска. Агент может начать с правки даже без истории чата.
+
+| Нативный NEX | Выручка из CSV | Добавление возвратов | Всего токенов |
+|---|---:|---:|---:|
+| Прежний процесс с плагином 0.1.8 | 148 081 | 87 378 | 235 459 |
+| Задание через `nex prompt` | 22 819 | 23 651 | **46 470** |
+
+На этой задаче расход сократился на **80,3%**, включая кешированный вход и все попытки. На каждом этапе один вызов инструмента записал код и проверил примеры. Независимая приёмка сравнила результаты побайтно на 3 и 6 примерах. Измерен один прогон каждого варианта на macOS. Для `nex prompt` нужен SDK 1.1, собранный из исходников этого выпуска. [Методика и счётчики](experiments/quality/codex-native-csv/README.md)
 
 ### Расход токенов на примере доски задач
 

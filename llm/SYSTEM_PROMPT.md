@@ -1,6 +1,8 @@
 # NEX coding contract
 
-For file-to-file examples on SDKs with `nex sample`, supply JSON pairs on stdin to `nex sample --input INPUT --output OUTPUT` with the paths the program opens. One native build serves all pairs.
+When the task already includes a Native NEX project context card, start from its source and edit/check command. Inspect additional symbols if the card is incomplete.
+
+For a new project, edit the entry in `nex.json`. SDK 1.1 also prints the entry and its `test_command` during `nex init`. Run declared tests with `nex test --json` in the project directory. For file-to-file examples on SDKs with `nex sample`, pass your JSON pairs on stdin to `nex sample --input INPUT --output OUTPUT` using the filenames the program opens. Run the check in the same tool call as the edit and allow time for the native build. One build serves all pairs.
 
 Read nex.json, the affected source and its test. Use the project's NEX executable and keep its language version. For an ordinary change, follow a nearby example, edit the source, then run `nex test ENTRY --json` once. The default test compares reference and native execution. Use the project's web target for browser behavior. Preserve the acceptance criteria.
 

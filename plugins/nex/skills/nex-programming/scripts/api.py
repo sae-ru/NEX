@@ -2,8 +2,10 @@
 import argparse
 import functools
 import json
+import os
 from pathlib import Path
 import re
+import shlex
 import subprocess
 import sys
 
@@ -46,9 +48,14 @@ def declaration(name, item, namespace):
 
 def published_modules(doctor, project):
     manifest = doctor.get("sdk_manifest")
-    if not manifest:
+    if manifest:
+        resources = Path(manifest).parent
+    elif doctor.get("runtime") and Path(doctor["runtime"]).is_absolute():
+        # Source builds report the selected resource tree through runtime/runtime.cpp.
+        resources = Path(doctor["runtime"]).parent.parent
+    else:
         return {}
-    path = Path(manifest).parent / "llm" / f"stdlib-public-api-{doctor['version']}.json"
+    path = resources / "llm" / f"stdlib-public-api-{doctor['version']}.json"
     if not path.is_file():
         return {}
     contract = json.loads(path.read_text(encoding="utf-8"))
@@ -202,7 +209,15 @@ def startup_lines(requests, direct_builtins, modules, contracts, field, grants_s
     return lines
 
 
-def lookup(executable, selectors, show_project=False, start=False):
+def shell_command(words):
+    if os.name == "nt":
+        # PowerShell accepts straight and typographic single quotes as delimiters.
+        quoted = ["'" + re.sub("['\u2018-\u201b]", lambda m: "'" + m[0], word) + "'" for word in words]
+        return "& " + " ".join(quoted)
+    return shlex.join(words)
+
+
+def lookup(executable, selectors, show_project=False, start=False, sample_files=None, show_commands=True):
     @functools.lru_cache(maxsize=None)
     def field(name):
         return sdk_json(executable, "describe", "--field", name)["value"]
@@ -220,7 +235,7 @@ def lookup(executable, selectors, show_project=False, start=False):
     print("NEX SDK", doctor["version"], "| T0, T1 are generic parameters; ?0 denotes a callback effect")
     if show_project:
         show_entry(project)
-    if start:
+    if start and show_commands:
         print(f"Entry {project.get('entry', 'from nex.json')} | project language {project.get('language', 'SDK default')}")
     if not selectors and not start:
         return 0
@@ -271,9 +286,18 @@ def lookup(executable, selectors, show_project=False, start=False):
             failed = True
     if start and not failed:
         print("\n".join(startup_lines(requests, direct_builtins, modules, contracts, field, "files" in selectors)))
+        if not show_commands:
+            return 0
         print("Launch from the directory containing nex.json: nex run --quiet")
-        if field("cli_interface").get("sample_command"):
-            print('File examples: pipe [["input text","expected text"],...] to nex sample --input INPUT --output OUTPUT in the edit call.')
+        if sample_files and field("cli_interface").get("sample_command"):
+            source, output = sample_files
+            print("Check file examples from the project root with JSON pairs on stdin")
+            print(shell_command([executable, "sample", "--input", source, "--output", output]))
+        else:
+            if sample_files:
+                print("For file examples on this SDK, run the project launcher in a temporary project copy.")
+            print("Check declared tests from the project root")
+            print(shell_command([executable, "test", "--json"]))
     return int(failed)
 
 
@@ -284,11 +308,15 @@ def main():
     view = parser.add_mutually_exclusive_group()
     view.add_argument("--project", action="store_true", help="show entry source up to 6 KiB; without selectors also show the project launcher")
     view.add_argument("--start", action="store_true", help="show a standalone caller and related SDK operations in one lookup")
+    parser.add_argument("--sample", nargs=2, metavar=("INPUT", "OUTPUT"),
+                        help="with --start, print the file-example command for the paths the application opens")
     args = parser.parse_args()
+    if args.sample and not args.start:
+        parser.error("--sample requires --start")
     if not args.selector and not (args.project or args.start):
         parser.error("supply a selector, --project or --start")
     try:
-        return lookup(args.nex, args.selector, args.project, args.start)
+        return lookup(args.nex, args.selector, args.project, args.start, args.sample)
     except (OSError, KeyError, ValueError, subprocess.TimeoutExpired) as error:
         print(f"NEX SDK lookup: {error}", file=sys.stderr)
         return 1

@@ -60,6 +60,8 @@ install(DIRECTORY tools/macos DESTINATION share/nex/tools PATTERN __pycache__ EX
 install(FILES tools/sdk_acceptance.py tools/sdk_host.py tools/sdk_stdlib.py tools/sdk_references.py tools/sdk_workboard.py tools/sdk_source_contracts.py tools/sdk_typed_source.py tools/sdk_task_limits.py tools/sdk_source_exceptions.py tools/sdk_source_handlers.py tools/server_workload.py tools/provider_sdk.py DESTINATION share/nex/tools)
 install(FILES tools/compiler_cohort.py DESTINATION share/nex/tools)
 install(FILES tools/nex_rename.py DESTINATION share/nex/tools)
+install(FILES plugins/nex/skills/nex-programming/scripts/api.py plugins/nex/skills/nex-programming/scripts/prompt.py
+  DESTINATION share/nex/plugins/nex/skills/nex-programming/scripts)
 install(FILES tools/nex_sample.py DESTINATION share/nex/tools)
 install(FILES tools/ctest_report.py DESTINATION share/nex/tools)
 install(DIRECTORY tools/llm/ DESTINATION share/nex/tools/llm PATTERN __pycache__ EXCLUDE)

@@ -14,7 +14,7 @@ Each command retains its own response format.
 | Invocation (append `--json`) | Required response fields | How a consumer uses them |
 | --- | --- | --- |
 | `nex describe --field project_languages` | `schema` = `"nex.discovery/1"`, `kind` = `"field"`, `field` = `"project_languages"`, `toolchain` string, `value` array of strings | Read the toolchain version and check that `value` contains `"0.30"`. |
-| `nex init DIR --language-version 0.30` | `ok` = `true`, `directory` string | Open `nex.json` in the returned directory and use its declared `entry`. |
+| `nex init DIR --language-version 0.30` | `ok` = `true`, `directory` string | Open `nex.json` in the returned directory. SDK 1.1 also returns the relative `entry` and a `test_command` to run in that directory. |
 | `nex check` | `ok` = `true`, `revision` string of 64 lowercase hexadecimal digits | Pin a subsequent invocation with `--revision`. |
 | `nex test` | `ok` = `true`, `tests` array of objects, each with `name` string, `ok` boolean and `native` boolean | Locate a declared test by its qualified name and check that it passed and ran natively. The profile covers native projects with ordinary unit tests. |
 | `nex eval` | `ok` = `true`, `stdout` string, `value` JSON integer for an `i64` entry | Read captured program output and the signed 64-bit return value. Choose an integer-preserving JSON decoder for large values. |

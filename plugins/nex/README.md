@@ -7,12 +7,11 @@ Execution Language**. It discovers the installed compiler's capabilities,
 retrieves focused language guides and symbol context, then checks a coherent
 change with the compiler and relevant tests.
 
-**Plugin version: 0.1.8.** This is independent of the NEX SDK/source-language
-version. This GitHub package is available for installation; an OpenAI directory
-listing has not been submitted or approved.
+**Plugin version 0.1.10.** The plugin is versioned separately from the SDK and
+source language. The GitHub Releases page lists published distributions. [Releases](https://github.com/sae-ru/NEX/releases)
 
-[Download the catalog ZIP](../releases/nex-developer-tools-0.1.8.zip)
-and check its [SHA256](../releases/nex-developer-tools-0.1.8.sha256).
+[Download the catalog ZIP](../releases/nex-developer-tools-0.1.10.zip)
+and check its [SHA256](../releases/nex-developer-tools-0.1.10.sha256).
 
 ## Install the skill from GitHub
 
@@ -72,6 +71,8 @@ For a small change, run `python3 <skill-dir>/scripts/api.py --project` to read t
 
 For a new standalone app, `python3 <skill-dir>/scripts/api.py --start hash_set text.trim` shows the selected SDK calls, their caller realm and effects, and the callbacks needed to construct the set. File-valued signatures include file-handle operations.
 
+For a file-to-file app, include its relative filenames, for example `--start csv.open,next_row --sample orders.csv report.csv`. The lookup prints the check command with those filenames. Feed it your JSON pairs of input and expected output on stdin. For ordinary project tests the lookup prints `nex test --json`.
+
 From an existing project directory, run `python3 <skill-dir>/scripts/api.py --project text.trim,split list.sort_by`
 with Python 3.9+ to see the entry and the three checked signatures together.
 The helper prints source for entries up to 6 KiB. Omit `--project` for signatures alone.
@@ -101,7 +102,7 @@ From the NEX repository root, with Python 3.9 or newer:
 python3 tools/package_codex_plugin.py --output /absolute/path/to/artifacts
 ```
 
-This creates `nex-developer-tools-0.1.8.zip`, an inventory and a SHA256 file.
+This creates `nex-developer-tools-0.1.10.zip`, an inventory and a SHA256 file.
 The ZIP has `plugin.json` at its root and includes only the explicitly listed
 plugin files. See [PUBLISHING.md](PUBLISHING.md) for verification, submission
 steps and the remaining publisher-owned actions.
