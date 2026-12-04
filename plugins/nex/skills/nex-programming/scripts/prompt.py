@@ -14,12 +14,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import api
 
 
-def local_file(name):
+def local_file(project_root, name):
     path = Path(name)
     if path.is_absolute() or not path.parts or '..' in path.parts:
         raise ValueError(f"expected a project-relative file: {name!r}")
-    resolved = path.resolve()
-    if not resolved.is_relative_to(Path.cwd()) or not resolved.is_file():
+    resolved = (project_root / path).resolve()
+    if not resolved.is_relative_to(project_root) or not resolved.is_file():
         raise ValueError(f"expected a file inside this project: {name!r}")
     return resolved
 
@@ -37,30 +37,32 @@ def render(compiler, task, input_name, output_name, selectors):
         raise ValueError("provide both file paths")
     if not all(isinstance(s, str) and s for s in selectors):
         raise ValueError("expected SDK operation selectors")
-    manifest = Path("nex.json")
+    project_root = Path.cwd().resolve()
+    manifest = project_root / "nex.json"
     new = not os.path.lexists(manifest)
     if new:
-        if any(p.name != ".git" for p in Path.cwd().iterdir()):
+        if any(p.name != ".git" for p in project_root.iterdir()):
             raise ValueError("run in an empty project directory or beside nex.json")
         entry = "src/main.nex"
         source = ""
         context = ["New native NEX project. Initialize in the first editing call."]
     else:
-        raw = bounded(local_file("nex.json"), 65536)
+        raw = bounded(local_file(project_root, "nex.json"), 65536)
         if raw is None:
             raise ValueError("nex.json exceeds 64 KiB")
         project = json.loads(raw)
         if not isinstance(project, dict) or not isinstance(project.get("entry"), str):
             raise ValueError("expected an entry path in nex.json")
         entry = project["entry"]
-        source = bounded(local_file(entry), 6144)
+        source = bounded(local_file(project_root, entry), 6144)
         context = [f"Project language {project.get('language', 'SDK default')}. Entry: {entry}"]
         if source is not None:
             context.append(f"Current {entry}\n{source}")
         else:
             context.append("Entry exceeds 6 KiB. Inspect the affected symbol with nex context --kind brief before editing.")
-        if Path("run").is_file() and Path("run").resolve().is_relative_to(Path.cwd()):
-            with Path("run").open("rb") as stream:
+        launcher_path = project_root / "run"
+        if launcher_path.is_file() and launcher_path.resolve().is_relative_to(project_root):
+            with launcher_path.open("rb") as stream:
                 launcher = stream.read(2049)
             if len(launcher) <= 2048 and launcher.startswith(b"#!"):
                 context.append("./run\n" + launcher.decode("utf-8", errors="replace"))
