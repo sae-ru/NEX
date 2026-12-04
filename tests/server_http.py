@@ -128,7 +128,10 @@ class HTTP(harness.ToolchainCase):
   if request.path == "/api/loop" { store_put("probe", "uncommitted"); while true {} }
   if request.path == "/api/probe" { return http::json_response(200, encode_json(store_get("probe"))); }
 '''
-        self.source(original.replace('  let loaded: result<State> = load();', injection + '  let loaded: result<State> = load();'))
+        load_state = '''  let loaded: result<State> = load();
+  if !is_ok(loaded) && error_code(loaded) == "STORE_BUSY" { return failed(503, "store_busy_before_write"); }
+'''
+        self.source(original.replace('  let loaded: result<State> = load();', injection + load_state))
         auth = self.root / 'private-auth.json'
         alice = self.cli('token', '--user', 'alice', '--auth', auth)['token']
         bob = self.cli('token', '--user', 'bob', '--auth', auth)['token']
@@ -160,15 +163,31 @@ class HTTP(harness.ToolchainCase):
                 payload = json.dumps(body).encode() if isinstance(body, dict) else body
                 self.assertEqual(self.request('/api/tasks', token=alice, method='POST', body=payload)[0], 400)
             self.assertEqual(self.request('/api/tasks', token=alice, method='PUT', body={**task, 'text': 'updated', 'complete': True})[0], 200)
-            self.assertTrue(self.request('/api/tasks', token=alice)[1][0]['complete'])
+            updated = self.request('/api/tasks', token=alice)[1][0]
+            self.assertTrue(updated['complete'])
             def create(i):
                 status, created, _ = self.request('/api/tasks', token=alice, method='POST', body={'text': 'parallel ' + str(i)})
                 return status, created
             with concurrent.futures.ThreadPoolExecutor(max_workers=6) as executor:
                 created = list(executor.map(create, range(24)))
-            self.assertTrue(all(status == 201 for status, _ in created))
-            self.assertEqual(len({item['id'] for _, item in created}), 24)
-            self.assertEqual(len(self.request('/api/tasks', token=alice)[1]), 25)
+            accepted, busy = [], []
+            for index, (status, item) in enumerate(created):
+                if status == 201:
+                    self.assertEqual(item['text'], 'parallel ' + str(index))
+                    accepted.append(item)
+                else:
+                    self.assertEqual((status, item), (503, {'error': 'store_busy_before_write'}))
+                    busy.append(index)
+            self.assertTrue(accepted, 'no concurrent request committed')
+            self.assertCountEqual(self.request('/api/tasks', token=alice)[1], [updated, *accepted])
+            # Replay only the explicitly rejected requests, after all concurrent writers finish.
+            for index in busy:
+                status, item = create(index)
+                self.assertEqual(status, 201, item)
+                self.assertEqual(item['text'], 'parallel ' + str(index))
+                accepted.append(item)
+            self.assertEqual(len({item['id'] for item in accepted}), 24)
+            self.assertCountEqual(self.request('/api/tasks', token=alice)[1], [updated, *accepted])
             self.assertEqual(self.request('/api/trap', token=alice, method='POST', body={})[0], 500)
             self.assertEqual(self.request('/api/loop', token=alice, method='POST', body={})[0], 429)
             self.assertEqual(self.request('/api/probe', token=alice)[1]['error']['code'], 'NOT_FOUND')
