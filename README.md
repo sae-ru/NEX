@@ -2,14 +2,13 @@
 
 [Download SDK 1.0.0](https://github.com/sae-ru/NEX/releases/tag/v1.0.0) · [Install and run](docs/getting-started.en.md) · [For coding agents](llms.txt) · [Русский](README.ru.md)
 
-**NEX is an open-source programming language and SDK for building command-line tools, servers and web applications with or without a coding agent.**
+**NEX is an open-source programming language and SDK for building and maintaining software with a coding agent.** Use it for command-line tools, servers and web applications. A compiled native application runs without a model.
 
-When a test fails, a developer or agent can ask NEX for the relevant function,
-its direct dependencies and the failing assertion. That gives the agent a
-concrete place to start and a test to run after the edit. NEX is designed to
-reduce the context needed for a verified change. The compiler checks types,
-effects and client/server boundaries, then generates native code or TypeScript.
-The resulting application runs independently of the agent. [Language overview](docs/overview.en.md) · [Current status](docs/STATUS.current.md)
+Imagine a new agent opens your repository six months from now with a single bug report: “A late server reply moved the card back to its old column.” The goal of NEX is to give that agent enough information to find the cause, make a small edit, verify it on the required platforms and identify the source revision behind a shipped binary. Your chat history need not survive the handoff.
+
+- **Find the code to change.** The SDK reports the failing assertion. Given a function name, an agent can retrieve its source, direct callees and related tests. That narrows the investigation to code that can explain the failure. [Task-board repair study](experiments/quality/codex-board-languages/README.md)
+- **Check the result.** The compiler checks types, effects and client/server boundaries. An acceptance test checks the requested behavior. We measure tokens through acceptance, including failed attempts and repeated context. [CSV study and accounting](experiments/quality/codex-native-csv/README.md)
+- **Hand off the build.** `nex check --json` returns the source graph revision. `nex build --revision <revision> --json` pins the build to it and reports the target. Keep that report alongside the binary, its SHA-256, the SDK version and the Git commit. A later maintainer can use those records to identify the file that shipped. [Project history](docs/getting-started.en.md#keep-a-project-in-git) · [CLI contract](docs/cli-consumer-contract.md)
 
 ## Run your first NEX program
 
@@ -45,16 +44,7 @@ For DeepSeek Harness, extract the [standalone skill ZIP](https://github.com/sae-
 
 In a development SDK with `nex prompt`, prepare the task before starting Codex. The first message includes the project context and an edit-and-test command. [Usage](docs/cli.md#prepare-a-coding-task-before-starting-the-agent)
 
-## Where the acceleration comes from
-
-- **Less repeated context.** Ask the compiler for one capability or a bounded
-  symbol context instead of loading the whole project into a model prompt.
-- **Earlier feedback.** Checked types, effects, realms and rejected programs
-  expose mistakes before execution. Tests compare observable backend behavior.
-- **Less repeated compilation.** Content identities and cached native functions
-  let unchanged code and runtime objects be reused.
-- **Compiled execution.** Native applications execute machine code. Explicit CPU
-  mapping and device providers cover their advertised, measured scopes.
+## What the measurements show
 
 ### Creating a program and extending it in a fresh session
 
@@ -82,6 +72,8 @@ test, the hidden checks and the same two Chrome scenarios on the first attempt.
 On this bug, NEX used **25.5% fewer tokens than C++20 and 33.6% fewer than Python**.
 Totals include all input and output across all attempts. Cached input counts once.
 [Method and results by run](experiments/quality/codex-board-languages/README.md) · [Codex token counts and patches](experiments/quality/codex-board-languages/results.json)
+
+These runs tested program creation and repair in unfamiliar code. A further test of the design would give a different team only the repository and a release archive six months later, then ask them to identify the binary’s revision, fix a new failure and repeat acceptance on the target platforms. That end-to-end handoff still needs to be measured.
 
 ### Other measurements
 
