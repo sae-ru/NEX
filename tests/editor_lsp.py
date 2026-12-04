@@ -21,9 +21,10 @@ class EditorLSP(harness.ToolchainCase):
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
 
     def test_actual_client_and_compiler_preserve_unsaved_sources_and_history(self):
-        output=self.root/'client acceptance 🧠'
+        project_root=self.root.resolve()
+        output=project_root/'client acceptance 🧠'
         result=subprocess.run([self.node(),str(harness.REPO/'editor/vscode/lsp-acceptance.js'),harness.NEX,str(output)],
-                              cwd=self.root,capture_output=True,text=True,timeout=60)
+                              cwd=project_root,capture_output=True,text=True,timeout=60)
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
         report=json.loads(result.stdout)
         self.assertTrue(report['ok']);self.assertTrue(report['source_and_graph_unchanged'])
