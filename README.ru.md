@@ -186,7 +186,9 @@ ctest --test-dir build -L '^core$' --output-on-failure
 [Пресеты разработки](docs/development-build.md) также дают одну команду
 `cmake --workflow --preset dev-core` с отдельными каталогами Debug/Release.
 Проверка отчётов и границы автоматизации описаны в [руководстве CI](docs/ci.md).
-Для самостоятельной сборки архива используйте [руководство по сборке SDK](docs/sdk-build.md).
+Чтобы собрать SDK, плагин Codex и отдельный навык из чистого checkout, запустите
+`python3 -B tools/sdk_build.py run --with-plugins` с конфигурацией платформы и новым
+каталогом для результатов. [Руководство по сборке](docs/sdk-build.md)
 К релизу приложен отчёт о приёмке каждого переносимого архива.
 [Результаты SDK 1.1.0 по платформам](https://github.com/sae-ru/NEX/releases/download/v1.1.0/qualification.json)
 

@@ -4,7 +4,24 @@
 distribution workflows. It fixes one Git commit, exports tracked source into a
 new owned directory, builds/tests/installs it, then delegates relocation,
 source-free acceptance, normalized archive creation and restored acceptance to
-the existing platform helper. It never overwrites an SDK or previous attempt.
+the existing platform helper. Add `--with-plugins` to build the catalog ZIP,
+Codex marketplace ZIP and standalone `nex-programming` skill from the same
+commit. The output contains the SDK in `distribution/`, the ZIPs and their
+checksums in `plugins/`, and both sets of hashes in `report.json`.
+
+From a clean checkout, select the configuration for the intended host and use
+a fresh path for each build. For example, on Linux x86-64:
+
+```sh
+python3 -B tools/sdk_build.py plan --with-plugins --config tools/sdk-build/linux-amd64.json --output build/nex-complete-1
+python3 -B tools/sdk_build.py run --with-plugins --config tools/sdk-build/linux-amd64.json --output build/nex-complete-1
+```
+
+Use [Linux ARM64](../tools/sdk-build/linux-arm64.json), the
+[macOS example](../tools/sdk-build/macos.example.json), or the
+[Windows x64 example](../tools/sdk-build/windows.example.json) for other hosts.
+The native examples take local paths to the compiler and dependency inputs.
+The Linux workflow prepares its pinned dependencies in Docker.
 
 For SDK 1.0.0, select the host before starting the build. The Linux
 instructions below cover x86-64 and ARM64. macOS uses a native ARM64 build.
@@ -125,6 +142,26 @@ preserved in the linked receipts. `live` was false for that archive.
 
 ## Windows x86-64
 
+Copy [the Windows example](../tools/sdk-build/windows.example.json) and set the
+paths to the host Clang, Ninja, LLVM/MLIR, runtime DLLs, Node/npm, the populated
+locked npm cache and the actual dependency license catalogue. Supply a native
+UCRT `nex.toolchain/1` manifest selected with `NEX_DEFAULT_TOOLCHAIN`. The
+[Windows host configurator](../tools/windows/configure-host.ps1) can prepare
+that file from the native host dependencies, LLVM-MinGW and SQLite. Supply
+the OpenSSL prefix that will be placed in the portable SDK. For `live: true`,
+select the actual LLDB and lldb-dap executables in `windows`.
+
+```powershell
+python -B tools/sdk_build.py plan --with-plugins --config F:/nex-deps/sdk-windows.json --output F:/sae/NEX/build/nex-complete-1
+python -B tools/sdk_build.py run --with-plugins --config F:/nex-deps/sdk-windows.json --output F:/sae/NEX/build/nex-complete-1
+```
+
+The Windows workflow configures Ninja, builds and tests the source, installs
+the SDK into the output, then runs the maintained distributor. The driver
+uses a temporary drive alias for fixture projects under the selected output
+directory and releases the alias when it exits. Full source and installed
+acceptance exercises IPv4 and IPv6 loopback, so use a host with both available.
+
 ### Building the Windows SDK from the 0.281.0 or 1.0.0 release tag
 
 Start in a clean checkout of the release tag. Download `qualification.json`,
@@ -234,9 +271,6 @@ macOS notice parsing reuses the assembler's provenance loader. Complete local
 UTF-8 license texts are required before the build; catalogue/license digests
 are rechecked before a successful result is recorded.
 
-Linux dependencies use the pinned container recipe; macOS uses explicit local
-installations and their notices. This is not a claim of byte-identical compiler
-builds across hosts or of a hermetic macOS dependency installation. Final
-archive inventories and actual moved/restored observations retain their scope.
-`sdk_build.py` orchestrates macOS and Linux from committed source. On Windows,
-the native source build and the distribution driver are separate commands.
+Linux dependencies use the pinned container recipe. macOS and Windows use
+explicit local dependency installations and their notices. Archive inventories
+and moved/restored reports identify the compiler and host tested by each run.

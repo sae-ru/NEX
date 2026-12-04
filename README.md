@@ -189,7 +189,9 @@ scale groups.
 Shared [development presets](docs/development-build.md) also provide
 `cmake --workflow --preset dev-core` with separate Debug/Release build directories.
 See [CI receipts and workflow scope](docs/ci.md) for the automated checks.
-To reproduce a package build, follow the [SDK build guide](docs/sdk-build.md).
+To build the SDK, Codex plugin and standalone skill from one clean checkout,
+run `python3 -B tools/sdk_build.py run --with-plugins` with a host configuration and a
+fresh output directory. [SDK and plugin build guide](docs/sdk-build.md)
 The published release includes the acceptance results for each portable archive.
 [SDK 1.1.0 qualification results](https://github.com/sae-ru/NEX/releases/download/v1.1.0/qualification.json)
 

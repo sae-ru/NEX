@@ -2,6 +2,7 @@
 import importlib.util
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -94,6 +95,81 @@ class Workflow(unittest.TestCase):
             self.assertEqual(report['phases'][0]['exit_code'], 7)
             self.assertEqual(report['phases'][0]['status'], 'failed')
             with self.assertRaises(FileExistsError): tool.Build({'output': str(root / 'out')})
+
+    def test_combined_build_packages_the_committed_plugin_and_records_both_outputs(self):
+        with tempfile.TemporaryDirectory(prefix='nex SDK and plugins ') as temporary:
+            root = Path(temporary); source, config, git = self.fixture(root)
+            for name in ('tools/package_codex_plugin.py', '.agents/plugins/marketplace.json', 'docs/codex-plugin-install.md'):
+                file = source / name
+                file.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(ROOT / name, file)
+            shutil.copytree(ROOT / 'plugins/nex', source / 'plugins/nex')
+            shutil.copyfile(ROOT / 'LICENSE', source / 'LICENSE')
+            git('add', '.')
+            git('-c', 'user.name=SDK fixture', '-c', 'user.email=sdk-fixture@example.invalid',
+                '-c', 'commit.gpgsign=false', 'commit', '-qm', 'committed plugin source')
+            output = root / 'out'
+            with patch.object(tool, 'selected_tool', return_value=sys.executable):
+                planned = tool.plan(config, source, output, with_plugins=True)
+            self.assertFalse(output.exists())
+            build = tool.Build(planned)
+            run_command = build.command
+            commands = []
+
+            def execute(name, argv):
+                commands.append(name)
+                if name == 'plugin-packages':
+                    run_command(name, argv)
+                elif name == 'source-and-installed':
+                    linux = output / 'linux'; linux.mkdir()
+                    (linux/'verification.json').write_text('{"ok":true,"tier":"full","ctest":{"ok":true}}')
+                    (linux/'environment.json').write_text('{"image_id":"fixture-image"}')
+                elif name == 'distribution':
+                    directory = output / 'distribution'; directory.mkdir()
+                    archive = directory / 'fixture-sdk.tar.gz'; archive.write_bytes(b'sdk fixture')
+                    (directory/'verification.json').write_text(json.dumps({'ok': True,
+                        'archive': {'path': str(archive), 'sha256': tool.digest(archive)}}))
+                else:
+                    self.fail('unexpected phase: ' + name)
+
+            with patch.object(build, 'command', side_effect=execute):
+                result = build.run()
+            self.assertTrue(result['ok'])
+            self.assertEqual(commands, ['plugin-packages', 'source-and-installed', 'distribution'])
+            self.assertEqual(len(result['plugin_packages']['files']), 7)
+            self.assertEqual(result['plugin_packages']['version'], planned['plugin_version'])
+            self.assertEqual(result['archive']['sha256'], tool.digest(result['archive']['path']))
+
+    def test_native_windows_wires_selected_dependencies_to_the_build_and_distributor(self):
+        with tempfile.TemporaryDirectory(prefix='nex Windows build plan ') as temporary:
+            root = Path(temporary)
+            openssl = root / 'openssl'; (openssl / 'bin').mkdir(parents=True)
+            (openssl / 'bin/openssl.exe').touch()
+            for name in ('wasm-ld.exe', 'lldb.exe', 'lldb-dap.exe', 'node.exe', 'npm-cli.js', 'cmake.exe', 'notices.json'):
+                (root / name).touch()
+            settings = {'openssl_prefix': 'openssl', 'wasm_linker': 'wasm-ld.exe',
+                        'lldb': 'lldb.exe', 'lldb_dap': 'lldb-dap.exe'}
+            with self.assertRaisesRegex(ValueError, 'missing Windows inputs'):
+                tool.windows_inputs({'openssl_prefix': 'openssl'}, root, True)
+            windows = tool.windows_inputs(settings, root, True)
+            self.assertEqual(windows['openssl_prefix'], str(openssl.resolve()))
+            source = root / 'source'; (source/'web').mkdir(parents=True)
+            for name in ('package.json', 'package-lock.json'):
+                (source/'web'/name).write_text('{}')
+            notice = root / 'notices.json'
+            build = tool.Build({'output': str(root/'out'), 'windows': windows, 'python': sys.executable,
+                'options': {'live': True}, 'jobs': 4, 'notices': str(notice), 'notices_sha256': tool.digest(notice),
+                'cmake': str(root/'cmake.exe'), 'node': str(root/'node.exe'), 'npm': str(root/'npm-cli.js'),
+                'npm_cache': str(root/'npm-cache')})
+            with patch.object(build, 'command') as command:
+                build.build_native(source)
+            phases = {name: list(map(str, words)) for name, words in (call.args for call in command.call_args_list)}
+            self.assertIn('Ninja', phases['configure'])
+            self.assertEqual(phases['locked-web'][:2], [str(root/'node.exe'), str(root/'npm-cli.js')])
+            self.assertEqual(phases['source-tests'][-1], str(root/'ctest.exe'))
+            self.assertIn(str(source/'tools/windows/sdk_distribution.py'), phases['distribution'])
+            self.assertIn('--live', phases['distribution'])
+            self.assertIn(windows['lldb_dap'], phases['distribution'])
 
     def test_assembler_notice_loader_is_read_only_and_requires_actual_UTF8_licenses(self):
         with tempfile.TemporaryDirectory(prefix='nex SDK notice inputs ') as temporary:

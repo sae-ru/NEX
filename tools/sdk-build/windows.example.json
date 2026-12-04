@@ -1,0 +1,30 @@
+{
+  "schema": "nex.sdk-build/1",
+  "target": "windows-native",
+  "jobs": 4,
+  "cmake_definitions": {
+    "CMAKE_C_COMPILER": "C:/nex-deps/clang64/bin/clang.exe",
+    "CMAKE_CXX_COMPILER": "C:/nex-deps/clang64/bin/clang++.exe",
+    "CMAKE_MAKE_PROGRAM": "C:/nex-deps/clang64/bin/ninja.exe",
+    "CMAKE_PREFIX_PATH": "C:/nex-deps/clang64",
+    "LLVM_DIR": "C:/nex-deps/clang64/lib/cmake/llvm",
+    "MLIR_DIR": "C:/nex-deps/clang64/lib/cmake/mlir",
+    "OPENSSL_ROOT_DIR": "C:/nex-deps/openssl/clang64",
+    "OPENSSL_USE_STATIC_LIBS": "ON",
+    "NEX_Z3_ROOT": "C:/nex-deps/clang64",
+    "NEX_DEFAULT_TOOLCHAIN": "C:/nex-deps/windows-ucrt-toolchain.json",
+    "NEX_WASM_LD": "C:/nex-deps/clang64/bin/wasm-ld.exe"
+  },
+  "notices": "C:/nex-deps/sdk-notices.json",
+  "npm_cache": "C:/nex-deps/npm-cache",
+  "node": "C:/Program Files/nodejs/node.exe",
+  "npm": "C:/Program Files/nodejs/node_modules/npm/bin/npm-cli.js",
+  "live": true,
+  "windows": {
+    "openssl_prefix": "C:/nex-deps/openssl/clang64",
+    "wasm_linker": "C:/nex-deps/clang64/bin/wasm-ld.exe",
+    "host_runtime_bin": "C:/nex-deps/clang64/bin",
+    "lldb": "C:/nex-deps/debugger/bin/lldb.exe",
+    "lldb_dap": "C:/nex-deps/debugger/bin/lldb-dap.exe"
+  }
+}
