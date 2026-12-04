@@ -4634,11 +4634,14 @@ int main() {
         for check in external_task['checks']:
             if check['kind'] == 'test':
                 check['foreign_hash'] = catalogue['hash']
+            if check['kind'] == 'build':
+                # Replay uses a fresh workspace and recompiles the release runtime.
+                check['timeout_seconds'] = 180
         external_task_file = source / 'task.json'
         external_task_file.write_text(json.dumps(external_task))
         checked = cli('task', external_task_file, '--kind', 'check', '--foreign', host_file, cwd=source)
         accepted = cli('task', external_task_file, '--kind', 'run', '--task-hash', checked['task_hash'],
-                       '--foreign', host_file, cwd=source)
+                       '--foreign', host_file, cwd=source, timeout=360)
         require(accepted['ok'] and accepted['foreign_catalogue']['hash'] == catalogue['hash'],
                 'reviewed external task failed')
         source_file.unlink()
@@ -4651,7 +4654,7 @@ int main() {
                     'standalone source external binary output differs')
         finally:
             environment['NEX_RESOURCE_DIR'] = original
-        replayed = cli('task', accepted['output'], '--kind', 'replay', '--foreign', host_file, cwd=source)
+        replayed = cli('task', accepted['output'], '--kind', 'replay', '--foreign', host_file, cwd=source, timeout=360)
         require(replayed['ok'] and replayed['task_hash'] == accepted['task_hash'],
                 'source-deleted trusted external task replay differs')
         report['evidence']['foreign_boundary']['source_external'] = {
