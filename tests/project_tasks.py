@@ -74,7 +74,12 @@ client test fn correct()->unit{assert(initial()==42);}''', newline="\n")
         self.architecture['components']['app']['dependencies']['producer']='source';self.save_architecture()
         self.assertEqual(self.task('check',ok=False)['code'],'E_TASK_PROJECT')
     def test_real_binary_run_tests_profile_artifacts_and_source_deleted_replay(self):
-        task=self.scaffold();self.add(task,{'id':'run','kind':'run','target':'native','configuration':'debug','expect':{'stdout':'42 🧠\n','exit_code':0}},'app::main')
+        task=self.scaffold()
+        for check in task['checks']:
+            if check['kind']=='test':
+                # The first test and its replay compile the native runtime from scratch.
+                check['timeout_seconds']=120
+        self.add(task,{'id':'run','kind':'run','target':'native','configuration':'debug','expect':{'stdout':'42 🧠\n','exit_code':0}},'app::main')
         self.add(task,{'id':'profile','kind':'profile','target':'native','configuration':'profile','entry':'app::main','scenario':'one render',
             'budget':{'max_calls':{'producer::render':'1'},'max_peak_handles':'100000'}},'producer::render')
         self.save_task(task);checked=self.task('check');run=self.task('run','--task-hash',checked['task_hash']);self.assertTrue(run['ok'])
