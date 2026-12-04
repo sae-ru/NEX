@@ -4,15 +4,15 @@
 
 **Язык и SDK для разработки с ИИ-агентом.** Новый агент получает незнакомый репозиторий, находит функцию по упавшему тесту и собирает проверенный бинарник. Рабочему приложению модель не нужна.
 
-[Попробовать SDK 1.1 RC1](https://github.com/sae-ru/NEX/releases/tag/v1.1.0-rc.1) · [Стабильный SDK 1.0.0](https://github.com/sae-ru/NEX/releases/tag/v1.0.0) · [Быстрый старт](docs/getting-started.ru.md) · [Codex и DeepSeek](#разработка-с-агентом) · [English](README.md)
+[Скачать SDK 1.1.0](https://github.com/sae-ru/NEX/releases/tag/v1.1.0) · [Быстрый старт](#запустите-первую-программу) · [Codex и DeepSeek](#разработка-с-агентом) · [English](README.md)
 
 [![Core CI](https://github.com/sae-ru/NEX/actions/workflows/core.yml/badge.svg?branch=main)](https://github.com/sae-ru/NEX/actions/workflows/core.yml) · [MIT](LICENSE) · [Language 0.30](docs/language.md)
 
 ## Запустите первую программу
 
-**Скачайте SDK 1.1 RC1**, чтобы попробовать `nex prompt` и `nex sample`. [Windows x64](https://github.com/sae-ru/NEX/releases/download/v1.1.0-rc.1/nex-sdk-1.1.0-windows-x86_64.tar.gz) · [macOS ARM64](https://github.com/sae-ru/NEX/releases/download/v1.1.0-rc.1/nex-sdk-1.1.0-macos-arm64.tar.gz) · [Linux x86-64](https://github.com/sae-ru/NEX/releases/download/v1.1.0-rc.1/nex-sdk-1.1.0-linux-x86_64.tar.gz) · [Linux ARM64](https://github.com/sae-ru/NEX/releases/download/v1.1.0-rc.1/nex-sdk-1.1.0-linux-arm64.tar.gz)
+**Скачайте SDK 1.1.0**, чтобы попробовать `nex prompt` и `nex sample`. [Windows x64](https://github.com/sae-ru/NEX/releases/download/v1.1.0/nex-sdk-1.1.0-windows-x86_64.tar.gz) · [macOS ARM64](https://github.com/sae-ru/NEX/releases/download/v1.1.0/nex-sdk-1.1.0-macos-arm64.tar.gz) · [Linux x86-64](https://github.com/sae-ru/NEX/releases/download/v1.1.0/nex-sdk-1.1.0-linux-x86_64.tar.gz) · [Linux ARM64](https://github.com/sae-ru/NEX/releases/download/v1.1.0/nex-sdk-1.1.0-linux-arm64.tar.gz)
 
-Сверьте контрольную сумму, распакуйте архив и добавьте каталог `bin` в PATH. Затем выполните команды ниже. [Контрольные суммы и требования к системе](https://github.com/sae-ru/NEX/releases/tag/v1.1.0-rc.1) · [Установка стабильного SDK](docs/getting-started.ru.md)
+Сверьте контрольную сумму, распакуйте архив и добавьте каталог `bin` в PATH. Затем выполните команды ниже. [Контрольные суммы и требования к системе](https://github.com/sae-ru/NEX/releases/tag/v1.1.0)
 
 ```sh
 nex init nex-demo
@@ -107,19 +107,19 @@ TypeScript / React / Vite клиентом. Устройства подключ�
 
 ## Состояние разработки
 
-**SDK 1.0.0** создаёт проекты на языке **0.30**. Выпущены архивы для macOS ARM64,
+**SDK 1.1.0** создаёт проекты на языке **0.30**. Выпущены архивы для macOS ARM64,
 Windows x64, Linux x86-64 и Linux ARM64. В `nex.json` можно явно выбрать 0.28,
 0.29 или 0.30. При отсутствии версии компилятор использует 0.28. История графа
 переходит на другую версию языка через явную миграцию. ABI задач — 7 и 8.
-[Скачать SDK](https://github.com/sae-ru/NEX/releases/tag/v1.0.0) · [Установить](docs/getting-started.ru.md)
+[Скачать SDK](https://github.com/sae-ru/NEX/releases/tag/v1.1.0) · [Требования к системе](https://github.com/sae-ru/NEX/releases/tag/v1.1.0)
 
-В SDK 1.1 RC1 для языка 0.30 появились потоковое чтение и запись CSV, строгий разбор десятичных целых и запись всех байтов при частичной записи в файл. [Справочник стандартной библиотеки](docs/stdlib.md#streaming-csv-and-file-io)
+В SDK 1.1.0 для языка 0.30 появились потоковое чтение и запись CSV, строгий разбор десятичных целых и запись всех байтов при частичной записи в файл. [Справочник стандартной библиотеки](docs/stdlib.md#streaming-csv-and-file-io)
 
 Совместимость 1.x охватывает документированное поведение исходников 0.30,
 публичные сигнатуры стандартной библиотеки, поля ответов CLI и восстановление
-истории проекта. При приёмке на каждой платформе SDK 1.0.0 проверили на проектах
-из опубликованной беты 0.281.0. Для каждой пары архивов сохранены контрольные
-суммы и результаты. [Условия совместимости](docs/compatibility.ru.md) · [Результаты проверки](https://github.com/sae-ru/NEX/releases/download/v1.0.0/compatibility.json)
+истории проекта. При приёмке на каждой платформе SDK 1.1.0 проверили на проектах
+из SDK 1.0.0. Для каждой пары архивов сохранены контрольные
+суммы и результаты. [Условия совместимости](docs/compatibility.ru.md) · [Результаты проверки](https://github.com/sae-ru/NEX/releases/download/v1.1.0/compatibility.json)
 
 Язык 0.30 поддерживает типизированные ячейки, [ссылочные задачи](docs/reference-tasks.md),
 [постоянное состояние UI](docs/persistent-ui.md), нативные библиотеки и
@@ -150,7 +150,7 @@ Windows x64, Linux x86-64 и Linux ARM64. В `nex.json` можно явно вы
 | macOS ARM64 | Перенос и восстановление SDK, выполнение ядер Metal | Apple Silicon |
 | Windows x64 | Перенос и восстановление SDK, выполнение ядер CUDA | Поддержка CUDA зависит от устройства и драйвера |
 | Linux x86-64 | Перенос и восстановление SDK, нативная сборка приложения на Fedora | Для нативной сборки нужны совместимые системные библиотеки |
-| Linux ARM64 | Перенос и восстановление SDK, GPU и NPU на CIX P1 и RK3588 | Модели устройств, операции и версии окружений указаны в [отчёте выпуска](https://github.com/sae-ru/NEX/releases/download/v1.0.0/qualification.json) |
+| Linux ARM64 | Перенос и восстановление SDK, GPU и NPU на CIX P1 и RK3588 | Модели устройств, операции и версии окружений указаны в [отчёте по устройствам для SDK 1.0](https://github.com/sae-ru/NEX/releases/download/v1.0.0/qualification.json) |
 | iOS Simulator | [Debug/Release, запуск и живой ввод](docs/evidence/mobile-ios-release-0.244.0-2026-11-13.json) | Устройства, подписание, Store |
 | Android emulator | [signed release APK, запуск и ввод](docs/evidence/mobile-android-release-signed-0.244.0-2026-11-13.json) | Play Store |
 | macOS desktop app | [Автономное приложение и живой ввод](docs/evidence/desktop-macos-interaction-0.244.0-2026-11-13.json) | Developer ID/notarization |
@@ -188,7 +188,7 @@ ctest --test-dir build -L '^core$' --output-on-failure
 Проверка отчётов и границы автоматизации описаны в [руководстве CI](docs/ci.md).
 Для самостоятельной сборки архива используйте [руководство по сборке SDK](docs/sdk-build.md).
 К релизу приложен отчёт о приёмке каждого переносимого архива.
-[Результаты SDK 1.0.0 по платформам](https://github.com/sae-ru/NEX/releases/download/v1.0.0/qualification.json)
+[Результаты SDK 1.1.0 по платформам](https://github.com/sae-ru/NEX/releases/download/v1.1.0/qualification.json)
 
 Полный цикл для согласованного этапа приёмки:
 

@@ -1,6 +1,6 @@
 # Начать работу с NEX
 
-**SDK 1.0.0** доступен для macOS ARM64, Windows x64, Linux x86-64 и Linux ARM64. Новые проекты используют язык **0.30**.
+**SDK 1.1.0** доступен для macOS ARM64, Windows x64, Linux x86-64 и Linux ARM64. Новые проекты используют язык **0.30**.
 Если версия языка не указана, компилятор использует 0.28. Версии ABI задач — 7/8.
 Обычный CLI поддерживает читаемый исходный код, runtime-контракты и явную
 миграцию старых графов с сохранением истории.
@@ -9,7 +9,7 @@
 
 Выберите опубликованный тег, у которого в разделе Assets есть архив для вашей ОС
 и процессора и соответствующий файл `.sha256`. Системные требования указаны
-в описании релиза. [Релизы GitHub](https://github.com/sae-ru/NEX/releases/tag/v1.0.0)
+в описании релиза. [Релизы GitHub](https://github.com/sae-ru/NEX/releases/tag/v1.1.0)
 
 ## Установить SDK для Linux или Windows из релиза
 
@@ -18,8 +18,8 @@
 распакованный каталог вместе. PATH изменяется только в текущем терминале.
 
 **Linux (Bash).** Для `uname -m` = `x86_64` выберите
-`nex-sdk-<версия>-linux-amd64-development.tar.gz`, для `aarch64` —
-`nex-sdk-<версия>-linux-arm64-development.tar.gz`. В том же релизе должен быть файл `<архив>.sha256`.
+`nex-sdk-<версия>-linux-x86_64.tar.gz`, для `aarch64` —
+`nex-sdk-<версия>-linux-arm64.tar.gz`. В том же релизе должен быть файл `<архив>.sha256`.
 
 Для нативной сборки нужны заголовочные файлы C/C++ и стартовые объектные файлы
 GCC для вашей архитектуры. Команда `getconf GNU_LIBC_VERSION` покажет версию
@@ -43,7 +43,7 @@ curl -fL "$url/$archive" -o "$archive" &&
   nex doctor --json
 ```
 
-**Windows x64 (PowerShell).** Выберите `nex-sdk-<версия>-windows-x86_64-development.tar.gz`
+**Windows x64 (PowerShell).** Выберите `nex-sdk-<версия>-windows-x86_64.tar.gz`
 и файл `.tar.gz.sha256` из того же релиза. Для распаковки используется системная команда `tar.exe`.
 
 Выполните команды в обычном PowerShell. Для скриптов SDK установите Python
@@ -75,18 +75,19 @@ nex.exe doctor --json
 
 ## Установить SDK для macOS ARM64
 
-[SDK 1.0.0](https://github.com/sae-ru/NEX/releases/tag/v1.0.0) требует macOS 27.0+ на ARM64, Apple command-line
+[SDK 1.1.0](https://github.com/sae-ru/NEX/releases/tag/v1.1.0) требует macOS 27.0+ на ARM64, Apple command-line
 tools с macOS SDK и Python 3.10+. Для веб-сборок нужны также Node.js 22.18+ и npm.
 Переносимый архив для разработки включает выбранный компилятор и зависимости
 библиотек. Храните весь распакованный каталог вместе.
 
-В пустом каталоге введите тег релиза (например, `v1.0.0`). Архив останется
+В пустом каталоге введите тег релиза (например, `v1.1.0`). Архив останется
 в этом каталоге. Каждая версия SDK распакуется в свой каталог под `~/.local/nex`.
 
 ```sh
-printf 'Release tag (e.g. v1.0.0): '
+printf 'Release tag (e.g. v1.1.0): '
 IFS= read -r tag
-archive="nex-sdk-${tag#v}-macos-arm64-development.tar.gz"
+printf 'Archive filename (e.g. nex-sdk-1.1.0-macos-arm64.tar.gz): '
+IFS= read -r archive
 url="https://github.com/sae-ru/NEX/releases/download/$tag"
 sdk_dir="$HOME/.local/nex"
 curl -fL "$url/$archive" -o "$archive" &&
@@ -101,7 +102,7 @@ curl -fL "$url/$archive" -o "$archive" &&
   nex describe --kind index --json
 ```
 
-[Результаты приёмки](https://github.com/sae-ru/NEX/releases/download/v1.0.0/qualification.json) закрепляют
+[Результаты приёмки](https://github.com/sae-ru/NEX/releases/download/v1.1.0/qualification.json) закрепляют
 исходный коммит, архив и проверки перенесённой/восстановленной установок.
 Живые LLDB/DAP прошли приёмку этого архива. Подписи ad-hoc; Developer ID
 и notarization остаются отдельными этапами.

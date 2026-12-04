@@ -4,15 +4,15 @@
 
 **A language and SDK for building software with a coding agent.** A fresh agent can open an unfamiliar repository, follow a failing test to a source function and build a checked native binary. The application runs independently of the model.
 
-[Try SDK 1.1 RC1](https://github.com/sae-ru/NEX/releases/tag/v1.1.0-rc.1) · [Stable SDK 1.0.0](https://github.com/sae-ru/NEX/releases/tag/v1.0.0) · [Quickstart](docs/getting-started.en.md) · [Codex and DeepSeek](#develop-with-an-agent) · [Русский](README.ru.md)
+[Download SDK 1.1.0](https://github.com/sae-ru/NEX/releases/tag/v1.1.0) · [Quickstart](#run-your-first-nex-program) · [Codex and DeepSeek](#develop-with-an-agent) · [Русский](README.ru.md)
 
 [![Core CI](https://github.com/sae-ru/NEX/actions/workflows/core.yml/badge.svg?branch=main)](https://github.com/sae-ru/NEX/actions/workflows/core.yml) · [MIT](LICENSE) · [Language 0.30](docs/language.md)
 
 ## Run your first NEX program
 
-**Download SDK 1.1 RC1** to try `nex prompt` and `nex sample`. [Windows x64](https://github.com/sae-ru/NEX/releases/download/v1.1.0-rc.1/nex-sdk-1.1.0-windows-x86_64.tar.gz) · [macOS ARM64](https://github.com/sae-ru/NEX/releases/download/v1.1.0-rc.1/nex-sdk-1.1.0-macos-arm64.tar.gz) · [Linux x86-64](https://github.com/sae-ru/NEX/releases/download/v1.1.0-rc.1/nex-sdk-1.1.0-linux-x86_64.tar.gz) · [Linux ARM64](https://github.com/sae-ru/NEX/releases/download/v1.1.0-rc.1/nex-sdk-1.1.0-linux-arm64.tar.gz)
+**Download SDK 1.1.0** to try `nex prompt` and `nex sample`. [Windows x64](https://github.com/sae-ru/NEX/releases/download/v1.1.0/nex-sdk-1.1.0-windows-x86_64.tar.gz) · [macOS ARM64](https://github.com/sae-ru/NEX/releases/download/v1.1.0/nex-sdk-1.1.0-macos-arm64.tar.gz) · [Linux x86-64](https://github.com/sae-ru/NEX/releases/download/v1.1.0/nex-sdk-1.1.0-linux-x86_64.tar.gz) · [Linux ARM64](https://github.com/sae-ru/NEX/releases/download/v1.1.0/nex-sdk-1.1.0-linux-arm64.tar.gz)
 
-Verify the archive, extract it and add its `bin` directory to your PATH. Then run the commands below. [Checksums and host prerequisites](https://github.com/sae-ru/NEX/releases/tag/v1.1.0-rc.1) · [Stable SDK installation](docs/getting-started.en.md)
+Verify the archive, extract it and add its `bin` directory to your PATH. Then run the commands below. [Checksums and host prerequisites](https://github.com/sae-ru/NEX/releases/tag/v1.1.0)
 
 ```sh
 nex init nex-demo
@@ -107,20 +107,20 @@ platform acceptance.
 
 ## Development status
 
-**SDK 1.0.0** creates projects in language **0.30**. Download the archive for
+**SDK 1.1.0** creates projects in language **0.30**. Download the archive for
 macOS ARM64, Windows x64, Linux x86-64 or Linux ARM64. The compiler reports
-**toolchain 1.0.0 / language 0.28 / task ABIs 7/8**. Here 0.28 is the fallback
+**toolchain 1.1.0 / language 0.28 / task ABIs 7/8**. Here 0.28 is the fallback
 for projects without a language selection. Projects can select 0.28, 0.29 or
 0.30 in `nex.json`. Changing the language of a stored graph requires an explicit
-migration. [Download the SDK](https://github.com/sae-ru/NEX/releases/tag/v1.0.0) · [Installation guide](docs/getting-started.en.md)
+migration. [Download the SDK](https://github.com/sae-ru/NEX/releases/tag/v1.1.0) · [Host prerequisites](https://github.com/sae-ru/NEX/releases/tag/v1.1.0)
 
-SDK 1.1 RC1 reports **toolchain 1.1.0 / language 0.28** and also defaults new projects to 0.30. SDK 1.1 adds [streaming CSV, decimal parsing and complete file writes](docs/stdlib.md#streaming-csv-and-file-io).
+SDK 1.1 adds [streaming CSV, decimal parsing and complete file writes](docs/stdlib.md#streaming-csv-and-file-io).
 
 The 1.x compatibility contract covers documented 0.30 source behavior, public
 standard-library declarations, specified CLI fields and project history. On each
-supported host, SDK 1.0.0 was tested with projects from the published 0.281.0
-beta. The comparison records the archive hashes and results for each host.
-[Compatibility contract](docs/compatibility.md#compatibility-target-for-10) · [Results by host](https://github.com/sae-ru/NEX/releases/download/v1.0.0/compatibility.json)
+supported host, SDK 1.1.0 was tested with projects from SDK 1.0.0.
+The comparison records the archive hashes and results for each host.
+[Compatibility contract](docs/compatibility.md#compatibility-target-for-10) · [Results by host](https://github.com/sae-ru/NEX/releases/download/v1.1.0/compatibility.json)
 
 Language 0.30 supports typed cells, [structured reference tasks](docs/reference-tasks.md),
 [persistent UI](docs/persistent-ui.md), native libraries and
@@ -151,7 +151,7 @@ checked response framing and completed all three attempts.
 | macOS ARM64 | Relocated and archive-restored SDK, Metal kernels | Apple Silicon |
 | Windows x64 | Relocated and archive-restored SDK, CUDA kernels | Device and driver requirements apply to CUDA |
 | Linux x86-64 | Relocated and archive-restored SDK, native build of an application on Fedora | Native builds require compatible host libraries |
-| Linux ARM64 | Relocated and archive-restored SDK, GPU and NPU on CIX P1 and RK3588 | Devices, operations and userspace versions are listed in the [release record](https://github.com/sae-ru/NEX/releases/download/v1.0.0/qualification.json) |
+| Linux ARM64 | Relocated and archive-restored SDK, GPU and NPU on CIX P1 and RK3588 | Devices, operations and userspace versions are listed in the [SDK 1.0 device report](https://github.com/sae-ru/NEX/releases/download/v1.0.0/qualification.json) |
 | iOS Simulator | [Debug/Release, launch and actual UI input](docs/evidence/mobile-ios-release-0.244.0-2026-11-13.json) | device signing/store delivery |
 | Android emulator | [signed release APK, launch and add interaction](docs/evidence/mobile-android-release-signed-0.244.0-2026-11-13.json) | Play Store delivery |
 | macOS desktop app | [standalone embedded app, live input](docs/evidence/desktop-macos-interaction-0.244.0-2026-11-13.json) | Developer ID/notarization |
@@ -191,7 +191,7 @@ Shared [development presets](docs/development-build.md) also provide
 See [CI receipts and workflow scope](docs/ci.md) for the automated checks.
 To reproduce a package build, follow the [SDK build guide](docs/sdk-build.md).
 The published release includes the acceptance results for each portable archive.
-[SDK 1.0.0 qualification results](https://github.com/sae-ru/NEX/releases/download/v1.0.0/qualification.json)
+[SDK 1.1.0 qualification results](https://github.com/sae-ru/NEX/releases/download/v1.1.0/qualification.json)
 
 Use the complete workflow below at the agreed milestone:
 
