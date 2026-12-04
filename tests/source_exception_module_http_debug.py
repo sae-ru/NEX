@@ -85,7 +85,8 @@ def session(debugger,command,result,internal_dict):
   debugger.SetAsync(True);run('process launch -o '+json.dumps(str(Path(config['directory'])/'inferior-stdout'))+' -e '+json.dumps(str(Path(config['directory'])/'inferior-stderr'))+' -- '+ ' '.join(json.dumps(str(value)) for value in arguments));process=target.GetProcess();assert process.IsValid()
   run('process handle -s false -p true -n false SIGTERM')
   ready='NEX server '+('https' if config.get('TLS') else 'http')+'://127.0.0.1:'+str(port)+'\n'
-  wait(lambda:ready in stdout)
+  # Initial DLL loading and symbol discovery can exceed 40 seconds in Windows LLDB.
+  wait(lambda:ready in stdout,seconds=120 if os.name=='nt' else 40)
   report['listener_observed_before_clients']=True
   for index in watched:
    thread=threading.Thread(target=client,args=(port,index),daemon=True);clients.append(thread);thread.start()
