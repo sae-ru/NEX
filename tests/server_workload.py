@@ -16,6 +16,25 @@ def definition():
         'phases':[{'concurrency':1,'iterations':2},{'concurrency':4,'iterations':3}],'warmup':2,
         'authorization_env':'NEX_TEST_WORKLOAD_TOKEN'}
 
+def wait_for_workload_process_ids(record, process, timeout):
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            return workload_process_ids(record)
+        except FileNotFoundError:
+            pass
+        except PermissionError:
+            # The renamed Windows record can briefly be visible but locked.
+            if os.name != 'nt':
+                raise
+        except ValueError:
+            # The direct POSIX write may still be in progress.
+            if os.name == 'nt':
+                raise
+        if process.poll() is not None or time.monotonic() >= deadline:
+            return None
+        time.sleep(.02)
+
 def assert_json_text_excludes(test,value,marker):
     # Numeric observations may contain the same digits as the response body.
     if isinstance(value,str):test.assertNotIn(marker,value)
@@ -303,11 +322,10 @@ server fn handle(request:http::Request)->http::Response!{ffi}{return http::text_
             process=subprocess.Popen([*command,'--timeout',workload_timeout if mode=='timeout' else '30',*runtime],cwd=self.root,
                 env={**os.environ,**self.env},stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
             try:
-                deadline=time.monotonic()+30
-                while (not children.exists() or len(children.read_text().split())!=(5 if os.name=='nt' else 3)) and process.poll() is None and time.monotonic()<deadline:time.sleep(.02)
-                if not children.exists():
+                process_ids = wait_for_workload_process_ids(children, process, timeout=30)
+                if process_ids is None:
                     out,err=process.communicate(timeout=10);self.fail(out+err+'; events='+repr(self.marker.read_bytes() if self.marker.exists() else b''))
-                parent,group,child=workload_process_ids(children);self.assertNotEqual(parent,group)
+                parent,group,child=process_ids;self.assertNotEqual(parent,group)
                 self.assertNotEqual(child,group)
                 if mode=='interrupt':interrupt_task(process)
                 out,err=process.communicate(timeout=15)

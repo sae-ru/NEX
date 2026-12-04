@@ -1,5 +1,5 @@
 from host_fixture import temporary_environment
-from host_fixture import interrupt_task, windows_workload_descendant, windows_live_descendants, workload_process_ids
+from host_fixture import interrupt_task, windows_workload_descendant, windows_live_descendants
 """Pinned workload tasks, synthetic server state, budgets and captured replay."""
 import copy,hashlib,json,os,shutil,signal,subprocess,time
 from pathlib import Path
@@ -174,11 +174,10 @@ server fn handle(request:http::Request)->http::Response!{ffi}{return http::text_
             process=subprocess.Popen([harness.NEX,'task',str(self.path),'--kind','run','--foreign',str(self.host),'--directory',str(self.outer/('run-'+mode)),'--json'],
                 cwd=self.root,env={**os.environ,**self.env},stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
             try:
-                deadline=time.monotonic()+240
-                while (not children.exists() or len(children.read_text().split())!=(5 if os.name=='nt' else 3)) and process.poll() is None and time.monotonic()<deadline:time.sleep(.02)
-                if not children.exists():
+                process_ids = workload_fixture.wait_for_workload_process_ids(children, process, timeout=240)
+                if process_ids is None:
                     out,err=process.communicate(timeout=10);self.fail('native callback was not reached: '+out+err)
-                parent,group,child=workload_process_ids(children);self.assertNotEqual(parent,group);self.assertNotEqual(child,group)
+                parent,group,child=process_ids;self.assertNotEqual(parent,group);self.assertNotEqual(child,group)
                 if mode == 'interrupt':
                     interrupt_task(process)
                 # Let the task enforce its own deadline before bounding the time for
