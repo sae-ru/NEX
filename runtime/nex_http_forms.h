@@ -4,9 +4,35 @@ namespace nexrt::http_files {
 
 using Pairs = std::vector<std::pair<std::string, std::string>>;
 inline constexpr auto sessionCookie = "nex_file_session";
+inline constexpr auto guestCookie = "nex_file_guest";
+inline constexpr auto manageCookie = "nex_file_manage";
+inline constexpr auto linkHeader = "X-NEX-File-Link";
 inline constexpr auto csrfField = "_csrf";
 inline constexpr int sessionSeconds = 3600;
 inline constexpr size_t maxFormBytes = 128 * 1024;
+inline constexpr size_t maxFormFields = maxRemoval + 16;
+inline const std::string guestOwner = "\x1f" "nex-file-guest";
+
+inline bool secretHex(std::string_view value) {
+  return value.size() == 64 && value.find_first_not_of("0123456789abcdef") == std::string_view::npos;
+}
+
+inline std::string linkPage(const std::string &nonce) {
+  return "<!doctype html><meta charset=utf-8><title>File management link</title>"
+    "<p id=status>Open the full file management link to continue.</p><script nonce=\"" + nonce +
+    R"(">
+const token = location.hash.slice(1);
+if (/^[a-f0-9]{64}$/.test(token)) {
+  history.replaceState(null, "", location.pathname);
+  fetch(location.pathname, {method: "POST", headers: {"X-NEX-File-Link": token}})
+    .then(response => {
+      if (!response.ok) throw new Error();
+      location.reload();
+    })
+    .catch(() => { document.getElementById("status").textContent = "The file management link is invalid."; });
+}
+</script>)";
+}
 
 inline bool cookieName(std::string_view name) {
   return !name.empty() && name.size() <= 64 &&
@@ -133,7 +159,7 @@ inline Pairs urlencoded(std::string_view content) {
     auto next = content.find('&');
     const auto pair = content.substr(0, next);
     const auto equals = pair.find('=');
-    if (fields.size() == maxParts) throw Failure{413, "TOO_MANY_PARTS"};
+    if (fields.size() == maxFormFields) throw Failure{413, "TOO_MANY_PARTS"};
     auto field = formText(pair.substr(0, equals));
     if (!safeName(field)) throw Failure{400, "INVALID_FORM"};
     fields.emplace_back(std::move(field), equals == std::string_view::npos ? "" :

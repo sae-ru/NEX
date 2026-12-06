@@ -66,7 +66,7 @@ install(FILES tools/nex_sample.py DESTINATION share/nex/tools)
 install(FILES tools/ctest_report.py DESTINATION share/nex/tools)
 install(DIRECTORY tools/llm/ DESTINATION share/nex/tools/llm PATTERN __pycache__ EXCLUDE)
 install(FILES tests/task_http_server.py tests/http_file_transfers.py tests/http_realtime.py
-  tests/http_realtime_browser.cjs DESTINATION share/nex/tests)
+  tests/http_file_browser.cjs tests/http_realtime_browser.cjs DESTINATION share/nex/tests)
 install(DIRECTORY experiments/models/ DESTINATION share/nex/tools/models
   PATTERN __pycache__ EXCLUDE)
 install(DIRECTORY experiments/owned-opencl/ DESTINATION share/nex/tools/owned-opencl

@@ -9,6 +9,7 @@ import sqlite3
 import os
 from pathlib import Path
 import re
+import secrets
 import socket
 import subprocess
 import threading
@@ -22,6 +23,7 @@ from host_fixture import stop_server
 
 
 TOKEN_LIMIT = 2 * 1024 * 1024
+DEFAULT_LIMIT = 350_485_760
 BOUNDARY = "nex-fixture-27"
 
 
@@ -48,7 +50,7 @@ def multipart(files, fields=()):
 
 class Transfers(harness.ToolchainCase):
     @contextlib.contextmanager
-    def apache(self, backend_port, port):
+    def apache(self, backend_port, port, limit=TOKEN_LIMIT):
         apache = os.environ.get("NEX_TEST_APACHE")
         if not apache:
             yield
@@ -65,7 +67,7 @@ class Transfers(harness.ToolchainCase):
             f'ServerName 127.0.0.1:{port}', f'PidFile "{folder}/httpd.pid"',
             f'ErrorLog "{folder}/errors.log"', f'DocumentRoot "{folder}"',
             "ProxyRequests Off", "ProxyTimeout 30",
-            f"<Location /u>\nLimitRequestBody {TOKEN_LIMIT}\nRequire all granted\n</Location>",
+            f"<Location /u>\nLimitRequestBody {limit}\nRequire all granted\n</Location>",
             f"ProxyPass /u http://127.0.0.1:{backend_port}/u nocanon",
         ]
         config = folder / "httpd.conf"
@@ -105,15 +107,18 @@ class Transfers(harness.ToolchainCase):
             conn.close()
 
     @contextlib.contextmanager
-    def native(self, executable, root, auth, origin, *, may_crash=False):
+    def native(self, executable, root, auth, origin, *, may_crash=False, default_limit=False):
         server_log = self.root / "nex.log"
         env_tool = os.environ.get("NEX_TEST_FFMPEG")
         tool = ["--http-files-ffmpeg", env_tool] if env_tool else []
+        limit = [] if default_limit else ["--http-files-limit", str(TOKEN_LIMIT)]
         with server_log.open("w+") as log:
             app = subprocess.Popen(
                 [executable, "--auth", str(auth), "--database", str(self.root / "app.sqlite"),
                  "--files-root", str(root), "--http-files-prefix", "/u",
-                 "--http-files-limit", str(TOKEN_LIMIT), "--http-files-origin", origin,
+                 *limit, "--http-files-origin", origin,
+                 "--http-files-guest-upload", "/u/upload", "--http-files-manage", "/u/manage",
+                 "--http-files-link-digest", str(self.root / "link.sha256"),
                  "--port", "0", *tool], stdout=log, stderr=log,
             )
             try:
@@ -142,6 +147,8 @@ class Transfers(harness.ToolchainCase):
         root.mkdir()
         auth = self.root / "auth.json"
         token = self.cli("token", "--user", "alice", "--auth", auth)["token"]
+        self.link_secret = secrets.token_hex(32)
+        (self.root / "link.sha256").write_text(hashlib.sha256(self.link_secret.encode()).hexdigest())
         apache_enabled = bool(os.environ.get("NEX_TEST_APACHE"))
         front_port = available_port() if apache_enabled else 0
         origin = f"http://127.0.0.1:{front_port}" if front_port else "http://127.0.0.1"
@@ -167,21 +174,32 @@ class Transfers(harness.ToolchainCase):
                                        encoded, legacy, legacy_size, app.pid)
                 self.verify_migrated_object(port, previous_id)
                 self.exercise_forms(port, origin, token)
+                erased = self.exercise_guest_files(port, origin, upload[0]["id"])
+                self.exercise_visibility(port, token, upload[0]["id"])
                 if os.environ.get("NEX_TEST_FFMPEG"):
                     self.exercise_media(port, token)
+                if os.environ.get("NEX_TEST_PLAYWRIGHT") and os.environ.get("NEX_TEST_FFMPEG"):
+                    self.exercise_browser_media(port, token)
+                with self.request(port, "POST", "/u",
+                                  headers={"Authorization": "Bearer " + token,
+                                           "Content-Type": f"multipart/form-data; boundary={BOUNDARY}"},
+                                  body=multipart([("pending-cleanup.bin", b"cleanup")])) as response:
+                    self.assertEqual(response.status, 201)
+                    second_deleted = json.load(response)[0]["id"]
                 orphan = self.crash_partial(port, root, token, app)
         # Also recreate the disk state left by a crash immediately after
         # committing a catalog deletion and before unlinking the data.
         deleted, kept = (row["id"] for row in upload)
-        deleted_file = self.object_path(root, deleted)
-        self.assertTrue(deleted_file.is_file())
+        deleted_ids = (deleted, second_deleted)
+        self.assertTrue(all(self.object_path(root, object_id).is_file() for object_id in deleted_ids))
         with sqlite3.connect(self.root / "app.sqlite") as db:
-            self.assertEqual(db.execute("DELETE FROM nex_http_objects WHERE id=?", (deleted,)).rowcount, 1)
+            db.execute("PRAGMA foreign_keys=ON")
+            self.assertEqual(db.execute("DELETE FROM nex_http_objects WHERE id IN (?,?)", deleted_ids).rowcount, 2)
         with self.native(executable, root, auth, origin) as (app, backend):
             with self.apache(backend, front_port):
                 port = front_port or backend
                 self.assertFalse(orphan.exists())
-                self.assertFalse(deleted_file.exists())
+                self.assertTrue(all(not self.object_path(root, object_id).exists() for object_id in deleted_ids))
                 self.assertTrue(self.object_path(root, kept).is_file())
                 with self.request(port, "GET", "/u/id/" + deleted) as response:
                     self.assertEqual(response.status, 404)
@@ -191,8 +209,35 @@ class Transfers(harness.ToolchainCase):
                 with self.request(port, "GET", encoded, headers={"Range": "bytes=-4"}) as response:
                     self.assertEqual((response.status, response.read()), (206, b"tail"))
                 self.verify_migrated_object(port, previous_id)
+                with self.request(port, "GET", "/u/public") as response:
+                    live = {entry["id"] for entry in json.load(response)}
+                    self.assertFalse(live.intersection(erased))
         print("SQLite crash recovery: staged orphan removed, committed deletion reconciled, "
               "remaining object and legacy URL verified after restart")
+        if apache_enabled and os.environ.get("NEX_TEST_FULL_UPLOAD_LIMIT"):
+            with self.native(executable, root, auth, origin, default_limit=True) as (_, backend):
+                with self.apache(backend, front_port, DEFAULT_LIMIT):
+                    self.exercise_default_limit(front_port, token)
+
+    def exercise_default_limit(self, port, token):
+        def payload():
+            block = bytes(64 * 1024)
+            blocks, remainder = divmod(DEFAULT_LIMIT, len(block))
+            for _ in range(blocks):
+                yield block
+            if remainder:
+                yield block[:remainder]
+
+        headers = {"Authorization": "Bearer " + token, "Content-Type": "application/octet-stream"}
+        with self.request(port, "POST", "/u", headers={**headers, "Content-Length": str(DEFAULT_LIMIT)},
+                          body=payload()) as response:
+            self.assertEqual(response.status, 201, response.peek(200))
+            accepted = json.load(response)[0]
+            self.assertEqual(int(accepted["size"]), DEFAULT_LIMIT)
+        with self.request(port, "POST", "/u", headers={**headers, "Content-Length": str(DEFAULT_LIMIT + 1),
+                                                       "Expect": "100-continue"}) as response:
+            self.assertEqual(response.status, 413)
+        print(f"Apache and native defaults: {DEFAULT_LIMIT} bytes accepted, one byte over rejected")
 
     @staticmethod
     def object_path(root, object_id):
@@ -460,6 +505,155 @@ class Transfers(harness.ToolchainCase):
             recorded = {item["id"]: item["content_type"] for item in json.load(response)}
         self.assertEqual([recorded[id] for id in outputs], ["image/jpeg", "video/mp4", "video/mp4"])
         print("FFmpeg: JPEG thumbnail from MKV, valid MP4 from MKV and AVI, range delivery checked")
+
+    def browser_tool(self, port, operation, data):
+        fixture = Path(__file__).with_name("http_file_browser.cjs")
+        subprocess.run(["node", str(fixture), os.environ["NEX_TEST_PLAYWRIGHT"],
+                        f"http://127.0.0.1:{port}", operation],
+                       input=json.dumps(data), encoding="utf-8", check=True, timeout=75)
+
+    def exercise_visibility(self, port, token, object_id):
+        path = "/u/public-id/" + object_id
+        for visible in (True, False):
+            with self.request(port, "POST", "/u/visibility",
+                              headers={"Authorization": "Bearer " + token,
+                                       "Content-Type": "application/x-www-form-urlencoded"},
+                              body=urlencode({"id": object_id, "visible": str(visible).lower()})) as response:
+                self.assertEqual(response.status, 204, response.read())
+            with self.request(port, "GET", path) as response:
+                self.assertEqual(response.status, 200 if visible else 404)
+
+    def exercise_guest_files(self, port, origin, private_id):
+        with self.request(port, "GET", "/u/public") as response:
+            self.assertEqual((response.status, json.load(response)), (200, []))
+        with self.request(port, "GET", "/u/public-id/" + private_id) as response:
+            self.assertEqual(response.status, 404)
+
+        def session_form(path, cookie=None):
+            with self.request(port, "GET", path, headers={"Cookie": cookie} if cookie else {}) as response:
+                html = response.read().decode()
+                self.assertEqual(response.status, 200)
+                found = re.search(r'name="_csrf" value="([a-f0-9]+)"', html)
+                self.assertIsNotNone(found, html)
+                parsed = SimpleCookie()
+                if not cookie:
+                    parsed.load(response.headers["Set-Cookie"])
+                    cookie = next(f"{name}={item.value}" for name, item in parsed.items())
+                return cookie, found.group(1), html
+
+        guest, csrf, _ = session_form("/u/upload")
+        multipart_headers = {"Cookie": guest, "Origin": origin,
+                             "Content-Type": f"multipart/form-data; boundary={BOUNDARY}"}
+        fixtures = [(f"shared-{i:02}.bin", bytes([i])) for i in range(32)]
+        with self.request(port, "POST", "/u/upload", headers=multipart_headers,
+                          body=multipart(fixtures, [("_csrf", csrf), ("comment", "public")])) as response:
+            self.assertEqual(response.status, 303, response.read())
+        with self.request(port, "POST", "/u/upload", headers=multipart_headers,
+                          body=multipart(fixtures + [("too-many.bin", b"x")], [("_csrf", csrf)])) as response:
+            self.assertEqual(response.status, 413)
+        with self.request(port, "GET", "/u/public") as response:
+            listed = json.load(response)
+        self.assertEqual(len(listed), 32)
+        self.assertTrue(all(set(row) == {"id", "name", "size", "content_type"} and row["size"] == 1
+                            for row in listed))
+        ids = [row["id"] for row in listed]
+        with self.request(port, "GET", "/u/public?after=" + ids[-3]) as response:
+            self.assertEqual([row["id"] for row in json.load(response)], ids[-2:])
+        with self.request(port, "GET", "/u/public-id/" + ids[0], headers={"Range": "bytes=0-0"}) as response:
+            self.assertEqual((response.status, len(response.read())), (206, 1))
+        with self.request(port, "GET", "/u/manage", headers={"Cookie": guest}) as response:
+            self.assertIn(b"Open the full file management link", response.read())
+        with self.request(port, "POST", "/u/manage", headers={"Cookie": guest, "Origin": origin,
+                                                             "Content-Type": "application/x-www-form-urlencoded"},
+                          body=urlencode({"id": ids[0], "_csrf": csrf})) as response:
+            self.assertEqual(response.status, 401)
+
+        with self.request(port, "POST", "/u/manage", headers={"Origin": origin,
+                                                             "X-NEX-File-Link": self.link_secret}, body=b"") as response:
+            self.assertEqual(response.status, 204)
+            parsed = SimpleCookie()
+            parsed.load(response.headers["Set-Cookie"])
+            self.assertEqual(parsed["nex_file_manage"]["path"], "/u/manage")
+            manager = "nex_file_manage=" + parsed["nex_file_manage"].value
+        _, management_csrf, html = session_form("/u/manage", manager)
+        self.assertIn("Remove listed files", html)
+        confirmed = re.findall(r'name="id" value="([^"]+)"', html)
+        self.assertCountEqual(confirmed, ids)
+
+        # Submit the old snapshot after another upload has become visible.
+        with self.request(port, "POST", "/u/upload", headers=multipart_headers,
+                          body=multipart([("late.bin", b"late")], [("_csrf", csrf)])) as response:
+            self.assertEqual(response.status, 303)
+        management_headers = {"Cookie": manager, "Origin": origin,
+                              "Content-Type": "application/x-www-form-urlencoded"}
+        fields = [("_csrf", management_csrf)] + [("id", object_id) for object_id in confirmed]
+        with self.request(port, "POST", "/u/manage", headers=management_headers,
+                          body=urlencode(fields + [("id", private_id)])) as response:
+            self.assertEqual(response.status, 404)
+        with self.request(port, "GET", "/u/public") as response:
+            self.assertEqual(len(json.load(response)), 33)
+        with self.request(port, "POST", "/u/manage", headers=management_headers,
+                          body=urlencode(fields)) as response:
+            self.assertEqual((response.status, response.headers["Location"]), (303, "/u/manage"), response.read())
+        with self.request(port, "GET", "/u/public") as response:
+            self.assertEqual([row["name"] for row in json.load(response)], ["late.bin"])
+        if os.environ.get("NEX_TEST_PLAYWRIGHT"):
+            self.browser_tool(port, "forms", self.link_secret)
+        print("Guest files: 32 files plus fields, public projection, secret-link scope, "
+              "atomic rejection and snapshot deletion")
+        return ids
+
+    def exercise_browser_media(self, port, token):
+        ffmpeg = Path(os.environ["NEX_TEST_FFMPEG"])
+        ffprobe = Path(os.environ.get("NEX_TEST_FFPROBE", ffmpeg.with_name("ffprobe")))
+        auth = {"Authorization": "Bearer " + token}
+        playback = []
+        for container, video in [("avi", True), ("mkv", True), ("wav", False)]:
+            source = self.root / ("browser." + container)
+            inputs = ["-f", "lavfi", "-i", "sine=frequency=750:sample_rate=44100"]
+            encode = ["-c:a", "pcm_s16le"] if container != "mkv" else ["-c:a", "aac"]
+            if video:
+                inputs += ["-f", "lavfi", "-i", "testsrc2=size=320x180:rate=24"]
+                encode += ["-c:v", "mpeg4"]
+            subprocess.run([ffmpeg, "-loglevel", "error", *inputs, "-t", "8", *encode,
+                            str(source)], check=True, timeout=20)
+            with self.request(port, "POST", "/u",
+                              headers={**auth, "Content-Type": f"multipart/form-data; boundary={BOUNDARY}"},
+                              body=multipart([(source.name, source.read_bytes())])) as response:
+                self.assertEqual(response.status, 201, response.peek(200))
+                original = json.load(response)[0]["id"]
+            with self.request(port, "POST", "/u/transcode-" + ("video" if video else "audio"),
+                              headers={**auth, "Content-Type": "application/x-www-form-urlencoded"},
+                              body=urlencode({"id": original})) as response:
+                self.assertEqual(response.status, 202, response.peek(200))
+                job = json.load(response)["id"]
+            for _ in range(200):
+                with self.request(port, "GET", "/u/job/" + job, headers=auth) as response:
+                    self.assertEqual(response.status, 200)
+                    report = json.load(response)
+                if report["state"] in ("complete", "failed"):
+                    break
+                time.sleep(0.1)
+            self.assertEqual(report["state"], "complete", report)
+            url = "/u/play/" + report["output"]
+            kind = "video" if video else "audio"
+            with self.request(port, "GET", url) as response:
+                self.assertEqual((response.status, response.headers["Content-Type"]), (200, kind + "/mp4"))
+                self.assertTrue(response.headers["Content-Disposition"].startswith("inline;"))
+                data = response.read()
+            self.assertLess(data.index(b"moov"), data.index(b"mdat"))
+            self.assertNotIn(b"moof", data[:data.index(b"mdat")])
+            target = source.with_suffix(".out." + container + ".mp4")
+            target.write_bytes(data)
+            streams = json.loads(subprocess.check_output(
+                [ffprobe, "-v", "error", "-show_entries", "stream=codec_name,pix_fmt",
+                 "-of", "json", str(target)], timeout=15))["streams"]
+            self.assertCountEqual(streams, [{"codec_name": "aac"}] +
+                                  ([{"codec_name": "h264", "pix_fmt": "yuv420p"}] if video else []))
+            with self.request(port, "GET", url, headers={"Range": "bytes=4-7"}) as response:
+                self.assertEqual((response.status, response.read()), (206, b"ftyp"))
+            playback.append({"url": url, "kind": kind, "original": container})
+        self.browser_tool(port, "playback", playback)
 
     @staticmethod
     def digest(path):

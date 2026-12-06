@@ -3356,12 +3356,30 @@
     "platforms": ["Linux", "macOS"],
     "request_types": ["application/octet-stream", "multipart/form-data", "application/x-www-form-urlencoded"],
     "default_max_request_bytes": 350485760,
-    "max_parts": 32,
+    "max_parts": 96,
+    "max_files": 32,
+    "max_multipart_fields": 64,
     "source_reads": "owned staged file, read in byte chunks",
-    "actions": ["respond", "publish", "publish_and_redirect", "download", "download_legacy", "remove", "remove_and_redirect", "sign_in", "redirect", "with_cookie", "thumbnail", "transcode", "subscribe", "broadcast", "send_text", "send_bytes", "enqueue"],
+    "actions": ["respond", "publish", "publish_and_redirect", "download", "download_legacy", "remove", "remove_and_redirect", "sign_in", "redirect", "with_cookie", "thumbnail", "transcode", "subscribe", "broadcast", "send_text", "send_bytes", "enqueue", "remove_many", "remove_many_and_redirect", "public_catalog", "publish_public", "publish_public_and_redirect", "download_public", "play_media", "play_public_media", "transcode_video", "transcode_audio", "set_public"],
     "catalog": "SQLite with SHA-256 and startup recovery",
+    "public_catalog": {
+      "default": "private",
+      "page_limit": 100,
+      "fields": ["id", "name", "size", "content_type"]
+    },
+    "batch_remove": {"max_ids": 100, "atomic_catalog": true, "recovery": "startup"},
     "browser_forms": "scoped session cookies, exact Origin and CSRF token checks",
+    "guest_forms": {
+      "upload_route": "--http-files-guest-upload",
+      "manage_route": "--http-files-manage",
+      "link_digest": "--http-files-link-digest",
+      "management_scope": "shared guest uploads"
+    },
     "media_jobs": "optional configured FFmpeg, one supervised background worker",
+    "media_profiles": {
+      "browser_video": {"video": "H.264", "audio": "AAC if present", "pixel_format": "yuv420p", "faststart": true, "type": "video/mp4"},
+      "browser_audio": {"audio": "AAC", "faststart": true, "type": "audio/mp4"}
+    },
     "realtime": {
       "guide": "docs/web-realtime.md",
       "option": "--http-realtime on",

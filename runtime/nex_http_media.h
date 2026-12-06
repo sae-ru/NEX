@@ -12,7 +12,7 @@
 
 namespace nexrt::http_files {
 
-enum class MediaKind { Thumbnail, Mp4 };
+enum class MediaKind { Thumbnail, Mp4, BrowserVideo, BrowserAudio };
 
 struct MediaJob {
   std::string id, owner, state, output, error;
@@ -37,7 +37,7 @@ class Media {
   static constexpr rlim_t memoryLimit = 512ULL * 1024 * 1024;
   static constexpr rlim_t outputLimit = 512ULL * 1024 * 1024;
 
-  static std::string inputFormat(const std::string &name) {
+  static std::string inputFormat(const std::string &name, MediaKind kind) {
     const auto dot = name.rfind('.');
     auto extension = dot == std::string::npos ? "" : name.substr(dot + 1);
     std::transform(extension.begin(), extension.end(), extension.begin(), [](unsigned char c) {
@@ -46,6 +46,12 @@ class Media {
     if (extension == "avi") return "avi";
     if (extension == "mkv" || extension == "webm") return "matroska";
     if (extension == "mp4" || extension == "mov") return "mov";
+    if (kind == MediaKind::BrowserAudio) {
+      if (extension == "m4a") return "mov";
+      if (extension == "wav" || extension == "flac" || extension == "mp3" ||
+          extension == "ogg" || extension == "aac") return extension;
+      if (extension == "oga" || extension == "opus") return "ogg";
+    }
     throw Failure{415, "UNSUPPORTED_MEDIA"};
   }
 
@@ -69,14 +75,24 @@ class Media {
 #endif
   }
 
-  void run(const Work &work, int output, std::stop_token stop) const {
+  void run(const Work &work, const Store::Batch &staging, std::stop_token stop) const {
+    const bool browser = work.kind == MediaKind::BrowserVideo || work.kind == MediaKind::BrowserAudio;
+    const bool audio = work.kind == MediaKind::BrowserAudio;
     std::vector<std::string> arguments{executable, "-nostdin", "-hide_banner", "-loglevel", "error",
       "-y", "-max_alloc", "67108864", "-filter_threads", "1", "-protocol_whitelist", "fd",
-      "-threads", "1", "-f", work.inputFormat, "-i", "fd:", "-map", "0:v:0",
+      "-threads", "1", "-f", work.inputFormat, "-i", "fd:", "-map", audio ? "0:a:0" : "0:v:0",
       "-sn", "-dn", "-map_metadata", "-1", "-map_chapters", "-1", "-threads", "1"};
     if (work.kind == MediaKind::Thumbnail) {
       arguments.insert(arguments.end(), {"-an", "-frames:v", "1", "-vf", "scale=320:-2",
         "-c:v", "mjpeg", "-f", "mjpeg", "fd:"});
+    } else if (browser) {
+      if (audio) arguments.emplace_back("-vn");
+      else arguments.insert(arguments.end(), {"-map", "0:a:0?", "-c:v", "libx264", "-preset", "veryfast",
+        "-crf", "23", "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-pix_fmt", "yuv420p"});
+      // faststart reopens the muxer's output for a second pass. Only this
+      // output uses the file protocol, within the private staging directory.
+      arguments.insert(arguments.end(), {"-c:a", "aac", "-movflags", "+faststart",
+        "-protocol_whitelist", "file", "-f", "mp4", staging.outputName()});
     } else {
       arguments.insert(arguments.end(), {"-map", "0:a:0?", "-c:v", "mpeg4", "-q:v", "4",
         "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "frag_keyframe+empty_moov+default_base_moof",
@@ -90,11 +106,12 @@ class Media {
     const auto setup = argv.data();
     const int upper = ::getdtablesize();
     Descriptor inputFd(::fcntl(work.input.fd.get(), F_DUPFD_CLOEXEC, 3));
-    Descriptor outputFd(::fcntl(output, F_DUPFD_CLOEXEC, 3));
+    Descriptor outputFd(::fcntl(staging.outputDescriptor(), F_DUPFD_CLOEXEC, 3));
     Descriptor nullFd(::open("/dev/null", O_WRONLY | O_CLOEXEC));
     if (inputFd.get() < 0 || outputFd.get() < 0 || nullFd.get() < 0)
       throw Failure{500, "MEDIA_LAUNCH"};
     const int in = inputFd.get(), out = outputFd.get(), errors = nullFd.get();
+    const int directory = staging.outputDirectory();
     const rlimit cpu{timeout, timeout + 1}, bytes{outputLimit, outputLimit}, core{0, 0};
 #ifdef __linux__
     const rlimit memory{memoryLimit, memoryLimit};
@@ -102,7 +119,7 @@ class Media {
     const auto child = ::fork();
     if (child < 0) throw Failure{500, "MEDIA_LAUNCH"};
     if (!child) {
-      if (::setpgid(0, 0) || ::dup2(in, STDIN_FILENO) < 0 ||
+      if (::setpgid(0, 0) || (browser && ::fchdir(directory)) || ::dup2(in, STDIN_FILENO) < 0 ||
           ::dup2(out, STDOUT_FILENO) < 0 || ::dup2(errors, STDERR_FILENO) < 0 ||
           ::setrlimit(RLIMIT_CPU, &cpu) || ::setrlimit(RLIMIT_FSIZE, &bytes) ||
           ::setrlimit(RLIMIT_CORE, &core)
@@ -148,14 +165,15 @@ class Media {
       try {
         Store::Batch staging(store);
         const bool thumbnail = work->kind == MediaKind::Thumbnail;
-        const auto extension = thumbnail ? ".jpg" : ".mp4";
+        const bool audio = work->kind == MediaKind::BrowserAudio;
+        const auto extension = thumbnail ? ".jpg" : audio ? ".m4a" : ".mp4";
         auto name = work->input.name;
         const auto dot = name.rfind('.');
         if (dot != std::string::npos) name.resize(dot);
         // Output names are display metadata. Avoid cutting a UTF-8 scalar.
         if (name.size() > 230) name = "video";
-        staging.part("", name + extension, thumbnail ? "image/jpeg" : "video/mp4", true);
-        run(*work, staging.outputDescriptor(), stop);
+        staging.part("", name + extension, thumbnail ? "image/jpeg" : audio ? "audio/mp4" : "video/mp4", true);
+        run(*work, staging, stop);
         staging.sealOutput();
         output = staging.parts().front().id;
         staging.publish(work->owner);
@@ -176,7 +194,7 @@ public:
 
   std::string submit(const std::string &object, const std::string &owner, MediaKind kind) {
     auto input = store.open(object, &owner);
-    auto format = inputFormat(input.name);
+    auto format = inputFormat(input.name, kind);
     std::lock_guard lock(mutex);
     if (queue.size() >= 8) throw Failure{503, "MEDIA_QUEUE_FULL"};
     if (jobs.size() >= 64) {

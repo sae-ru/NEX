@@ -10,11 +10,15 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <span>
+#include <set>
 
 namespace nexrt::http_files {
 
 inline constexpr std::string_view directoryName = ".nex-http-uploads";
-inline constexpr size_t maxParts = 32;
+inline constexpr size_t maxFiles = 32;
+inline constexpr size_t maxMultipartFields = 64;
+inline constexpr size_t maxParts = maxFiles + maxMultipartFields;
+inline constexpr size_t maxRemoval = 100;
 inline constexpr size_t chunkSize = 64 * 1024;
 
 struct Failure : std::exception {
@@ -322,6 +326,18 @@ public:
     return catalog->list(owner, after);
   }
 
+  std::vector<PublicObject> listPublic(const std::string &after) {
+    std::lock_guard lock(objects);
+    return catalog->listPublic(after);
+  }
+
+  void setPublic(const std::string &id, const std::string &owner, bool visible) {
+    std::lock_guard lock(objects);
+    const auto metadata = catalog->get(id);
+    if (!metadata || metadata->owner != owner) throw Failure{404, "NOT_FOUND"};
+    catalog->setPublic(id, visible);
+  }
+
   class Batch {
     Store &store;
     std::string key;
@@ -329,6 +345,7 @@ public:
     bool retained = false;
     std::unique_ptr<Digest> digest;
     std::vector<Part> entries;
+    size_t fileCount = 0, fieldCount = 0, fieldBytes = 0;
 
     void finishPart() {
       if (writer.get() < 0) return;
@@ -376,9 +393,11 @@ public:
     }
 
     void part(std::string field, std::string filename, std::string type, bool file) {
-      if (entries.size() == maxParts) throw Failure{413, "TOO_MANY_PARTS"};
+      auto &count = file ? fileCount : fieldCount;
+      if (count == (file ? maxFiles : maxMultipartFields)) throw Failure{413, "TOO_MANY_PARTS"};
       if ((!field.empty() && !safeName(field)) ||
-          (!filename.empty() && !safeName(filename)) || type.size() > 255)
+          (!filename.empty() && !safeName(filename)) || type.size() > 255 ||
+          !std::ranges::all_of(type, [](unsigned char c) { return c >= 32 && c < 127; }))
         throw Failure{400, "INVALID_PART"};
       finishPart();
       if (key.empty()) {
@@ -402,6 +421,7 @@ public:
                          file ? key + "-" + std::to_string(index) : std::string(), 0, file, {}});
       writer = openFresh(directory.get(), name);
       if (file) digest = std::make_unique<Digest>();
+      ++count;
     }
 
     void append(std::span<const char> data) {
@@ -409,6 +429,11 @@ public:
       auto &part = entries.back();
       if (!part.file && data.size() > chunkSize - part.size)
         throw Failure{413, "FORM_FIELD_TOO_LARGE"};
+      if (!part.file) {
+        if (data.size() > 2 * chunkSize - fieldBytes)
+          throw Failure{413, "FORM_FIELDS_TOO_LARGE"};
+        fieldBytes += data.size();
+      }
       writeAll(writer.get(), data);
       if (digest) digest->append(data);
       part.size += data.size();
@@ -417,6 +442,8 @@ public:
     void seal() { finishPart(); }
 
     int outputDescriptor() const { return writer.get(); }
+    int outputDirectory() const { return directory.get(); }
+    std::string outputName() const { return partName(entries.size() - 1); }
     void sealOutput() {
       auto &part = entries.back();
       auto input = openRegular(directory.get(), partName(entries.size() - 1), part.size);
@@ -426,7 +453,7 @@ public:
       seal();
     }
 
-    void publish(const std::string &owner) {
+    void publish(const std::string &owner, bool visible = false) {
       std::vector<Object> completed;
       for (size_t i = 0; i < entries.size(); ++i) {
         const auto &part = entries[i];
@@ -446,7 +473,7 @@ public:
       // Preserve the files on an uncertain SQLite commit. Startup recovery
       // uses the committed catalog to decide whether they are visible.
       retained = true;
-      store.catalog->insert(completed);
+      store.catalog->insert(completed, false, visible);
     }
   };
 
@@ -457,36 +484,55 @@ public:
     return {std::move(fd), size, name};
   }
 
-  OpenFile open(const std::string &id, const std::string *owner = nullptr) {
+  OpenFile open(const std::string &id, const std::string *owner = nullptr,
+                bool publiclyListed = false, std::string *type = nullptr) {
     std::lock_guard lock(objects);
     const auto metadata = catalog->get(id);
-    if (!metadata || (owner && metadata->owner != *owner)) throw Failure{404, "NOT_FOUND"};
+    if (!metadata || (owner && metadata->owner != *owner) ||
+        (publiclyListed && !catalog->isPublic(id))) throw Failure{404, "NOT_FOUND"};
     std::string batch;
     size_t index = 0, size = 0;
     auto dir = objectDirectory(id, index, batch);
     auto fd = openRegular(dir.get(), partName(index), size);
     if (int64_t(size) != metadata->size) throw Failure{404, "NOT_FOUND"};
+    if (type) *type = metadata->mediaType;
     return {std::move(fd), size, metadata->name};
   }
 
-  void remove(const std::string &id, const std::string &owner) {
+  void removeMany(const std::set<std::string> &ids, const std::string &owner) {
+    if (ids.empty() || ids.size() > maxRemoval) throw Failure{400, "INVALID_FILE_SELECTION"};
+    struct Selected {
+      Descriptor directory;
+      std::string batch;
+      size_t index = 0;
+    };
+    std::vector<Selected> selected;
+    selected.reserve(ids.size());
     std::lock_guard lock(objects);
-    const auto metadata = catalog->get(id);
-    if (!metadata || metadata->owner != owner) throw Failure{404, "NOT_FOUND"};
-    std::string batch;
-    size_t index = 0;
-    auto dir = objectDirectory(id, index, batch);
-    catalog->erase(id);
-    ::unlinkat(dir.get(), partName(index).c_str(), 0);
-    ::unlinkat(dir.get(), nameFile(index).c_str(), 0);
-    for (size_t i = 0; i < maxParts; ++i)
-      if (catalog->get(batch + "-" + std::to_string(i))) return;
-    ::unlinkat(dir.get(), ready, 0);
-    ::unlinkat(uploads.get(), batch.c_str(), AT_REMOVEDIR);
+    for (const auto &id : ids) {
+      const auto metadata = catalog->get(id);
+      if (!metadata || metadata->owner != owner) throw Failure{404, "NOT_FOUND"};
+      Selected item;
+      item.directory = objectDirectory(id, item.index, item.batch);
+      selected.push_back(std::move(item));
+    }
+    catalog->eraseMany(ids);
+    for (const auto &item : selected) {
+      ::unlinkat(item.directory.get(), partName(item.index).c_str(), 0);
+      ::unlinkat(item.directory.get(), nameFile(item.index).c_str(), 0);
+    }
+    std::set<std::string> checked;
+    for (const auto &item : selected) {
+      if (!checked.insert(item.batch).second || catalog->hasBatch(item.batch + "-")) continue;
+      ::unlinkat(item.directory.get(), ready, 0);
+      ::unlinkat(uploads.get(), item.batch.c_str(), AT_REMOVEDIR);
+    }
   }
+
+  void remove(const std::string &id, const std::string &owner) { removeMany({id}, owner); }
 };
 
-inline std::string disposition(const std::string &name) {
+inline std::string disposition(const std::string &name, bool inlineMedia = false) {
   constexpr std::string_view hex = "0123456789ABCDEF";
   std::string fallback, encoded;
   for (unsigned char ch : name) {
@@ -500,11 +546,12 @@ inline std::string disposition(const std::string &name) {
       encoded.push_back(hex[ch & 15]);
     }
   }
-  return "attachment; filename=\"" + fallback + "\"; filename*=UTF-8''" + encoded;
+  return std::string(inlineMedia ? "inline" : "attachment") +
+    "; filename=\"" + fallback + "\"; filename*=UTF-8''" + encoded;
 }
 
 inline void sendFile(const httplib::Request &request, httplib::Response &response,
-                     OpenFile file, const std::string &type) {
+                     OpenFile file, const std::string &type, bool inlineMedia = false) {
   const size_t size = file.size;
   size_t start = 0, length = size;
   response.set_header("Accept-Ranges", "bytes");
@@ -538,7 +585,7 @@ inline void sendFile(const httplib::Request &request, httplib::Response &respons
       }
     }
   }
-  response.set_header("Content-Disposition", disposition(file.name));
+  response.set_header("Content-Disposition", disposition(file.name, inlineMedia));
   if (!length) {
     response.set_content("", type);
     return;

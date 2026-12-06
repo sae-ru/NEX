@@ -76,6 +76,9 @@ std::vector<Credential> credentials(const std::string &path){
   for(const auto &item:data->values[1].object->values){
     auto user=item.object->values[0].object->text,text=item.object->values[1].object->text;
     if(user.empty()||user.size()>256||user.find('\0')!=std::string::npos||text.size()!=64)throw std::runtime_error("invalid authentication entry");
+#ifdef NEX_HTTP_FILE_HANDLER
+    if(user==nexrt::http_files::guestOwner)throw std::runtime_error("reserved authentication entry");
+#endif
     Credential entry;entry.user=std::move(user);
     auto hex=[](char c)->unsigned {if(c>='0'&&c<='9')return c-'0';if(c>='a'&&c<='f')return c-'a'+10;throw std::runtime_error("token hashes must be lowercase SHA256 hex");};
     for(size_t i=0;i<32;++i)entry.hash[i]=static_cast<unsigned char>((hex(text[i*2])<<4)|hex(text[i*2+1]));
@@ -130,6 +133,8 @@ struct Config {
   int port=8080,workers=8,queue=64;uint64_t budget=1000000,timeout=5000;
 #ifdef NEX_HTTP_FILE_HANDLER
   std::string fileHttpPrefix,fileHttpOrigin;
+  std::string fileGuestRoute,fileManageRoute,fileLinkDigestPath;
+  std::array<unsigned char,32> fileLinkDigest{};
   std::string fileHttpFfmpeg;
   size_t fileHttpLimit=350485760;
   unsigned fileHttpTimeout=300000;
@@ -176,6 +181,18 @@ Config config(int argc,char **argv){
       if(!c.fileHttpOrigin.empty()||!value.starts_with("http")||!corsOrigin(value))
         throw std::runtime_error("--http-files-origin requires one exact HTTP(S) origin");
       c.fileHttpOrigin=value;continue;
+    }
+    if(option=="--http-files-guest-upload"||option=="--http-files-manage"){
+      auto &route=option=="--http-files-manage"?c.fileManageRoute:c.fileGuestRoute;
+      static const std::regex exact(R"(/([a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+)");
+      if(!route.empty()||value.size()>150||!std::regex_match(value,exact))
+        throw std::runtime_error("guest file operations require an exact route");
+      route=value;continue;
+    }
+    if(option=="--http-files-link-digest"){
+      if(!c.fileLinkDigestPath.empty()||!fs::path(value).is_absolute())
+        throw std::runtime_error("--http-files-link-digest requires an absolute SHA-256 digest file");
+      c.fileLinkDigestPath=fs::canonical(value).string();continue;
     }
     if(option=="--http-files-ffmpeg"){
       if(!c.fileHttpFfmpeg.empty()||!fs::path(value).is_absolute())
@@ -239,16 +256,37 @@ Config config(int argc,char **argv){
   if(c.realtime&&(c.fileHttpOrigin.empty()||!c.cert.empty()))
     throw std::runtime_error("--http-realtime requires an external origin and plaintext backend");
   const auto fileRoot=fs::weakly_canonical(c.filesRoot);
+  if(c.fileManageRoute.empty()!=c.fileLinkDigestPath.empty())
+    throw std::runtime_error("--http-files-manage and --http-files-link-digest must be used together");
+  for(const auto &route:{c.fileGuestRoute,c.fileManageRoute})
+    if(!route.empty()&&(c.fileHttpOrigin.empty()||!route.starts_with(c.fileHttpPrefix+"/")))
+      throw std::runtime_error("guest file routes require an external origin and distinct routes below --http-files-prefix");
+  if(!c.fileManageRoute.empty()&&c.fileManageRoute==c.fileGuestRoute)
+    throw std::runtime_error("guest upload and management require separate routes");
+  if(!c.fileLinkDigestPath.empty()){
+    if(!fs::is_regular_file(c.fileLinkDigestPath)||fs::file_size(c.fileLinkDigestPath)>66)
+      throw std::runtime_error("invalid file management link digest file");
+    auto hex=read(c.fileLinkDigestPath);
+    if(hex.ends_with("\n"))hex.pop_back();
+    if(hex.ends_with("\r"))hex.pop_back();
+    if(!nexrt::http_files::secretHex(hex))throw std::runtime_error("invalid file management link digest");
+    for(size_t i=0;i<c.fileLinkDigest.size();++i){
+      unsigned value=0;
+      std::from_chars(hex.data()+2*i,hex.data()+2*i+2,value,16);
+      c.fileLinkDigest[i]=static_cast<unsigned char>(value);
+    }
+  }
   if(c.mediaTimeoutSpecified&&c.fileHttpFfmpeg.empty())
     throw std::runtime_error("--http-files-media-timeout requires --http-files-ffmpeg");
   if(!c.fileHttpFfmpeg.empty()&&inside(c.fileHttpFfmpeg,fileRoot))
     throw std::runtime_error("FFmpeg must be outside the uploaded-file root");
-  for(const auto &path:{c.auth,c.database,c.cert,c.key,c.foreign})
+  for(const auto &path:{c.auth,c.database,c.cert,c.key,c.foreign,c.fileLinkDigestPath})
     if(!path.empty()&&inside(fs::weakly_canonical(path),fileRoot))
       throw std::runtime_error("private server configuration must be outside the file root");
   if(!c.assets.empty()){
     const auto assets=fs::weakly_canonical(c.assets);
-    if(inside(fileRoot,assets)||inside(assets,fileRoot))
+    if(inside(fileRoot,assets)||inside(assets,fileRoot)||
+       (!c.fileLinkDigestPath.empty()&&inside(c.fileLinkDigestPath,assets)))
       throw std::runtime_error("static and HTTP file roots must be separate");
   }
 #endif
@@ -417,8 +455,53 @@ struct Subscription {
   realtime::Clock::time_point expires;
 };
 
+struct FileSessions {
+  transfer::Sessions accounts, guests, managers;
+};
+
+enum class FileAccess { Account, GuestUpload, Manage };
+
+void setFileSession(httplib::Response &response, const char *name,
+                    const transfer::Session &session, const std::string &path, bool secure) {
+  response.set_header("Set-Cookie",transfer::sessionHeader(name,session.id,path,secure)+
+    "; Max-Age="+std::to_string(transfer::sessionSeconds));
+}
+
+bool sameFileOrigin(const Config &config,const httplib::Request &request) {
+  return !config.fileHttpOrigin.empty()&&request.get_header_value_count("Origin")==1&&
+    request.get_header_value("Origin")==config.fileHttpOrigin;
+}
+
+std::set<std::string> removalIds(const std::string &body) {
+  constexpr auto shape=R"({"schema":"nex.wire/1","root":{"list":"str"},"records":{}})";
+  if(body.size()>transfer::maxRemoval*40)throw transfer::Failure{400,"INVALID_FILE_SELECTION"};
+  const auto decoded=nexrt::decodeJSON(body,shape);
+  if(!nexrt::isSuccess(decoded))throw transfer::Failure{400,"INVALID_FILE_SELECTION"};
+  const auto items=nexrt::unwrap(decoded).object;
+  if(items->values.empty()||items->values.size()>transfer::maxRemoval)
+    throw transfer::Failure{400,"INVALID_FILE_SELECTION"};
+  std::set<std::string> ids;
+  for(const auto &item:items->values)ids.insert(item.object->text);
+  return ids;
+}
+
+std::string publicListing(transfer::Store &store,const std::string &after) {
+  std::string body="[";
+  for(const auto &file:store.listPublic(after)){
+    if(body.size()!=1)body+=",";
+    body+="{\"id\":"+nexrt::quoted(file.id)+",\"name\":"+nexrt::quoted(file.name)+
+      ",\"size\":"+std::to_string(file.size)+",\"content_type\":"+nexrt::quoted(file.mediaType)+"}";
+  }
+  return body+"]";
+}
+
+bool playableMedia(const std::string &type) {
+  return type=="video/mp4"||type=="video/webm"||type=="audio/mp4"||type=="audio/mpeg"||
+    type=="audio/ogg"||type=="audio/wav"||type=="audio/webm"||type=="audio/flac";
+}
+
 void dispatchFiles(const Config &config,nexrt::TextFiles &files,transfer::Store &store,
-                   transfer::Sessions &sessions,transfer::Media *media,
+                   FileSessions &sessions,transfer::Media *media,
                    const std::vector<Credential> &auth,const httplib::Request &request,
                    httplib::Response &response,const std::string &id,
                    const httplib::ContentReader *reader,realtime::Hub *hub,transfer::DurableJobs *durable,
@@ -429,28 +512,68 @@ void dispatchFiles(const Config &config,nexrt::TextFiles &files,transfer::Store 
   const bool job=callback&&callback->kind=="job";
   const bool secure=config.fileHttpOrigin.starts_with("https://");
   const auto challenge=config.fileHttpOrigin.empty()?"Bearer":"Basic realm=\"NEX files\", charset=\"UTF-8\"";
+  const auto access=callback?FileAccess::Account:
+    request.path==config.fileGuestRoute?FileAccess::GuestUpload:
+    request.path==config.fileManageRoute?FileAccess::Manage:FileAccess::Account;
+  const bool anonymous=access!=FileAccess::Account;
+  const bool manage=access==FileAccess::Manage;
+  const char *sessionName=anonymous?(manage?transfer::manageCookie:transfer::guestCookie):transfer::sessionCookie;
+  auto &sessionPool=anonymous?(manage?sessions.managers:sessions.guests):sessions.accounts;
   auto cookies=transfer::cookies(request);
-  auto session=sessions.get(transfer::singleValue(cookies,transfer::sessionCookie));
-  std::erase_if(cookies,[](const auto &item){return item.first==transfer::sessionCookie;});
-  auto bearer=authenticate(request,auth);
+  auto session=sessionPool.get(transfer::singleValue(cookies,sessionName));
+  std::erase_if(cookies,[](const auto &item){return item.first==transfer::sessionCookie||
+    item.first==transfer::guestCookie||item.first==transfer::manageCookie;});
+  if(anonymous){
+    response.set_header("Referrer-Policy","same-origin");
+    if(subscription||(!reading&&request.method!="POST"))throw transfer::Failure{405,"METHOD_NOT_ALLOWED"};
+    if(manage&&request.method=="POST"&&request.has_header(transfer::linkHeader)){
+      const auto supplied=request.get_header_value(transfer::linkHeader);
+      size_t length=0;
+      if(request.has_header("Transfer-Encoding")||(request.has_header("Content-Length")&&
+         (!transfer::parseSize(request.get_header_value("Content-Length"),length)||length)))
+        throw transfer::Failure{400,"UNEXPECTED_BODY"};
+      if(!sameFileOrigin(config,request)||request.get_header_value_count(transfer::linkHeader)!=1||
+         !transfer::secretHex(supplied))throw transfer::Failure{403,"INVALID_FILE_LINK"};
+      const auto hash=digest(supplied);
+      if(CRYPTO_memcmp(hash.data(),config.fileLinkDigest.data(),hash.size()))
+        throw transfer::Failure{403,"INVALID_FILE_LINK"};
+      if(!session)session=sessionPool.start(transfer::guestOwner);
+      setFileSession(response,sessionName,*session,request.path,secure);
+      response.status=204;
+      return;
+    }
+    if(manage&&reading&&!session){
+      const auto nonce=transfer::randomId();
+      response.set_header("Content-Security-Policy","default-src 'none'; script-src 'nonce-"+
+        nonce+"'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'");
+      response.status=200;
+      response.set_content(transfer::linkPage(nonce),"text/html; charset=utf-8");
+      return;
+    }
+    if(!manage&&request.method=="GET"&&!session){
+      session=sessionPool.start(transfer::guestOwner);
+      setFileSession(response,sessionName,*session,request.path,secure);
+    }
+    if(!session)throw transfer::Failure{401,"FILE_SESSION_REQUIRED"};
+  }
+  auto bearer=anonymous?std::optional<std::string>{}:authenticate(request,auth);
   std::optional<std::string> basic;
-  if(!bearer&&!config.fileHttpOrigin.empty())basic=authenticateForm(request,auth);
+  if(!anonymous&&!bearer&&!config.fileHttpOrigin.empty())basic=authenticateForm(request,auth);
   if(basic&&(!session||session->user!=*basic)&&reading){
-    session=sessions.start(*basic);
-    response.set_header("Set-Cookie",transfer::sessionHeader(transfer::sessionCookie,session->id,
-                        config.fileHttpPrefix,secure)+"; Max-Age="+std::to_string(transfer::sessionSeconds));
+    session=sessionPool.start(*basic);
+    setFileSession(response,sessionName,*session,config.fileHttpPrefix,secure);
   }
   if(writing&&basic&&session&&session->user!=*basic)
     throw transfer::Failure{403,"SESSION_PRINCIPAL_MISMATCH"};
-  const auto user=callback?callback->user:bearer.value_or(session?session->user:"");
-  if((writing||subscription)&&user.empty()){
+  const auto user=callback?callback->user:anonymous?"":bearer.value_or(session?session->user:"");
+  const auto owner=anonymous?transfer::guestOwner:user;
+  if((writing||subscription)&&!anonymous&&user.empty()){
     response.set_header("WWW-Authenticate",challenge);
     error(response,401,"UNAUTHORIZED",id);
     return;
   }
   if((writing||(subscription&&request.has_header("Origin")))&&(request.has_header("Origin")||!bearer)&&
-     (config.fileHttpOrigin.empty()||request.get_header_value_count("Origin")!=1||
-      request.get_header_value("Origin")!=config.fileHttpOrigin))
+     !sameFileOrigin(config,request))
     throw transfer::Failure{403,"INVALID_ORIGIN"};
   transfer::Store::Batch batch(store);
   transfer::Pairs fields;
@@ -483,7 +606,8 @@ void dispatchFiles(const Config &config,nexrt::TextFiles &files,transfer::Store 
   }
   auto after=request.get_param_value("after");
   if(after.size()>35)throw transfer::Failure{400,"INVALID_CURSOR"};
-  auto objects=reading&&!subscription?store.list(user,after):std::vector<transfer::Object>{};
+  auto objects=reading&&!subscription&&access!=FileAccess::GuestUpload?store.list(owner,after):
+    std::vector<transfer::Object>{};
   auto jobs=reading&&!subscription&&media?media->list(user):std::vector<transfer::MediaJob>{};
   if(reading&&!subscription&&durable&&!user.empty()){
     auto background=durable->list(user);
@@ -513,7 +637,8 @@ void dispatchFiles(const Config &config,nexrt::TextFiles &files,transfer::Store 
   for(const auto &value:responseCookies){
     const auto &cookie=value.object->values;
     const auto &name=cookie[0].object->text,&text=cookie[1].object->text;
-    if(name==transfer::sessionCookie||!transfer::cookieName(name)||!transfer::cookieValue(text))
+    if(name==transfer::sessionCookie||name==transfer::guestCookie||name==transfer::manageCookie||
+       !transfer::cookieName(name)||!transfer::cookieValue(text))
       throw transfer::Failure{500,"E_RESPONSE"};
     outgoingCookies.emplace_back(name,text);
   }
@@ -524,19 +649,24 @@ void dispatchFiles(const Config &config,nexrt::TextFiles &files,transfer::Store 
     throw transfer::Failure{500,"E_RESPONSE"};
   if((status==303&&!transfer::validLocation(location,config.fileHttpPrefix))||
      (status!=303&&!location.empty()))throw transfer::Failure{500,"E_RESPONSE"};
-  if(!((action==0)||(action==1&&request.method=="POST"&&(status==201||status==303))||
+  if(!((action==0)||((action==1||action==15)&&request.method=="POST"&&(status==201||status==303))||
        ((action==2||action==3)&&reading&&status==200)||
-       (action==4&&writing&&(status==204||status==303))||
+       ((action==4||action==13)&&writing&&(status==204||status==303))||
        (action==5&&reading&&status==303)||
-       ((action==6||action==7)&&request.method=="POST"&&status==202)||
+       ((action==6||action==7||action==19||action==20)&&request.method=="POST"&&status==202)||
        (action==8&&reading&&status==200&&realtime::topicName(object))||
        (action==9&&(writing||callback)&&status==202&&realtime::topicName(object)&&body.size()<=realtime::Hub::maxPayload)||
        ((action==10||action==11)&&callback&&!job&&status==200&&body.size()<=realtime::Hub::maxPayload)||
        (action==12&&writing&&status==202&&realtime::topicName(object)&&
-        realtime::topicName(jobKey)&&body.size()<=realtime::Hub::maxPayload)))
+        realtime::topicName(jobKey)&&body.size()<=realtime::Hub::maxPayload)||
+       ((action==14||action==16||action==17||action==18)&&reading&&status==200)||
+       (action==21&&request.method=="POST"&&status==204&&(body=="true"||body=="false"))))
     throw transfer::Failure{500,"E_RESPONSE"};
   if(callback&&action!=0&&action!=9&&action!=10&&action!=11)
     throw transfer::Failure{500,"E_RESPONSE"};
+  if(anonymous&&action!=0&&
+     !(writing&&(manage?(action==4||action==13):(action==1||action==15))))
+    throw transfer::Failure{403,"FILE_ACTION_NOT_ALLOWED"};
   if(action==5&&user.empty()){
     response.set_header("WWW-Authenticate",challenge);
     error(response,401,"UNAUTHORIZED",id);
@@ -561,17 +691,27 @@ void dispatchFiles(const Config &config,nexrt::TextFiles &files,transfer::Store 
   }
   if(action==10||action==11)*reply=realtime::Reply{
     action==10?realtime::Opcode::Text:realtime::Opcode::Binary,action==10?body:std::move(binary)};
-  if(action==1)batch.publish(user);
-  if(action==4)store.remove(object,user);
-  if(action==6||action==7){
+  if(action==1||action==15)batch.publish(owner,action==15);
+  if(action==4)store.remove(object,owner);
+  if(action==13)store.removeMany(removalIds(body),owner);
+  if(action==14)body=publicListing(store,after);
+  if(action==21)store.setPublic(object,owner,body=="true");
+  if(action==6||action==7||action==19||action==20){
     if(!media)throw transfer::Failure{503,"MEDIA_UNAVAILABLE"};
-    const auto job=media->submit(object,user,action==6?transfer::MediaKind::Thumbnail:transfer::MediaKind::Mp4);
+    const auto kind=action==6?transfer::MediaKind::Thumbnail:action==7?transfer::MediaKind::Mp4:
+      action==19?transfer::MediaKind::BrowserVideo:transfer::MediaKind::BrowserAudio;
+    const auto job=media->submit(object,user,kind);
     body="{\"id\":"+nexrt::quoted(job)+"}";
     type="application/json";
   }
   response.status=int(status);
   if(action==2||action==3){
     transfer::sendFile(request,response,action==2?store.open(object):store.legacy(object),type);
+  }else if(action==16||action==17||action==18){
+    auto file=store.open(object,nullptr,action!=17,&type);
+    const bool inlineMedia=action!=16;
+    if(inlineMedia&&!playableMedia(type))throw transfer::Failure{415,"UNSUPPORTED_PLAYBACK"};
+    transfer::sendFile(request,response,std::move(file),type,inlineMedia);
   }else if(status!=204&&status!=304)response.set_content(std::move(body),type);
   if(!location.empty())response.set_header("Location",location);
   for(const auto &[name,value]:outgoingCookies)
@@ -609,7 +749,7 @@ int main(int argc,char **argv){
     auto auth=credentials(c.auth);nexrt::Database::initialize(c.database);
 #ifdef NEX_HTTP_FILE_HANDLER
     transfer::Store fileStore(*configuredFiles,c.database);
-    transfer::Sessions sessions;
+    FileSessions sessions;
     std::unique_ptr<transfer::Media> media;
     if(!c.fileHttpFfmpeg.empty())media=std::make_unique<transfer::Media>(fileStore,c.fileHttpFfmpeg,c.mediaTimeout);
 #endif

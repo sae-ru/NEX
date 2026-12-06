@@ -1,12 +1,18 @@
 #pragma once
 
 #include "nex_sqlite.h"
+#include <set>
 
 namespace nexrt::http_files {
 
 struct Object {
   std::string id, name, mediaType, sha256, owner;
   int64_t size = 0;
+};
+
+struct PublicObject {
+  std::string id, name, mediaType;
+  int64_t size;
 };
 
 class Catalog {
@@ -22,12 +28,16 @@ public:
   Catalog(const std::string &database, std::string root)
       : connection(database), root(std::move(root)) {
     sqlite::execute(connection.db,
+      "PRAGMA foreign_keys=ON;"
       "CREATE TABLE IF NOT EXISTS nex_http_roots(root TEXT PRIMARY KEY NOT NULL);"
       "CREATE TABLE IF NOT EXISTS nex_http_objects("
       "root TEXT NOT NULL,id TEXT NOT NULL,name TEXT NOT NULL,media_type TEXT NOT NULL,"
       "sha256 TEXT NOT NULL,owner TEXT NOT NULL,size INTEGER NOT NULL CHECK(size>=0),"
       "PRIMARY KEY(root,id));"
-      "CREATE INDEX IF NOT EXISTS nex_http_object_owners ON nex_http_objects(root,owner,id);");
+      "CREATE INDEX IF NOT EXISTS nex_http_object_owners ON nex_http_objects(root,owner,id);"
+      "CREATE TABLE IF NOT EXISTS nex_http_public("
+      "root TEXT NOT NULL,id TEXT NOT NULL,PRIMARY KEY(root,id),"
+      "FOREIGN KEY(root,id) REFERENCES nex_http_objects(root,id) ON DELETE CASCADE);");
   }
 
   bool initialized() const {
@@ -42,7 +52,7 @@ public:
     insert.row();
   }
 
-  void insert(const std::vector<Object> &objects, bool migrating = false) {
+  void insert(const std::vector<Object> &objects, bool migrating = false, bool visible = false) {
     sqlite::execute(connection.db, "BEGIN IMMEDIATE");
     try {
       for (const auto &object : objects) {
@@ -57,12 +67,46 @@ public:
         put.text(6, object.owner);
         put.integer(7, object.size);
         put.row();
+        if (visible) {
+          sqlite::Statement mark(connection.db, "INSERT INTO nex_http_public VALUES(?,?)");
+          mark.text(1, root);
+          mark.text(2, object.id);
+          mark.row();
+        }
       }
       sqlite::execute(connection.db, "COMMIT");
     } catch (...) {
       sqlite3_exec(connection.db, "ROLLBACK", nullptr, nullptr, nullptr);
       throw;
     }
+  }
+
+  bool isPublic(const std::string &id) const {
+    sqlite::Statement find(connection.db, "SELECT 1 FROM nex_http_public WHERE root=? AND id=?");
+    find.text(1, root);
+    find.text(2, id);
+    return find.row();
+  }
+
+  void setPublic(const std::string &id, bool visible) {
+    sqlite::Statement mark(connection.db, visible ? "INSERT OR IGNORE INTO nex_http_public VALUES(?,?)" :
+      "DELETE FROM nex_http_public WHERE root=? AND id=?");
+    mark.text(1, root);
+    mark.text(2, id);
+    mark.row();
+  }
+
+  std::vector<PublicObject> listPublic(const std::string &after) const {
+    sqlite::Statement query(connection.db,
+      "SELECT p.id,o.name,o.media_type,o.size FROM nex_http_public p"
+      " JOIN nex_http_objects o ON o.root=p.root AND o.id=p.id"
+      " WHERE p.root=? AND p.id>? ORDER BY p.id LIMIT 100");
+    query.text(1, root);
+    query.text(2, after);
+    std::vector<PublicObject> entries;
+    while (query.row())
+      entries.push_back({query.value(0), query.value(1), query.value(2), query.integer(3)});
+    return entries;
   }
 
   std::optional<Object> get(const std::string &id) const {
@@ -101,6 +145,25 @@ public:
     remove.text(1, root);
     remove.text(2, id);
     remove.row();
+  }
+
+  bool hasBatch(const std::string &prefix) const {
+    sqlite::Statement next(connection.db,
+      "SELECT id FROM nex_http_objects WHERE root=? AND id>? ORDER BY id LIMIT 1");
+    next.text(1, root);
+    next.text(2, prefix);
+    return next.row() && next.value(0).starts_with(prefix);
+  }
+
+  void eraseMany(const std::set<std::string> &ids) {
+    sqlite::execute(connection.db, "BEGIN IMMEDIATE");
+    try {
+      for (const auto &id : ids) erase(id);
+      sqlite::execute(connection.db, "COMMIT");
+    } catch (...) {
+      sqlite3_exec(connection.db, "ROLLBACK", nullptr, nullptr, nullptr);
+      throw;
+    }
   }
 };
 

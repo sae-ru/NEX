@@ -139,6 +139,50 @@ pub fn enqueue(name: str, key: str, payload: str) -> Response {
   return Response(202, payload, "application/json", 12, name, "", [], utf8_bytes(""), key);
 }
 
+pub fn remove_many(ids: list<str>) -> Response {
+  return Response(204, encode_json(ids), "application/json", 13, "", "", [], utf8_bytes(""), "");
+}
+
+pub fn remove_many_and_redirect(ids: list<str>, location: str) -> Response {
+  return Response(303, encode_json(ids), "text/plain", 13, "", location, [], utf8_bytes(""), "");
+}
+
+pub fn public_catalog() -> Response {
+  return Response(200, "", "application/json", 14, "", "", [], utf8_bytes(""), "");
+}
+
+pub fn publish_public(body: str, content_type: str) -> Response {
+  return Response(201, body, content_type, 15, "", "", [], utf8_bytes(""), "");
+}
+
+pub fn publish_public_and_redirect(location: str) -> Response {
+  return Response(303, "", "text/plain", 15, "", location, [], utf8_bytes(""), "");
+}
+
+pub fn download_public(id: str) -> Response {
+  return Response(200, "", "application/octet-stream", 16, id, "", [], utf8_bytes(""), "");
+}
+
+pub fn play_media(id: str) -> Response {
+  return Response(200, "", "application/octet-stream", 17, id, "", [], utf8_bytes(""), "");
+}
+
+pub fn play_public_media(id: str) -> Response {
+  return Response(200, "", "application/octet-stream", 18, id, "", [], utf8_bytes(""), "");
+}
+
+pub fn transcode_video(id: str) -> Response {
+  return Response(202, "", "application/json", 19, id, "", [], utf8_bytes(""), "");
+}
+
+pub fn transcode_audio(id: str) -> Response {
+  return Response(202, "", "application/json", 20, id, "", [], utf8_bytes(""), "");
+}
+
+pub fn set_public(id: str, visible: bool) -> Response {
+  return Response(204, str(visible), "text/plain", 21, id, "", [], utf8_bytes(""), "");
+}
+
 pub fn with_cookie(response: Response, name: str, value: str) -> Response {
   return Response(response.status, response.body, response.content_type,
     response.action, response.object, response.location, push(response.cookies, Field(name, value)), response.data, response.job_key);

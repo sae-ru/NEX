@@ -29,9 +29,10 @@ publication operations to preserve the file catalog.
 POST accepts `application/octet-stream`, `multipart/form-data` and
 `application/x-www-form-urlencoded`. The request limit defaults to 350,485,760
 bytes, including multipart overhead. `--http-files-limit` accepts 1 through
-1,073,741,824 bytes. A multipart body can contain up to 32 parts, with each
-non-file field at most 64 KiB. The total multipart text field data and
-URL-encoded bodies are capped at 128 KiB. Size and count violations return 413.
+1,073,741,824 bytes. A multipart body can contain 32 files plus 64 non-file
+fields. Each text field is at most 64 KiB and their combined limit is 128 KiB.
+URL-encoded forms allow up to 116 fields within 128 KiB. Size and count
+violations return 413.
 The network inactivity limit is five seconds, and
 `--http-files-timeout-ms` controls the transfer deadline (five minutes by
 default). The handler executes after the host finishes receiving the body
@@ -57,6 +58,13 @@ File responses include UTF-8 attachment names. An authenticated owner can
 return `http::remove` for DELETE or `http::remove_and_redirect` for POST.
 Already-open downloads can finish after the deletion.
 
+Use `http::remove_many(ids)` for a selection of up to 100 IDs or
+`http::remove_many_and_redirect(ids, location)` for a browser form. If an
+ID is unavailable to the caller, the whole selection stays visible. All
+selected catalog rows are removed in one SQLite transaction. Disk cleanup
+follows the commit and resumes on restart. A confirmation form should pass
+the displayed IDs so that files arriving later are retained.
+
 ## SQLite catalog and recovery
 
 The dedicated catalog tables in `--database` store ID, owner, original name,
@@ -78,6 +86,15 @@ GET and HEAD can read up to 100 entries for the authenticated user from
 `request.objects`, ordered by ID. Use `?after=<last-id>` for the next page.
 Anonymous requests get an empty list and can use any downloads the
 application chooses to expose.
+
+To expose a public catalog, return `http::public_catalog()` from an
+application-selected GET or HEAD route. Each page contains up to 100 objects
+with ID, name, size in bytes and content type. Use the last ID as `?after=`.
+`http::publish_public` and `http::publish_public_and_redirect` publish both
+the files and their public listing. An authenticated owner can call
+`http::set_public(id, visible)` to change an existing object's visibility.
+`http::download_public(id)` applies the same visibility policy to downloads.
+Objects published through `http::publish` start private.
 
 ## Forms and Apache
 
@@ -109,6 +126,40 @@ reserved session cookie stay private to the runtime. Use `http::with_cookie`
 to set an application cookie. Redirect helpers issue status 303 and a
 validated Location under the configured prefix.
 
+## Passwordless file forms
+
+Set `--http-files-guest-upload` to one exact route beneath the file prefix.
+GET issues a route-scoped guest session. POST requires that session,
+its CSRF token and the configured external Origin. The NEX handler receives
+the token and renders the form. The guest session can publish uploads into
+the shared guest collection and the application chooses their visibility.
+
+For deletion from the shared collection, set a distinct
+`--http-files-manage` route. Pass `--http-files-link-digest` the absolute
+path of a private file containing the lowercase SHA-256 hash of a 32-byte
+hex secret. Prepare the digest before starting the server.
+
+```sh
+umask 077
+nex_file_link=$(openssl rand -hex 32)
+printf '%s' "$nex_file_link" | openssl dgst -sha256 -r | cut -d' ' -f1 > /absolute/private/file-link.sha256
+printf 'https://example.org/files/manage#%s\n' "$nex_file_link"
+unset nex_file_link
+```
+
+For that URL use `--http-files-prefix /files`,
+`--http-files-origin https://example.org`, `--http-files-guest-upload /files/upload`,
+`--http-files-manage /files/manage` and
+`--http-files-link-digest /absolute/private/file-link.sha256`.
+
+The browser exchanges the fragment secret over a same-origin POST for
+an hour-long, route-scoped cookie. The bootstrap page removes the fragment
+before sending the POST. Keep the link and the `X-NEX-File-Link` request
+header private. Replace the digest and restart the server to revoke the link
+and its sessions. The checked management handler gets the shared page and
+its CSRF token. Deletion uses POST. Account-owned files are in separate
+collections.
+
 ## FFmpeg jobs
 
 With the `--http-files-ffmpeg` grant, a POST can queue
@@ -122,7 +173,21 @@ The runtime supplies an absolute executable, fixed arguments and two
 authorized file descriptors without a shell. FFmpeg needs the `fd`
 protocol and the selected demuxers and encoders. The current profiles
 produce a JPEG thumbnail or an MP4 with MPEG-4 video and AAC audio when
-the input has audio. One worker runs at a time and up to eight jobs can
+the input has audio. `http::transcode_video(id)` selects a browser profile
+with H.264, `yuv420p`, optional AAC audio and `faststart`. It requires an
+FFmpeg build with `libx264` and the `pad` filter.
+`http::transcode_audio(id)` produces AAC in an audio-only M4A with
+`faststart`. It supports WAV, FLAC, MP3, Ogg, AAC and M4A inputs when the
+configured FFmpeg supplies their demuxers and decoders. Both profiles
+finish a seekable output in the private staging directory before publication.
+[FFmpeg MP4 muxer documentation](https://ffmpeg.org/ffmpeg-formats.html)
+
+Use `http::play_media(id)` with an application-authorized route or
+`http::play_public_media(id)` to require public visibility. These operations
+serve supported types inline, including `video/mp4` and `audio/mp4`, and
+support byte ranges for an HTML video or audio element.
+
+One worker runs at a time and up to eight jobs can
 wait. The supervisor limits elapsed time, CPU time and output size. Linux
 caps address space at 512 MiB. On macOS it samples resident memory and
 terminates a process that exceeds 512 MiB. Set the deadline in seconds
@@ -131,11 +196,18 @@ with `--http-files-media-timeout`.
 ## Integration test
 
 The test can launch a temporary Apache proxy, verify a 435 MiB legacy file,
-exercise browser-form HTTP requests and restart after an interrupted upload.
+exercise browser-form HTTP requests and restart after interrupted upload and
+deletion. With Playwright and FFmpeg, it also checks the guest forms in Chrome,
+converts AVI, MKV and WAV, and verifies playback and seeking.
 Set `NEX_TEST_APACHE_MODULES` if Apache's modules are in a different directory
 and `NEX_TEST_FFPROBE` if ffprobe is separate from FFmpeg.
 
 ```sh
 NEX_TEST_APACHE=/usr/sbin/httpd NEX_TEST_FFMPEG=/usr/bin/ffmpeg \
+  NEX_TEST_PLAYWRIGHT=/absolute/path/to/playwright \
   ctest --test-dir build -R '^http_file_transfers$' --output-on-failure
 ```
+
+Set `NEX_TEST_CHROME` to the Google Chrome executable to test that installation.
+Set `NEX_TEST_FULL_UPLOAD_LIMIT=1` to also upload at the 350,485,760-byte
+default limit and check rejection one byte above it through Apache.
