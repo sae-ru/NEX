@@ -300,6 +300,8 @@ Project prepare(const Program &p){
       files["src/app.css"]=std::move(css);
     }
     auto publicRoot=root/"web"/"public";
+    if(std::filesystem::is_symlink(std::filesystem::symlink_status(publicRoot)))
+      throw Error("E_UI","application public directory may not be a symlink");
     if(std::filesystem::is_directory(publicRoot)){
       size_t count=0,total=0;
       for(const auto &entry:std::filesystem::recursive_directory_iterator(publicRoot)){
@@ -336,9 +338,16 @@ void materialize(const Project &project,const std::filesystem::path &directory){
   writeFile((directory/"nex-web.json").string(),json(project.metadata)+"\n");
 }
 llvm::json::Value distHashes(const std::filesystem::path &directory){
+  namespace fs=std::filesystem;
   llvm::json::Object result;
-  if(!std::filesystem::is_regular_file(directory/"index.html"))return nullptr;
-  for(const auto &file:std::filesystem::recursive_directory_iterator(directory))if(file.is_regular_file())result[file.path().lexically_relative(directory).generic_string()]=hash(readFile(file.path().string()));
+  if(!fs::is_directory(fs::symlink_status(directory))||
+     !fs::is_regular_file(fs::symlink_status(directory/"index.html")))return nullptr;
+  for(const auto &file:fs::recursive_directory_iterator(directory)){
+    auto status=file.symlink_status();
+    if(fs::is_directory(status))continue;
+    if(!fs::is_regular_file(status))return nullptr;
+    result[file.path().lexically_relative(directory).generic_string()]=hash(readFile(file.path().string()));
+  }
   return result;
 }
 }
@@ -426,6 +435,8 @@ llvm::json::Value buildWebApp(const Program &p,const std::string &directory,cons
     }else if(!parsed)llvm::consumeError(parsed.takeError());
   }
   if(!cached){
+    fs::remove_all(folder/"public");
+    fs::remove_all(dist);
     materialize(project,folder);
     ToolDirectory runner(folder);
     if(runner.relocated())materialize(project,runner.path());
@@ -433,7 +444,7 @@ llvm::json::Value buildWebApp(const Program &p,const std::string &directory,cons
     auto install=capture(npmArgs({"--prefix",runner.path().string(),"ci","--ignore-scripts","--no-audit","--no-fund","--cache",cache}),180);
     if(install.code)throw Error("E_WEB_TOOL","npm ci failed:\n"+install.output+install.errors);
     auto command=npmArgs({"--prefix",runner.path().string(),"run","build"});
-    if(profile=="debug")command.insert(command.end(),{"--","--minify","false"});
+    if(profile!="release")command.insert(command.end(),{"--","--mode","nex-"+profile});
     auto built=capture(command,180);if(built.code)throw Error("E_WEB_TOOL","TypeScript/Vite build failed:\n"+built.output+built.errors);
     runner.retain("dist");runner.retain("node_modules");
     auto hashes=distHashes(dist);if(hashes.getAsNull())throw Error("E_WEB_TOOL","Vite did not produce dist/index.html");

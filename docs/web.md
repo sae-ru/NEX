@@ -164,10 +164,10 @@ Web development requires Node.js 22.18+ and npm. The checked dependency lock cur
 ```sh
 ./build/nex check examples/web/main.nex
 ./build/nex test examples/web/main.nex --target web
-./build/nex build examples/web/main.nex --target web --profile release --json
+./build/nex build examples/web/main.nex --target web --profile release -o deploy/web --json
 ```
 
-The build command installs the locked packages with `npm ci --ignore-scripts`, runs TypeScript checking, then runs Vite. Its JSON result reports `directory`, `dist`, `revision`, `build_key`, profile and cache status. Run `npm --prefix DIRECTORY run preview` using the returned directory, or deploy the contents of `dist` to a static host. Route URLs require a fallback to `index.html`. Hosting/deployment is not performed by the compiler. `-o NEW_DIRECTORY` copies the built assets into a new or empty directory.
+The build installs the locked packages with `npm ci --ignore-scripts`, checks TypeScript and runs Vite. Its JSON reports `directory` for local development and `dist` for deployment, plus `revision`, `build_key`, profile and cache status. `-o deploy/web` copies the distribution to a new or empty directory. A `release` distribution contains HTML, compiled JS and CSS, runtime assets and third-party notices. Source files, source maps, tests, project configuration and development dependencies stay outside the distribution. Route URLs require a fallback to `index.html` on the static host. For local preview, run `npm --prefix DIRECTORY run preview` using the reported development directory.
 
 For an editable generated project without installing/building dependencies:
 
@@ -180,7 +180,9 @@ npm run dev
 
 Generation requires a new or empty directory. Make program changes in NEX and regenerate. The default CSS is a small application stylesheet; a project may replace it with `web/app.css` (up to 262144 bytes). A project may also replace the generated document with `web/index.html` (up to 262144 bytes); it must load the Vite entry module used by the default page. Files under `web/public/` are copied to the generated `public/` tree (at most 256 files, 1 MiB each, 4 MiB total; symlinks and collisions are rejected). Both participate in generated file hashes. A project may replace `src/components.tsx` with `web/components.tsx` (up to 262144 bytes) and export a `components` map from tag names to React components. Unknown view tags render through that map.
 
-The compiler's build cache checks every produced asset's hash, including source maps; modified or missing assets trigger a rebuild. Stored-revision builds use the archived NEX source bundle. Browser builds additionally need the matching installed web adapter, Node/npm and locked development packages. `NEX_NODE` selects the Node tool used for TypeScript tests, `NEX_NPM` selects npm, and `NEX_NPM_CACHE` selects its package cache. Browser runtime needs none of those development tools. `debug` disables Vite minification; `profile` and `release` retain the default production minification. All three emit source maps for generated TypeScript; the profile mode does not add a profiler.
+Use `web/public/` for files the deployed browser app needs by URL, such as images, fonts, JSON and `.well-known/` files. Release builds preserve those relative URLs, including files fetched at runtime, and filter recognized source files, maps, development files and hidden entries outside `.well-known/`. Put the site's entry document in `web/index.html`.
+
+The build cache checks every produced asset's hash. Added, modified or missing assets trigger a rebuild. Stored-revision builds use the archived NEX source bundle. Browser builds additionally need the matching installed web adapter, Node/npm and locked development packages. `NEX_NODE` selects the Node tool used for TypeScript tests, `NEX_NPM` selects npm, and `NEX_NPM_CACHE` selects its package cache. Browser runtime needs none of those development tools. `debug` disables minification. `profile` and `release` use default production minification. `debug` and `profile` emit source maps for generated TypeScript. The profile mode does not add a profiler.
 
 On POSIX, Node's module loader and Vite cannot use a project path containing a
 literal backslash. Compiler-managed tests and builds execute identical generated
@@ -329,7 +331,7 @@ NEX `i64` becomes TypeScript `bigint` with explicit range checks on arithmetic. 
 
 The emitter traverses only the functions reachable from selected client/shared entries. Server functions cannot be emitted as entries; the checker also rejects direct cross-realm calls. Unreachable definitions and their literals do not enter generated TypeScript or its source maps. Full archived sources remain local development artifacts and are not copied into browser assets. This is code separation; it does not implement server authorization or secret management.
 
-Arithmetic, assertions and collection failures throw `NexError` with a code and original NEX file/line/column. The application boundary displays render/update failures. Vite's source maps expose generated TypeScript. `nex-map.json` maps generated function/statement lines to NEX source coordinates and function content hashes; debugger-consumable chained maps directly to NEX and graph-attributed browser profiles are pending.
+Arithmetic, assertions and collection failures throw `NexError` with a code and original NEX file/line/column. The application boundary displays render/update failures. Vite's diagnostic source maps expose generated TypeScript. `nex-map.json` maps generated function/statement lines to NEX source coordinates and function content hashes; debugger-consumable chained maps directly to NEX and graph-attributed browser profiles are pending.
 
 For a standalone checked module:
 
