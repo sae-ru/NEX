@@ -1,0 +1,180 @@
+{
+  "schema": "nex.linux-media-build-evidence/1",
+  "date": "2026-12-06",
+  "source_commit": "0db9dd3d3c177b285e7a49a524fa9ca6430091f6",
+  "sdk_version": "1.1.0",
+  "build_distribution": "Ubuntu 24.04",
+  "ffmpeg": {
+    "version": "9.1",
+    "x264_commit": "b35605ace3ddf7c1a5d67a2eb553f034aef41d55",
+    "linkage": "static",
+    "required_encoder": "libx264",
+    "required_protocol": "fd",
+    "x264_assembly": false,
+    "source_archives": [
+      {
+        "file": "x264-b35605ace3ddf7c1a5d67a2eb553f034aef41d55.tar.gz",
+        "sha256": "cd71a7515b0e9a012e1ac9b1f8415bebcaf6fc97d4db32286642ac4c0fbe24f9",
+        "bytes": 1040327
+      },
+      {
+        "file": "ffmpeg-9.1.tar.xz",
+        "sha256": "1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433",
+        "bytes": 12557532
+      }
+    ]
+  },
+  "acceptance_scope": "Core CTest plus native file-server conversion from the restored SDK and FFmpeg archives",
+  "architectures": {
+    "amd64": {
+      "compiler_target": "x86_64-pc-linux-gnu",
+      "native_execution": false,
+      "toolchain_image": "sha256:fe14d7a659cb0e37676ab99aa675d18585317e5b8d20549d12ba94244b95051d",
+      "acceptance_image": "sha256:2f93fd4da7355574edf453f5d48d52f97b97a3d59b5a9ed1b94895624e33a5a4",
+      "sdk_archive": {
+        "file": "nex-sdk-1.1.0-linux-amd64-0db9dd3d.tar.gz",
+        "sha256": "e41a1fe5d1601fb46ba76a71740cc1d1dadff62beaef4ea361e84d4a986dabd2",
+        "bytes": 165662506
+      },
+      "ffmpeg_archive": {
+        "file": "ffmpeg-9.1-libx264-linux-amd64.tar.gz",
+        "sha256": "2d463cf0a12a1ef2840e1c14779b861a2805116960c9f40dde32699335930fc9",
+        "bytes": 11517715
+      },
+      "sdk_glibc_minimum": "2.38",
+      "sdk_compiler_sha256": "b568839191354baea1cd8b42b249301b5391bd6fee845cd615f3e5d9596f0442",
+      "core": {
+        "passed": 17,
+        "failed": 0
+      },
+      "restored_media": {
+        "ok": true,
+        "nex_ffmpeg_default_address_space_mib": 512,
+        "test_address_space_mib": 4096,
+        "environment": "Rosetta x86-64 container",
+        "initial_emulation_failure": "Rosetta mmap failure under the standard 512 MiB limit",
+        "cases": [
+          {
+            "input": "avi",
+            "streams": [
+              {
+                "codec_name": "h264",
+                "pix_fmt": "yuv420p"
+              },
+              {
+                "codec_name": "aac"
+              }
+            ],
+            "type": "video/mp4",
+            "range_status": 206,
+            "faststart": true,
+            "sha256": "f35bf622128530ae21d46eadbb68fc97b027718bfc6b7dbcef5fb56ad44465ad"
+          },
+          {
+            "input": "mkv",
+            "streams": [
+              {
+                "codec_name": "h264",
+                "pix_fmt": "yuv420p"
+              },
+              {
+                "codec_name": "aac"
+              }
+            ],
+            "type": "video/mp4",
+            "range_status": 206,
+            "faststart": true,
+            "sha256": "5e73c357cba745cf1bf0bb14b0806950e4128b96cd4ffe567bb8277b2b09fcfb"
+          },
+          {
+            "input": "wav",
+            "streams": [
+              {
+                "codec_name": "aac"
+              }
+            ],
+            "type": "audio/mp4",
+            "range_status": 206,
+            "faststart": true,
+            "sha256": "e0a5c72862a1e674d024856e31b1703006c1b374fcb121bf0dc5de6a45e2881a"
+          }
+        ]
+      }
+    },
+    "arm64": {
+      "compiler_target": "aarch64-unknown-linux-gnu",
+      "native_execution": true,
+      "toolchain_image": "sha256:00fda9544ba6cc9d82604f4662f298074b6a877c1261efab0d2ccf04c35e78d4",
+      "acceptance_image": "sha256:2cf101b3ce513386aaee269015b58dce5cbe079ab7ad41bd068202b7fab8d97f",
+      "sdk_archive": {
+        "file": "nex-sdk-1.1.0-linux-arm64-0db9dd3d.tar.gz",
+        "sha256": "7c51aa611cc1104c4429a1e2d2cae9c860c78458487fd5baaea852c688d4099a",
+        "bytes": 156015541
+      },
+      "ffmpeg_archive": {
+        "file": "ffmpeg-9.1-libx264-linux-arm64.tar.gz",
+        "sha256": "9e27c5dfdb0cd65bf17f627752337691dec4a1719ec749dceb04d48bea99e894",
+        "bytes": 11423855
+      },
+      "sdk_glibc_minimum": "2.38",
+      "sdk_compiler_sha256": "8ec4248eeb3aa4e1b0fd057869a62c39847cd83fed0fc9d07e1392030d94d8d9",
+      "core": {
+        "passed": 17,
+        "failed": 0
+      },
+      "restored_media": {
+        "ok": true,
+        "nex_ffmpeg_default_address_space_mib": 512,
+        "test_address_space_mib": 512,
+        "environment": "native ARM64 container",
+        "initial_emulation_failure": null,
+        "cases": [
+          {
+            "input": "avi",
+            "streams": [
+              {
+                "codec_name": "h264",
+                "pix_fmt": "yuv420p"
+              },
+              {
+                "codec_name": "aac"
+              }
+            ],
+            "type": "video/mp4",
+            "range_status": 206,
+            "faststart": true,
+            "sha256": "ca31a28f75dff80a6660e1ca4076889aa884d64844b883d8e57892f3d0573095"
+          },
+          {
+            "input": "mkv",
+            "streams": [
+              {
+                "codec_name": "h264",
+                "pix_fmt": "yuv420p"
+              },
+              {
+                "codec_name": "aac"
+              }
+            ],
+            "type": "video/mp4",
+            "range_status": 206,
+            "faststart": true,
+            "sha256": "2e20dbb6733e39a177209dd51a109602b50d1d17ef8ec63f48e63ddecb7385c7"
+          },
+          {
+            "input": "wav",
+            "streams": [
+              {
+                "codec_name": "aac"
+              }
+            ],
+            "type": "audio/mp4",
+            "range_status": 206,
+            "faststart": true,
+            "sha256": "6373a7bc937e5adbc92e52f827f0a4ee867c0b6036419391fadfe8ec2efa3367"
+          }
+        ]
+      }
+    }
+  }
+}
