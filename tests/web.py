@@ -181,7 +181,7 @@ assert.equal(nex.representation(value), '{"__proto__":[1,2]}');
         self.assertEqual(generated["language"], harness.CURRENT_LANGUAGE)
         self.assertEqual(set(generated["files"]), {
             "README.md", "index.html", "package.json", "package-lock.json", "tsconfig.json", "vite.config.js", "playwright.config.js",
-            "nex-map.json", "src/program.ts", "src/nex-runtime.ts", "src/nex-bytes.ts", "src/nex-source-exception-runtime.ts", "src/nex-task-runtime.ts", "src/renderer.tsx", "src/urls.ts", "src/net.ts", "src/workers.ts", "src/app.tsx", "src/components.tsx", "src/app.css", "src/vite-env.d.ts", "tests/smoke.spec.js", "public/THIRD_PARTY_NOTICES.txt"})
+            "nex-map.json", "src/program.ts", "src/nex-runtime.ts", "src/nex-bytes.ts", "src/nex-source-exception-runtime.ts", "src/nex-task-runtime.ts", "src/renderer.tsx", "src/binding-contract.ts", "src/browser-bindings.ts", "src/urls.ts", "src/net.ts", "src/workers.ts", "src/app.tsx", "src/components.tsx", "src/app.css", "src/vite-env.d.ts", "tests/smoke.spec.js", "public/THIRD_PARTY_NOTICES.txt"})
         self.assertEqual((output / "src/nex-bytes.ts").read_text(), (harness.REPO / "web/nex-bytes.ts").read_text())
         for file in generated["files"]:
             self.assertNotIn("API_SECRET_NOT_IN_CLIENT", (output / file).read_text())
@@ -213,6 +213,29 @@ assert.equal(nex.representation(value), '{"__proto__":[1,2]}');
         generated=self.cli("web","--directory",output)
         self.assertEqual((output/"src/components.tsx").read_text(),source)
         self.assertIn("src/components.tsx",generated["files"])
+
+    def test_application_locked_npm_and_binding_are_hashed(self):
+        example = harness.REPO / "examples/web-bindings"
+        self.source((example / "main.nex").read_text())
+        (self.root / "nex.json").write_bytes((example / "nex.json").read_bytes())
+        directory = self.root / "web"
+        shutil.copytree(example / "web", directory)
+        output = self.root / "binding-project"
+        generated = self.cli("web", "--directory", output)
+        self.assertIn("import { EventChart as component1 }",
+                      (output / "src/browser-bindings.ts").read_text())
+        self.assertEqual((output / "package-lock.json").read_bytes(),
+                         (directory / "package-lock.json").read_bytes())
+        adapter = directory / "bindings/widgets.tsx"
+        adapter.write_text(adapter.read_text() + "\n// Adapter revision\n")
+        changed = self.cli("web", "--directory", self.root / "binding-changed")
+        self.assertNotEqual(generated["key"], changed["key"])
+        lock = directory / "package-lock.json"
+        saved = json.loads(lock.read_bytes())
+        saved["packages"][""]["dependencies"]["chart.js"] = "3.0.0"
+        lock.write_text(json.dumps(saved))
+        rejected = self.cli("web", "--directory", self.root / "binding-rejected", ok=False)
+        self.assertEqual(rejected["code"], "E_WEB_BINDING")
 
     def test_application_html_override_is_generated_and_hashed(self):
         self.source(self.app_source())

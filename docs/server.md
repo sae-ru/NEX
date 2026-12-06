@@ -72,6 +72,10 @@ regression, installed SDK and platform delivery are separate acceptance gates.
 
 Source language 0.4 adds recoverable results, typed JSON, environment access and a SQLite capability. Since toolchain 0.5.0, a checked handler can compile to a native HTTP/HTTPS server. Toolchain 0.6.0 connects browser applications through explicit request commands. The server uses cpp-httplib 0.61.0, OpenSSL 3 and SQLite; the executable does not need NEX, LLVM, a model or Node to run. Those native runtime libraries must be present on its host. See `STATUS.md` for the exact verified environment and tests.
 
+
+For subscriptions, background jobs and a browser behind Apache, see
+[Native real-time web applications](web-realtime.md).
+
 ## Build and launch
 
 ```sh
@@ -94,6 +98,10 @@ The default bind address is `127.0.0.1`; `--host` changes it and `--port 0` allo
 For a client request, send `Authorization: Bearer TOKEN`. `/health` reports basic liveness. The included API example supports GET/POST/PUT/DELETE at `/api/tasks` and reports injected identity at `/api/me`. It validates request models with `decode_json<T>` and keeps committed tasks across restarts, partitioned by authenticated user. IDs use JSON strings, for example `{"id":"1"}`. `examples/fullstack/client.nex` and `server.nex` now share models and connect via the browser command contract in `docs/web.md`; `examples/web` remains the local-memory UI example.
 
 ## Handler contract
+
+For streaming uploads and file responses, choose the opt-in
+[native file handler](http-file-handlers.md). Its request and response
+types live in `std/http_files.nex`.
 
 The selected entry defaults to `handle` and must have this signature:
 

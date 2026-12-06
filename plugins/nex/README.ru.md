@@ -7,11 +7,11 @@ Language, языке нейронного исполнения**. Навык з�
 установленного компилятора, нужные правила языка и контекст символов, затем
 проверяет завершённое изменение компилятором и подходящими тестами.
 
-**Версия плагина 0.1.11**, лицензия MIT. У плагина, SDK и языка своя нумерация.
+**Версия плагина 0.1.12**, лицензия MIT. У плагина, SDK и языка своя нумерация.
 Опубликованные дистрибутивы перечислены в релизах GitHub. [Релизы](https://github.com/sae-ru/NEX/releases)
 
-[Скачать ZIP для каталога](../releases/nex-developer-tools-0.1.11.zip)
-и [проверить SHA256](../releases/nex-developer-tools-0.1.11.sha256).
+[Скачать ZIP для каталога](../releases/nex-developer-tools-0.1.12.zip)
+и [проверить SHA256](../releases/nex-developer-tools-0.1.12.sha256).
 
 ## Установка навыка
 
@@ -96,6 +96,6 @@ codex plugin add nex-developer-tools@nex-plugins
 python3 tools/package_codex_plugin.py --output /absolute/path/to/artifacts
 ```
 
-Команда создаёт `nex-developer-tools-0.1.11.zip`, состав файлов и SHA256.
+Команда создаёт `nex-developer-tools-0.1.12.zip`, состав файлов и SHA256.
 Порядок подачи, проверки и оставшиеся действия владельца описаны в
 [PUBLISHING.md](PUBLISHING.md). Подготовка плагина не пересобирает SDK.

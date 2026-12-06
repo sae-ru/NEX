@@ -10,6 +10,14 @@ import subprocess
 import sys
 
 
+WEB_FIELDS = {
+    "browser_bindings",
+    "http_file_handlers",
+    "http_file_handlers.durable_jobs",
+    "http_file_handlers.realtime",
+}
+
+
 def sdk_json(executable, *args):
     proc = subprocess.run([executable, *args, "--json"], capture_output=True,
                           encoding="utf-8", timeout=30)
@@ -248,6 +256,8 @@ def lookup(executable, selectors, show_project=False, start=False, sample_files=
         try:
             if selector == "modules":
                 lines = [", ".join(modules)]
+            elif selector in WEB_FIELDS:
+                lines = [selector, json.dumps(field(selector), ensure_ascii=False, separators=(",", ":"))]
             elif selector == "files":
                 grant, limits = field("file_environment"), field("file_limits")
                 lines = [f"Standalone file grants: {grant['root']}=<absolute directory>, {grant['write']} for writes; paths are relative.",
@@ -303,7 +313,7 @@ def lookup(executable, selectors, show_project=False, start=False, sample_files=
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("selector", nargs="*", help="module, module.member[,member...], builtin name, files or modules")
+    parser.add_argument("selector", nargs="*", help="module, module.member[,member...], builtin name, web SDK field, files or modules")
     parser.add_argument("--nex", default="nex", help="project's compiler executable")
     view = parser.add_mutually_exclusive_group()
     view.add_argument("--project", action="store_true", help="show entry source up to 6 KiB; without selectors also show the project launcher")

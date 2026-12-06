@@ -1,0 +1,28 @@
+module web_bindings;
+import "std/web.nex" as web;
+
+struct State { show: bool; }
+
+client fn title() -> str { return "NEX event room"; }
+client fn initial() -> State { return State(true); }
+client fn update(state: State, event: web::Event) -> State {
+  if event.name == "toggle" { return State(event.value == "true"); }
+  return state;
+}
+client fn view(state: State) -> web::View {
+  var content: web::View = web::text("Chart hidden");
+  if state.show {
+    content = web::element("binding-chart", [web::attr("label", "Events received"), web::attr("live", "/events/live")], [], []);
+  }
+  return web::element("main", [web::attr("class", "app")], [], [
+    web::element("h1", [], [], [web::text(title())]),
+    web::element("a", [web::attr("href", "/events/login")], [], [web::text("Sign in and send an event")]),
+    web::element("binding-switch", [web::attr("value", str(state.show))],
+      [web::on("change", "toggle")], [web::text("Show chart")]),
+    content
+  ]);
+}
+client test fn binding_event_changes_state() -> unit {
+  assert(!update(initial(), web::Event("toggle", "false", "/")).show);
+  assert(update(State(false), web::Event("toggle", "true", "/")).show);
+}

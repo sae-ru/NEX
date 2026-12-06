@@ -5,6 +5,7 @@ import { makeEvent } from './program.ts';
 import { NexError } from './nex-runtime.ts';
 import { safeViewURL, sameApplicationOrigin } from './urls.ts';
 import { components } from './components.tsx';
+import { bindings } from './browser-bindings.ts';
 
 const tags = new Set(['main', 'header', 'footer', 'section', 'article', 'aside', 'nav', 'div', 'span', 'p',
   'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'a', 'button', 'form', 'label', 'input',
@@ -33,6 +34,33 @@ export function renderView(root: View, dispatch: (event: Event) => void): ReactN
     if (view.tag === 'text') {
       if (view.attributes.length || view.events.length || view.children.length) invalid('Text view cannot have attributes/events/children');
       return view.text;
+    }
+    const binding = Object.hasOwn(bindings, view.tag) ? bindings[view.tag] : undefined;
+    if (binding) {
+      if (view.text !== '') invalid('Binding text must be represented by text children');
+      const values: Record<string, string> = Object.create(null);
+      let key: string | number = fallbackKey;
+      for (const { name, value } of view.attributes) {
+        if ((!/^[a-z][a-z0-9-]{0,63}$/.test(name) || value.length > 65536) ||
+            Object.hasOwn(values, name)) invalid('Invalid binding attribute: ' + name);
+        values[name] = value;
+        if (name === 'key') key = value;
+      }
+      const actions = new Map<string, string>();
+      for (const { event, action } of view.events) {
+        if (!binding.events.includes(event) || actions.has(event)) invalid('Invalid binding event: ' + event);
+        actions.set(event, action);
+      }
+      const emit = (event: string, value: string) => {
+        if (!binding.events.includes(event) || typeof value !== 'string' || value.length > 65536)
+          invalid('Invalid browser binding event');
+        const action = actions.get(event);
+        if (action !== undefined) dispatch(makeEvent(action, value, currentPath()));
+      };
+      return createElement(binding.component, {
+        key, attributes: Object.freeze(values), emit,
+        children: view.children.map((child, i) => render(child, depth + 1, i)),
+      });
     }
     const custom = tags.has(view.tag) ? undefined : components[view.tag];
     if (!tags.has(view.tag) && !custom) invalid('Unsupported element: ' + view.tag);

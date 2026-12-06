@@ -12,6 +12,8 @@
     "strict": true,
     "noEmit": true,
     "allowImportingTsExtensions": true,
+    "allowJs": true,
+    "checkJs": true,
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
     "jsx": "react-jsx"

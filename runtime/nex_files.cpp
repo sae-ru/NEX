@@ -106,6 +106,11 @@ struct TextFiles::Impl {
 TextFiles::TextFiles(const std::string &root,bool writable):impl(std::make_shared<Impl>(root,writable)){}
 TextFiles::TextFiles(const std::string &root,bool writable,FileIOObserver observer):impl(std::make_shared<Impl>(root,writable,std::move(observer))){}
 TextFiles::~TextFiles()=default;
+int TextFiles::duplicateRoot() const {
+  auto fd=::fcntl(impl->root.get(),F_DUPFD_CLOEXEC,0);
+  if(fd<0)ioError(errno);
+  return fd;
+}
 std::unique_ptr<TextFiles> TextFiles::retain() const {return std::unique_ptr<TextFiles>(new TextFiles(impl));}
 template<class Content> Content TextFiles::Impl::read(const std::string &relative,const Poll &poll,size_t reservedBytes) const {
   check(poll);auto parts=components(relative);auto directory=parent(root.get(),parts,poll);

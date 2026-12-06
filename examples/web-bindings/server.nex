@@ -1,0 +1,55 @@
+module live_events;
+import "std/http_files.nex" as http;
+
+fn denied() -> http::Response {
+  return http::respond(401, "Sign in at /events/login", "text/plain");
+}
+
+fn page(request: http::Request) -> http::Response {
+  if request.csrf == "" { return http::sign_in("/events"); }
+  let html: str = "<!doctype html><meta charset=utf-8><title>NEX event room</title><h1>Event room</h1>"
+    + "<p><a href='/'>Open live chart</a></p>"
+    + "<form id='announce' action='/events/publish' method='post'>"
+    + "<input type='hidden' name='_csrf' value='" + request.csrf + "'>"
+    + "<label>Message <input name='text' maxlength='100' required></label><button>Publish</button></form>"
+    + "<form id='enqueue' action='/events/jobs' method='post'>"
+    + "<input type='hidden' name='_csrf' value='" + request.csrf + "'>"
+    + "<label>Unique job key <input name='key' required></label>"
+    + "<label>Message to publish <input name='text' maxlength='100' required></label>"
+    + "<button>Run in background</button></form>";
+  return http::respond(200, html, "text/html; charset=utf-8");
+}
+
+server fn handle(request: http::Request) -> http::Response {
+  let event: http::Event = request.event;
+  if request.user == "" {
+    if request.path == "/events/login" { return http::sign_in("/events"); }
+    return denied();
+  }
+  if event.kind == "job" {
+    if event.topic != "announce" { return http::respond(404, "", "text/plain"); }
+    if event.attempt == 1 { return http::respond(503, "", "text/plain"); }
+    return http::broadcast("room", request.user + ": " + event.text);
+  }
+  if event.kind == "subscribe" && request.path == "/events/live" {
+    return http::subscribe("room");
+  }
+  if event.kind == "open" { return http::send_text("joined:" + request.user); }
+  if event.kind == "close" { return http::broadcast("room", "left:" + request.user); }
+  if event.kind == "message" {
+    if event.binary { return http::send_bytes(event.data); }
+    return http::send_text(event.text);
+  }
+  if request.method == "GET" || request.method == "HEAD" {
+    if request.path == "/events/login" { return http::sign_in("/events"); }
+    if request.path == "/events" { return page(request); }
+    if request.path == "/events/jobs" { return http::respond(200, encode_json(request.jobs), "application/json"); }
+  }
+  if request.method == "POST" {
+    let message: str = http::field(request.fields, "text");
+    if message == "" || len(message) > 100 { return http::respond(400, "Invalid message", "text/plain"); }
+    if request.path == "/events/publish" { return http::broadcast("room", request.user + ": " + message); }
+    if request.path == "/events/jobs" { return http::enqueue("announce", http::field(request.fields, "key"), message); }
+  }
+  return http::respond(404, "Not found", "text/plain");
+}

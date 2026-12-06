@@ -14,4 +14,6 @@ When the task includes a Native NEX project context card, use its supplied sourc
 
 **Write and run.** Type each local, e.g. `var i: i64 = 0;`. Use `while condition { ... }` and exit via its condition or a return. Construct `struct Span { first: i64; last: i64; }` with `Span(2, 7)`. Collection updates return the new value. Run from the project root. For a POSIX file writer use `NEX_FILES_ROOT="$PWD" NEX_FILES_WRITE=1 nex run --quiet` in the launcher. [SDK setup](references/sdk-setup.md)
 
+**Web apps.** Use [web SDK discovery](references/workflows.md#web-sdk-discovery) for WebSocket, SSE, long polling, background jobs and npm bindings.
+
 **File examples.** Feed your JSON pairs `[["input text","expected text"]]` on stdin to the printed `nex sample` command. It builds once and checks bytes in fresh directories. Give the tool an initial wait long enough for native compilation, e.g. 30 seconds on a small project. Use the project launcher in a temporary copy when the SDK lacks `sample`. Run any separately requested tests.

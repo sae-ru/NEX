@@ -5,6 +5,9 @@
 #endif
 #define CPPHTTPLIB_OPENSSL_SUPPORT
 #define CPPHTTPLIB_REQUEST_URI_MAX_LENGTH 2048
+#ifdef NEX_HTTP_FILE_HANDLER
+#define CPPHTTPLIB_REGEX_ROUTE_PATH_MAX_LENGTH CPPHTTPLIB_REQUEST_URI_MAX_LENGTH
+#endif
 #include "third_party/httplib.h"
 #include "nex_host.h"
 #include "nex_io.h"
@@ -15,6 +18,13 @@
 #endif
 #ifdef NEX_HTTP_FILES_ENABLED
 #include "nex_files.h"
+#endif
+#ifdef NEX_HTTP_FILE_HANDLER
+#include "nex_http_files.h"
+#include "nex_http_forms.h"
+#include "nex_http_media.h"
+#include "nex_http_realtime.h"
+#include "nex_http_jobs.h"
 #endif
 #if defined(NEX_PRIVATE_TASK_PROFILE_HTTP) || defined(NEX_TASK_PROFILE_ENABLED)
 #include "nex_profile.h"
@@ -73,13 +83,16 @@ std::vector<Credential> credentials(const std::string &path){
   }
   if(out.empty()||out.size()>1024)throw std::runtime_error("authentication requires 1..1024 token entries");return out;
 }
+std::optional<std::string> authenticateToken(const std::string &token,const std::vector<Credential> &entries){
+  auto hash=digest(token);std::optional<std::string> user;
+  for(const auto &entry:entries)if(CRYPTO_memcmp(hash.data(),entry.hash.data(),hash.size())==0)user=entry.user;
+  return user;
+}
 std::optional<std::string> authenticate(const httplib::Request &request,const std::vector<Credential> &entries){
   if(request.get_header_value_count("Authorization")!=1)return {};
   auto text=request.get_header_value("Authorization");if(text.size()<8||text.size()>256)return {};
   auto scheme=text.substr(0,7);std::transform(scheme.begin(),scheme.end(),scheme.begin(),[](unsigned char c){return char(std::tolower(c));});
-  if(scheme!="bearer ")return {};auto hash=digest(text.substr(7));std::optional<std::string> user;
-  for(const auto &entry:entries)if(CRYPTO_memcmp(hash.data(),entry.hash.data(),hash.size())==0)user=entry.user;
-  return user;
+  return scheme=="bearer "?authenticateToken(text.substr(7),entries):std::nullopt;
 }
 void error(httplib::Response &response,int status,const std::string &code,const std::string &id=""){
   response.status=status;response.set_content("{\"error\":{\"code\":"+nexrt::quoted(code)+",\"message\":\"request failed\"},\"request_id\":"+nexrt::quoted(id)+"}","application/json; charset=utf-8");response.set_header("Cache-Control","no-store");
@@ -115,6 +128,17 @@ struct Config {
   bool filesWritable=false,filesWriteSpecified=false;
   std::set<std::string> cors;
   int port=8080,workers=8,queue=64;uint64_t budget=1000000,timeout=5000;
+#ifdef NEX_HTTP_FILE_HANDLER
+  std::string fileHttpPrefix,fileHttpOrigin;
+  std::string fileHttpFfmpeg;
+  size_t fileHttpLimit=350485760;
+  unsigned fileHttpTimeout=300000;
+  unsigned mediaTimeout=90;
+  bool fileHttpLimitSpecified=false,fileHttpTimeoutSpecified=false;
+  bool mediaTimeoutSpecified=false;
+  bool realtime=false;
+  bool durableJobs=false;
+#endif
 #ifdef NEX_ASYNC_TASKS
   nexrt::TaskExecutionLimits taskLimits;
 #endif
@@ -132,6 +156,54 @@ Config config(int argc,char **argv){
     // The shared parser above validates the reserved namespace, duplicate
     // arguments and immutable ceilings before the server opens any resources.
     if(option.starts_with("--nex-task-"))continue;
+#endif
+#ifdef NEX_HTTP_FILE_HANDLER
+    if(option=="--http-realtime"){
+      if(c.realtime||value!="on")throw std::runtime_error("--http-realtime requires on");
+      c.realtime=true;continue;
+    }
+    if(option=="--http-jobs"){
+      if(c.durableJobs||value!="on")throw std::runtime_error("--http-jobs requires on");
+      c.durableJobs=true;continue;
+    }
+    if(option=="--http-files-prefix"){
+      static const std::regex prefix(R"(/([a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+)");
+      if(!c.fileHttpPrefix.empty()||value.size()>100||value=="/health"||!std::regex_match(value,prefix))
+        throw std::runtime_error("--http-files-prefix requires one literal path prefix other than /health");
+      c.fileHttpPrefix=value;continue;
+    }
+    if(option=="--http-files-origin"){
+      if(!c.fileHttpOrigin.empty()||!value.starts_with("http")||!corsOrigin(value))
+        throw std::runtime_error("--http-files-origin requires one exact HTTP(S) origin");
+      c.fileHttpOrigin=value;continue;
+    }
+    if(option=="--http-files-ffmpeg"){
+      if(!c.fileHttpFfmpeg.empty()||!fs::path(value).is_absolute())
+        throw std::runtime_error("--http-files-ffmpeg requires one absolute executable path");
+      auto resolved=fs::canonical(value);
+      struct stat info{};
+      if(::stat(resolved.c_str(),&info)||!S_ISREG(info.st_mode)||(info.st_mode&06022)||
+         ::access(resolved.c_str(),X_OK))
+        throw std::runtime_error("--http-files-ffmpeg requires an executable without group/public writes or set-id");
+      c.fileHttpFfmpeg=resolved.string();continue;
+    }
+    if(option=="--http-files-media-timeout"){
+      size_t number=0;
+      if(c.mediaTimeoutSpecified||!nexrt::http_files::parseSize(value,number)||number<1||number>600)
+        throw std::runtime_error("--http-files-media-timeout requires one value in 1..600 seconds");
+      c.mediaTimeoutSpecified=true;c.mediaTimeout=unsigned(number);continue;
+    }
+    if(option=="--http-files-limit"||option=="--http-files-timeout-ms"){
+      const bool limit=option=="--http-files-limit";
+      auto &specified=limit?c.fileHttpLimitSpecified:c.fileHttpTimeoutSpecified;
+      size_t number=0;
+      if(specified||!nexrt::http_files::parseSize(value,number)||!number||
+         number>(limit?1024*1024*1024:3600000))
+        throw std::runtime_error("duplicate or invalid HTTP file limit");
+      specified=true;
+      if(limit)c.fileHttpLimit=number;else c.fileHttpTimeout=unsigned(number);
+      continue;
+    }
 #endif
     if(option=="--files-root"){
       if(!c.filesRoot.empty()||value.empty()||!fs::path(value).is_absolute())throw std::runtime_error("--files-root requires one absolute directory");
@@ -161,6 +233,25 @@ Config config(int argc,char **argv){
 #endif
   if(c.auth.empty()||c.database.empty())throw std::runtime_error("server requires --auth FILE and --database FILE");
   if(c.cert.empty()!=c.key.empty())throw std::runtime_error("TLS requires both --cert FILE and --key FILE");
+#ifdef NEX_HTTP_FILE_HANDLER
+  if(c.fileHttpPrefix.empty()||c.filesRoot.empty()||!c.cors.empty())
+    throw std::runtime_error("HTTP file handler requires --http-files-prefix and --files-root, with no API CORS options");
+  if(c.realtime&&(c.fileHttpOrigin.empty()||!c.cert.empty()))
+    throw std::runtime_error("--http-realtime requires an external origin and plaintext backend");
+  const auto fileRoot=fs::weakly_canonical(c.filesRoot);
+  if(c.mediaTimeoutSpecified&&c.fileHttpFfmpeg.empty())
+    throw std::runtime_error("--http-files-media-timeout requires --http-files-ffmpeg");
+  if(!c.fileHttpFfmpeg.empty()&&inside(c.fileHttpFfmpeg,fileRoot))
+    throw std::runtime_error("FFmpeg must be outside the uploaded-file root");
+  for(const auto &path:{c.auth,c.database,c.cert,c.key,c.foreign})
+    if(!path.empty()&&inside(fs::weakly_canonical(path),fileRoot))
+      throw std::runtime_error("private server configuration must be outside the file root");
+  if(!c.assets.empty()){
+    const auto assets=fs::weakly_canonical(c.assets);
+    if(inside(fileRoot,assets)||inside(assets,fileRoot))
+      throw std::runtime_error("static and HTTP file roots must be separate");
+  }
+#endif
   if(!c.assets.empty()){
     auto root=fs::weakly_canonical(c.assets);if(!fs::is_regular_file(root/"index.html"))throw std::runtime_error("static root must contain built index.html");
     for(const auto &privateFile:{c.auth,c.database,c.cert,c.key})if(!privateFile.empty()&&inside(fs::weakly_canonical(privateFile),root))throw std::runtime_error("server credentials and database must be outside the static root");
@@ -172,6 +263,321 @@ std::string mime(const fs::path &path){
   static const std::map<std::string,std::string> types={{".html","text/html; charset=utf-8"},{".css","text/css; charset=utf-8"},{".js","text/javascript; charset=utf-8"},{".json","application/json"},{".map","application/json"},{".txt","text/plain; charset=utf-8"},{".svg","image/svg+xml"},{".png","image/png"},{".jpg","image/jpeg"},{".webp","image/webp"},{".woff2","font/woff2"}};
   auto found=types.find(path.extension().string());return found==types.end()?"application/octet-stream":found->second;
 }
+#ifdef NEX_HTTP_FILE_HANDLER
+namespace transfer=nexrt::http_files;
+namespace realtime=transfer::realtime;
+
+std::optional<std::string> authenticateForm(const httplib::Request &request,
+                                           const std::vector<Credential> &auth) {
+  if(request.get_header_value_count("Authorization")!=1)return {};
+  const auto value=request.get_header_value("Authorization");
+  if(value.size()<=6||value.size()>512)return {};
+  auto scheme=value.substr(0,6);
+  std::transform(scheme.begin(),scheme.end(),scheme.begin(),[](unsigned char c){return char(std::tolower(c));});
+  if(scheme!="basic ")return {};
+  auto data=value.substr(6);
+  if(data.size()%4!=0)return {};
+  std::string decoded(data.size(), '\0');
+  auto length=EVP_DecodeBlock(reinterpret_cast<unsigned char *>(decoded.data()),
+      reinterpret_cast<const unsigned char *>(data.data()),int(data.size()));
+  if(length<0)return {};
+  auto last=data.find_last_not_of('=');
+  if(last==std::string::npos||data.size()-last>3)return {};
+  decoded.resize(size_t(length)-(data.size()-last-1));
+  auto colon=decoded.find(':');
+  if(colon==std::string::npos)return {};
+  auto user=authenticateToken(decoded.substr(colon+1),auth);
+  return user&&*user==decoded.substr(0,colon)?user:std::nullopt;
+}
+
+transfer::Pairs readParts(const httplib::Request &request, httplib::Response &response,
+               const httplib::ContentReader &reader, transfer::Store::Batch &batch,
+               unsigned timeout) {
+  const auto deadline=std::chrono::steady_clock::now()+std::chrono::milliseconds(timeout);
+  auto check=[&]{
+    if(interrupted)throw transfer::Failure{503,"E_CANCELLED"};
+    if(std::chrono::steady_clock::now()>=deadline)throw transfer::Failure{408,"UPLOAD_TIMEOUT"};
+  };
+  const auto append=[&](const char *data,size_t size){
+    check();
+    batch.append({data,size});
+    return true;
+  };
+  if(request.get_header_value_count("Content-Type")!=1||request.has_header("Content-Encoding"))
+    throw transfer::Failure{415,"UNSUPPORTED_BODY"};
+  bool complete;
+  std::string form;
+  const auto mediaType=httplib::detail::extract_media_type(request.get_header_value("Content-Type"));
+  if(request.is_multipart_form_data()){
+    complete=reader([&](const httplib::FormData &part){
+      check();
+      size_t headerBytes=0;
+      for(const auto &[name,value]:part.headers)headerBytes+=name.size()+value.size()+4;
+      if(headerBytes>8192||part.name.empty())throw transfer::Failure{400,"INVALID_PART"};
+      batch.part(part.name,part.filename,part.content_type,!part.filename.empty());
+      return true;
+    },append);
+  }else if(mediaType=="application/octet-stream"){
+    batch.part("","","application/octet-stream",true);
+    complete=reader(append);
+  }else if(mediaType=="application/x-www-form-urlencoded"){
+    complete=reader([&](const char *data,size_t size){
+      check();
+      if(size>transfer::maxFormBytes-form.size())throw transfer::Failure{413,"FORM_FIELDS_TOO_LARGE"};
+      form.append(data,size);
+      return true;
+    });
+  }else throw transfer::Failure{415,"UNSUPPORTED_BODY"};
+  if(!complete)throw transfer::Failure{response.status==413?413:400,
+      response.status==413?"UPLOAD_LIMIT":"INCOMPLETE_UPLOAD"};
+  check();
+  batch.seal();
+  return mediaType=="application/x-www-form-urlencoded"?transfer::urlencoded(form):
+                                                        batch.fields(transfer::maxFormBytes);
+}
+
+nexrt::ValueOwner<nexrt::Data> httpRecord(const std::string &name,
+                    std::initializer_list<std::pair<const char *,std::string>> values) {
+  auto data=nexrt::Data::make(nexrt::Data::Record);
+  data->text="std::http_files::"+name;
+  for(const auto &[field,value]:values){
+    data->names.emplace_back(field);
+    data->values.emplace_back(nexrt::string(value));
+  }
+  return data;
+}
+
+nexrt::Value httpFields(const transfer::Pairs &pairs) {
+  auto list=nexrt::Data::make(nexrt::Data::List);
+  for(const auto &[name,value]:pairs)
+    list->values.emplace_back(httpRecord("Field",{{"name",name},{"value",value}}));
+  return nexrt::Value(std::move(list));
+}
+
+nexrt::Value fileRequest(const httplib::Request &request,const std::string &user,
+                        const std::string &id,const std::vector<transfer::Part> &parts,
+                        const transfer::Pairs &cookies,const transfer::Pairs &fields,
+                        const std::string &csrf,const std::vector<transfer::Object> &objects,
+                        const std::vector<transfer::MediaJob> &jobs,const realtime::Event &event) {
+  auto query=request.target.find('?');
+  auto input=httpRecord("Request",{{"method",request.method},{"path",request.path},
+    {"query",query==std::string::npos?std::string():request.target.substr(query+1)},
+    {"user",user},{"request_id",id},{"content_type",request.get_header_value("Content-Type")}});
+  auto items=nexrt::Data::make(nexrt::Data::List);
+  for(const auto &part:parts){
+    auto record=httpRecord("Part",{{"field",part.field},{"filename",part.filename},
+      {"content_type",part.contentType},{"staged_path",part.path},{"id",part.id}});
+    record->names.emplace_back("size");
+    record->values.emplace_back(int64_t(part.size));
+    items->values.emplace_back(std::move(record));
+  }
+  input->values.emplace_back(std::move(items));
+  transfer::Pairs headers;
+  for(auto name:{"accept","content-type","origin","user-agent","range","referer"})
+    if(request.get_header_value_count(name)==1){
+      auto value=request.get_header_value(name);
+      if(value.size()<=4096)headers.emplace_back(name,std::move(value));
+    }
+  input->values.emplace_back(httpFields(headers));
+  input->values.emplace_back(httpFields(cookies));
+  input->values.emplace_back(httpFields(fields));
+  input->values.emplace_back(nexrt::string(csrf));
+  auto catalog=nexrt::Data::make(nexrt::Data::List);
+  for(const auto &object:objects){
+    auto record=httpRecord("Object",{{"id",object.id},{"name",object.name},
+      {"content_type",object.mediaType},{"sha256",object.sha256}});
+    record->names.emplace_back("size");
+    record->values.emplace_back(object.size);
+    catalog->values.emplace_back(std::move(record));
+  }
+  input->values.emplace_back(std::move(catalog));
+  auto media=nexrt::Data::make(nexrt::Data::List);
+  for(const auto &job:jobs)
+    media->values.emplace_back(httpRecord("Job",{{"id",job.id},{"state",job.state},
+      {"output",job.output},{"error",job.error}}));
+  input->values.emplace_back(std::move(media));
+  auto details=httpRecord("Event",{{"kind",event.kind},{"peer",event.peer},{"topic",event.topic},{"text",event.text}});
+  details->names.emplace_back("data");
+  details->values.emplace_back(nexrt::bytes(nexrt::ByteBuffer::copy({
+    reinterpret_cast<const uint8_t *>(event.bytes.data()),event.bytes.size()})));
+  details->names.emplace_back("binary");
+  details->values.emplace_back(event.binary,true);
+  details->names.emplace_back("job_id");
+  details->values.emplace_back(nexrt::string(event.jobId));
+  details->names.emplace_back("attempt");
+  details->values.emplace_back(event.attempt);
+  input->values.emplace_back(std::move(details));
+  for(auto name:{"parts","headers","cookies","fields","csrf","objects","jobs","event"})
+    input->names.emplace_back(name);
+  return nexrt::Value(std::move(input));
+}
+
+struct Subscription {
+  std::string topic,user;
+  realtime::Clock::time_point expires;
+};
+
+void dispatchFiles(const Config &config,nexrt::TextFiles &files,transfer::Store &store,
+                   transfer::Sessions &sessions,transfer::Media *media,
+                   const std::vector<Credential> &auth,const httplib::Request &request,
+                   httplib::Response &response,const std::string &id,
+                   const httplib::ContentReader *reader,realtime::Hub *hub,transfer::DurableJobs *durable,
+                   Subscription *subscription,const realtime::Event *callback,
+                   std::optional<realtime::Reply> *reply) {
+  const bool writing=!callback&&(request.method=="POST"||request.method=="DELETE");
+  const bool reading=!callback&&(request.method=="GET"||request.method=="HEAD");
+  const bool job=callback&&callback->kind=="job";
+  const bool secure=config.fileHttpOrigin.starts_with("https://");
+  const auto challenge=config.fileHttpOrigin.empty()?"Bearer":"Basic realm=\"NEX files\", charset=\"UTF-8\"";
+  auto cookies=transfer::cookies(request);
+  auto session=sessions.get(transfer::singleValue(cookies,transfer::sessionCookie));
+  std::erase_if(cookies,[](const auto &item){return item.first==transfer::sessionCookie;});
+  auto bearer=authenticate(request,auth);
+  std::optional<std::string> basic;
+  if(!bearer&&!config.fileHttpOrigin.empty())basic=authenticateForm(request,auth);
+  if(basic&&(!session||session->user!=*basic)&&reading){
+    session=sessions.start(*basic);
+    response.set_header("Set-Cookie",transfer::sessionHeader(transfer::sessionCookie,session->id,
+                        config.fileHttpPrefix,secure)+"; Max-Age="+std::to_string(transfer::sessionSeconds));
+  }
+  if(writing&&basic&&session&&session->user!=*basic)
+    throw transfer::Failure{403,"SESSION_PRINCIPAL_MISMATCH"};
+  const auto user=callback?callback->user:bearer.value_or(session?session->user:"");
+  if((writing||subscription)&&user.empty()){
+    response.set_header("WWW-Authenticate",challenge);
+    error(response,401,"UNAUTHORIZED",id);
+    return;
+  }
+  if((writing||(subscription&&request.has_header("Origin")))&&(request.has_header("Origin")||!bearer)&&
+     (config.fileHttpOrigin.empty()||request.get_header_value_count("Origin")!=1||
+      request.get_header_value("Origin")!=config.fileHttpOrigin))
+    throw transfer::Failure{403,"INVALID_ORIGIN"};
+  transfer::Store::Batch batch(store);
+  transfer::Pairs fields;
+  if(request.method=="POST"){
+    if(!reader)throw transfer::Failure{400,"INCOMPLETE_UPLOAD"};
+    fields=readParts(request,response,*reader,batch,config.fileHttpTimeout);
+  }
+  if(writing&&!bearer){
+    const auto csrf=transfer::singleValue(fields,transfer::csrfField);
+    const auto supplied=request.get_header_value_count("X-CSRF-Token")==1?
+                        request.get_header_value("X-CSRF-Token"):"";
+    const auto &token=csrf.empty()?supplied:csrf;
+    if(!session||token.size()!=session->csrf.size()||
+       CRYPTO_memcmp(token.data(),session->csrf.data(),token.size()))
+      throw transfer::Failure{403,"INVALID_CSRF"};
+  }
+  std::erase_if(fields,[](const auto &item){return item.first==transfer::csrfField;});
+  nexrt::RequestScope scope(config.budget,config.timeout);
+  scope.setCancellation([&]{
+    if(callback)return callback->kind!="close"&&(interrupted||*callback->cancelled);
+    return interrupted||request.is_connection_closed();
+  });
+  nexrt::FileScope grant(files);
+  std::unique_ptr<nexrt::Database> db;
+  std::unique_ptr<nexrt::StorageScope> storage;
+  if(!user.empty()){
+    db=std::make_unique<nexrt::Database>(config.database,user,writing||job,
+                                       nexrt::Database::TransactionStart::OnFirstOperation);
+    storage=std::make_unique<nexrt::StorageScope>(*db);
+  }
+  auto after=request.get_param_value("after");
+  if(after.size()>35)throw transfer::Failure{400,"INVALID_CURSOR"};
+  auto objects=reading&&!subscription?store.list(user,after):std::vector<transfer::Object>{};
+  auto jobs=reading&&!subscription&&media?media->list(user):std::vector<transfer::MediaJob>{};
+  if(reading&&!subscription&&durable&&!user.empty()){
+    auto background=durable->list(user);
+    jobs.insert(jobs.end(),std::make_move_iterator(background.begin()),std::make_move_iterator(background.end()));
+  }
+  realtime::Event ordinary;
+  ordinary.kind=subscription?"subscribe":"http";
+  auto argument=nexrt::makeHandle(fileRequest(request,user,id,batch.parts(),cookies,fields,
+                                          session?session->csrf:"",objects,jobs,callback?*callback:ordinary));
+  auto returned=nex_server_dispatch(argument);
+  auto result=nexrt::readHandle(returned).object;
+  if(result->kind!=nexrt::Data::Record||result->text!="std::http_files::Response"||
+     result->values.size()!=9)throw transfer::Failure{500,"E_RESPONSE"};
+  const auto status=result->values[0].scalar,action=result->values[3].scalar;
+  auto body=result->values[1].object->text,type=result->values[2].object->text,
+       object=result->values[4].object->text,location=result->values[5].object->text;
+  const auto &responseCookies=result->values[6].object->values;
+  const auto bytes=nexrt::byteBuffer(result->values[7].object).view();
+  const auto jobKey=result->values[8].object->text;
+  std::string binary;
+  if(action==11){
+    if(bytes.size()>realtime::Hub::maxPayload)throw transfer::Failure{500,"E_RESPONSE"};
+    if(!bytes.empty())binary.assign(reinterpret_cast<const char *>(bytes.data()),bytes.size());
+  }
+  transfer::Pairs outgoingCookies;
+  if(responseCookies.size()>8)throw transfer::Failure{500,"E_RESPONSE"};
+  for(const auto &value:responseCookies){
+    const auto &cookie=value.object->values;
+    const auto &name=cookie[0].object->text,&text=cookie[1].object->text;
+    if(name==transfer::sessionCookie||!transfer::cookieName(name)||!transfer::cookieValue(text))
+      throw transfer::Failure{500,"E_RESPONSE"};
+    outgoingCookies.emplace_back(name,text);
+  }
+  nex_release(returned);
+  nex_release(argument);
+  if(status<200||status>599||body.size()>1024*1024||type.empty()||type.size()>256||
+     !std::all_of(type.begin(),type.end(),[](unsigned char c){return c>=32&&c<127;}))
+    throw transfer::Failure{500,"E_RESPONSE"};
+  if((status==303&&!transfer::validLocation(location,config.fileHttpPrefix))||
+     (status!=303&&!location.empty()))throw transfer::Failure{500,"E_RESPONSE"};
+  if(!((action==0)||(action==1&&request.method=="POST"&&(status==201||status==303))||
+       ((action==2||action==3)&&reading&&status==200)||
+       (action==4&&writing&&(status==204||status==303))||
+       (action==5&&reading&&status==303)||
+       ((action==6||action==7)&&request.method=="POST"&&status==202)||
+       (action==8&&reading&&status==200&&realtime::topicName(object))||
+       (action==9&&(writing||callback)&&status==202&&realtime::topicName(object)&&body.size()<=realtime::Hub::maxPayload)||
+       ((action==10||action==11)&&callback&&!job&&status==200&&body.size()<=realtime::Hub::maxPayload)||
+       (action==12&&writing&&status==202&&realtime::topicName(object)&&
+        realtime::topicName(jobKey)&&body.size()<=realtime::Hub::maxPayload)))
+    throw transfer::Failure{500,"E_RESPONSE"};
+  if(callback&&action!=0&&action!=9&&action!=10&&action!=11)
+    throw transfer::Failure{500,"E_RESPONSE"};
+  if(action==5&&user.empty()){
+    response.set_header("WWW-Authenticate",challenge);
+    error(response,401,"UNAUTHORIZED",id);
+    return;
+  }
+  scope.poll();
+  if(db&&status<400){
+    auto committed=db->commit();
+    if(!nexrt::isSuccess(committed)){error(response,503,committed.object->text,id);return;}
+  }else if(db)db->rollback();
+  if(action==8){
+    if(!subscription||!hub)throw transfer::Failure{406,"SUBSCRIPTION_REQUIRED"};
+    subscription->topic=std::move(object);
+    subscription->user=user;
+    subscription->expires=!bearer&&session?session->expires:realtime::Clock::time_point::max();
+  }
+  if(action==9&&(!hub||!hub->publish(object,body)))throw transfer::Failure{503,"EVENT_QUEUE_FULL"};
+  if(action==12){
+    if(!durable)throw transfer::Failure{503,"JOBS_UNAVAILABLE"};
+    const auto jobId=durable->enqueue(user,object,jobKey,request.path,body);
+    body="{\"id\":"+nexrt::quoted(jobId)+"}";
+  }
+  if(action==10||action==11)*reply=realtime::Reply{
+    action==10?realtime::Opcode::Text:realtime::Opcode::Binary,action==10?body:std::move(binary)};
+  if(action==1)batch.publish(user);
+  if(action==4)store.remove(object,user);
+  if(action==6||action==7){
+    if(!media)throw transfer::Failure{503,"MEDIA_UNAVAILABLE"};
+    const auto job=media->submit(object,user,action==6?transfer::MediaKind::Thumbnail:transfer::MediaKind::Mp4);
+    body="{\"id\":"+nexrt::quoted(job)+"}";
+    type="application/json";
+  }
+  response.status=int(status);
+  if(action==2||action==3){
+    transfer::sendFile(request,response,action==2?store.open(object):store.legacy(object),type);
+  }else if(status!=204&&status!=304)response.set_content(std::move(body),type);
+  if(!location.empty())response.set_header("Location",location);
+  for(const auto &[name,value]:outgoingCookies)
+    response.set_header("Set-Cookie",transfer::sessionHeader(name,value,config.fileHttpPrefix,secure));
+}
+#endif
 }
 int main(int argc,char **argv){
   try{
@@ -201,6 +607,12 @@ int main(int argc,char **argv){
     if(!c.foreign.empty())throw std::runtime_error("server has no external calls");
 #endif
     auto auth=credentials(c.auth);nexrt::Database::initialize(c.database);
+#ifdef NEX_HTTP_FILE_HANDLER
+    transfer::Store fileStore(*configuredFiles,c.database);
+    transfer::Sessions sessions;
+    std::unique_ptr<transfer::Media> media;
+    if(!c.fileHttpFfmpeg.empty())media=std::make_unique<transfer::Media>(fileStore,c.fileHttpFfmpeg,c.mediaTimeout);
+#endif
     std::unique_ptr<httplib::Server> server;
     if(c.cert.empty())server=std::make_unique<httplib::Server>();else server=std::make_unique<httplib::SSLServer>(c.cert.c_str(),c.key.c_str());
     if(!server->is_valid())throw std::runtime_error("HTTP/TLS server configuration is invalid");
@@ -208,6 +620,153 @@ int main(int argc,char **argv){
     server->set_payload_max_length(1024*1024);server->set_read_timeout(5);server->set_write_timeout(5);server->set_keep_alive_timeout(2);server->set_keep_alive_max_count(100);
     server->set_default_headers({{"X-Content-Type-Options","nosniff"}});
     server->Get("/health",[](const auto &,auto &response){response.set_content("{\"ok\":true}","application/json");response.set_header("Cache-Control","no-store");});
+#ifdef NEX_HTTP_FILE_HANDLER
+    server->set_payload_max_length(c.fileHttpLimit).set_range_requests_enabled(false);
+    server->set_expect_100_continue_handler([&](const httplib::Request &request,httplib::Response &response){
+      size_t length=0;
+      if(request.method=="POST"&&
+         (request.path==c.fileHttpPrefix||request.path.starts_with(c.fileHttpPrefix+"/"))&&
+         transfer::parseSize(request.get_header_value("Content-Length"),length)&&length>c.fileHttpLimit){
+        error(response,413,"UPLOAD_LIMIT");
+        return 413;
+      }
+      return 100;
+    });
+    server->set_pre_request_handler([&](const httplib::Request &request,httplib::Response &response){
+      if(request.path!=c.fileHttpPrefix&&!request.path.starts_with(c.fileHttpPrefix+"/"))
+        return httplib::Server::HandlerResponse::Unhandled;
+      size_t length=0;
+      if(request.has_header("Content-Length")&&
+         !transfer::parseSize(request.get_header_value("Content-Length"),length)){
+        error(response,400,"INVALID_BODY_LENGTH");
+        return httplib::Server::HandlerResponse::Handled;
+      }
+      if(request.method!="POST"&&(length||request.has_header("Transfer-Encoding"))){
+        error(response,400,"UNEXPECTED_BODY");
+        return httplib::Server::HandlerResponse::Handled;
+      }
+      return httplib::Server::HandlerResponse::Unhandled;
+    });
+    std::atomic<uint64_t> sequence{0};
+    realtime::Hub *hub=nullptr;
+    transfer::DurableJobs *durable=nullptr;
+    const auto route=c.fileHttpPrefix+"(?:/.*)?";
+    auto fileDispatch=[&](const httplib::Request &request,httplib::Response &response,
+                         const httplib::ContentReader *reader,Subscription *subscription=nullptr,
+                         const realtime::Event *event=nullptr,
+                         std::optional<realtime::Reply> *reply=nullptr){
+      const auto id=std::to_string(++sequence);
+      response.set_header("X-Request-Id",id);
+      response.set_header("Cache-Control","no-store");
+      try{
+        dispatchFiles(c,*configuredFiles,fileStore,sessions,media.get(),auth,
+                      request,response,id,reader,hub,durable,subscription,event,reply);
+      }catch(const transfer::Failure &failure){
+        error(response,failure.status,failure.code,id);
+      }catch(const nexrt::NativeSourceException &failure){
+        error(response,500,"E_SOURCE_EXCEPTION",id);
+        nexrt::printNativeSourceException(failure,id.c_str());
+      }catch(const nexrt::Trap &trap){
+        error(response,trap.code=="E_TIMEOUT"?504:trap.code=="E_CANCELLED"?499:500,trap.code,id);
+        std::fprintf(stderr,"request %s: %s at NEX line %lld\n",id.c_str(),trap.code.c_str(),static_cast<long long>(trap.line));
+        if(auto located=dynamic_cast<const nexrt::LocatedTrap*>(&trap))
+          nexrt::printNativeTrapText(trap.code,nexrt::trapMessage(trap),trap.line,located->source,id.c_str());
+      }catch(const nexrt::DataError &failure){
+        error(response,failure.code=="E_UTF8"?400:503,failure.code,id);
+      }catch(const std::exception &){
+        error(response,500,"E_RUNTIME",id);
+      }
+    };
+    std::unique_ptr<realtime::Hub> realtimeService;
+    std::unique_ptr<transfer::DurableJobs> jobService;
+    if(c.realtime){
+      realtimeService=std::make_unique<realtime::Hub>([&](const realtime::Event &event){
+        httplib::Request request;
+        request.method="WS";
+        request.target=request.path=event.path;
+        httplib::Response response;
+        std::optional<realtime::Reply> reply;
+        fileDispatch(request,response,nullptr,nullptr,&event,&reply);
+        if(response.status>=500)throw transfer::Failure{500,"EVENT_HANDLER_FAILED"};
+        return reply;
+      });
+      hub=realtimeService.get();
+      server->connection_handoff=[&](const httplib::Request &request,httplib::Response &response,
+                                     httplib::Stream &stream){
+        if(request.method!="GET"||
+           (request.path!=c.fileHttpPrefix&&!request.path.starts_with(c.fileHttpPrefix+"/")))return false;
+        const bool websocket=httplib::detail::has_header_token(request.headers,"Upgrade","websocket");
+        const auto accept=request.get_header_value("Accept");
+        using realtime::Transport;
+        const auto transport=websocket?Transport::WebSocket:
+          accept=="text/event-stream"?Transport::Events:Transport::Poll;
+        if(transport==Transport::Poll&&accept!="application/x-nex-poll+json")return false;
+        size_t length=0;
+        if(request.version!="HTTP/1.1"||request.has_header("Transfer-Encoding")||
+           (request.has_header("Content-Length")&&
+            (!transfer::parseSize(request.get_header_value("Content-Length"),length)||length))){
+          error(response,400,"INVALID_SUBSCRIPTION");return false;
+        }
+        if(websocket&&(!httplib::detail::is_websocket_upgrade(request)||
+           request.get_header_value_count("Sec-WebSocket-Key")!=1||
+           request.get_header_value_count("Sec-WebSocket-Version")!=1||
+           (!request.has_header("Origin")&&!authenticate(request,auth)))){
+          error(response,400,"INVALID_WEBSOCKET");return false;
+        }
+        auto last=request.get_header_value("Last-Event-ID");
+        if(transport==Transport::Poll&&!request.has_header("Last-Event-ID"))last=request.get_param_value("cursor");
+        if(last.size()>80||request.get_header_value_count("Last-Event-ID")>1){
+          error(response,400,"INVALID_EVENT_CURSOR");return false;
+        }
+        Subscription subscription;
+        fileDispatch(request,response,nullptr,&subscription);
+        if(subscription.topic.empty()||response.status!=200)return false;
+        std::string headers="X-Content-Type-Options: nosniff\r\nX-Request-Id: "+
+                            response.get_header_value("X-Request-Id")+"\r\n";
+        auto [firstCookie,endCookies]=response.headers.equal_range("Set-Cookie");
+        for(auto cookie=firstCookie;cookie!=endCookies;++cookie)
+          headers+="Set-Cookie: "+cookie->second+"\r\n";
+        std::string handshake;
+        if(websocket)
+          handshake="HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n"
+            "Sec-WebSocket-Accept: "+httplib::detail::websocket_accept_key(
+              request.get_header_value("Sec-WebSocket-Key"))+"\r\n"+headers+"\r\n";
+        if(transport==Transport::Events)
+          handshake="HTTP/1.1 200 OK\r\nConnection: close\r\nCache-Control: no-store, no-transform\r\n"
+            "Content-Type: text/event-stream; charset=utf-8\r\nTransfer-Encoding: chunked\r\n"+
+            headers+"\r\n9\r\n: ready\n\n\r\n";
+        realtime::Event event;
+        event.topic=std::move(subscription.topic);
+        event.path=request.path;
+        event.user=std::move(subscription.user);
+        if(!hub->subscribe(stream,transport,std::move(event),std::move(last),
+                           std::move(handshake),std::move(headers),subscription.expires)){
+          error(response,503,"SUBSCRIPTION_CAPACITY");return false;
+        }
+        return true;
+      };
+    }
+    if(c.durableJobs){
+      jobService=std::make_unique<transfer::DurableJobs>(c.database,c.fileHttpPrefix,c.timeout,
+        [&](const realtime::Event &event){
+          httplib::Request request;
+          request.method="JOB";
+          request.target=request.path=event.path;
+          httplib::Response response;
+          fileDispatch(request,response,nullptr,nullptr,&event);
+          return response.status>=200&&response.status<300;
+        });
+      durable=jobService.get();
+      jobService->start();
+    }
+    server->Get(route,[&](const auto &request,auto &response){fileDispatch(request,response,nullptr);});
+    server->Post(route,[&](const auto &request,auto &response,const httplib::ContentReader &reader){
+      fileDispatch(request,response,&reader);
+    });
+    server->Delete(route,[&](const auto &request,auto &response,const httplib::ContentReader &){
+      fileDispatch(request,response,nullptr);
+    });
+#else
     server->set_pre_request_handler([&](const auto &request,auto &response){
       if(request.path.starts_with("/api/")&&!c.cors.empty()){
         // Decide before authentication/body buffering. Preflight never enters NEX
@@ -280,6 +839,7 @@ int main(int argc,char **argv){
     };
     server->Get("/api/.*",dispatch);server->Post("/api/.*",dispatch);server->Put("/api/.*",dispatch);
     server->Patch("/api/.*",dispatch);server->Delete("/api/.*",dispatch);server->Options("/api/.*",dispatch);
+#endif
     if(!c.assets.empty())server->Get("/.*",[&](const auto &request,auto &response){
       try{
         if(request.path.find('\0')!=std::string::npos){error(response,400,"INVALID_PATH");return;}
@@ -319,6 +879,11 @@ int main(int argc,char **argv){
 #endif
       }if(interrupted)server->stop();});
     std::cout<<"NEX server "<<(c.cert.empty()?"http":"https")<<"://"<<c.host<<":"<<port<<std::endl;
-    bool listened=server->listen_after_bind();shutdown.request_stop();shutdown.join();server.reset();nex_runtime_finish();return !controlFailed&&(listened||interrupted)?0:1;
+    bool listened=server->listen_after_bind();shutdown.request_stop();shutdown.join();server.reset();
+#ifdef NEX_HTTP_FILE_HANDLER
+    if(durable)durable->stop();
+    if(hub)hub->stop();
+#endif
+    nex_runtime_finish();return !controlFailed&&(listened||interrupted)?0:1;
   }catch(const std::exception &e){std::cerr<<"NEX server: "<<e.what()<<'\n';return 1;}
 }

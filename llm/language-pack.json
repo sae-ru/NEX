@@ -19,6 +19,7 @@
     },
     "schema": "nex.language-pack-contract/1",
     "shared_fields": [
+      "browser_bindings",
       "browser_workers",
       "bytes_construction",
       "cli_interface",
@@ -32,6 +33,7 @@
       "generic_features",
       "gpu_codegen",
       "http_client_provider",
+      "http_file_handlers",
       "http_response_streams",
       "http_storage_transactions",
       "ieee_numeric_kernel",
@@ -3335,6 +3337,50 @@
       "linux-x86_64",
       "windows-x86_64"
     ]
+  },
+  "browser_bindings": {
+    "guide": "docs/web.md#project-npm-packages-and-checked-browser-adapters",
+    "manifest": "web/npm.json",
+    "schema": "nex.web-npm/1",
+    "lock": "web/package-lock.json",
+    "sources": "web/bindings",
+    "notices": "web/npm-notices.txt",
+    "realm": "client",
+    "checked": "typed component exports, declared callback events and locked dependencies",
+    "example": "examples/web-bindings/main.nex"
+  },
+  "http_file_handlers": {
+    "import": "std/http_files.nex",
+    "guide": "docs/http-file-handlers.md",
+    "entry": "synchronous native server",
+    "platforms": ["Linux", "macOS"],
+    "request_types": ["application/octet-stream", "multipart/form-data", "application/x-www-form-urlencoded"],
+    "default_max_request_bytes": 350485760,
+    "max_parts": 32,
+    "source_reads": "owned staged file, read in byte chunks",
+    "actions": ["respond", "publish", "publish_and_redirect", "download", "download_legacy", "remove", "remove_and_redirect", "sign_in", "redirect", "with_cookie", "thumbnail", "transcode", "subscribe", "broadcast", "send_text", "send_bytes", "enqueue"],
+    "catalog": "SQLite with SHA-256 and startup recovery",
+    "browser_forms": "scoped session cookies, exact Origin and CSRF token checks",
+    "media_jobs": "optional configured FFmpeg, one supervised background worker",
+    "realtime": {
+      "guide": "docs/web-realtime.md",
+      "option": "--http-realtime on",
+      "transports": ["websocket", "sse", "long-poll"],
+      "websocket_events": ["open", "message", "close"],
+      "max_peers": 128,
+      "max_message_bytes": 32768,
+      "history": 128,
+      "example": "examples/web-bindings/server.nex"
+    },
+    "durable_jobs": {
+      "option": "--http-jobs on",
+      "storage": "SQLite",
+      "delivery": "at-least-once",
+      "max_attempts": 5
+    },
+    "range": "single byte range",
+    "route_owner": "application",
+    "text_handler_layout_unchanged": true
   },
   "http_response_streams": {
     "status": "development_pinned_task_FFI_HTTP_response_streams",

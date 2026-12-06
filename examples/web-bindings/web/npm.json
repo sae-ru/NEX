@@ -1,0 +1,11 @@
+{
+  "schema": "nex.web-npm/1",
+  "dependencies": {
+    "@radix-ui/react-switch": "1.2.6",
+    "chart.js": "4.5.1"
+  },
+  "bindings": [
+    {"tag": "binding-chart", "source": "widgets.tsx", "export": "EventChart", "events": []},
+    {"tag": "binding-switch", "source": "widgets.tsx", "export": "ChartSwitch", "events": ["change"]}
+  ]
+}

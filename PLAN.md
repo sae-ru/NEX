@@ -5,6 +5,106 @@ SDK 1.0 supports projects written in language 0.30. Use the
 [compatibility contract](docs/compatibility.md) for maintenance decisions.
 The entries below record the plan at each development milestone.
 
+## Native HTTP file transfers and the `/u` migration
+
+Use a native NEX handler to exercise the SDK features behind Apache, with
+`/u` as an example application. Keep the existing `std::http::Request` and `Response` layouts, routes,
+authentication and 1 MiB limits for existing text handlers. Add the new
+capabilities through an opt-in host contract and SDK APIs without changing
+the language grammar. The upload limit below belongs to the `/u` deployment.
+The [file-handler API](docs/http-file-handlers.md) implements all seven
+capabilities for synchronous native handlers. The example defines `/u` in
+NEX source. The host stages the body before calling the handler, which can
+read staged bytes through owned files.
+
+### First milestone — transfer files and keep them inside the granted root
+
+1. **Read inbound bytes.** Adapt cpp-httplib's existing `ContentReader` to a
+   request-scoped reader with bounded chunks, a total byte limit, deadlines
+   and cancellation. Enforce the limit both before reading a known-length
+   body and as data arrives, including requests without a declared length.
+   Release the reader on success, disconnect and handler failure. Existing
+   [HTTP handlers](docs/server.md#handler-contract) still receive a UTF-8
+   body. The separate [HTTP client stream](docs/http-streams.md) reads
+   responses from upstream servers.
+2. **Accept multipart uploads.** Stream several files from a normal HTML form
+   into private temporary files. Bound the number of parts, the size of form
+   fields and part headers, and the total request body. Configure Apache and
+   NEX to accept at most **350,485,760 bytes** for the entire `/u` request body,
+   including multipart overhead. Reject larger bodies with HTTP 413 and clean
+   up all temporary files if any part fails or the sender disconnects.
+   [Multipart format](https://www.rfc-editor.org/rfc/rfc7578)
+3. **Send file responses.** Use a bounded content provider backed by the same
+   open file handle from which the host obtained size and type. Hold that
+   handle until the transfer ends or the client disconnects. Support full
+   GET, bodyless HEAD, and single byte ranges, including suffix and open-ended
+   ranges. Return 206 with the selected range and length, and 416 with
+   `Content-Range: bytes */<size>` for an unsatisfiable byte range. Define
+   behavior for unsupported multiple ranges before enabling the route. Use
+   a UTF-8 `filename*` with a safe fallback `filename` for attachment names.
+   [HTTP range semantics](https://www.rfc-editor.org/rfc/rfc9110.html#name-range-requests)
+   · [Content-Disposition](https://www.rfc-editor.org/rfc/rfc6266#section-4.3)
+4. **Stage, publish and remove within a FileScope.** Reuse the pinned root,
+   regular-file checks and bounded streaming operations. Add exclusive
+   staging, publication under a server-generated ID without overwriting
+   another object, and deletion by that ID. Treat the browser filename as
+   metadata. Resolve and open under the grant, reject symlinks and retain the
+   opened file throughout a download. On Linux a download whose handle is
+   already open may finish after deletion. Requests starting after deletion
+   get 404. [Existing file API](docs/files.md)
+
+### SQLite catalog, browser forms and media jobs
+
+5. **Keep catalog and files consistent.** Reuse the native SQLite runtime for
+   ID, name, size, SHA-256 and media type. Calculate the digest as bytes are
+   written. Keep long transfers outside SQLite write transactions. Define a
+   durable publication and deletion sequence with idempotent recovery for
+   temporary files, files published before a DB commit, and interrupted
+   deletes. A successful upload exposes the catalog entry only after its
+   file is ready. Serve existing flat files through the legacy name lookup so
+   `/u/dl/<name>` continues to resolve existing links. File operations and
+   SQLite commits have separate lifetimes.
+   [Existing storage transaction contract](docs/server.md#storage-and-transactions)
+6. **Support forms and response headers.** Keep route definitions in the
+   application and expose selected request headers and cookies. Support validated `Set-Cookie` and
+   `Location` responses. Preserve direct access to `/u/y` without a separate
+   password. Apply the deployment's authorization policy to mutations and
+   verify CSRF tokens for state-changing forms using browser credentials.
+   Use the configured external origin behind Apache. Exercise the first
+   milestone in a local fixture before exposing upload and deletion routes.
+7. **Run FFmpeg through a granted tool.** Select a host-configured executable
+   with structured arguments and no shell. Supply only the authorized files
+   and enforce time, memory and concurrency limits. Keep processing out of
+   HTTP request workers. Cover thumbnail generation and AVI/MKV to MP4 with
+   fixed inputs after the file service is working.
+
+**Acceptance.** Qualify one native NEX server behind Apache, without a Python
+service. Upload multiple files through one browser form, including binary
+data and UTF-8 filenames. Test the exact request-body limit and one byte over,
+and interrupt an upload after data has been written. Verify that no partial
+files or visible catalog entries remain. Download an existing **435 MiB**
+fixture in full and through a legacy `/u/dl/<name>` link. Check the full SHA-256,
+the exact bytes and headers for GET, HEAD, 206 and 416, and the behavior during
+concurrent deletion. Use an isolated symlink fixture to verify the root grant.
+Restart at the file/catalog transition points and verify recovery. Measure
+peak server RSS for small and large transfers at the same concurrency and
+verify that buffering stays bounded as the payload grows. Keep the existing
+text-server integration checks as a compatibility gate.
+
+## Web application SDK
+
+The SDK now has native WebSocket, server-sent events and long polling behind
+the same session and routing entry as ordinary HTTP. Connections wait outside
+the ordinary worker pool with bounded queues and deadlines. The browser
+build accepts lockfile-pinned npm dependencies and checked JS/TS adapters.
+The event room combines a browser chart, server-rendered forms, two users
+and a durable SQLite job in one native application behind Apache.
+[Server and proxy guide](docs/web-realtime.md) · [Browser adapters](docs/web.md)
+
+Pending platform and deployment work includes Linux stand acceptance,
+a Windows implementation of the extended server adapter, and shared
+broadcast storage for multi-process deployments.
+
 ## Native owner-thread control correction — development0.280.1
 
 The0.280 full source attempt exposed a host-session deadline/context race.

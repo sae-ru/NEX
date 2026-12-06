@@ -788,6 +788,14 @@ add_test(NAME storage COMMAND ${Python3_EXECUTABLE}
   ${CMAKE_CURRENT_SOURCE_DIR}/tests/storage.py $<TARGET_FILE:nex>)
 add_test(NAME http COMMAND ${Python3_EXECUTABLE}
   ${CMAKE_CURRENT_SOURCE_DIR}/tests/server_http.py $<TARGET_FILE:nex>)
+if(APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  add_test(NAME http_file_transfers COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/http_file_transfers.py $<TARGET_FILE:nex>)
+  set_tests_properties(http_file_transfers PROPERTIES TIMEOUT 300)
+  add_test(NAME http_realtime COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/http_realtime.py $<TARGET_FILE:nex>)
+  set_tests_properties(http_realtime PROPERTIES TIMEOUT 300)
+endif()
 add_test(NAME api COMMAND ${Python3_EXECUTABLE}
   ${CMAKE_CURRENT_SOURCE_DIR}/tests/api_contracts.py $<TARGET_FILE:nex>)
 add_test(NAME debugging COMMAND ${Python3_EXECUTABLE}

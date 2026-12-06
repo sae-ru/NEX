@@ -8,6 +8,7 @@
 #include "llvm/Support/Program.h"
 #include <algorithm>
 #include <filesystem>
+#include <regex>
 #include <cstdlib>
 
 namespace nex {
@@ -54,6 +55,125 @@ void requireStructure(const Program &p,const std::string &name,const std::vector
   if(!valid)throw Error("E_WEB_SIGNATURE","incompatible web library type "+name,s.span);
 }
 struct Project {std::map<std::string,std::string> files;llvm::json::Value metadata;};
+std::string webProjectFile(const std::filesystem::path &path,size_t limit){
+  namespace fs=std::filesystem;
+  if(!fs::is_regular_file(fs::symlink_status(path))||fs::file_size(path)>limit)
+    throw Error("E_WEB_BINDING","invalid, missing or oversized web project file: "+path.filename().string());
+  return readFile(path.string());
+}
+llvm::json::Value webBindingJSON(const std::string &source,const std::string &name){
+  auto parsed=llvm::json::parse(source);
+  if(!parsed){
+    llvm::consumeError(parsed.takeError());
+    throw Error("E_WEB_BINDING","invalid JSON in "+name);
+  }
+  if(!parsed->getAsObject())throw Error("E_WEB_BINDING",name+" must be a JSON object");
+  return std::move(*parsed);
+}
+void projectBrowserBindings(const std::filesystem::path &root,std::map<std::string,std::string> &files){
+  namespace fs=std::filesystem;
+  auto directory=root/"web",manifest=directory/"npm.json";
+  if(!fs::exists(fs::symlink_status(manifest)))return;
+  if(fs::is_symlink(fs::symlink_status(directory)))throw Error("E_WEB_BINDING","web project directory may not be a symlink");
+  auto raw=webProjectFile(manifest,65536);
+  auto spec=webBindingJSON(raw,"npm.json");
+  const auto &settings=*spec.getAsObject();
+  const auto *bindings=settings.getArray("bindings");
+  if(settings.getString("schema")!="nex.web-npm/1"||!bindings||bindings->size()>32)
+    throw Error("E_WEB_BINDING","expected nex.web-npm/1 with at most 32 bindings");
+  static const std::regex packageName(R"((@[a-z0-9][a-z0-9_.-]*/)?[a-z0-9][a-z0-9_.-]*)");
+  static const std::regex version(R"([0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?)");
+  static const std::regex tag(R"(binding-[a-z][a-z0-9-]{0,42})");
+  static const std::regex signal(R"([a-z][a-z0-9-]{0,35})");
+  static const std::regex identifier(R"([_a-zA-Z][_a-zA-Z0-9]{0,63})");
+  static const std::regex sourceName(R"([a-zA-Z0-9][a-zA-Z0-9_-]{0,70}\.(ts|tsx|js|jsx))");
+  auto package=webBindingJSON(files.at("package.json"),"SDK package.json");
+  for(auto field:{"dependencies","devDependencies"}){
+    const auto *extras=settings.getObject(field);
+    if(settings.get(field)&&!extras)throw Error("E_WEB_BINDING",std::string(field)+" must be an object");
+    if(!extras)continue;
+    for(const auto &[key,value]:*extras){
+      auto name=key.str();
+      auto pin=value.getAsString();
+      if(!pin||pin->size()>60||name.size()>110||!std::regex_match(name,packageName)||
+         !std::regex_match(pin->str(),version)||package.getAsObject()->getObject("dependencies")->get(name)||
+         package.getAsObject()->getObject("devDependencies")->get(name))
+        throw Error("E_WEB_BINDING","npm extension requires a unique package with an exact version: "+name);
+      (*package.getAsObject()->getObject(field))[name]=pin->str();
+    }
+  }
+  auto lockText=webProjectFile(directory/"package-lock.json",2*1024*1024);
+  auto baseline=webBindingJSON(files.at("package-lock.json"),"SDK package-lock.json");
+  auto locked=webBindingJSON(lockText,"project package-lock.json");
+  const auto *packages=locked.getAsObject()->getObject("packages");
+  const auto *basePackages=baseline.getAsObject()->getObject("packages");
+  auto *lockedRoot=packages?packages->getObject(""):nullptr;
+  if(!lockedRoot||locked.getAsObject()->getInteger("lockfileVersion")!=3||
+     lockedRoot->getString("name")!=package.getAsObject()->getString("name"))
+    throw Error("E_WEB_BINDING","expected an npm v3 lock generated from the SDK web project");
+  for(auto key:{"dependencies","devDependencies"}){
+    if(!lockedRoot->get(key)||*lockedRoot->get(key)!=*package.getAsObject()->get(key))
+      throw Error("E_WEB_BINDING","web package-lock.json must match declared dependencies");
+  }
+  for(const auto &[location,original]:*basePackages){
+    if(location.str().empty())continue;
+    const auto *originalPackage=original.getAsObject(),*replacement=packages->getObject(location.str());
+    if(!originalPackage||!replacement)throw Error("E_WEB_BINDING","lock must retain SDK packages");
+    for(auto key:{"version","resolved","integrity"})
+      if(originalPackage->getString(key)!=replacement->getString(key))
+        throw Error("E_WEB_BINDING","lock changed an SDK package: "+location.str());
+  }
+  for(const auto &[location,dependency]:*packages){
+    if(location.str().empty())continue;
+    const auto *item=dependency.getAsObject();
+    if(location.str().find("..")!=std::string::npos||!item||item->getBoolean("link").value_or(false)||
+       !item->getString("integrity")||!item->getString("resolved")||
+       !item->getString("resolved")->starts_with("https://"))
+      throw Error("E_WEB_BINDING","npm lock requires integrity-pinned HTTPS packages");
+  }
+  auto sourceRoot=directory/"bindings";
+  if(!bindings->empty()&&!fs::is_directory(fs::symlink_status(sourceRoot)))
+    throw Error("E_WEB_BINDING","expected a regular web/bindings directory");
+  size_t sourceBytes=0,sourceCount=0;
+  if(fs::is_directory(fs::symlink_status(sourceRoot)))for(const auto &entry:fs::directory_iterator(sourceRoot)){
+    const auto name=entry.path().filename().string();
+    if(!std::regex_match(name,sourceName)||++sourceCount>64)
+      throw Error("E_WEB_BINDING","invalid source or too many web binding files: "+name);
+    auto source=webProjectFile(entry.path(),262144);
+    sourceBytes+=source.size();
+    if(sourceBytes>1048576)throw Error("E_WEB_BINDING","web binding sources exceed 1 MiB");
+    files["src/bindings/"+name]=std::move(source);
+  }
+  std::string code="import type { BrowserBindings } from './binding-contract.ts';\n";
+  std::string exports="export const bindings: BrowserBindings = {\n";
+  std::set<std::string> tags;
+  for(const auto &entry:*bindings){
+    const auto *item=entry.getAsObject();
+    if(!item)throw Error("E_WEB_BINDING","binding must be an object");
+    auto name=item->getString("tag").value_or("").str();
+    auto source=item->getString("source").value_or("").str();
+    auto exportName=item->getString("export").value_or("").str();
+    auto *events=item->getArray("events");
+    if(!std::regex_match(name,tag)||!tags.insert(name).second||
+       !std::regex_match(source,sourceName)||!files.contains("src/bindings/"+source)||
+       !std::regex_match(exportName,identifier)||!events||events->size()>16)
+      throw Error("E_WEB_BINDING","invalid browser binding declaration for "+name);
+    std::set<std::string> unique;
+    for(const auto &value:*events){
+      auto event=value.getAsString();
+      if(!event||!std::regex_match(event->str(),signal)||!unique.insert(event->str()).second)
+        throw Error("E_WEB_BINDING","invalid or repeated event for "+name);
+    }
+    auto local="component"+std::to_string(tags.size());
+    code+="import { "+exportName+" as "+local+" } from './bindings/"+source+"';\n";
+    exports+="  \""+name+"\": { component: "+local+", events: "+json(llvm::json::Value(llvm::json::Array(*events)),false)+" },\n";
+  }
+  files["src/browser-bindings.ts"]=code+exports+"};\n";
+  files["package.json"]=json(package)+"\n";
+  files["package-lock.json"]=std::move(lockText);
+  files["nex-browser-bindings.json"]=std::move(raw);
+  files["public/THIRD_PARTY_NOTICES.txt"]+="\n"+webProjectFile(directory/"npm-notices.txt",1048576);
+}
 Project prepare(const Program &p){
   auto attribute=Type::record("std::web::Attribute"),binding=Type::record("std::web::Binding"),event=Type::record("std::web::Event"),view=Type::record("std::web::View");
   requireStructure(p,attribute.name,{{"name",Type::Str},{"value",Type::Str}});
@@ -199,6 +319,12 @@ Project prepare(const Program &p){
   }
   files["tests/smoke.spec.js"]=readFile(resourceFile("web/smoke.spec.js"));
   files["public/THIRD_PARTY_NOTICES.txt"]=readFile(resourceFile("web/THIRD_PARTY_NOTICES.txt"));
+  files["src/binding-contract.ts"]=readFile(resourceFile("web/binding-contract.ts"));
+  files["src/browser-bindings.ts"]="import type { BrowserBindings } from './binding-contract.ts';\nexport const bindings: BrowserBindings = {};\n";
+  if(!p.path.empty()){
+    auto entry=std::filesystem::path(p.path);
+    projectBrowserBindings(entry.has_parent_path()?entry.parent_path():std::filesystem::current_path(),files);
+  }
   files["README.md"]="# Generated NEX web application\n\nEdit NEX sources and regenerate this directory.\n\nRun `npm ci --ignore-scripts`, `npm run build`, then `npm run preview`.\nThe `dist` directory contains the client application; configure SPA route fallback to index.html.\nNo NEX compiler or model is needed to serve/run the result.\n\nOptional pure commands(before, after, event) describes bounded same-origin /api/ requests and cancellation using std/net.nex. Responses return as typed JSON in ordinary web events. Configure credentials at runtime; no token is bundled by NEX. Serve this dist with the native HTTP server's --static option for a same-origin API. See the installed web/server guides for contracts and limits.\n";
   llvm::json::Object hashes;for(const auto &[name,text]:files)hashes[name]=hash(text);
   llvm::json::Value fileHashes=std::move(hashes);auto key=hash(json(fileHashes,false));

@@ -37,6 +37,24 @@ and [language specification](https://github.com/sae-ru/NEX/blob/main/docs/langua
 are source references. Prefer the corresponding installed compiler's guides
 when their versions differ from GitHub main.
 
+## Web SDK discovery
+
+Query only the needed selectors with `python3 <skill-dir>/scripts/api.py --nex PATH SELECTOR`.
+
+| Task | Selector |
+|---|---|
+| WebSocket, SSE or long polling | `http_file_handlers.realtime` |
+| Background jobs with SQLite and retries | `http_file_handlers.durable_jobs` |
+| Browser npm dependencies and JS/TS bindings | `browser_bindings` |
+| Streaming uploads, file replies or browser forms | `http_file_handlers` |
+
+An older installed SDK may lack these fields. Use the guide and example
+reported by the selected SDK. Read `docs/web-realtime.md#durable-background-jobs`
+for the job contract and use the job ID or an application key for idempotency.
+For a project with both server and browser entries, build each with its own
+target and check the browser against the native server. Include the project's
+reverse proxy when checking WebSocket upgrades and SSE delivery.
+
 ## Symbol context and repair
 
 For a larger change, request `nex context ENTRY --kind brief --symbol NAME --json`.

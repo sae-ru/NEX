@@ -429,3 +429,43 @@ Generated adapters include both transitive helpers when either is needed;
 synchronous source exports retain ordinary synchronous signatures. Cache keys
 include both helper sources. No npm dependency or runtime notice changes are
 required for this implementation.
+
+## Project npm packages and checked browser adapters
+
+Use the generated React/Vite application as the starting point. Before
+creating a project npm manifest, run `nex web --directory generated-web`
+in the project. In that generated directory, use
+`npm install --package-lock-only --ignore-scripts --save-exact PACKAGE@VERSION`
+to add packages. Copy the resulting v3 lock to `web/package-lock.json` in the
+NEX project and carry forward the third-party notices under
+`web/npm-notices.txt`.
+
+Declare each package and the browser adapters actually used by the
+application in `web/npm.json`.
+
+```json
+{
+  "schema": "nex.web-npm/1",
+  "dependencies": {"@radix-ui/react-switch": "1.2.6"},
+  "bindings": [
+    {"tag": "binding-switch", "source": "switch.tsx", "export": "ChartSwitch", "events": ["change"]}
+  ]
+}
+```
+
+Place the module in `web/bindings/`. A TypeScript export accepts
+`BrowserBindingProps` from `../binding-contract.ts`. JavaScript adapters can
+use the same type through JSDoc. The generated registration checks the export
+against the adapter type. Attach it with
+`web::element("binding-switch", attributes, [web::on("change", "toggle")], children)`.
+Attributes arrive as readonly strings and the component can call
+`emit("change", value)` to dispatch to the NEX update function. The adapter
+is a normal React component and can release external resources in its cleanup
+function.
+
+The browser build uses `npm ci --ignore-scripts` and the exact lockfile. The
+manifest, lock, adapter modules and notices contribute to build identity.
+Bindings are browser modules. The native server does not load them and the
+compiler still excludes server-only NEX functions from the emitted client.
+The example uses Chart.js for a live visualization and Radix for a controlled
+switch. See [the event room](web-realtime.md).

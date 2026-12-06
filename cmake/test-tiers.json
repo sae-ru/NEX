@@ -102,6 +102,8 @@
     "graph_queries": ["extended", "browser", "scale"],
     "graph_snapshots": ["extended", "browser", "scale"],
     "http": ["extended", "browser", "platform"],
+    "http_file_transfers": ["extended", "platform"],
+    "http_realtime": ["extended", "platform"],
     "http_client_library": ["extended", "browser", "platform"],
     "http_client_policy": ["extended", "platform"],
     "http_stream_delivery_functional": ["extended", "browser", "platform", "sdk", "scale"],

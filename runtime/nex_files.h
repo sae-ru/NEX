@@ -52,6 +52,11 @@ public:
   ResourceDomain resourceScope(size_t limit=64) const;
   FileResource open(const std::string &relative,FileMode mode,const Poll &poll={}) const;
   FileResource openIn(const ResourceDomain &scope,const std::string &relative,FileMode mode,const Poll &poll={}) const;
+#ifndef _WIN32
+  // Transfers ownership of a duplicate of the already-pinned directory to
+  // a native adapter that uses descriptor-relative filesystem operations.
+  int duplicateRoot() const;
+#endif
 };
 // Private host-only read bridge. Capturing resolves a lexical grant on its
 // coordinator; a worker sees only this revocation-aware physical lease/path.

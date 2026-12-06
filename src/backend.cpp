@@ -80,13 +80,44 @@ bool usesNativeTasks(const Program &p,const std::string &entry){
   return isPublicTaskLanguage(p)&&usesTaskEffects(p,entry);
 }
 bool taskFileReadOperation(const std::string &name){return name=="file_read_text"||name=="file_read_bytes";}
+bool fileHttpHandler(const Function &handler){
+  return handler.params.size()==1&&handler.params[0].type==Type::record("std::http_files::Request");
+}
 void validateNativeHttpHandler(const Program &p,const std::string &entry,bool taskRequired=false){
   const auto &handler=p.function(entry);
-  if(handler.realm!="server"||handler.test||handler.params.size()!=1||handler.params[0].type!=Type::record("std::http::Request")||handler.result!=Type::record("std::http::Response"))throw Error("E_HTTP_SIGNATURE","server entry must be server fn handle(std::http::Request) -> std::http::Response",handler.span);
+  const bool fileHttp=!taskRequired&&fileHttpHandler(handler);
+  const std::string module=fileHttp?"std::http_files::":"std::http::";
+  if(handler.realm!="server"||handler.test||handler.params.size()!=1||
+     handler.params[0].type!=Type::record(module+"Request")||handler.result!=Type::record(module+"Response"))
+    throw Error("E_HTTP_SIGNATURE","server entry needs matching Request and Response from std/http.nex or std/http_files.nex",handler.span);
   auto layout=[&](const std::string &name,const std::vector<std::pair<std::string,Type>> &fields){
     const auto &record=p.structure(name);bool valid=record.fields.size()==fields.size();if(valid)for(size_t i=0;i<fields.size();++i)if(record.fields[i].name!=fields[i].first||record.fields[i].type!=fields[i].second)valid=false;
     if(!valid)throw Error("E_HTTP_SIGNATURE","incompatible HTTP library type "+name,record.span);
   };
+  if(fileHttp){
+    if(usesNativeTasks(p,entry))throw Error("E_HTTP_SIGNATURE","HTTP file handlers must be synchronous",handler.span);
+    const auto fields=Type::list(Type::record(module+"Field"));
+    layout(module+"Field",{{"name",Type::Str},{"value",Type::Str}});
+    layout(module+"Object",{{"id",Type::Str},{"name",Type::Str},{"content_type",Type::Str},
+                            {"sha256",Type::Str},{"size",Type::I64}});
+    layout(module+"Job",{{"id",Type::Str},{"state",Type::Str},{"output",Type::Str},{"error",Type::Str}});
+    layout(module+"Event",{{"kind",Type::Str},{"peer",Type::Str},{"topic",Type::Str},
+                           {"text",Type::Str},{"data",Type::Bytes},{"binary",Type::Bool},
+                           {"job_id",Type::Str},{"attempt",Type::I64}});
+    layout(module+"Part",{{"field",Type::Str},{"filename",Type::Str},{"content_type",Type::Str},
+                          {"staged_path",Type::Str},{"id",Type::Str},{"size",Type::I64}});
+    layout(module+"Request",{{"method",Type::Str},{"path",Type::Str},{"query",Type::Str},
+                             {"user",Type::Str},{"request_id",Type::Str},{"content_type",Type::Str},
+                             {"parts",Type::list(Type::record(module+"Part"))},{"headers",fields},
+                             {"cookies",fields},{"fields",fields},{"csrf",Type::Str},
+                             {"objects",Type::list(Type::record(module+"Object"))},
+                             {"jobs",Type::list(Type::record(module+"Job"))},
+                             {"event",Type::record(module+"Event")}});
+    layout(module+"Response",{{"status",Type::I64},{"body",Type::Str},{"content_type",Type::Str},
+                              {"action",Type::I64},{"object",Type::Str},{"location",Type::Str},{"cookies",fields},
+                              {"data",Type::Bytes},{"job_key",Type::Str}});
+    return;
+  }
   layout("std::http::Request",{{"method",Type::Str},{"path",Type::Str},{"query",Type::Str},{"body",Type::Str},{"user",Type::Str},{"request_id",Type::Str}});
   layout("std::http::Response",{{"status",Type::I64},{"body",Type::Str},{"content_type",Type::Str}});
   if(taskRequired&&!handler.effects.contains("task"))throw Error("E_HTTP_SIGNATURE","private task HTTP entry must declare task",handler.span);
@@ -2388,6 +2419,9 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
   bool server=options.target=="server";
   validateNativeBuildEntry(p,options);
   llvm::Triple configuredABI(toolchain.target);
+  const bool fileHttp=server&&fileHttpHandler(p.function(options.entry));
+  if(fileHttp&&!configuredABI.isMacOSX()&&!configuredABI.isOSLinux())
+    throw Error("E_TARGET","native HTTP file handlers currently require Linux or macOS");
   if(taskMode==NativeTaskLinkageMode::SharedFixed&&!configuredABI.isMacOSX()&&!configuredABI.isOSLinux()&&!configuredABI.isOSWindows())throw Error("E_TASK_TARGET","fixed shared task providers require macOS, Linux or Windows");
   bool windows=configuredABI.isWindowsGNUEnvironment();
   bool tasks=usesNativeTasks(p,options.entry);for(const auto &entry:options.libraryExports)tasks|=usesNativeTasks(p,entry);
@@ -2430,7 +2464,7 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
   }
   auto environment=[](const char *name){const char *v=std::getenv(name);return v?std::string(v):std::string();};
   // Keep semantic identity separate from toolchain and source-projection identity.
-  bool wire=server,storage=server,files=false,parallel=false,resourceOperations=false;auto names=reachable(p,options.entry);
+  bool wire=server,storage=server,files=fileHttp,parallel=false,resourceOperations=false;auto names=reachable(p,options.entry);
   for(const auto &entry:options.libraryExports){auto more=reachable(p,entry);names.insert(more.begin(),more.end());}
   auto callableTargets=nativeFunctionBridges(p,names);
   if(options.projectLibraryABI)for(const auto &name:names)if(!p.function(name).closure)callableTargets.insert(name);
@@ -2474,7 +2508,10 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
     if(options.taskDebug){components.push_back("nex_task_debug.cpp");headers.insert(headers.end(),{"nex_task_debug.h","nex_task_debug_site.h"});}
   }
   if(wire){components.insert(components.end(),{"nex_json.cpp","wire_runtime.cpp"});headers.insert(headers.end(),{"nex_json.h","third_party/json.hpp"});}
-  if(storage)components.insert(components.end(),{"nex_store.cpp","store_runtime.cpp"});
+  if(storage){
+    components.insert(components.end(),{"nex_store.cpp","store_runtime.cpp"});
+    headers.push_back("nex_sqlite.h");
+  }
   if(files){components.insert(components.end(),{"nex_files.cpp","files_runtime.cpp","nex_resource_region.cpp","nex_external_resource.cpp","nex_resource_executor.cpp"});headers.insert(headers.end(),{"nex_files.h","nex_file_abi.h"});}
   if(foreign){components.insert(components.end(),{"foreign_runtime.cpp","nex_foreign.cpp","nex_ffi_loader.cpp","nex_ffi.cpp","nex_ffi_types.cpp","nex_ffi_resources.cpp","nex_external_resource.cpp","nex_resource_region.cpp","nex_resource_executor.cpp"});headers.insert(headers.end(),{"nex_foreign.h","nex_foreign_abi.h","nex_ffi_loader.h","nex_ffi_module.h","nex_ffi.h","nex_ffi_host.h","nex_ffi_types.h","nex_ffi_resources.h","nex_task_foreign.h"});}
   if(windows){
@@ -2485,6 +2522,7 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
     if(foreign||server||tasks||files||taskProviders)headers.push_back("nex_host_windows.h");
   }
   if(server){components.push_back("http_main.cpp");headers.insert(headers.end(),{"third_party/httplib.h","nex_auth.h"});}
+  if(fileHttp)headers.insert(headers.end(),{"nex_http_files.h","nex_http_catalog.h","nex_http_forms.h","nex_http_media.h","nex_http_realtime.h","nex_http_jobs.h"});
   {std::set<std::string> seen;std::erase_if(components,[&](const auto &component){return !seen.insert(component).second;});}
   std::map<std::string,std::string> runtimeFiles;
   for(const auto &file:components)runtimeFiles[file]=readFile(resourceFile("runtime/"+file));for(const auto &file:headers)runtimeFiles[file]=readFile(resourceFile("runtime/"+file));
@@ -2952,6 +2990,7 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
         arguments.push_back("-pthread");
       }
       if(component=="http_main.cpp"&&files)arguments.push_back("-DNEX_HTTP_FILES_ENABLED");
+      if(component=="http_main.cpp"&&fileHttp)arguments.push_back("-DNEX_HTTP_FILE_HANDLER");
       if(component=="http_main.cpp"&&options.taskDebug)arguments.push_back("-DNEX_PUBLIC_HTTP_TASK_DEBUG");
       if(options.profile=="profile")arguments.push_back("-fno-omit-frame-pointer");
       if(options.positionIndependent)arguments.push_back("-fPIC");

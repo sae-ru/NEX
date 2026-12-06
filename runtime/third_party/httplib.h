@@ -2263,6 +2263,8 @@ public:
   Server &set_post_routing_handler(Handler handler);
 
   Server &set_pre_request_handler(HandlerWithResponse handler);
+  // A host adapter can interpret Range against its own open representation.
+  Server &set_range_requests_enabled(bool enabled);
 
   Server &set_expect_100_continue_handler(Expect100ContinueHandler handler);
 
@@ -2326,6 +2328,9 @@ public:
   void decommission();
 
   std::function<TaskQueue *(void)> new_task_queue;
+  // Plaintext only. A successful handoff transfers the socket and its pending
+  // input to the caller, who is responsible for sending a response and closing it.
+  std::function<bool(const Request &, Response &, Stream &)> connection_handoff;
 
 protected:
   bool process_request(Stream &strm, const std::string &remote_addr,
@@ -2333,7 +2338,8 @@ protected:
                        int local_port, bool close_connection,
                        bool &connection_closed,
                        const std::function<void(Request &)> &setup_request,
-                       bool *websocket_upgraded = nullptr);
+                       bool *websocket_upgraded = nullptr,
+                       bool *handed_off = nullptr);
 
   // Runs the per-connection serving loop and stops an exception thrown by a
   // user callback from escaping the worker thread.
@@ -2377,6 +2383,7 @@ protected:
   time_t idle_interval_sec_ = CPPHTTPLIB_IDLE_INTERVAL_SECOND;
   time_t idle_interval_usec_ = CPPHTTPLIB_IDLE_INTERVAL_USECOND;
   size_t payload_max_length_ = CPPHTTPLIB_PAYLOAD_MAX_LENGTH;
+  bool range_requests_enabled_ = true;
   bool static_file_compression_ = false;
   size_t static_file_compression_min_length_ =
       CPPHTTPLIB_STATIC_FILE_COMPRESSION_MIN_LENGTH;
@@ -13263,6 +13270,11 @@ inline Server &Server::set_post_routing_handler(Handler handler) {
   return *this;
 }
 
+inline Server &Server::set_range_requests_enabled(bool enabled) {
+  range_requests_enabled_ = enabled;
+  return *this;
+}
+
 inline Server &Server::set_pre_request_handler(HandlerWithResponse handler) {
   pre_request_handler_ = std::move(handler);
   return *this;
@@ -14540,7 +14552,7 @@ Server::process_request(Stream &strm, const std::string &remote_addr,
                         int local_port, bool close_connection,
                         bool &connection_closed,
                         const std::function<void(Request &)> &setup_request,
-                        bool *websocket_upgraded) {
+                        bool *websocket_upgraded, bool *handed_off) {
   std::array<char, 2048> buf{};
 
   detail::stream_line_reader line_reader(strm, buf.data(), buf.size());
@@ -14680,7 +14692,7 @@ Server::process_request(Stream &strm, const std::string &remote_addr,
     }
   }
 
-  if (req.has_header("Range")) {
+  if (range_requests_enabled_ && req.has_header("Range")) {
     const auto &range_header_value = req.get_header_value("Range");
     if (!detail::parse_range_header(range_header_value, req.ranges)) {
       connection_closed = true;
@@ -14720,6 +14732,18 @@ Server::process_request(Stream &strm, const std::string &remote_addr,
   req.is_connection_closed = [sock]() {
     return !detail::is_socket_alive(sock);
   };
+
+  if (handed_off && connection_handoff) {
+    if (connection_handoff(req, res, strm)) {
+      connection_closed = true;
+      *handed_off = true;
+      return true;
+    }
+    if (res.status != -1) {
+      connection_closed = true;
+      return write_response(strm, true, req, res);
+    }
+  }
 
   // WebSocket upgrade
   // Run pre_routing_handler_ and pre_request_handler_ before upgrading so
@@ -14923,6 +14947,7 @@ inline bool Server::process_and_close_socket(socket_t sock) {
   detail::get_local_ip_and_port(sock, local_addr, local_port);
 
   bool websocket_upgraded = false;
+  bool handed_off = false;
   auto ret = serve_guarded([&]() {
     return detail::process_server_socket(
         svr_sock_, sock, keep_alive_max_count_, keep_alive_timeout_sec_,
@@ -14932,11 +14957,11 @@ inline bool Server::process_and_close_socket(socket_t sock) {
           return process_request(strm, remote_addr, remote_port, local_addr,
                                  local_port, close_connection,
                                  connection_closed, nullptr,
-                                 &websocket_upgraded);
+                                 &websocket_upgraded, &handed_off);
         });
   });
 
-  detail::drain_and_close_socket(sock);
+  if (!handed_off) { detail::drain_and_close_socket(sock); }
   return ret;
 }
 
