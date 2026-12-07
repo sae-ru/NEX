@@ -1,0 +1,32 @@
+/// A bounded mutable byte buffer owned by one execution context.
+module std::buffer;
+
+/// The storage owner. Copies refer to the same buffer and are invalidated together.
+pub struct Buffer { owner: cell<i64>; }
+
+/// Allocate length zero-initialized bytes. The maximum is 16 MiB.
+pub fn allocate(length: i64) -> result<Buffer> !{state} {
+  let owner: cell<i64> = cell_new(0);
+  let initialized: bool = buffer_allocate(owner, length)?;
+  return ok(Buffer(owner));
+}
+
+/// Read one byte by zero-based index.
+pub fn at(buffer: Buffer, index: i64) -> result<i64> !{state} {
+  return buffer_get(buffer.owner, index);
+}
+
+/// Replace one byte in place. Values must be in 0..255.
+pub fn put(buffer: Buffer, index: i64, value: i64) -> result<bool> !{state} {
+  return buffer_put(buffer.owner, index, value);
+}
+
+/// Publish immutable bytes and invalidate every handle to the mutable storage.
+pub fn freeze(buffer: Buffer) -> result<bytes> !{state} {
+  return buffer_freeze(buffer.owner);
+}
+
+/// Discard the storage and invalidate every handle.
+pub fn close(buffer: Buffer) -> result<bool> !{state} {
+  return buffer_close(buffer.owner);
+}

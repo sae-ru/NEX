@@ -30,6 +30,7 @@ public:
   Value create(Value initial);
   Value read(const Value &cell)const;
   void write(const Value &cell,Value value);
+  Value byteStorage(int64_t operation,const Value &cell,int64_t argument,int64_t byte);
   CellCollection collect();
   CellHeapStats stats()const;
   void close()noexcept;

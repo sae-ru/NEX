@@ -50,6 +50,7 @@ public:
     if(this!=&other){storage=std::move(other.storage);offset=other.offset;count=other.count;other.offset=other.count=0;}
     return *this;
   }
+  static ByteBuffer take(std::vector<uint8_t> values){return owned(std::move(values));}
   static ByteBuffer copy(std::span<const uint8_t> values){
     sizeAllowed(values.size());if(values.empty())return {};
     return owned(Storage(values.begin(),values.end()));

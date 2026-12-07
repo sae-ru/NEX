@@ -13,6 +13,7 @@ class FileOpenLease;
 // Opt-in trusted-host observation. No descriptor, path, payload, source Value
 // or authority crosses this boundary. Calls occur outside resource/cursor locks.
 enum class FileIOOperation {OpenRead,OpenWrite,OpenAppend,Read,Write,Seek,Size,Flush};
+enum class FileMutation {MakeDirectory,Rename,RemoveFile,DeleteEmptyDirectory,TempFile};
 enum class FileIOPhase {Before,After};
 struct FileIOEvent {
   FileIOOperation operation;
@@ -46,6 +47,8 @@ public:
   TextFiles(const TextFiles&) = delete;
   TextFiles &operator=(const TextFiles&) = delete;
   Value read(const std::string &relative, const Poll &poll = {}) const;
+  Value mutate(FileMutation operation,const std::string &path,const std::string &destination,const Poll &poll={}) const;
+  Value scan(const std::string &relative,int64_t depth,int64_t limit,const Poll &poll={}) const;
   Value write(const std::string &relative, const std::string &text, const Poll &poll = {}) const;
   Value readBytes(const std::string &relative, const Poll &poll = {}) const;
   Value writeBytes(const std::string &relative, const ByteBuffer &bytes, const Poll &poll = {}) const;
@@ -136,6 +139,8 @@ public:
 // An explicit host scope overrides the process environment. Native HTTP calls
 // do not inherit an environment capability unless the trusted host grants one.
 // Host-only lexical authority inspection; this neither grants nor captures it.
+Value fileMutate(FileMutation operation,const std::string &path,const std::string &destination,bool environmentAllowed,const TextFiles::Poll &poll={});
+Value fileScan(const std::string &relative,int64_t depth,int64_t limit,bool environmentAllowed,const TextFiles::Poll &poll={});
 bool inFileScope() noexcept;
 class FileScope {
   struct Impl;

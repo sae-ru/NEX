@@ -1,0 +1,33 @@
+/// In-memory ZIP, tar, and gzip operations through native libarchive.
+module std::archive;
+
+/// An archive entry containing a relative UTF-8 path and its uncompressed data.
+pub struct File { path: str; content: bytes; }
+
+/// Pack ordinary files as zip or tar within the output byte limit.
+pub server fn pack(format: str, files: list<File>, output_limit: i64) -> result<bytes> {
+  if len(files) > 1024 { return err("E_ARCHIVE_LIMIT", "expected at most 1024 files"); }
+  let pairs: list<bytes> = list(len(files) * 2, fn(i: i64) -> bytes {
+    if i % 2 == 0 { return utf8_bytes(files[i / 2].path); }
+    return files[i / 2].content;
+  });
+  return archive_pack(pairs, format, output_limit);
+}
+
+/// Read ordinary file entries from zip or tar within the expanded byte limit.
+pub server fn unpack(format: str, data: bytes, output_limit: i64) -> result<list<File>> {
+  let pairs: list<bytes> = archive_unpack(data, format, output_limit)?;
+  return ok(list(len(pairs) / 2, fn(i: i64) -> File {
+    return File(unwrap(decode_utf8(pairs[2 * i])), pairs[2 * i + 1]);
+  }));
+}
+
+/// Compress bytes into a gzip stream within the output byte limit.
+pub server fn gzip(data: bytes, output_limit: i64) -> result<bytes> {
+  return gzip_encode(data, output_limit);
+}
+
+/// Expand a gzip stream within the requested byte limit.
+pub server fn gunzip(data: bytes, output_limit: i64) -> result<bytes> {
+  return gzip_decode(data, output_limit);
+}

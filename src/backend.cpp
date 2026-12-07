@@ -1,3 +1,4 @@
+#include "nex/sdk_intrinsics.h"
 #include "nex/private_task_modules.h"
 #include "nex/task_frontend.h"
 #include "nex/task_native.h"
@@ -755,6 +756,8 @@ class Emitter {
         result={"",Type::Unit};
       }else if(supportsManagedReferences(p)&&e->text=="cell_collect")result=call("nex_cell_collect",{c(e->span.line)},Type::Unit,e->span);
       else if(e->text=="$list_start")result=call("nex_list_new",{},e->type,e->span);
+      else if(e->text=="$read_utc_millis"||e->text=="$read_monotonic_nanos")
+        result=call("nex_"+e->text.substr(1),{},e->type,e->span);
       else if(e->text=="$list_append"){
         if(args[1].type.heap())call("nex_list_append_heap",args,Type::Unit,e->span);
         else call("nex_list_append_i64",{args[0],asI64(args[1],e->span),c(scalarTag(args[1].type))},Type::Unit,e->span);
@@ -800,6 +803,39 @@ class Emitter {
       }
       else if(e->text=="read_env")result=call("nex_read_env",args,e->type,e->span);
       else if(supportsExternalResources(p)&&externalResourceBuiltins().contains(e->text))result=asBool(call("nex_"+e->text,{args[0],c(e->span.line)},Type::I64,e->span),e->span);
+      else if(e->text=="$os_random_bytes")result=call("nex_sdk_random",{args[0],c(e->span.line)},e->type,e->span);
+      else if(e->text=="$run_process")result=call("nex_sdk_process",{args[0],args[1],args[2],args[3],c(e->span.line)},e->type,e->span);
+      else if(const auto buffer=bufferIntrinsicIndex(e->text);e->text.starts_with('$')&&buffer>=0)
+        result=call("nex_buffer",{c(buffer),args[0],args.size()>1?args[1]:c(0),args.size()>2?args[2]:c(0),c(e->span.line)},e->type,e->span);
+      else if(const auto sql=sqlIntrinsicIndex(e->text);e->text.starts_with('$')&&sql>=0){
+        const bool migration=sql%3==2;
+        result=call("nex_sdk_sql",{c(sql),migration?null(Type::Str,e->span):args[0],args[1],
+          migration?args[0]:c(0),c(e->span.line)},e->type,e->span);
+      }
+      else if(const auto utility=utilityIntrinsicIndex(e->text);e->text.starts_with('$')&&utility>=0){
+        const auto line=c(e->span.line);
+        if(utility>=firstFloatUtility)
+          result=call("nex_sdk_float",{c(utility-firstFloatUtility),args[0],line},e->type,e->span);
+        else if(fileUtility(utility))
+          result=call("nex_fs_mutate",{c(utility-firstFileUtility),args[0],args.size()==2?args[1]:null(Type::Str,e->span),line},e->type,e->span);
+        else {
+          const auto number=utility==1?args[0]:c(0);
+          const auto bytes=utility>=2?args[0]:null(Type::Bytes,e->span);
+          result=call("nex_sdk_console",{c(utility),number,bytes,line},e->type,e->span);
+        }
+      }
+      else if(const auto data=dataIntrinsicIndex(e->text);e->text.starts_with('$')&&data>=0){
+        std::vector<Value> operands{c(data),args[0],null(Type::Str,e->span),c(0),c(e->span.line)};
+        for(size_t i=1;i<args.size();++i)operands[dataIntrinsics[data].operands[i]=='s'?2:3]=args[i];
+        result=call("nex_sdk_data",operands,e->type,e->span);
+      }
+      else if(const auto icu=icuIntrinsicIndex(e->text);e->text.starts_with('$')&&icu>=0){
+        const auto absent=null(Type::Str,e->span);
+        std::vector<Value> operands{c(icu),absent,absent,absent,c(0),c(e->span.line)};
+        for(size_t i=0;i<args.size();++i)operands[icuIntrinsics[icu].operands[i]=='s'?i+1:4]=args[i];
+        result=call("nex_sdk_icu",operands,e->type,e->span);
+      }
+      else if(e->text=="$scan_files")result=call("nex_scan_files",{args[0],args[1],args[2],c(e->span.line)},e->type,e->span);
       else if(e->text=="file_read_text"||e->text=="file_write_text"||e->text=="file_read_bytes"||e->text=="file_write_bytes"||streamFileBuiltins().contains(e->text)){
         auto operands=args;operands.push_back(c(e->span.line));bool scalar=e->type==Type::Bool;
         result=call("nex_"+e->text,operands,scalar?Type(Type::I64):e->type,e->span);if(scalar)result=asBool(result,e->span);
@@ -1136,7 +1172,9 @@ class Emitter {
         }
         for(auto id:op.inputs){auto value=read(id,op.span);if(value.type.heap())call("nex_list_append_heap",{arguments,value},Type::Unit,op.span);else call("nex_list_append_i64",{arguments,asI64(value,op.span),c(scalarTag(value.type),op.span)},Type::Unit,op.span);release(value,op.span);}
         auto type=op.operation=="channel_new"?*op.atom->type.element:op.atom->type;int64_t kind=type==Type::Unit?4:type.heap()?3:scalarTag(type);
-        call("nex_task_frame_pause",{frame,c(int64_t(op.foreign?nexrt::TaskRequestKind::Foreign:requests.at(op.operation)),op.span),arguments,c(op.output==noTaskSlot?-1:int64_t(op.output),op.span),c(kind,op.span),c(op.span.line,op.span)},Type::Unit,op.span);
+        const auto request=op.foreign?nexrt::TaskRequestKind::Foreign:isAsyncSql(op.operation)?
+          nexrt::TaskRequestKind(int64_t(nexrt::TaskRequestKind::SqliteQuery)+sqlAsyncIntrinsicIndex(op.operation)):requests.at(op.operation);
+        call("nex_task_frame_pause",{frame,c(int64_t(request),op.span),arguments,c(op.output==noTaskSlot?-1:int64_t(op.output),op.span),c(kind,op.span),c(op.span.line,op.span)},Type::Unit,op.span);
         release(arguments,op.span);call("nex_task_frame_set_pc",{frame,c(i+1,op.span)},Type::Unit,op.span);finish(3,op.span);break;
       }
       case TaskInstruction::Return:{
@@ -1187,9 +1225,12 @@ public:
     declaration("nex_neg","i64, i64","i64");declaration("nex_print_i64","i64");declaration("nex_print_bool","i64");declaration("nex_assert","i64, i64");declaration("nex_match_fail","i64");
     declaration("nex_retain","!llvm.ptr","!llvm.ptr");declaration("nex_release","!llvm.ptr");declaration("nex_runtime_finish","");
     declaration("nex_poll","i64");
+    declaration("nex_read_utc_millis","","i64");
+    declaration("nex_read_monotonic_nanos","","i64");
     if(supportsManagedReferences(p)){
       declaration("nex_cell_request_enter","i64");
       declaration("nex_cell_context_limits","i64, i64, i64, i64");
+      declaration("nex_buffer","i64, !llvm.ptr, i64, i64, i64","!llvm.ptr");
       declaration("nex_cell_new_i64","i64, i64, i64","!llvm.ptr");declaration("nex_cell_new_heap","!llvm.ptr, i64","!llvm.ptr");
       declaration("nex_cell_read_i64","!llvm.ptr, i64, i64","i64");declaration("nex_cell_read_heap","!llvm.ptr, i64","!llvm.ptr");
       declaration("nex_cell_write_i64","!llvm.ptr, i64, i64, i64");declaration("nex_cell_write_heap","!llvm.ptr, !llvm.ptr, i64");
@@ -1235,6 +1276,15 @@ public:
     declaration("nex_is_ok","!llvm.ptr","i64");declaration("nex_unwrap_i64","!llvm.ptr, i64","i64");declaration("nex_unwrap_heap","!llvm.ptr, i64","!llvm.ptr");declaration("nex_error_text","!llvm.ptr, i64","!llvm.ptr");
     declaration("nex_encode_json_i64","i64, i64, i64","!llvm.ptr");declaration("nex_encode_json_heap","!llvm.ptr, i64","!llvm.ptr");declaration("nex_decode_json","!llvm.ptr, !llvm.ptr, i64, i64","!llvm.ptr");
     declaration("nex_read_env","!llvm.ptr","!llvm.ptr");declaration("nex_store_get","!llvm.ptr, i64","!llvm.ptr");declaration("nex_store_put","!llvm.ptr, !llvm.ptr, i64","!llvm.ptr");declaration("nex_store_remove","!llvm.ptr, i64","!llvm.ptr");declaration("nex_store_keys","!llvm.ptr, i64","!llvm.ptr");
+    declaration("nex_sdk_random","i64, i64","!llvm.ptr");
+    declaration("nex_sdk_process","!llvm.ptr, !llvm.ptr, i64, i64, i64","!llvm.ptr");
+    declaration("nex_sdk_data","i64, !llvm.ptr, !llvm.ptr, i64, i64","!llvm.ptr");
+    declaration("nex_sdk_icu","i64, !llvm.ptr, !llvm.ptr, !llvm.ptr, i64, i64","!llvm.ptr");
+    declaration("nex_sdk_console","i64, i64, !llvm.ptr, i64","!llvm.ptr");
+    declaration("nex_sdk_sql","i64, !llvm.ptr, !llvm.ptr, i64, i64","!llvm.ptr");
+    declaration("nex_sdk_float","i64, f64, i64","!llvm.ptr");
+    declaration("nex_fs_mutate","i64, !llvm.ptr, !llvm.ptr, i64","!llvm.ptr");
+    declaration("nex_scan_files","!llvm.ptr, i64, i64, i64","!llvm.ptr");
     declaration("nex_file_read_text","!llvm.ptr, i64","!llvm.ptr");declaration("nex_file_write_text","!llvm.ptr, !llvm.ptr, i64","!llvm.ptr");
     declaration("nex_file_read_bytes","!llvm.ptr, i64","!llvm.ptr");declaration("nex_file_write_bytes","!llvm.ptr, !llvm.ptr, i64","!llvm.ptr");
     for(auto name:{"file_open_read","file_open_write","file_open_append","file_size","file_flush"})declaration("nex_"+std::string(name),"!llvm.ptr, i64","!llvm.ptr");
@@ -2468,8 +2518,27 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
   for(const auto &entry:options.libraryExports){auto more=reachable(p,entry);names.insert(more.begin(),more.end());}
   auto callableTargets=nativeFunctionBridges(p,names);
   if(options.projectLibraryABI)for(const auto &name:names)if(!p.function(name).closure)callableTargets.insert(name);
-  std::function<void(E)> inspect=[&](E e){if(e){if(e->kind==Expr::Call){if(e->text=="encode_json"||e->text=="decode_json")wire=true;if(e->text.starts_with("store_"))storage=true;if(e->text=="file_read_text"||e->text=="file_write_text"||e->text=="file_read_bytes"||e->text=="file_write_bytes"||streamFileBuiltins().contains(e->text))files=true;}for(auto arg:e->args)inspect(arg);}};
-  std::function<void(const std::vector<S>&)> inspectBlock=[&](const auto &body){for(auto s:body){inspect(s->expr);childBlocks(s,inspectBlock);}};
+  bool sdkDataRuntime=false,sdkSystemRuntime=false,sdkIcuRuntime=false,sdkSqlRuntime=false;
+  std::function<void(const std::vector<S>&)> inspectBlock;
+  std::function<void(E)> inspect=[&](E e){
+    if(!e)return;
+    if(e->kind==Expr::Call){
+      if(e->text.starts_with('$')){
+        sdkDataRuntime|=dataIntrinsicIndex(e->text)>=0;
+        sdkIcuRuntime|=icuIntrinsicIndex(e->text)>=0;
+        sdkSqlRuntime|=sqlIntrinsicIndex(e->text)>=0||isAsyncSql(e->text);
+        files|=fileUtility(utilityIntrinsicIndex(e->text));
+      }
+      if(e->text=="$os_random_bytes"||e->text=="$run_process")sdkSystemRuntime=true;
+      if(e->text=="encode_json"||e->text=="decode_json")wire=true;
+      if(e->text.starts_with("store_"))storage=true;
+      if(e->text=="$scan_files"||e->text=="file_read_text"||e->text=="file_write_text"||
+         e->text=="file_read_bytes"||e->text=="file_write_bytes"||streamFileBuiltins().contains(e->text))files=true;
+    }
+    for(auto arg:e->args)inspect(arg);
+    for(auto arm:e->arms)inspectBlock(arm->body);
+  };
+  inspectBlock=[&](const auto &body){for(auto s:body){inspect(s->expr);childBlocks(s,inspectBlock);}};
   for(const auto &f:p.functions)if(names.contains(f.name))inspectBlock(f.body);
   for(const auto &f:p.functions)if(names.contains(f.name)&&usesParallelMap(f))parallel=true;
   for(const auto &library:options.libraries)parallel|=library.parallelCalls;
@@ -2495,7 +2564,19 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
   if(foreign&&(toolchain.opensslInclude.empty()||toolchain.opensslCrypto.empty()))throw Error("E_TARGET_LIBRARY","foreign calls require target OpenSSL Crypto include/library paths");
   bool profiling=options.profile=="profile";
   const bool managedCells=p.sourceLanguage==SourceLanguage::References030&&(options.managedTaskABI||usesManagedReferences(p,names)||usesOwnerThreadTasks(p,names));
-  std::vector<std::string> components={"runtime.cpp"},headers={"nex_value.h","nex_value_owner.h","nex_bytes.h","nex_file_resource.h","nex_resource.h","nex_external_resource.h","nex_resource_executor.h","nex_resource_region.h","nex_error.h","nex_float.h","nex_host.h","nex_source_error.h","nex_io.h","nex_platform.h","nex_profile.h","third_party/dragonbox/dragonbox.h","third_party/dragonbox/manifest.json","third_party/dragonbox/LICENSE-Apache2-LLVM"};
+  std::vector<std::string> components={"runtime.cpp"},headers={"nex_clocks.h","nex_sdk_console.h","nex_sdk_float.h","nex_value.h","nex_value_owner.h","nex_bytes.h","nex_file_resource.h","nex_resource.h","nex_external_resource.h","nex_resource_executor.h","nex_resource_region.h","nex_error.h","nex_float.h","nex_host.h","nex_source_error.h","nex_io.h","nex_platform.h","nex_profile.h","third_party/dragonbox/dragonbox.h","third_party/dragonbox/manifest.json","third_party/dragonbox/LICENSE-Apache2-LLVM"};
+  if(sdkIcuRuntime){
+    components.push_back("sdk_icu.cpp");
+    headers.push_back("nex_sdk_icu.h");
+  }
+  if(sdkDataRuntime){
+    components.push_back("sdk_data.cpp");
+    headers.insert(headers.end(),{"nex_sdk_data.h","nex_sdk_library.h","third_party/tomlplusplus/toml.hpp","third_party/json.hpp"});
+  }
+  if(sdkSystemRuntime){
+    components.push_back("sdk_system.cpp");
+    headers.insert(headers.end(),{"nex_sdk_system.h","nex_sdk_library.h"});
+  }
   if(managedCells)components.insert(components.end(),{"nex_cells.cpp","nex_cell_host.cpp"});
   if(managedTasks){components.push_back("nex_task_session.cpp");headers.push_back("nex_task_session.h");}
   if(p.sourceLanguage==SourceLanguage::References030)headers.insert(headers.end(),{"nex_cells.h","nex_cell_host.h"});
@@ -2503,16 +2584,21 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
   if(parallel||tasks)headers.insert(headers.end(),{"nex_parallel.h","nex_parallel_value.h"});
   if(tasks){
     components.insert(components.end(),{"nex_task_frame.cpp","nex_task_application.cpp","nex_task_external.cpp","nex_resource_region.cpp","nex_external_resource.cpp","nex_resource_executor.cpp","nex_files.cpp"});
-    headers.insert(headers.end(),{"nex_tasks.h","nex_tasks_impl.h","nex_task_external.h","nex_task_values.h","nex_task_values_impl.h","nex_task_protocol.h","nex_task_frame.h","nex_task_application.h","nex_task_limits.h","nex_task_profile_site.h","nex_files.h","nex_task_file_read.h","nex_task_file_write.h","nex_task_file_stream.h","nex_task_file_source.h"});
+    headers.insert(headers.end(),{"nex_tasks.h","nex_tasks_impl.h","nex_task_external.h","nex_task_values.h","nex_task_values_impl.h","nex_task_protocol.h","nex_task_frame.h","nex_task_application.h","nex_task_limits.h","nex_task_profile_site.h","nex_files.h","nex_file_scan.h","nex_task_file_read.h","nex_task_file_write.h","nex_task_file_stream.h","nex_task_file_source.h"});
     if(profiling){components.push_back("nex_task_profile.cpp");headers.push_back("nex_task_profile.h");}
     if(options.taskDebug){components.push_back("nex_task_debug.cpp");headers.insert(headers.end(),{"nex_task_debug.h","nex_task_debug_site.h"});}
   }
   if(wire){components.insert(components.end(),{"nex_json.cpp","wire_runtime.cpp"});headers.insert(headers.end(),{"nex_json.h","third_party/json.hpp"});}
+  storage|=sdkSqlRuntime;
+  if(sdkSqlRuntime){
+    components.insert(components.end(),{"sdk_sql.cpp","nex_external_resource.cpp","nex_resource_region.cpp","nex_resource_executor.cpp"});
+    headers.insert(headers.end(),{"nex_sdk_sql.h","nex_sdk_library.h","nex_task_external.h","nex_task_protocol.h"});
+  }
   if(storage){
     components.insert(components.end(),{"nex_store.cpp","store_runtime.cpp"});
     headers.push_back("nex_sqlite.h");
   }
-  if(files){components.insert(components.end(),{"nex_files.cpp","files_runtime.cpp","nex_resource_region.cpp","nex_external_resource.cpp","nex_resource_executor.cpp"});headers.insert(headers.end(),{"nex_files.h","nex_file_abi.h"});}
+  if(files){components.insert(components.end(),{"nex_files.cpp","files_runtime.cpp","nex_resource_region.cpp","nex_external_resource.cpp","nex_resource_executor.cpp"});headers.insert(headers.end(),{"nex_files.h","nex_file_scan.h","nex_file_abi.h"});}
   if(foreign){components.insert(components.end(),{"foreign_runtime.cpp","nex_foreign.cpp","nex_ffi_loader.cpp","nex_ffi.cpp","nex_ffi_types.cpp","nex_ffi_resources.cpp","nex_external_resource.cpp","nex_resource_region.cpp","nex_resource_executor.cpp"});headers.insert(headers.end(),{"nex_foreign.h","nex_foreign_abi.h","nex_ffi_loader.h","nex_ffi_module.h","nex_ffi.h","nex_ffi_host.h","nex_ffi_types.h","nex_ffi_resources.h","nex_task_foreign.h"});}
   if(windows){
     headers.push_back("nex_windows.manifest");
@@ -2542,7 +2628,8 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
   };
   license("Dragonbox 1.1.3", "dragonbox/LICENSE-Boost");
   if(windows){auto text=readFile(toolchain.windowsNotices);runtimeFiles["third_party/windows-runtime-notices.txt"]=text;notices+="Operator-supplied Windows UCRT/static C++ runtime notices\n\n"+text+"\n\n";}
-  if(wire)license("nlohmann/json 3.12.0", "JSON-LICENSE.MIT");
+  if(sdkDataRuntime)license("toml++ 3.4.0","tomlplusplus/LICENSE");
+  if(wire||sdkDataRuntime)license("nlohmann/json 3.12.0", "JSON-LICENSE.MIT");
   if(server)license("cpp-httplib 0.61.0", "HTTPLIB-LICENSE");
   if(profiling){
     license("Tracy 0.14.1 (client and embedded dependencies)","TRACY-NOTICES.txt");
@@ -2747,7 +2834,7 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
   auto nativeSeed=json(llvm::json::Object{{"schema","nex.native-toolchain/1"},{"compiler_build",NEX_BUILD_ID},{"llvm",LLVM_VERSION_STRING},
     {"position_independent",options.positionIndependent},{"parallel_call_scopes",parallel||options.projectLibraryABI||tasks},{"task_continuations",tasks},{"task_profiling",tasks&&profiling},{"task_debug",options.taskDebug},{"task_debug_metadata_hash",taskDebugHash},{"task_debug_abi",options.taskDebug?int64_t(taskProviders?nexrt::taskDebugProviderCatalogABI:nexrt::taskDebugCatalogABI):0},{"task_limits",taskLimitsJSON(options.taskLimits,tasks)},{"task_file_reads",taskFileReads},{"task_file_writes",taskFileWrites},{"task_execution_abi",tasks?taskExecutionABI:0},{"toolchain_fingerprint",toolchainFingerprint},{"compiler",compiler},{"compiler_identity",identity.output},{"compiler_target",compilerTarget},{"data_layout",dataLayout},{"profile",options.profile},{"target",target},{"host",host},{"host_compatible",toolchain.hostCompatible},{"toolchain_inputs",toolchain.identity},
     {"sdkroot",environment("SDKROOT")},{"deployment",environment("MACOSX_DEPLOYMENT_TARGET")}},false);
-  std::string coreABI;for(const auto &file:{"runtime.cpp","nex_host.h","nex_source_error.h","nex_value.h","nex_value_owner.h","nex_bytes.h","nex_file_resource.h","nex_resource.h","nex_external_resource.h","nex_resource_executor.h","nex_resource_region.h","nex_error.h","nex_float.h","nex_io.h","nex_platform.h","nex_profile.h"})coreABI+=file+hash(runtimeFiles.at(file));
+  std::string coreABI;for(const auto &file:{"runtime.cpp","nex_clocks.h","nex_sdk_console.h","nex_sdk_float.h","nex_host.h","nex_source_error.h","nex_value.h","nex_value_owner.h","nex_bytes.h","nex_file_resource.h","nex_resource.h","nex_external_resource.h","nex_resource_executor.h","nex_resource_region.h","nex_error.h","nex_float.h","nex_io.h","nex_platform.h","nex_profile.h"})coreABI+=file+hash(runtimeFiles.at(file));
   // Contracts028 is an independently versioned source cohort, even though
   // its lowered checks reuse the typed source/task ABI7 packet representation.
   if(p.sourceLanguage==SourceLanguage::References030)coreABI+=":source_language=0.30";else if(p.sourceLanguage==SourceLanguage::Contracts029)coreABI+=":source_language=0.29";else if(p.sourceLanguage==SourceLanguage::Contracts028)coreABI+=":source_language=0.28";
@@ -2801,13 +2888,13 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
   for(size_t i=0;i<plan.units.size();++i){
     const auto &unit=plan.units[i];auto source=codeSnapshot.units.contains(unit.unit)?codeSnapshot.units.at(unit.unit).path:codeSnapshot.path;sourceUnits.insert(unit.unit);
     std::string runtimeABI;
-    for(const auto &file:{"runtime.cpp","nex_value.h","nex_value_owner.h","nex_bytes.h","nex_file_resource.h","nex_resource.h","nex_external_resource.h","nex_resource_executor.h","nex_resource_region.h","nex_error.h","nex_float.h","third_party/dragonbox/dragonbox.h","nex_host.h","nex_source_error.h","nex_io.h","nex_platform.h","nex_profile.h"})runtimeABI+=file+hash(runtimeFiles.at(file));
+    for(const auto &file:{"runtime.cpp","nex_clocks.h","nex_sdk_console.h","nex_sdk_float.h","nex_value.h","nex_value_owner.h","nex_bytes.h","nex_file_resource.h","nex_resource.h","nex_external_resource.h","nex_resource_executor.h","nex_resource_region.h","nex_error.h","nex_float.h","third_party/dragonbox/dragonbox.h","nex_host.h","nex_source_error.h","nex_io.h","nex_platform.h","nex_profile.h"})runtimeABI+=file+hash(runtimeFiles.at(file));
     if(profiling)runtimeABI+="nex_profile.cpp"+hash(runtimeFiles.at("nex_profile.cpp"));
     if(p.sourceLanguage==SourceLanguage::References030)for(const auto *file:{"nex_cells.cpp","nex_cells.h","nex_cell_host.cpp","nex_cell_host.h"})runtimeABI+=file+hash(runtimeFiles.at(file));
     if(unit.wire)for(const auto &file:{"wire_runtime.cpp","nex_json.h"})runtimeABI+=file+hash(runtimeFiles.at(file));
     if(unit.storage)runtimeABI+="store_runtime.cpp"+hash(runtimeFiles.at("store_runtime.cpp"));
     if(unit.foreign)for(const auto &file:{"foreign_runtime.cpp","nex_foreign.cpp","nex_ffi_loader.cpp","nex_ffi.cpp","nex_ffi_types.cpp","nex_ffi_resources.cpp","nex_external_resource.cpp","nex_resource_region.cpp","nex_resource_executor.cpp","nex_foreign.h","nex_foreign_abi.h","nex_ffi_loader.h","nex_ffi_module.h","nex_ffi.h","nex_ffi_host.h","nex_ffi_types.h","nex_ffi_resources.h","nex_task_foreign.h"})runtimeABI+=file+hash(runtimeFiles.at(file));
-    if(unit.files)for(const auto &file:{"files_runtime.cpp","nex_files.h","nex_file_abi.h"})runtimeABI+=file+hash(runtimeFiles.at(file));
+    if(unit.files)for(const auto &file:{"files_runtime.cpp","nex_files.h","nex_file_scan.h","nex_file_abi.h"})runtimeABI+=file+hash(runtimeFiles.at(file));
     if(tasks)runtimeABI+=runtimeIdentity;
     auto wrapper=!options.libraryEntry&&!server&&!options.functionsOnly&&unit.functions.contains(p.function(options.entry).name)?p.function(options.entry).name:"";
     unitInputs.push_back(llvm::json::Object{{"schema","nex.native-unit/2"},{"toolchain_key",hash(nativeSeed)},{"semantic_key",hash(unit.contract)},
@@ -2983,6 +3070,7 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
       if(component=="nex_resource_executor.cpp"&&!windows)arguments.push_back("-pthread");
       if(tasks)arguments.push_back("-DNEX_ASYNC_TASKS");
       if(managedTasks)arguments.push_back("-DNEX_MANAGED_TASKS");
+      if(sdkSqlRuntime&&tasks)arguments.push_back("-DNEX_ASYNC_SQL_ENABLED");
       if(options.taskDebug)arguments.push_back("-DNEX_TASK_DEBUG_ENABLED");
       if(!options.foreignCatalogue.empty())arguments.push_back("-DNEX_FOREIGN_DEFAULT="+json(options.foreignCatalogue,false));
       if(component=="http_main.cpp"){
@@ -3059,7 +3147,8 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
     if(executeNativeBuildTool(command({"-std=c++20","-c",source,"-o",object,optimization}))!=0)throw Error("E_LINK","profile identity compilation failed");link.push_back(object);
   }
   if(foreign&&!objectArchive){link.push_back(toolchain.opensslCrypto);link.push_back("-pthread");if(driverABI.isOSLinux())link.push_back("-ldl");}
-  if(profiling&&!objectArchive){link.push_back("-pthread");if(driverABI.isOSLinux())link.push_back("-ldl");}
+  if(profiling&&!objectArchive)link.push_back("-pthread");
+  if((profiling||sdkIcuRuntime||sdkDataRuntime||sdkSqlRuntime)&&!objectArchive&&driverABI.isOSLinux()&&!foreign)link.push_back("-ldl");
   // Owned cleanup uses std::thread even when source has fs/resource effects
   // without task or parallel operations. Older glibc needs explicit pthread
   // linkage; newer glibc's merged libc must not hide this runtime dependency.
@@ -3100,6 +3189,7 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
       }
       link.insert(link.end(),{"-static","-Wl,--stack,8388608","-Wl,--build-id"});if(tasks||files)link.insert(link.end(),{"-lntdll","-lbcrypt","-ladvapi32"});
       if(foreign||server)link.insert(link.end(),{"-lcrypt32","-lws2_32"});
+      else if(sdkSqlRuntime)link.push_back("-lws2_32");
       if(profiling)link.insert(link.end(),{"-lws2_32","-lsecur32","-ldbghelp","-ldwmapi"});
     }
     if(!toolchain.linker.empty())link.push_back("--ld-path="+toolchain.linker);

@@ -1,0 +1,12 @@
+/// Unicode normalization and locale-aware collation through native ICU.
+module std::unicode;
+
+/// Normalize a string to NFC, NFD, NFKC or NFKD.
+pub server fn normalize(value: str, form: str) -> result<str> {
+  return normalize_text(value, form);
+}
+
+/// Compare two strings using an explicit BCP 47 locale. The sign indicates the resulting order.
+pub server fn compare(left: str, right: str, locale: str) -> result<i64> {
+  return compare_text(left, right, locale);
+}

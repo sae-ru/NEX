@@ -1,3 +1,5 @@
+#include "nex_sdk_sql.h"
+#include "nex/sdk_intrinsics.h"
 #include "nex/task_reference.h"
 #include "nex/managed_references.h"
 #include "nex/task_machine.h"
@@ -275,6 +277,7 @@ struct Reference {
     std::optional<nexrt::ResourceRegionRetirement> resourceRetirement;
     std::optional<TaskReferenceExternalTicket> external;
     std::optional<nexrt::PreparedTaskForeignCall> foreignCall;
+    std::optional<nexrt::PreparedSqlRequest> sql;
     size_t externalScope=none;
     std::unique_ptr<nexrt::PreparedTaskFileRead> fileRead;
     std::unique_ptr<nexrt::PreparedTaskFileWrite> fileWrite;
@@ -659,6 +662,7 @@ struct Reference {
     auto id=jobs.size();jobs.push_back(std::move(job));regions[s].members.push_back(id);enqueue(id);answer(i,value(RD::Task,id));
   }
   bool sourceHostRequest(const std::string &operation)const{
+    if(isAsyncSql(operation))return true;
     if(supportsTaskFileReads(program)&&taskFileReadOperation(operation))return true;
     if(supportsTaskFileWrites(program)&&taskFileWriteOperation(operation))return true;
     if(supportsTaskFileStreams(program)&&streamFileBuiltins().contains(operation))return true;
@@ -666,6 +670,25 @@ struct Reference {
   }
   void dispatch(size_t i){
     auto &j=*jobs[i];const auto &r=j.request;charge(1,r.span);
+    if(isAsyncSql(r.operation)){
+      try{
+        const auto request=nexrt::TaskRequestKind(int64_t(nexrt::TaskRequestKind::SqliteQuery)+sqlAsyncIntrinsicIndex(r.operation));
+        nexrt::PreparedSqlRequest prepared(request,r.arguments,
+          nexrt::sqlSessionRequest(request)?resourceAuthority(j):nexrt::ResourceRegionAuthority{});
+        checkControl(r.span);
+        if(!external)external=std::make_unique<TaskReferenceExternalMailbox>(deadline,
+          externalHost?externalHost->cancellation:std::stop_token{},externalHost?externalHost->limits:nexrt::TaskExternalLimits{});
+        j.external=external->submit(i,prepared.operation(),nexrt::PreparedSqlRequest::reservation);
+        j.sql=std::move(prepared);
+        j.externalScope=j.current;
+        if(j.externalScope!=none)++regions.at(j.externalScope).external;
+        j.state=External;
+      }catch(const nexrt::DataError &error){
+        if(!nexrt::ordinarySqlFailure(error))throw;
+        answer(i,nexrt::failure(error.code,error.message));
+      }
+      return;
+    }
     if(supportsTaskForeignCalls(program)&&!taskBuiltins().contains(r.operation)&&!taskFileBuiltin(r.operation)&&program.function(r.operation).foreign){
       auto prepared=nexrt::PreparedTaskForeignCall(foreignScope,json(foreignBinding(program,program.function(r.operation)),false),r.arguments,[&]{checkControl(r.span);},{},foreignCleanup,[&]{return resourceAuthority(j);});
       if(!external)external=std::make_unique<TaskReferenceExternalMailbox>(deadline,
@@ -866,7 +889,9 @@ struct Reference {
       const bool fileCompletion=taskFileReadOperation(job.request.operation)||taskFileWriteOperation(job.request.operation)||(supportsTaskFileStreams(program)&&streamFileBuiltins().contains(job.request.operation));
       auto raw=external->take(*ticket);job.external.reset();
       auto foreignPrepared=std::move(job.foreignCall);job.foreignCall.reset();
-      const bool sourceHostCompletion=fileCompletion||foreignPrepared.has_value();
+      auto sql=std::exchange(job.sql,std::nullopt);
+      const bool sqlCompletion=bool(sql);
+      const bool sourceHostCompletion=fileCompletion||sqlCompletion||foreignPrepared.has_value();
       auto prepared=std::move(job.fileRead);
       auto preparedWrite=std::move(job.fileWrite);
       auto preparedStream=std::move(job.fileStream);
@@ -887,6 +912,15 @@ struct Reference {
       }
       try{
         checkControl(span);
+        if(sqlCompletion){
+          if(physicalFailure)throw *physicalFailure;
+          try{answer(i,sql->admit(std::move(raw)));}
+          catch(const nexrt::DataError &error){
+            if(!nexrt::ordinarySqlFailure(error))throw;
+            answer(i,nexrt::failure(error.code,error.message));
+          }
+          continue;
+        }
         if(foreignPrepared){
           auto value=foreignPrepared->admit(std::move(raw),[&]{checkControl(span);});
           checkControl(span);answer(i,std::move(value));continue;

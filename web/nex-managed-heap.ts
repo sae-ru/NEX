@@ -70,6 +70,41 @@ export class CellHeap {
   readonly #nodes = new Set<Node>();
   readonly #frames = new Set<FrameState>();
   readonly #operands: ReadonlyArray<HeapValue>[] = [];
+  readonly #buffers = new Map<Cell, Uint8Array>();
+  #bufferBytes = 0;
+  #retireBuffer(cell: Cell): void {
+    const data = this.#buffers.get(cell);
+    if (data !== undefined) {
+      this.#bufferBytes -= data.length;
+      this.#buffers.delete(cell);
+    }
+  }
+  byteStorage(operation: number, cell: Cell, argument: bigint, byte: bigint): boolean | bigint | Uint8Array {
+    this.#available();
+    this.#cell(cell);
+    const data = this.#buffers.get(cell);
+    if (operation === 0) {
+      if (argument < 0n || argument > 16777216n) fail('E_BUFFER_LIMIT', 'buffer length exceeds 16 MiB');
+      const length = Number(argument);
+      if (this.#bufferBytes + length > 67108864) this.collect();
+      if (this.#bufferBytes + length > 67108864) fail('E_BUFFER_LIMIT', 'execution context has 64 MiB of live mutable buffers');
+      if (data !== undefined) fail('E_INTERNAL', 'buffer cell is already initialized');
+      this.#buffers.set(cell, new Uint8Array(length));
+      this.#bufferBytes += length;
+      return true;
+    }
+    if (data === undefined) fail('E_BUFFER_CLOSED', 'mutable buffer is closed');
+    if (operation === 3 || operation === 4) {
+      this.#retireBuffer(cell);
+      return operation === 3 ? data : true;
+    }
+    if (argument < 0n || argument >= BigInt(data.length)) fail('E_BOUNDS', 'buffer index is outside its bounds');
+    const index = Number(argument);
+    if (operation === 1) return BigInt(data[index]);
+    if (byte < 0n || byte > 255n) fail('E_RANGE', 'byte value must be between 0 and 255');
+    data[index] = Number(byte);
+    return true;
+  }
   #cells = 0; #edges = 0; #collections = 0; #nextIdentity = 1n;
   #nextCollection: number;
   #collecting = false;
@@ -222,7 +257,7 @@ export class CellHeap {
       let reclaimedCells = 0, reclaimedNodes = 0;
       for (const node of this.#nodes) if (!marked.has(node)) {
         const cell = cells.get(node as Cell);
-        if (cell !== undefined) { this.#edges -= cell.values.length; cell.values.length = 0; --this.#cells; ++reclaimedCells; }
+        if (cell !== undefined) { this.#retireBuffer(node as Cell); this.#edges -= cell.values.length; cell.values.length = 0; --this.#cells; ++reclaimedCells; }
         this.#remove(node); ++reclaimedNodes;
       }
       ++this.#collections;
@@ -237,6 +272,7 @@ export class CellHeap {
     this.#available(); this.#owner.closed = true;
     for (const frame of this.#frames) { frame.active = false; frame.roots.length = 0; frame.vectors.length = 0; frame.temporaries.length = 0; }
     this.#frames.clear();
+    this.#buffers.clear(); this.#bufferBytes = 0;
     for (const node of this.#nodes) { const cell = cells.get(node as Cell); if (cell !== undefined) cell.values.length = 0; }
     for (const node of this.#nodes) {
       const owners = registryOwners.get(node)!;

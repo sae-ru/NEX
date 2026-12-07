@@ -33,6 +33,13 @@ query remain addressable through explicit help, without appearing in the public
 command index. `nex lsp` retains its protocol: use `nex lsp --help --json` for
 JSON help, rather than adding `--json` to an actual LSP session.
 
+## Public API reference
+
+Use `nex doc` to render checked public signatures and triple-slash comments
+from source. Select one symbol with `--symbol` and add `--json` for agent or
+editor integrations. [NEXDoc syntax and examples](nexdoc.md)
+
+
 ## Prepare a coding task before starting the agent
 
 Run `nex prompt` in the project directory. It writes the assignment and a compact, local project card to stdout. Feed the result to a new Codex session on stdin, paste it into a desktop chat or pass it as the initial message to another harness. The generating command does not contact a model. Point both shells at the SDK used for the project.
@@ -162,3 +169,5 @@ execution in those shells is still pending. These single-host observations are
 not SDK or wider platform qualification.
 The [scoped receipt](evidence/cli-interface-0.169.0-2026-11-11.json) pins the
 implementation/compiler and retains the initial failures and later refinements.
+
+For native program arguments, standard streams and the `nex dep` commands, see [CLI and application libraries](stdlib-application.md).

@@ -1,5 +1,6 @@
 // Included once by nex_files.cpp for the Windows runtime implementation.
 #include "nex_files.h"
+#include "nex_file_scan.h"
 #include "nex_platform.h"
 #include "nex_host_windows.h"
 #include "nex_external_resource.h"
@@ -100,13 +101,30 @@ size_t winRead(HANDLE file,void *data,size_t size){if(!size)return 0;DWORD count
 size_t winWrite(HANDLE file,const void *data,size_t size){if(!size)return 0;DWORD count=0;if(!WriteFile(file,data,DWORD(size),&count,nullptr))ioError(GetLastError());return count;}
 void flush(HANDLE file){if(!FlushFileBuffers(file))ioError(GetLastError());}
 void deleteTemporary(HANDLE file)noexcept{FILE_DISPOSITION_INFORMATION info{TRUE};IO_STATUS_BLOCK io{};NtSetInformationFile(file,&io,&info,sizeof(info),FileDispositionInformation);}
+void renameRelative(HANDLE entry,HANDLE parent,const std::string &name,bool replace){
+  // FileRenameInformationEx uses the Flags layout missing from the MinGW declaration.
+  struct Rename {ULONG flags;HANDLE root;ULONG length;WCHAR name[1];};
+  static_assert(offsetof(Rename,root)==offsetof(FILE_RENAME_INFORMATION,RootDirectory));
+  static_assert(offsetof(Rename,name)==offsetof(FILE_RENAME_INFORMATION,FileName));
+  auto text=platform::wide(name);
+  const auto size=sizeof(Rename)+text.size()*sizeof(wchar_t);
+  std::vector<std::max_align_t> storage((size+sizeof(std::max_align_t)-1)/sizeof(std::max_align_t));
+  auto info=reinterpret_cast<Rename*>(storage.data());
+  info->flags=replace?0x00000001|0x00000002:0;
+  info->root=parent;
+  info->length=ULONG(text.size()*sizeof(wchar_t));
+  std::memcpy(info->name,text.data(),info->length);
+  IO_STATUS_BLOCK io{};
+  status(NtSetInformationFile(entry,&io,info,ULONG(size),static_cast<FILE_INFORMATION_CLASS>(65)));
+}
 struct Temporary {
   Descriptor descriptor;
+  std::string name;
   bool published=false;
   explicit Temporary(HANDLE parent){
     static constexpr char hex[]="0123456789abcdef";PrivateSecurity security;
     for(unsigned attempt=0;attempt<16;++attempt){
-      std::array<unsigned char,16> random{};status(BCryptGenRandom(nullptr,random.data(),ULONG(random.size()),BCRYPT_USE_SYSTEM_PREFERRED_RNG));std::string name=".nex-write-";
+      std::array<unsigned char,16> random{};status(BCryptGenRandom(nullptr,random.data(),ULONG(random.size()),BCRYPT_USE_SYSTEM_PREFERRED_RNG));name=".nex-write-";
       for(auto byte:random){name+=hex[byte>>4];name+=hex[byte&15];}
       try{descriptor=openRelative(parent,name,FILE_WRITE_DATA|DELETE,FILE_CREATE,FILE_NON_DIRECTORY_FILE,&security.descriptor);return;}
       catch(const DataError &error){if(error.code!="E_FILE_EXISTS")throw;}
@@ -115,15 +133,8 @@ struct Temporary {
   }
   ~Temporary(){if(!published&&descriptor.get()!=INVALID_HANDLE_VALUE)deleteTemporary(descriptor.get());}
   void publish(HANDLE parent,const std::string &name){
-    // The user-mode MinGW NT declaration predates the Flags union. Class65
-    // uses the documented Windows10 1709 layout and keeps opened readers on
-    // the replaced file. No pathname-based or non-atomic fallback is used.
-    struct Rename {ULONG flags;HANDLE root;ULONG length;WCHAR name[1];};
-    static_assert(offsetof(Rename,root)==offsetof(FILE_RENAME_INFORMATION,RootDirectory));
-    static_assert(offsetof(Rename,name)==offsetof(FILE_RENAME_INFORMATION,FileName));
-    auto text=platform::wide(name);auto size=sizeof(Rename)+text.size()*sizeof(wchar_t);std::vector<std::max_align_t> storage((size+sizeof(std::max_align_t)-1)/sizeof(std::max_align_t));
-    auto info=reinterpret_cast<Rename*>(storage.data());info->flags=0x00000001|0x00000002;info->root=parent;info->length=ULONG(text.size()*sizeof(wchar_t));std::memcpy(info->name,text.data(),info->length);IO_STATUS_BLOCK io{};
-    status(NtSetInformationFile(descriptor.get(),&io,info,ULONG(size),static_cast<FILE_INFORMATION_CLASS>(65)));published=true;
+    renameRelative(descriptor.get(),parent,name,true);
+    published=true;
   }
 };
 void existingRegular(HANDLE parent,const std::string &name){
@@ -164,6 +175,131 @@ struct TextFiles::Impl {
 TextFiles::TextFiles(const std::string &root,bool writable):impl(std::make_shared<Impl>(root,writable)){}
 TextFiles::TextFiles(const std::string &root,bool writable,FileIOObserver observer):impl(std::make_shared<Impl>(root,writable,std::move(observer))){}
 TextFiles::~TextFiles()=default;
+namespace {
+int64_t fileTimeToUnix(LONGLONG ticks) {
+  // FILETIME is 100 ns since 1601. Divide first to avoid subtraction overflow.
+  return ticks/10000000 - 11644473600LL;
+}
+file_scan::Entry scanInfo(std::string path,DWORD attributes,int64_t size,int64_t modified) {
+  const char *type=(attributes&FILE_ATTRIBUTE_REPARSE_POINT)?"symlink":
+                   (attributes&FILE_ATTRIBUTE_DIRECTORY)?"directory":"file";
+  return {std::move(path),type,(*type=='f')?size:0,fileTimeToUnix(modified)};
+}
+void scanDirectory(HANDLE directory,const std::string &prefix,int64_t depth,int64_t limit,
+                   std::vector<file_scan::Entry> &entries,const TextFiles::Poll &poll) {
+  alignas(FILE_ID_BOTH_DIR_INFO) std::array<std::byte,32768> buffer{};
+  auto selector=FileIdBothDirectoryRestartInfo;
+  for(;;) {
+    check(poll);
+    if(!GetFileInformationByHandleEx(directory,selector,buffer.data(),DWORD(buffer.size()))) {
+      const auto error=GetLastError();
+      if(error==ERROR_NO_MORE_FILES||error==ERROR_FILE_NOT_FOUND)return;
+      ioError(error);
+    }
+    selector=FileIdBothDirectoryInfo;
+    size_t position=0;
+    for(;;) {
+      check(poll);
+      const auto &info=*reinterpret_cast<const FILE_ID_BOTH_DIR_INFO *>(buffer.data()+position);
+      const std::wstring_view nameWide(info.FileName,info.FileNameLength/sizeof(wchar_t));
+      if(nameWide!=L"."&&nameWide!=L"..") {
+        const auto name=platform::utf8(nameWide);
+        auto path=prefix.empty()?name:prefix+"/"+name;
+        auto item=scanInfo(path,info.FileAttributes,info.EndOfFile.QuadPart,info.LastWriteTime.QuadPart);
+        const bool directoryEntry=item.kind=="directory";
+        file_scan::append(entries,std::move(item),limit);
+        if(depth>0&&directoryEntry) {
+          auto child=openRelative(directory,name,FILE_LIST_DIRECTORY|FILE_TRAVERSE,FILE_OPEN,FILE_DIRECTORY_FILE);
+          kind(child.get(),true);
+          scanDirectory(child.get(),path,depth-1,limit,entries,poll);
+        }
+      }
+      if(!info.NextEntryOffset)break;
+      position+=info.NextEntryOffset;
+    }
+  }
+}
+}
+Value TextFiles::scan(const std::string &relative,int64_t depth,int64_t limit,const Poll &poll) const {
+  file_scan::bounds(depth,limit);
+  check(poll);
+  const auto parts=relative=="."?std::vector<std::string>{"."}:components(relative);
+  const auto base=parent(impl->root.get(),parts,poll);
+  std::vector<file_scan::Entry> entries;
+  if(depth<0) {
+    auto file=relative=="."?Descriptor():openRelative(base.get(),parts.back(),0,FILE_OPEN,0);
+    const auto handle=relative=="."?base.get():file.get();
+    FILE_BASIC_INFO basic{};
+    FILE_STANDARD_INFO standard{};
+    if(!GetFileInformationByHandleEx(handle,FileBasicInfo,&basic,sizeof(basic))||
+       !GetFileInformationByHandleEx(handle,FileStandardInfo,&standard,sizeof(standard)))ioError(GetLastError());
+    file_scan::append(entries,scanInfo(relative,basic.FileAttributes,standard.EndOfFile.QuadPart,basic.LastWriteTime.QuadPart),limit);
+  } else {
+    auto subdir=relative=="."?
+      Descriptor(ReOpenFile(base.get(),FILE_LIST_DIRECTORY|FILE_TRAVERSE|SYNCHRONIZE,
+        FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,FILE_FLAG_BACKUP_SEMANTICS)):
+      openRelative(base.get(),parts.back(),FILE_LIST_DIRECTORY|FILE_TRAVERSE,FILE_OPEN,FILE_DIRECTORY_FILE);
+    if(subdir.get()==INVALID_HANDLE_VALUE)ioError(GetLastError());
+    kind(subdir.get(),true);
+    scanDirectory(subdir.get(),relative=="."?"":relative,depth,limit,entries,poll);
+  }
+  return file_scan::result(std::move(entries));
+}
+Value TextFiles::mutate(FileMutation operation,const std::string &path,const std::string &destination,const Poll &poll) const {
+  if(!impl->writable)throw DataError("CAPABILITY","file capability does not permit writes");
+  check(poll);
+  const bool temp=operation==FileMutation::TempFile;
+  const auto parts=temp&&path=="."?std::vector<std::string>{"."}:components(path);
+  const auto directory=parent(impl->root.get(),parts,poll);
+  const auto &name=parts.back();
+  check(poll);
+  if(temp){
+    auto child=path=="."?Descriptor():openRelative(directory.get(),name,FILE_TRAVERSE,FILE_OPEN,FILE_DIRECTORY_FILE);
+    if(path!=".")kind(child.get(),true);
+    Temporary temporary(path=="."?directory.get():child.get());
+    const auto relative=path=="."?temporary.name:path+"/"+temporary.name;
+    components(relative);
+    auto result=success(Value(string(relative)));
+    temporary.published=true;
+    return result;
+  }
+  if(operation==FileMutation::MakeDirectory){
+    PrivateSecurity security;
+    try{
+      auto created=openRelative(directory.get(),name,FILE_TRAVERSE,FILE_CREATE,FILE_DIRECTORY_FILE,&security.descriptor);
+      return success(Value(1,true));
+    }catch(const DataError &error){if(error.code!="E_FILE_EXISTS")throw;}
+    auto existing=openRelative(directory.get(),name,FILE_TRAVERSE,FILE_OPEN,FILE_DIRECTORY_FILE);
+    kind(existing.get(),true);
+    return success(Value(0,true));
+  }
+  const bool rename=operation==FileMutation::Rename;
+  const bool removeDirectory=operation==FileMutation::DeleteEmptyDirectory;
+  Descriptor entry;
+  try{entry=openRelative(directory.get(),name,DELETE,FILE_OPEN,rename?0:removeDirectory?FILE_DIRECTORY_FILE:FILE_NON_DIRECTORY_FILE);}
+  catch(const DataError &error){
+    if(!rename&&error.code=="NOT_FOUND")return success(Value(0,true));
+    throw;
+  }
+  if(rename){
+    FILE_ATTRIBUTE_TAG_INFO attributes{};
+    if(!GetFileInformationByHandleEx(entry.get(),FileAttributeTagInfo,&attributes,sizeof(attributes)))ioError(GetLastError());
+    kind(entry.get(),bool(attributes.FileAttributes&FILE_ATTRIBUTE_DIRECTORY));
+    const auto parts=components(destination);
+    const auto target=parent(impl->root.get(),parts,poll);
+    check(poll);
+    renameRelative(entry.get(),target.get(),parts.back(),false);
+  }else{
+    kind(entry.get(),removeDirectory);
+    FILE_DISPOSITION_INFORMATION disposition{TRUE};
+    IO_STATUS_BLOCK io{};
+    const auto result=NtSetInformationFile(entry.get(),&io,&disposition,sizeof(disposition),FileDispositionInformation);
+    if(result<0&&RtlNtStatusToDosError(result)==ERROR_DIR_NOT_EMPTY)
+      throw DataError("E_DIRECTORY_NOT_EMPTY","directory is not empty");
+    status(result);
+  }
+  return success(Value(1,true));
+}
 std::unique_ptr<TextFiles> TextFiles::retain()const{return std::unique_ptr<TextFiles>(new TextFiles(impl));}
 struct FileReadLease::State {
   struct Pin {
@@ -504,6 +640,14 @@ FileReadGrant captureFileReadGrant(bool environmentAllowed){
 FileWriteGrant captureFileWriteGrant(bool environmentAllowed){
   // Capture may be unused; absent/read-only authority fails on attempted use.
   return FileWriteGrant(captureFileReadGrant(environmentAllowed));
+}
+Value fileMutate(FileMutation operation,const std::string &path,const std::string &destination,bool environmentAllowed,const TextFiles::Poll &poll){
+  try{return access(environmentAllowed).capability().mutate(operation,path,destination,poll);}
+  catch(const DataError &error){return failure(error.code,error.message);}
+}
+Value fileScan(const std::string &relative,int64_t depth,int64_t limit,bool environmentAllowed,const TextFiles::Poll &poll) {
+  try{return access(environmentAllowed).capability().scan(relative,depth,limit,poll);}
+  catch(const DataError &error){return failure(error.code,error.message);}
 }
 Value fileReadText(const std::string &relative,bool environmentAllowed,const TextFiles::Poll &poll){
   try{return access(environmentAllowed).capability().read(relative,poll);}

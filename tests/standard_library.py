@@ -158,7 +158,7 @@ class StandardLibrary(h.ToolchainCase):
         for module in cap['modules'].values():
             names=re.findall(r'\bpub\s+(?:server\s+)?fn\s+(\w+)',(h.REPO/module['resource']).read_text())
             self.assertEqual(set(names),set(module['functions']));total+=len(names)
-        self.assertEqual(total,223);self.assertFalse(cap['source_language_changed'])
+        self.assertEqual(total,367);self.assertFalse(cap['source_language_changed'])
         self.assertTrue(cap['modules']['list']['linear_bulk_construction'])
         self.assertEqual(self.cli('guide','--kind','stdlib')['text'],(h.REPO/'docs/stdlib.md').read_text())
         self.assertFalse((self.root/'.nex').exists())
@@ -200,7 +200,7 @@ class StandardLibrary(h.ToolchainCase):
         old=copy.deepcopy(report)
         old_proof=old['evidence']['standard_library']
         old_proof['schema']='nex.standard-library-consumption/2'
-        for name in sdk.STREAM_FILES:
+        for name in (*sdk.STREAM_FILES,*sdk.EVERYDAY_FILES,*sdk.APPLICATION_FILES):
             del old['resource_hashes'][name]
             del old_proof['compiled_source_pins'][name]
         with self.assertRaises(RuntimeError):sdk.validate(old)

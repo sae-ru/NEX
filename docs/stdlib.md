@@ -26,6 +26,19 @@ The module's logical name is `std::lists`. Imports are checked source dependenci
 not implicit globals. The [runnable project](../examples/stdlib/nex.json) includes
 its reviewed dependency lock.
 
+## API reference
+
+The [generated reference](stdlib-api.md) lists public declarations, signatures
+and source documentation for every installed module. Look up an individual
+symbol with `nex doc --kind stdlib --symbol NAME --json`.
+[How to write API comments](nexdoc.md)
+
+## Time, paths, formats and system libraries
+
+The [application libraries guide](stdlib-everyday.md) covers clocks and dates,
+IANA zones, filesystem discovery, regex, Unicode, exact decimals, archives,
+configuration formats, random IDs, logging and process execution.
+
 ## Streaming CSV and file I/O
 
 SDK 1.1 provides these imports for ordinary applications. The CSV reader uses typed cells and requires a language 0.30 project.

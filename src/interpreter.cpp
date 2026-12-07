@@ -1,3 +1,4 @@
+#include "nex/sdk_intrinsics.h"
 #include "nex/task_machine.h"
 #include "nex/frontend_diagnostics.h"
 #include "nex/task_frontend.h"
@@ -13,6 +14,14 @@
 #include "nex_json.h"
 #include "nex_io.h"
 #include "nex_files.h"
+#include "nex_clocks.h"
+#include "nex_sdk_console.h"
+#include "nex_sdk_float.h"
+#include "nex_sdk_sql.h"
+#include "nex_sdk_icu.h"
+#include "nex_sdk_data.h"
+#include "nex_sdk_system.h"
+#include "nex_host.h"
 #include "nex_foreign.h"
 #include "llvm/Support/Error.h"
 #include <limits>
@@ -122,6 +131,8 @@ class Interpreter {
         if(e->text=="cell_read")return cells->read(args[0]);
         if(e->text=="cell_write"){cells->write(args[0],std::move(args[1]));return V();}
         if(e->text=="cell_collect"){cells->collect();return V();}
+        if(const auto op=bufferIntrinsicIndex(e->text);op>=0&&e->text.starts_with('$'))
+          return cells->byteStorage(op,full(args[0]),args.size()>1?full(args[1]).scalar:0,args.size()>2?full(args[2]).scalar:0);
       }
       if(auto variant=p.variant(e->text)){auto d=nexrt::Data::make(nexrt::Data::Enum);d->text=e->text;d->ordinal=variant->ordinal;d->values=std::move(args);for(const auto &field:variant->fields)d->names.push_back(field.name);return V(d);}
       if(p.hasStructure(e->text)){
@@ -129,6 +140,8 @@ class Interpreter {
         for(const auto &field:p.structure(e->text).fields)d->names.push_back(field.name);return V(d);
       }
       if(e->text=="$list_start")return V(nexrt::Data::make(nexrt::Data::List));
+      if(e->text=="$read_utc_millis")return V(nexrt::utcMilliseconds());
+      if(e->text=="$read_monotonic_nanos")return V(nexrt::monotonicNanoseconds());
       if(e->text=="$list_append"){
         auto target=full(args[0]);target.object->values.push_back(args[1]);return V();
       }
@@ -208,6 +221,39 @@ class Interpreter {
           file.flush(poll);return nexrt::success(V(1,true));
         }catch(const nexrt::DataError &error){return nexrt::failure(error.code,error.message);}
       }
+      if(e->text=="$os_random_bytes")return nexrt::sdkRandom(full(args[0]).scalar);
+      if(e->text=="$run_process")return nexrt::sdkProcess(full(args[0]).object->text,full(args[1]),full(args[2]).scalar,full(args[3]).scalar,!nexrt::inRequestScope());
+      if(const auto sql=sqlIntrinsicIndex(e->text);e->text.starts_with('$')&&sql>=0){
+        const bool migration=sql%3==2;
+        return nexrt::sdkSql(static_cast<nexrt::SqlOperation>(sql),migration?std::string{}:full(args[0]).object->text,
+          full(args[1]),migration?full(args[0]).scalar:0,[&]{step(e->span);});
+      }
+      if(const auto utility=utilityIntrinsicIndex(e->text);e->text.starts_with('$')&&utility>=0){
+        if(utility>=firstFloatUtility)return nexrt::sdkFloat(utility-firstFloatUtility,full(args[0]).floating());
+        if(fileUtility(utility))return nexrt::fileMutate(static_cast<nexrt::FileMutation>(utility-firstFileUtility),
+            full(args[0]).object->text,args.size()==2?full(args[1]).object->text:std::string{},true,[&]{step(e->span);});
+        auto data=utility>=2?full(args[0]):nexrt::Value{};
+        return nexrt::sdk_console::call(utility,utility==1?full(args[0]).scalar:0,data,!nexrt::inRequestScope());
+      }
+      if(const auto data=dataIntrinsicIndex(e->text);e->text.starts_with('$')&&data>=0){
+        std::string selector;
+        int64_t limit=0;
+        for(size_t i=1;i<args.size();++i){
+          if(dataIntrinsics[data].operands[i]=='s')selector=full(args[i]).object->text;
+          else limit=full(args[i]).scalar;
+        }
+        return nexrt::sdkData(static_cast<nexrt::SdkDataOperation>(data),full(args[0]),selector,limit);
+      }
+      if(const auto icu=icuIntrinsicIndex(e->text);e->text.starts_with('$')&&icu>=0){
+        std::array<std::string,3> strings{};
+        int64_t number=0;
+        for(size_t i=0;i<args.size();++i){
+          if(icuIntrinsics[icu].operands[i]=='s')strings[i]=full(args[i]).object->text;
+          else number=full(args[i]).scalar;
+        }
+        return nexrt::sdk_icu::call(static_cast<nexrt::sdk_icu::Operation>(icu),strings[0],strings[1],strings[2],number);
+      }
+      if(e->text=="$scan_files")return nexrt::fileScan(args[0].object->text,args[1].scalar,args[2].scalar,true,[&]{step(e->span);});
       if(e->text=="file_read_text")return nexrt::fileReadText(args[0].object->text,true,[&]{step(e->span);});
       if(e->text=="file_write_text")return nexrt::fileWriteText(args[0].object->text,args[1].object->text,true,[&]{step(e->span);});
       if(e->text=="file_read_bytes")return nexrt::fileReadBytes(args[0].object->text,true,[&]{step(e->span);});

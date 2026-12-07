@@ -1,5 +1,14 @@
+#include <initializer_list>
 #include "nex/standard_library.h"
 namespace nex {
+namespace {
+llvm::json::Object module(const std::string &name,const char *sha,std::initializer_list<const char *> names,const char *execution) {
+  llvm::json::Array functions;
+  for(const auto *function:names)functions.push_back(function);
+  return llvm::json::Object{{"import","std/"+name+".nex"},{"module","std::"+name},{"resource","lib/"+name+".nex"},
+          {"sha256",sha},{"functions",std::move(functions)},{"execution",execution},{"guide","docs/stdlib-everyday.md"}};
+}
+}
 llvm::json::Object standardLibraryCapability(){
   return llvm::json::Object{{"status","checked_source_modules"},{"language",languageVersion},
     {"introduced_toolchain","0.167.0"},{"guide","docs/stdlib.md"},{"guide_kind","stdlib"},
@@ -8,6 +17,30 @@ llvm::json::Object standardLibraryCapability(){
     {"existing_dependency_pins_enforced",true},{"automatic_lock_updates",false},
     {"callback_effects",llvm::json::Array{"pure","io"}},{"effect_parameters","?E inferred from callable effects; caller must declare them"},{"implicit_worker_threads",false},
     {"modules",llvm::json::Object{
+      {"time",module("time",NEX_STDLIB_TIME_SHA256,{"parse_date","format_date","parse_iso8601","format_iso8601","format_utc","unix_days","date_from_unix_days","at_offset","from_offset","now_utc","monotonic","elapsed"},"native and TypeScript")},
+      {"time_zone",module("time_zone",NEX_STDLIB_TIME_ZONE_SHA256,{"utc","fixed_offset","parse_tzif","offset_at","local_time","format_iso8601","load_tzif","iana_offset","iana_local","format_iana"},"portable TZif; server file and ICU operations")},
+      {"path",module("path",NEX_STDLIB_PATH_SHA256,{"is_absolute","normalize","join","basename","dirname","extension"},"native and TypeScript")},
+      {"glob",module("glob",NEX_STDLIB_GLOB_SHA256,{"matches"},"native and TypeScript")},
+      {"fs",module("fs",NEX_STDLIB_FS_SHA256,{"stat","list_dir","walk","glob","mkdir","rename","remove_file","remove_dir","temp_file"},"server FileScope")},
+      {"cli",module("cli",NEX_STDLIB_CLI_SHA256,{"args","read_stdin","write_stdout","write_stderr","parse"},"native CLI and portable flag parsing")},
+      {"buffer",module("buffer",NEX_STDLIB_BUFFER_SHA256,{"allocate","at","put","freeze","close"},"language 0.30 owner context, native and TypeScript")},
+      {"option",module("option",NEX_STDLIB_OPTION_SHA256,{"is_some","value_or","map","and_then","to_result"},"native and TypeScript")},
+      {"sql",module("sql",NEX_STDLIB_SQL_SHA256,{"column","integer","real","boolean","text","blob","is_null","decode_rows","sqlite_execute","sqlite_query","sqlite_migrate","postgres_execute","postgres_query","postgres_migrate","sqlite_query_async","postgres_query_async","sqlite_execute_async","postgres_execute_async","sqlite_migrate_async","postgres_migrate_async","begin","tx_query","tx_execute","commit","rollback","open_cursor","cursor_next","close_cursor"},"native SQLite and operator-provided PostgreSQL")},
+      {"float32",module("float32",NEX_STDLIB_FLOAT32_SHA256,{"from_f64","to_f64","add","subtract","multiply","divide"},"native and TypeScript")},
+      {"integers",module("integers",NEX_STDLIB_INTEGERS_SHA256,{"narrow","add","subtract","multiply","divide","u64","parse_u64","format_u64","add_u64","subtract_u64"},"native and TypeScript")},
+      {"async_io",module("async_io",NEX_STDLIB_ASYNC_IO_SHA256,{"open_http","read_file","read_http","close_http","write_file","row_at","query"},"native structured file and HTTP task providers")},
+      {"float_math",module("float_math",NEX_STDLIB_FLOAT_MATH_SHA256,{"round_f32","sqrt","log","sin","cos","exp"},"native and TypeScript")},
+      {"regex",module("regex",NEX_STDLIB_REGEX_SHA256,{"search","fullmatch"},"server ICU")},
+      {"unicode",module("unicode",NEX_STDLIB_UNICODE_SHA256,{"normalize","compare"},"server ICU")},
+      {"bigint",module("bigint",NEX_STDLIB_BIGINT_SHA256,{"zero","parse","format","compare","add","subtract","multiply","divide"},"native and TypeScript")},
+      {"fixed_decimal",module("fixed_decimal",NEX_STDLIB_FIXED_DECIMAL_SHA256,{"parse","format","compare","add","subtract","multiply","divide"},"native and TypeScript")},
+      {"archive",module("archive",NEX_STDLIB_ARCHIVE_SHA256,{"pack","unpack","gzip","gunzip"},"server libarchive")},
+      {"xml",module("xml",NEX_STDLIB_XML_SHA256,{"parse"},"server Expat")},
+      {"toml",module("toml",NEX_STDLIB_TOML_SHA256,{"to_json","decode"},"server")},
+      {"random",module("random",NEX_STDLIB_RANDOM_SHA256,{"system_bytes","below"},"server OS entropy")},
+      {"uuid",module("uuid",NEX_STDLIB_UUID_SHA256,{"v4","v4_from_bytes"},"server OS entropy and portable encoding")},
+      {"log",module("log",NEX_STDLIB_LOG_SHA256,{"event","json","write"},"native and TypeScript")},
+      {"process",module("process",NEX_STDLIB_PROCESS_SHA256,{"run"},"native CLI grant")},
       {"csv",llvm::json::Object{
         {"import","std/csv.nex"},{"module","std::csv"},{"resource","lib/csv.nex"},
         {"sha256",NEX_STDLIB_CSV_SHA256},{"introduced_toolchain","1.1.0"},{"project_language","0.30"},

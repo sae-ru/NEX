@@ -417,9 +417,11 @@ def language_resource_inventory(resources, resource_names, language, include_std
     """Capture real text bytes required by both discovery and final validation."""
     resources = Path(resources).resolve()
     names = list(resource_names)
-    if include_stdlib and language in ('0.27','0.28'):
+    if include_stdlib and language in ('0.27','0.28','0.29','0.30'):
         streams=sdk_version is None or sdk_stdlib.has_stream_library(sdk_version)
-        names.extend(path for path in sdk_stdlib.resource_names(streams) if path not in names)
+        everyday=any((resources/path).is_file() for path in sdk_stdlib.EVERYDAY_FILES)
+        application=any((resources/path).is_file() for path in sdk_stdlib.APPLICATION_FILES)
+        names.extend(path for path in sdk_stdlib.resource_names(streams,everyday,application) if path not in names)
     if language in ('0.27','0.28'):
         names.extend(path for _, path in TYPED_SOURCE_RESOURCE_PINS if path not in names)
     if language == '0.28':

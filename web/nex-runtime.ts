@@ -116,6 +116,9 @@ export function parallelMap<T extends Value, U extends Value>(items: ReadonlyArr
   } finally { parallelControl = previous; }
 }
 const MIN = -9223372036854775808n, MAX = 9223372036854775807n;
+export function utcMilliseconds(): bigint { return BigInt(Date.now()); }
+export function monotonicNanoseconds(): bigint { return BigInt(Math.trunc(performance.now() * 1000000)); }
+
 export function checked(value: bigint, site?: Site): bigint {
   if (value < MIN || value > MAX) fail('E_OVERFLOW', 'i64 arithmetic overflow', site);
   return value;
@@ -151,6 +154,12 @@ export function floatRem(a: number, b: number, site?: Site): number {
   if (b === 0) fail('E_DIV_ZERO', 'division by zero', site);
   return finiteFloat(a % b, site);
 }
+export function floatMath(operation: number, value: number): Result<number> {
+  const operations = [Math.fround, Math.sqrt, Math.log, Math.sin, Math.cos, Math.exp];
+  const result = operations[operation](value);
+  return Number.isFinite(result) ? ok(result === 0 ? 0 : result) : err('E_FLOAT_RANGE', 'operation has no finite result');
+}
+
 export function floatNeg(value: number, site?: Site): number { return finiteFloat(-finiteFloat(value, site), site); }
 export function asFloat(value: bigint): number { return finiteFloat(Number(checked(value))); }
 export function asInteger(value: number): Result<bigint> {

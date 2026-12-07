@@ -1,3 +1,4 @@
+#include "nex/sdk_intrinsics.h"
 #include "nex/task_frontend.h"
 #include "nex/task_lifetime.h"
 #include "nex/language.h"
@@ -63,7 +64,14 @@ std::string typeName(Type t) {
 const std::set<std::string> &builtinNames(bool tasks,bool resources){
   static const std::set<std::string> names=[] {
     std::set<std::string> result={"as_f64","as_i64","print","assert","len","str","push","set","slice","contains","ok","err","is_ok","unwrap","error_code","error_message","encode_json","decode_json","read_env","store_get","store_put","store_remove","store_keys","file_read_text","file_write_text","bytes","utf8_bytes","decode_utf8","encode_base64","decode_base64","file_read_bytes","file_write_bytes","file"};
-    result.insert("parallel_map");result.insert({"list","$list_start","$list_append","$list_finish","$text_join","$bytes_finish"});result.insert(streamFileBuiltins().begin(),streamFileBuiltins().end());return result;
+    result.insert("parallel_map");result.insert({"list","$list_start","$list_append","$list_finish","$text_join","$bytes_finish","$read_utc_millis","$read_monotonic_nanos","$scan_files","$os_random_bytes","$run_process"});result.insert(streamFileBuiltins().begin(),streamFileBuiltins().end());
+    for(const auto &builtin:icuIntrinsics)result.insert("$"+std::string(builtin.name));
+    for(const auto &builtin:dataIntrinsics)result.insert("$"+std::string(builtin.name));
+    for(const auto &builtin:bufferIntrinsics)result.insert("$"+std::string(builtin.name));
+    for(const auto &builtin:sqlAsyncIntrinsics)result.insert("$"+std::string(builtin.name));
+    for(const auto &builtin:sqlIntrinsics)result.insert("$"+std::string(builtin.name));
+    for(const auto &builtin:utilityIntrinsics)result.insert("$"+std::string(builtin.name));
+    return result;
   }();
   static const std::set<std::string> extended=[&]{auto result=names;result.insert(taskBuiltins().begin(),taskBuiltins().end());result.insert({"task","channel","task_scope"});return result;}();
   static const std::set<std::string> owned=[&]{auto result=names;result.insert(externalResourceBuiltins().begin(),externalResourceBuiltins().end());return result;}();
@@ -1347,6 +1355,141 @@ class Checker {
       }
       if(!e->typeArguments.empty()&&builtinNames(p.taskPrototype,supportsExternalResources(p)).contains(e->text)&&!(p.taskPrototype&&e->text=="channel_new"))throw Error("E_GENERIC_ARITY","this builtin does not accept explicit type arguments",e->span);
       auto arity=[&](size_t count){if(e->args.size()!=count)throw Error("E_ARITY",e->text+" expects "+std::to_string(count)+" arguments",e->span);};
+      if(f->unit=="@std/time.nex" && f->owner=="std::time" &&
+          (e->text=="read_utc_millis" || e->text=="read_monotonic_nanos" ||
+           e->text=="$read_utc_millis" || e->text=="$read_monotonic_nanos")){
+        arity(0);
+        if(!e->typeArguments.empty()||!e->effectArguments.empty())throw Error("E_GENERIC_ARITY","clock operation takes no generic arguments",e->span);
+        if(!allowsEffect("io"))throw Error("E_EFFECT","reading a clock requires declared effect io",e->span);
+        if(!e->text.starts_with('$'))e->text="$"+e->text;
+        e->type=Type::I64;
+        break;
+      }
+      const bool random=e->text=="os_random_bytes"||e->text=="$os_random_bytes";
+      const bool process=e->text=="run_process"||e->text=="$run_process";
+      if((random&&f->unit=="@std/random.nex"&&f->owner=="std::random")||
+         (process&&f->unit=="@std/process.nex"&&f->owner=="std::process")){
+        arity(random?1:4);
+        if(!e->typeArguments.empty()||!e->effectArguments.empty())throw Error("E_GENERIC_ARITY","system operation takes no generic arguments",e->span);
+        if(f->realm!="server")throw Error("E_REALM","system operation requires a server function",e->span);
+        if(!allowsEffect("io"))throw Error("E_EFFECT","system operation requires declared effect io",e->span);
+        const std::array inputs{Type(Type::Str),Type::list(Type::Str),Type(Type::I64),Type(Type::I64)};
+        for(size_t i=0;i<e->args.size();++i){
+          const Type expected=random?Type(Type::I64):inputs[i];
+          same(expr(e->args[i],expected),expected,e->args[i]->span);
+        }
+        e->type=Type::result(random?Type(Type::Bytes):Type::list(Type::Bytes));
+        if(!e->text.starts_with('$'))e->text="$"+e->text;
+        break;
+      }
+      const auto buffer=bufferIntrinsicIndex(e->text);
+      if(buffer>=0&&f->unit==bufferIntrinsics[buffer].unit&&f->owner==bufferIntrinsics[buffer].module){
+        arity(bufferIntrinsics[buffer].operands.size());
+        if(!e->typeArguments.empty()||!e->effectArguments.empty())throw Error("E_GENERIC_ARITY","buffer operation takes no generic arguments",e->span);
+        if(!supportsManagedReferences(p))throw Error("E_LANGUAGE_VERSION","mutable buffers require language 0.30",e->span);
+        if(!allowsEffect("state"))throw Error("E_EFFECT","buffer operation requires declared effect state",e->span);
+        const auto cell=Type::cell(Type::I64);
+        same(expr(e->args[0],cell),cell,e->args[0]->span);
+        for(size_t i=1;i<e->args.size();++i)same(expr(e->args[i],Type::I64),Type::I64,e->args[i]->span);
+        e->type=Type::result(buffer==1?Type(Type::I64):buffer==3?Type(Type::Bytes):Type(Type::Bool));
+        if(!e->text.starts_with('$'))e->text="$"+e->text;
+        break;
+      }
+      const auto asyncSql=sqlAsyncIntrinsicIndex(e->text);
+      if(asyncSql>=0&&f->unit=="@std/sql.nex"&&f->owner=="std::sql"){
+        const auto &operation=sqlAsyncIntrinsics[asyncSql];
+        arity(operation.operands.size());
+        if(!e->typeArguments.empty()||!e->effectArguments.empty())throw Error("E_GENERIC_ARITY","SQL takes no generic arguments",e->span);
+        if(f->realm!="server")throw Error("E_REALM","SQL requires a server function",e->span);
+        if(!supportsTaskStorage(p))throw Error("E_LANGUAGE_VERSION","async SQL requires language 0.30",e->span);
+        if(!allowsEffect("db")||!allowsEffect("task"))throw Error("E_EFFECT","async SQL requires declared task and db effects",e->span);
+        for(size_t i=0;i<operation.operands.size();++i){
+          const auto type=sqlAsyncType(operation.operands[i]);
+          same(expr(e->args[i],type),type,e->args[i]->span);
+        }
+        e->type=Type::result(sqlAsyncType(operation.result));
+        if(!e->text.starts_with('$'))e->text="$"+e->text;
+        break;
+      }
+      const auto sql=sqlIntrinsicIndex(e->text);
+      if(sql>=0&&f->unit==sqlIntrinsics[sql].unit&&f->owner==sqlIntrinsics[sql].module){
+        arity(2);
+        if(!e->typeArguments.empty()||!e->effectArguments.empty())throw Error("E_GENERIC_ARITY","SQL takes no generic arguments",e->span);
+        if(f->realm!="server")throw Error("E_REALM","SQL requires a server function",e->span);
+        if(!allowsEffect("db"))throw Error("E_EFFECT","SQL requires declared effect db",e->span);
+        const bool migration=sql%3==2, query=sql%3==1;
+        const auto statement=migration?Type(Type::I64):Type(Type::Str);
+        const auto input=Type::list(migration?Type(Type::Str):Type::record("std::sql::Value"));
+        same(expr(e->args[0],statement),statement,e->args[0]->span);
+        same(expr(e->args[1],input),input,e->args[1]->span);
+        e->type=Type::result(migration?Type(Type::Bool):query?Type::list(Type::list(Type::record("std::sql::Column"))):Type(Type::I64));
+        if(!e->text.starts_with('$'))e->text="$"+e->text;
+        break;
+      }
+      const auto utility=utilityIntrinsicIndex(e->text);
+      if(utility>=0&&f->unit==utilityIntrinsics[utility].unit&&f->owner==utilityIntrinsics[utility].module){
+        const auto &intrinsic=utilityIntrinsics[utility];
+        arity(intrinsic.operands.size());
+        if(!e->typeArguments.empty()||!e->effectArguments.empty())
+          throw Error("E_GENERIC_ARITY","SDK operation takes no generic arguments",e->span);
+        if(utility<firstFloatUtility){
+          if(f->realm!="server")throw Error("E_REALM","SDK operation requires a server function",e->span);
+          const std::string effect=fileUtility(utility)?"fs":"io";
+          if(!allowsEffect(effect))throw Error("E_EFFECT","SDK operation requires declared effect "+effect,e->span);
+        }
+        const std::map<char,Type> inputs{{'i',Type::I64},{'b',Type::Bytes},{'s',Type::Str},{'f',Type::F64}};
+        for(size_t i=0;i<e->args.size();++i){
+          const auto &type=inputs.at(intrinsic.operands[i]);
+          same(expr(e->args[i],type),type,e->args[i]->span);
+        }
+        const std::array outputs{Type::list(Type::Str),Type(Type::Bytes),Type(Type::I64),Type(Type::I64),
+          Type(Type::Bool),Type(Type::Bool),Type(Type::Bool),Type(Type::Bool),Type(Type::Str)};
+        e->type=Type::result(utility<firstFloatUtility?outputs[utility]:Type(Type::F64));
+        if(!e->text.starts_with('$'))e->text="$"+e->text;
+        break;
+      }
+      const auto data=dataIntrinsicIndex(e->text);
+      if(data>=0&&f->unit==dataIntrinsics[data].unit&&f->owner==dataIntrinsics[data].module){
+        const auto &intrinsic=dataIntrinsics[data];
+        arity(intrinsic.operands.size());
+        if(!e->typeArguments.empty()||!e->effectArguments.empty())throw Error("E_GENERIC_ARITY","data operation takes no generic arguments",e->span);
+        if(f->realm!="server")throw Error("E_REALM","native data operation requires a server function",e->span);
+        const std::map<char,Type> inputs{{'s',Type::Str},{'t',Type::Str},{'b',Type::Bytes},{'a',Type::list(Type::Bytes)},{'i',Type::I64}};
+        for(size_t i=0;i<e->args.size();++i) {
+          const auto &expected=inputs.at(intrinsic.operands[i]);
+          same(expr(e->args[i],expected),expected,e->args[i]->span);
+        }
+        const std::array outputs{Type(Type::Bytes),Type::list(Type::Bytes),Type(Type::Bytes),Type(Type::Bytes),Type::list(Type::Str),Type(Type::Str)};
+        e->type=Type::result(outputs[data]);
+        if(!e->text.starts_with('$'))e->text="$"+e->text;
+        break;
+      }
+      const auto icu=icuIntrinsicIndex(e->text);
+      if(icu>=0&&f->unit==icuIntrinsics[icu].unit&&f->owner==icuIntrinsics[icu].module){
+        const auto &intrinsic=icuIntrinsics[icu];
+        arity(intrinsic.operands.size());
+        if(!e->typeArguments.empty()||!e->effectArguments.empty())throw Error("E_GENERIC_ARITY","ICU operation takes no generic arguments",e->span);
+        if(f->realm!="server")throw Error("E_REALM","native ICU operation requires a server function",e->span);
+        for(size_t i=0;i<e->args.size();++i){
+          const Type expected=intrinsic.operands[i]=='s'?Type::Str:Type::I64;
+          same(expr(e->args[i],expected),expected,e->args[i]->span);
+        }
+        const std::array output{Type(Type::Str),Type(Type::I64),Type::list(Type::I64),Type(Type::Bool),Type(Type::I64)};
+        e->type=Type::result(output[icu]);
+        if(!e->text.starts_with('$'))e->text="$"+e->text;
+        break;
+      }
+      if(f->unit=="@std/fs.nex" && f->owner=="std::fs" && (e->text=="scan_files"||e->text=="$scan_files")){
+        arity(3);
+        if(!e->typeArguments.empty()||!e->effectArguments.empty())throw Error("E_GENERIC_ARITY","filesystem scan takes no generic arguments",e->span);
+        if(f->realm!="server")throw Error("E_REALM","filesystem scan requires a server function",e->span);
+        if(!allowsEffect("fs"))throw Error("E_EFFECT","filesystem scan requires declared effect fs",e->span);
+        same(expr(e->args[0],Type::Str),Type::Str,e->args[0]->span);
+        for(size_t i=1;i<3;++i)same(expr(e->args[i],Type::I64),Type::I64,e->args[i]->span);
+        e->text="$scan_files";
+        e->type=Type::result(Type::list(Type::Str));
+        break;
+      }
       if(supportsManagedReferences(p)&&managedReferenceBuiltins().contains(e->text)){
         if(e->text=="cell")throw Error("E_CELL_TYPE","cell is a type constructor; create an identity with cell_new",e->span);
         if(!e->typeArguments.empty()||!e->effectArguments.empty())throw Error("E_GENERIC_ARITY","cell operation does not accept these generic arguments",e->span);
@@ -1876,6 +2019,12 @@ llvm::json::Value describe() {
       {"pending",llvm::json::Array{"source types and checked operations","reference/native/TypeScript integration",
         "wire/debugger/ABI contracts","versioned migration","SDK/platform qualification"}}}},
     {"source_formatting",sourceFormattingCapability()},
+    {"api_documentation",llvm::json::Object{
+      {"schema","nex.documentation/1"},{"command","nex doc"},{"guide","docs/nexdoc.md"},
+      {"comment_prefix","///"},{"formats",llvm::json::Array{"markdown","json"}},
+      {"subjects",llvm::json::Array{"project","stdlib"}},
+      {"tags",llvm::json::Array{"param","returns","error","example","see","deprecated"}},
+      {"public_only",true},{"reads_archived_revisions",true},{"changes_semantic_revision",false}}},
     {"cli_interface",cliCapability()},
     {"list_construction",listBuildCapability()},
     {"text_construction",textBuildCapability()},
@@ -2286,8 +2435,8 @@ llvm::json::Value describe() {
     {"diagnostic_catalogue",diagnosticCatalogueCapability()},
     {"llm_entry",llmEntryCapability()},
     {"llm_cost",llvm::json::Object{{"status","offline_recorded_trial_accounting"},{"command","nex cost LEDGER.json [--output NEW.json] [--json]"},{"guide","experiments/quality/llm_cost.md"},{"ledger_schema","nex.llm-cost-ledger/1"},{"summary_schema","nex.llm-cost-summary/1"},{"acceptance_schema","nex.llm-acceptance/1"},{"languages",llvm::json::Array{"nex","cpp","python"}},{"python_minimum","3.10"},{"network_requests",false},{"model_calls",false},{"acceptance_commands_executed",false},{"graph_store_opened",false},{"output_overwrite",false},{"missing_usage_estimated",false},{"synthetic_data_is_experiment",false},{"provider_usage_authenticated",false},{"exit_codes",llvm::json::Object{{"complete",0},{"incomplete",1},{"invalid",2}}}}},
-    {"features_scope",llvm::json::Object{{"status","legacy_partial_summary"},{"complete",false},{"capability_authority","nex describe --kind index --json"},{"recommended_fields",llvm::json::Array{"llm_entry","diagnostic_catalogue","standard_library","source_formatting","cli_interface","list_construction","text_construction","bytes_construction","types","numeric_features","generic_features","effect_parameters","trait_features","source_exceptions","source_contracts","source_concurrency","project_build","gpu_codegen","opencl_codegen"}},{"legacy_entries_preserved",true}}},
-    {"language_pack_contract",llvm::json::Object{{"schema","nex.language-pack-contract/1"},{"authority","selected compiled descriptor"},{"shared_fields",llvm::json::Array{"browser_bindings","browser_workers","bytes_construction","cli_interface","compute","device","diagnostic_catalogue","dns_provider","effect_parameters","features_scope","foreign_trap_reporting","generic_features","gpu_codegen","http_client_provider","http_file_handlers","http_response_streams","http_storage_transactions","ieee_numeric_kernel","language_pack_contract","list_construction","llm_cost","llm_entry","managed_references","model","native_application_lifetime","native_core","native_debug_image_binding","native_debug_pages","native_debug_session","native_entry_abi","native_runtime_search","native_tool_arguments","opencl_codegen","patch_entities","project_capture_layout","project_languages","resource_executor","resource_regions","result_propagation","runtime_contracts","runtime_diagnostic_messages","scoped_discovery","source_concurrency","source_contracts","source_contracts_development","source_exception_prototype","source_exceptions","source_formatting","source_resources","standard_library","structured_tasks_runtime","task_debugging","task_execution_limits","task_external_completion","task_file_reads","task_file_streams","task_file_streams_host","task_file_streams_prototype","task_file_writes","task_file_writes_host","task_file_writes_prototype","task_foreign_prototype","task_network_transport","task_profile_collector","task_profiling","task_provider_debugging","task_provider_profiling","task_providers","task_shared_providers","task_storage","task_value_retirement","tcp_provider","text_construction","wasm_features"}},{"excluded_shared_fields",llvm::json::Array{"schema"}},{"language_alias",llvm::json::Object{{"manifest","language_version"},{"descriptor","version"}}},{"comparison","exact JSON values and types; every declared shared field required"},{"validator","tools/llm/language_pack.py"},{"command","python3 tools/llm/language_pack.py --compiler NEX --resources RESOURCES --check"}}},
+    {"features_scope",llvm::json::Object{{"status","legacy_partial_summary"},{"complete",false},{"capability_authority","nex describe --kind index --json"},{"recommended_fields",llvm::json::Array{"llm_entry","diagnostic_catalogue","standard_library","api_documentation","source_formatting","cli_interface","list_construction","text_construction","bytes_construction","types","numeric_features","generic_features","effect_parameters","trait_features","source_exceptions","source_contracts","source_concurrency","project_build","gpu_codegen","opencl_codegen"}},{"legacy_entries_preserved",true}}},
+    {"language_pack_contract",llvm::json::Object{{"schema","nex.language-pack-contract/1"},{"authority","selected compiled descriptor"},{"shared_fields",llvm::json::Array{"api_documentation","browser_bindings","browser_workers","bytes_construction","cli_interface","compute","device","diagnostic_catalogue","dns_provider","effect_parameters","features_scope","foreign_trap_reporting","generic_features","gpu_codegen","http_client_provider","http_file_handlers","http_response_streams","http_storage_transactions","ieee_numeric_kernel","language_pack_contract","list_construction","llm_cost","llm_entry","managed_references","model","native_application_lifetime","native_core","native_debug_image_binding","native_debug_pages","native_debug_session","native_entry_abi","native_runtime_search","native_tool_arguments","opencl_codegen","patch_entities","project_capture_layout","project_languages","resource_executor","resource_regions","result_propagation","runtime_contracts","runtime_diagnostic_messages","scoped_discovery","source_concurrency","source_contracts","source_contracts_development","source_exception_prototype","source_exceptions","source_formatting","source_resources","standard_library","structured_tasks_runtime","task_debugging","task_execution_limits","task_external_completion","task_file_reads","task_file_streams","task_file_streams_host","task_file_streams_prototype","task_file_writes","task_file_writes_host","task_file_writes_prototype","task_foreign_prototype","task_network_transport","task_profile_collector","task_profiling","task_provider_debugging","task_provider_profiling","task_providers","task_shared_providers","task_storage","task_value_retirement","tcp_provider","text_construction","wasm_features"}},{"excluded_shared_fields",llvm::json::Array{"schema"}},{"language_alias",llvm::json::Object{{"manifest","language_version"},{"descriptor","version"}}},{"comparison","exact JSON values and types; every declared shared field required"},{"validator","tools/llm/language_pack.py"},{"command","python3 tools/llm/language_pack.py --compiler NEX --resources RESOURCES --check"}}},
     {"features",llvm::json::Array{"functions","recursion","let","var","assignment","if","while","short_circuit","checked_i64","tests","unicode_strings","immutable_lists","structures","algebraic_enums","exhaustive_match","automatic_reference_counting","modules","imports","public_exports","source_bundles","dependency_locks","typescript_backend","web_ui","web_state_update_view","web_request_commands","web_request_cancellation","client_reachability","recoverable_results","typed_json","native_libraries","request_scopes","sqlite_storage","native_http","native_https","principal_storage","cooperative_request_cancellation"}},
     {"builtins",llvm::json::Array{"list(count,make) | list(values,transform) | list(values,predicate,transform) | list(count,initial,next,emit)","with_tasks(i64, fn(task_scope)->T !{task}) -> T !{task} [callback pure, task, or authorized server task/fs]","task_spawn(task_scope, fn()->T !{task}) -> task<T> !{task} [callback pure, task, or authorized server task/fs]","task_wait(task<T>) -> T !{task}","task_yield() -> unit !{task}","current_task_scope() -> task_scope !{task}","channel_new<T>(task_scope, i64) -> channel<T> !{task}","task_send(channel<T>, T) -> bool !{task}","task_recv(channel<T>) -> result<T> !{task}","task_close(channel<T>) -> bool !{task}","task_cancel(task<T>) -> bool !{task}","parallel_map(list<T>, fn(T)->U, i64) -> list<U> [available-realm pure callback]","as_f64(i64) -> f64","as_i64(f64) -> result<i64>","print(T) -> unit !{io}","assert(bool) -> unit","len(str|bytes|list<T>) -> i64","str(count,make) | str(values,transform) | str(values,predicate,transform) | str(count,initial,next,emit)","str(T) -> str","push(list<T>, T) -> list<T>","push(bytes, i64) -> bytes","set(list<T>, i64, T) -> list<T>","set(bytes, i64, i64) -> bytes","slice(str, i64, i64) -> str","slice(bytes, i64, i64) -> bytes","contains(str, str) -> bool","ok(T) -> result<T>","err<T>(str, str) -> result<T>","is_ok(result<T>) -> bool","unwrap(result<T>) -> T","error_code(result<T>) -> str","error_message(result<T>) -> str","encode_json(T) -> str","decode_json<T>(str) -> result<T>","read_env(str) -> result<str> !{io} [server]","store_get(str) -> result<str> !{db} [server]","store_put(str, str) -> result<bool> !{db} [server]","store_remove(str) -> result<bool> !{db} [server]","store_keys(str) -> result<list<str>> !{db} [server]","file_read_text(str) -> result<str> !{fs} [server]","file_write_text(str, str) -> result<bool> !{fs} [server]","bytes(count,make) | bytes(values,transform) | bytes(values,predicate,transform) | bytes(count,initial,next,emit)","bytes(list<i64>) -> result<bytes>","utf8_bytes(str) -> bytes","decode_utf8(bytes) -> result<str>","encode_base64(bytes) -> str","decode_base64(str) -> result<bytes>","file_read_bytes(str) -> result<bytes> !{fs} [server]","file_write_bytes(str, bytes) -> result<bool> !{fs} [server]","file_open_read(str) -> result<file> !{fs} [server]","file_open_write(str) -> result<file> !{fs} [server]","file_open_append(str) -> result<file> !{fs} [server]","file_read(file, i64) -> result<bytes> !{fs} [server]","file_write(file, bytes) -> result<i64> !{fs} [server]","file_seek(file, i64) -> result<i64> !{fs} [server]","file_size(file) -> result<i64> !{fs} [server]","file_flush(file) -> result<bool> !{fs} [server]","file_close(file) -> bool !{fs} [server]","file_is_open(file) -> bool !{fs} [server]"}},
     {"binary_features",llvm::json::Array{"immutable_contiguous_octets","retained_slice_owners","copied_mutable_host_boundaries","checked_byte_updates","strict_utf8_codecs","canonical_padded_base64","typed_json_base64","binary_files","generic_add_and_wire","bounded_binary_watches"}},

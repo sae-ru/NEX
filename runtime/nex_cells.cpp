@@ -8,6 +8,7 @@
 namespace nexrt {
 struct CellData final : Data {
   const std::weak_ptr<CellHeapState> heap;
+  std::unique_ptr<std::vector<uint8_t>> byteStorage;
   CellData(const std::shared_ptr<CellHeapState> &owner,int64_t identity,Value initial)
       :Data(Cell,sizeof(CellData)),heap(owner){ordinal=identity;values.push_back(std::move(initial));}
 };
@@ -18,7 +19,10 @@ struct CellHeapState {
   mutable std::recursive_mutex mutex;
   bool closed=false,busy=false;
   uint64_t nextIdentity=1;
-  size_t cells=0,edges=0,collections=0,nextCollection=256;
+  size_t cells=0,edges=0,collections=0,nextCollection=256,bufferBytes=0;
+  void retireBuffer(CellData &cell){
+    if(cell.byteStorage){bufferBytes-=cell.byteStorage->size();cell.byteStorage.reset();}
+  }
   // Immutable children precede parents. Mutable cell edges are detached before
   // reclamation; reverse order then releases even long graphs without recursion.
   std::vector<nexrt::ValueOwner<Data>> nodes;
@@ -34,7 +38,10 @@ struct CellHeapState {
   }
   void retire()noexcept {
     busy=true;
-    for(const auto &node:nodes)if(node->kind==Data::Cell)node->values.clear();
+    for(const auto &node:nodes)if(node->kind==Data::Cell){
+      retireBuffer(static_cast<CellData &>(*node));
+      node->values.clear();
+    }
     while(!nodes.empty()){index.erase(nodes.back().get());nodes.pop_back();}
     cells=0;edges=0;busy=false;
   }
@@ -131,7 +138,7 @@ struct CellHeapState {
         auto child=index.at(value.object.get());if(!marked[child]){marked[child]=1;ready.push_back(child);}
       }
     }
-    for(size_t i=0;i<count;++i)if(!marked[i]&&nodes[i]->kind==Data::Cell){edges-=nodes[i]->values.size();nodes[i]->values.clear();}
+    for(size_t i=0;i<count;++i)if(!marked[i]&&nodes[i]->kind==Data::Cell){retireBuffer(static_cast<CellData &>(*nodes[i]));edges-=nodes[i]->values.size();nodes[i]->values.clear();}
     for(size_t i=count;i>0;){--i;if(!marked[i]){
       if(nodes[i]->kind==Data::Cell){--cells;++report.reclaimedCells;}
       edges-=nodes[i]->values.size();index.erase(nodes[i].get());nodes[i].reset();++report.reclaimedNodes;
@@ -188,6 +195,40 @@ void CellHeap::write(const Value &value,Value next){
   auto additions=owner->prepare(next,0);const auto begin=owner->nodes.size();
   try{for(const auto &node:additions)owner->append(node);}catch(...){owner->rollback(begin);throw;}
   target.values[0]=std::move(next);
+}
+Value CellHeap::byteStorage(int64_t operation,const Value &value,int64_t argument,int64_t byte){
+  constexpr size_t singleLimit=16*1024*1024,totalLimit=64*1024*1024;
+  auto owner=state;
+  std::lock_guard lock(owner->mutex);
+  CellHeapState::Operation access(*owner);
+  auto &cell=owner->cell(value);
+  if(operation==0){
+    if(argument<0||uint64_t(argument)>singleLimit)return failure("E_BUFFER_LIMIT","buffer length exceeds 16 MiB");
+    const auto length=static_cast<size_t>(argument);
+    if(length>totalLimit-owner->bufferBytes)owner->collect();
+    if(length>totalLimit-owner->bufferBytes)return failure("E_BUFFER_LIMIT","execution context has 64 MiB of live mutable buffers");
+    if(cell.byteStorage)return failure("E_INTERNAL","buffer cell is already initialized");
+    cell.byteStorage=std::make_unique<std::vector<uint8_t>>(length);
+    owner->bufferBytes+=length;
+    return success(Value(1,true));
+  }
+  if(!cell.byteStorage)return failure("E_BUFFER_CLOSED","mutable buffer is closed");
+  auto &storage=*cell.byteStorage;
+  if(operation==3){
+    auto detached=std::move(cell.byteStorage);
+    owner->bufferBytes-=detached->size();
+    return success(Value(bytes(ByteBuffer::take(std::move(*detached)))));
+  }
+  if(operation==4){
+    owner->retireBuffer(cell);
+    return success(Value(1,true));
+  }
+  if(argument<0||uint64_t(argument)>=storage.size())return failure("E_BOUNDS","buffer index is outside its bounds");
+  const auto index=static_cast<size_t>(argument);
+  if(operation==1)return success(Value(storage[index]));
+  if(byte<0||byte>255)return failure("E_RANGE","byte value must be between 0 and 255");
+  storage[index]=static_cast<uint8_t>(byte);
+  return success(Value(1,true));
 }
 CellCollection CellHeap::collect(){
   auto owner=state;std::lock_guard lock(owner->mutex);CellHeapState::Operation operation(*owner);

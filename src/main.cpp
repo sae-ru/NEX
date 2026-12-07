@@ -21,6 +21,7 @@
 #include "nex/graph_snapshot.h"
 #include "nex/web.h"
 #include "nex/api.h"
+#include "nex/documentation.h"
 #include "nex/profiling.h"
 #include "nex/verification.h"
 #include "nex/tasks.h"
@@ -86,13 +87,15 @@ Options options(int argc,char **argv) {
         o.flags.insert(a);
       }else{
         if(i+1==argc)throw Error("E_OPTION",definition->restrictionMessage.empty()?"missing value for "+a:definition->restrictionMessage);
-        if(o.values.contains(a)&&(definition->unique||a.starts_with("--task-")||o.command=="cost"||o.command=="explain"||o.command=="sample"||o.command=="prompt"))
+        if(o.values.contains(a)&&(definition->unique||a.starts_with("--task-")||o.command=="cost"||o.command=="explain"||o.command=="dep"||o.command=="sample"||o.command=="prompt"))
           throw Error("E_OPTION",definition->restrictionMessage.empty()?"duplicate option "+a:definition->restrictionMessage);
         o.values[a]=argv[++i];
       }
     }else o.positional.push_back(a);
   }
-  if(o.positional.size()>1)throw Error("E_OPTION","expected at most one source file or directory");return o;
+  if(o.command=="dep"){if(o.positional.size()>2)throw Error("E_OPTION","too many dependency arguments");}
+  else if(o.positional.size()>1)throw Error("E_OPTION","expected at most one source file or directory");
+  return o;
 }
 void print(llvm::json::Value value){std::cout<<json(value)<<'\n';}
 llvm::json::Value parseJSON(const std::string &text) {
@@ -408,6 +411,24 @@ int run(const Options &o) {
       resourceFile("plugins/nex/skills/nex-programming/scripts/prompt.py"),o.compiler,
       o.has("--json")?"json":"text",o.positional.empty()?"":o.positional.front(),o.get("--input"),o.get("--output")};
     args.insert(args.end(),o.extra.begin(),o.extra.end());
+    return execute(args);
+  }
+  if(o.command=="dep"){
+    auto mode=o.get("--kind");
+    size_t firstArgument=0;
+    if(mode.empty()&&!o.positional.empty()){mode=o.positional[0];firstArgument=1;}
+    if((mode!="add"&&mode!="restore"&&mode!="verify")||
+       o.positional.size()!=firstArgument+(mode=="add"?1:0)||!o.extra.empty()||
+       std::any_of(o.flags.begin(),o.flags.end(),[](const auto &flag){return flag!="--json";})||
+       std::any_of(o.values.begin(),o.values.end(),[](const auto &item){
+         return item.second.empty()||(item.first!="--kind"&&item.first!="--registry"&&item.first!="--directory");
+       }))
+      throw Error("E_OPTION","dep requires add NAME@VERSION, restore or verify");
+    std::vector<std::string> args{pythonProgram(),"-I","-B","-X","utf8",resourceFile("tools/nex_dep.py"),"--kind",mode};
+    if(o.has("--json"))args.push_back("--json");
+    for(const auto &name:{"--directory","--registry"})
+      if(o.values.contains(name)){args.push_back(name);args.push_back(o.get(name));}
+    if(mode=="add"){args.push_back("--");args.push_back(o.positional[firstArgument]);}
     return execute(args);
   }
   if(o.command=="sample"){
@@ -761,6 +782,36 @@ int run(const Options &o) {
     writeFile((root/entry).string(),
       "module app;\n\nfn sum(n: i64) -> i64 {\n  var total: i64 = 0;\n  var i: i64 = 1;\n  while i <= n {\n    total = total + i;\n    i = i + 1;\n  }\n  return total;\n}\n\nfn main() -> i64 !{io} {\n  print(sum(10));\n  return 0;\n}\n\ntest fn sum_test() -> unit {\n  assert(sum(10) == 55);\n  assert(sum(0) == 0);\n}\n");
     print(llvm::json::Object{{"ok",true},{"directory",root.string()},{"entry",entry},{"test_command","nex test --json"}});return 0;
+  }
+  if(o.command=="doc"){
+    const auto kind=o.get("--kind","project");
+    if(kind!="project"&&kind!="stdlib")throw Error("E_OPTION","doc kind must be project or stdlib");
+    const bool sdk=kind=="stdlib";
+    const auto requested=o.get("--revision");
+    if(sdk&&(!o.positional.empty()||!requested.empty()))throw Error("E_OPTION","doc --kind stdlib reads installed SDK sources");
+    if(!requested.empty()&&!o.positional.empty())throw Error("E_OPTION","doc --revision selects archived source without a file argument");
+    auto document=[&]() -> llvm::json::Value {
+      const auto symbol=o.get("--symbol");
+      if(sdk)return documentSdkApi(symbol);
+      const auto root=projectRoot(o.positional.empty()?fs::current_path():fs::absolute(o.positional.front()).parent_path());
+      if(requested.empty()){
+        validateProjectMetadata(root.string(),projectSourceLanguage(root.string()));
+        const auto entry=fs::absolute(o.positional.empty()?defaultSource(root):o.positional.front());
+        return documentApi(loadProgram(entry.string(),root.string(),true),false,symbol);
+      }
+      if(!fs::is_regular_file(root/".nex/graph.db"))throw Error("E_REVISION","no retained graph for documentation");
+      Store archive(root/".nex",StoreOpenMode::ReadOnly);
+      const auto selected=requested=="HEAD"?archive.headRevision():requested;
+      if(selected.empty())throw Error("E_REVISION","no archived HEAD for documentation");
+      auto archived=loadVersionedBundle(archive.bundle(selected),root.string(),archive.revisionLanguage(selected));
+      if(revision(archived)!=selected)throw Error("E_REVISION","archived documentation source revision differs");
+      return documentApi(archived,false,symbol);
+    }();
+    const auto output=o.get("--output");
+    const auto result=o.has("--json")?json(document)+"\n":documentationMarkdown(document);
+    if(output.empty())std::cout<<result;
+    else writeFile(output,result);
+    return 0;
   }
   const std::set<std::string> commands={"check","eval","build","package","run","test","emit","bench","fix","graph","declarations","identities","operations","context","history","changes","restore","apply","import","export","debug","migrate","lock","web","api","profile","contract","verify","ffi","diagnose","search","subgraph"};
   if(!commands.contains(o.command))throw Error("E_COMMAND","unknown command '"+o.command+"'");

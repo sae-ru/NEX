@@ -64,6 +64,20 @@ export function cellNew<T extends Value>(value: T): Cell<T> { return execution.h
 export function cellRead<T extends Value>(value: Cell<T>): T { return execution.heap().read(value) as T; }
 export function cellWrite<T extends Value>(value: Cell<T>, next: T): void { execution.heap().write(value, next); }
 export function cellCollect(): void { execution.heap().collect(); }
+export function bufferOperation<T extends boolean | bigint | ByteBuffer>(operation: number, cell: Cell<bigint>, argument: bigint, byte: bigint): Result<T> {
+  try {
+    const value = execution.heap().byteStorage(operation, cell, argument, byte);
+    return ok((value instanceof Uint8Array ? bytesValue(base.ByteBuffer.copy(value)) : value) as T);
+  } catch (error) {
+    if (error instanceof base.NexError && ['E_BOUNDS', 'E_RANGE', 'E_BUFFER_CLOSED', 'E_BUFFER_LIMIT'].includes(error.code))
+      return failure(error.code, error.message);
+    throw error;
+  }
+}
+export function floatMath(operation: number, value: number): Result<number> {
+  const result = base.floatMath(operation, value);
+  return base.isOk(result) ? ok(base.unwrap(result)) : failure(base.errorCode(result), base.errorMessage(result));
+}
 export function ok<T extends Value>(value: T): Result<T> { return make('success', [value]); }
 export function err<T extends Value>(code: Text, message: Text): Result<T> {
   return make('failure', [text(raw(message))], {text: raw(code)});

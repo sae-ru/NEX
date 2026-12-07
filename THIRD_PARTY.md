@@ -27,6 +27,8 @@ and driver remain operator-selected external platform dependencies.
 | SQLite 3.53.1 (macOS); 3.45.1 Ubuntu package (Linux) | Linked project/revision database and optional native per-principal KV storage | [SQLite public-domain dedication](https://sqlite.org/copyright.html) |
 | nlohmann/json 3.12.0 | Strict typed wire JSON in the compiler/interpreter and selected native runtime components | MIT; vendored `runtime/third_party/json.hpp` and `JSON-LICENSE.MIT` |
 | Dragonbox 1.1.3 | Portable shortest binary64 decimal conversion for the numeric runtime under development | Boost Software License 1.0 selected from the upstream dual license; unmodified header, both licenses and hash inventory in `runtime/third_party/dragonbox` |
+| toml++ 3.4.0 | TOML input for the native SDK format adapter | MIT; unmodified header and full notice in `runtime/third_party/tomlplusplus/` |
+| ICU, libarchive and Expat | Optional host services for Unicode, time zones, regex, archives and XML | Loaded from the deployment host. These shared libraries are external to the SDK archive. |
 | cpp-httplib 0.61.0 | Native HTTP/HTTPS host with bounded worker/queue settings | MIT; vendored `runtime/third_party/httplib.h` and `HTTPLIB-LICENSE` |
 | OpenSSL 3.6.3 (macOS); 3.0.13 Ubuntu package (Linux) | TLS and bearer digest comparison in native HTTP servers | Installed OpenSSL 3 library; [Apache-2.0](https://github.com/openssl/openssl/blob/master/LICENSE.txt) |
 | Tracy 0.14.1 client | Optional instrumentation in native profile output | BSD-3-Clause with embedded LZ4/concurrentqueue/SPSCQueue/rpmalloc notices; pinned source inventory in `runtime/third_party/tracy/manifest.json` |

@@ -1,3 +1,4 @@
+#include "nex/sdk_intrinsics.h"
 #include "nex/task_ir.h"
 #include "nex/task_frontend.h"
 #include "nex/operations.h"
@@ -189,7 +190,7 @@ class Lowering {
         (supportsManagedReferences(program)&&managedReferenceBuiltins().contains(original->text));
     if(original->kind==Expr::Name){auto id=lookup(original->text,original->span);atom->text=taskSlotName(id);atom->localName.clear();op.inputs={id};}
     else for(auto argument:original->args){auto id=expr(argument);op.inputs.push_back(id);atom->args.push_back(reference(id,argument->span));}
-    if(original->kind==Expr::Call&&(taskBuiltins().contains(original->text)||(fileReads&&(original->text=="file_read_text"||original->text=="file_read_bytes"))||(fileWrites&&taskFileWriteOperation(original->text))||(fileStreams&&streamFileBuiltins().contains(original->text)))){op.kind=TaskInstruction::Pause;op.operation=original->text;}
+    if(original->kind==Expr::Call&&(taskBuiltins().contains(original->text)||isAsyncSql(original->text)||(fileReads&&(original->text=="file_read_text"||original->text=="file_read_bytes"))||(fileWrites&&taskFileWriteOperation(original->text))||(fileStreams&&streamFileBuiltins().contains(original->text)))){op.kind=TaskInstruction::Pause;op.operation=original->text;}
     else if(supportsTaskForeignCalls(program)&&original->kind==Expr::Call&&
         !checkedBuiltin&&!program.hasStructure(original->text)&&!program.variant(original->text)&&program.function(original->text).foreign){
       op.kind=TaskInstruction::Pause;op.foreign=true;op.operation=original->text;
@@ -347,6 +348,14 @@ void validateTaskIR(const TaskFunctionIR &function){
       if(op.foreign){
         if(op.operation.empty()||!op.atom||op.atom->kind!=Expr::Call||op.atom->text!=op.operation||op.inputs.size()!=op.atom->args.size())
           throw Error("E_TASK_STATE","invalid continuation foreign call operation",op.span);
+      }else if(isAsyncSql(op.operation)){
+        const auto &operation=sqlAsyncIntrinsics[sqlAsyncIntrinsicIndex(op.operation)];
+        if(op.inputs.size()!=operation.operands.size()||op.output==noTaskSlot||
+           function.slots[op.output].type!=Type::result(sqlAsyncType(operation.result)))
+          throw Error("E_TASK_STATE","invalid SQL continuation shape",op.span);
+        for(size_t i=0;i<op.inputs.size();++i)
+          if(function.slots[op.inputs[i]].type!=sqlAsyncType(operation.operands[i]))
+            throw Error("E_TASK_STATE","invalid SQL continuation operand",op.span);
       }else if(streamFileBuiltins().contains(op.operation)){
         std::vector<Type> parameters;Type result;
         if(op.operation.starts_with("file_open_")){parameters={Type::Str};result=Type::result(Type::File);}

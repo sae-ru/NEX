@@ -1,0 +1,261 @@
+"""Install and verify exact, content-addressed NEX source packages."""
+import argparse
+from contextlib import contextmanager
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import stat
+import sys
+import tempfile
+
+NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]{0,63}\Z")
+CORE = r"(?:0|[1-9][0-9]*)"
+VERSION = re.compile(rf"{CORE}\.{CORE}\.{CORE}(?:-[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*)?(?:\+[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*)?\Z")
+DIGEST = re.compile(r"[0-9a-f]{64}\Z")
+FILE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,95}\Z")
+MAX_FILES = 1024
+MAX_BYTES = 32 * 1024 * 1024
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def object_pairs(pairs):
+    fields = {}
+    for key, value in pairs:
+        require(key not in fields, f"duplicate JSON field {key!r}")
+        fields[key] = value
+    return fields
+
+
+def read_regular(path, limit):
+    require(stat.S_ISREG(path.lstat().st_mode), f"expected regular file: {path}")
+    with path.open("rb") as source:
+        data = source.read(limit + 1)
+    require(len(data) <= limit, f"file exceeds byte budget: {path}")
+    return data
+
+
+def document(data):
+    value = json.loads(data.decode("utf8"), object_pairs_hook=object_pairs)
+    require(isinstance(value, dict), "expected a JSON object")
+    return value
+
+
+def metadata(value):
+    dependencies = value.get("dependencies", {})
+    require(isinstance(dependencies, dict) and len(dependencies) <= 128, "invalid package dependencies")
+    for name, version in dependencies.items():
+        identity(name, version)
+    return dependencies
+
+
+def identity(name, version):
+    require(isinstance(name, str) and NAME.fullmatch(name) and name.lower() != "std", f"invalid package name: {name!r}")
+    require(isinstance(version, str) and len(version) <= 96 and VERSION.fullmatch(version), f"expected exact version: {version!r}")
+    prerelease = version.split("+", 1)[0].partition("-")[2]
+    require(all(not (part.isdigit() and len(part) > 1 and part[0] == "0")
+                for part in prerelease.split(".")), f"invalid prerelease: {version!r}")
+
+
+def package(path, name, version):
+    require(stat.S_ISDIR(path.lstat().st_mode), f"expected package directory: {path}")
+    meta = document(read_regular(path / "nex-package.json", 262144))
+    require(meta.get("schema") == "nex.package/1" and meta.get("name") == name and
+            meta.get("version") == version, f"manifest identity differs from {name}@{version}")
+    dependencies = metadata(meta)
+    files = {}
+    portable_keys = set()
+    total = 0
+    pending = [path]
+    while pending:
+        directory = pending.pop()
+        for entry in sorted(directory.iterdir()):
+            if entry == path / "nex-package.json":
+                continue
+            key = entry.relative_to(path).as_posix()
+            require(FILE.fullmatch(entry.name) and not entry.name.endswith(".") and len(key) <= 240
+                    and entry.name.split(".")[0].upper() not in
+                    {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))},
+                    f"nonportable package entry: {key}")
+            require(key.lower() not in portable_keys and len(portable_keys) < MAX_FILES,
+                    f"duplicate path or package exceeds {MAX_FILES} entries: {key}")
+            portable_keys.add(key.lower())
+            mode = entry.lstat().st_mode
+            if stat.S_ISDIR(mode):
+                pending.append(entry)
+                continue
+            data = read_regular(entry, MAX_BYTES - total)
+            files[key] = data
+            total += len(data)
+    require(any(key.endswith(".nex") for key in files), "package contains no .nex sources")
+    canonical = json.dumps(meta, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf8")
+    files["nex-package.json"] = canonical + b"\n"
+    digest = hashlib.sha256()
+    for key, data in sorted(files.items()):
+        digest.update(f"{len(key)}:{key}{len(data)}:".encode("ascii"))
+        digest.update(data)
+    return digest.hexdigest(), dependencies, files
+
+
+def registry_package(registry, name, version):
+    require(registry is not None, f"{name}@{version} is missing; supply --registry")
+    root = registry / name
+    require(stat.S_ISDIR(root.lstat().st_mode), f"expected registry package directory: {root}")
+    return package(root / version, name, version)
+
+
+def publish(location, files, name, version, digest):
+    if location.exists():
+        require(package(location, name, version)[0] == digest, f"vendored package changed: {name}@{version}")
+        return
+    location.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".nex-dep-", dir=location.parent) as scratch:
+        stage = Path(scratch) / "source"
+        stage.mkdir()
+        for key, data in files.items():
+            file = stage / key
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(data)
+        stage.rename(location)
+
+
+@contextmanager
+def edit_project(project):
+    state = project / ".nex"
+    state.mkdir(exist_ok=True)
+    require(stat.S_ISDIR(state.lstat().st_mode), ".nex must be a real directory")
+    lock = state / "dependencies.lock"
+    descriptor = os.open(lock, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    try:
+        require(stat.S_ISREG(os.fstat(descriptor).st_mode), "invalid dependency lock file")
+        try:
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(descriptor, msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as error:
+            raise ValueError("another dependency operation holds the project lock") from error
+        yield
+    finally:
+        os.close(descriptor)
+
+
+def apply(options):
+    project = options.directory.resolve()
+    manifest = project / "nex.json"
+    registry = options.registry.resolve() if options.registry else None
+    with edit_project(project):
+        before = read_regular(manifest, 1048576)
+        state = document(before)
+        libraries = state.setdefault("libraries", {})
+        pinned = state.setdefault("packages", {})
+        require(isinstance(libraries, dict) and isinstance(pinned, dict) and len(pinned) <= 128,
+                "invalid project libraries/packages")
+        resolved = {}
+        visiting = set()
+        remaining = MAX_BYTES * 4
+        vendor = project / "vendor"
+        if vendor.exists():
+            require(stat.S_ISDIR(vendor.lstat().st_mode), "vendor must be a real directory")
+
+        def resolve(name, version):
+            nonlocal remaining
+            identity(name, version)
+            require(name not in visiting, f"cyclic package dependency at {name}")
+            if name in resolved:
+                require(resolved[name][0] == version, f"conflicting versions of {name}")
+                return
+            require(len(resolved) + len(visiting) < 128, "package graph exceeds 128 packages")
+            prior = pinned.get(name)
+            if prior is not None:
+                require(isinstance(prior, dict) and prior.get("version") == version and
+                        isinstance(prior.get("sha256"), str) and DIGEST.fullmatch(prior["sha256"]),
+                        f"invalid pin or conflicting version for {name}")
+                digest = prior["sha256"]
+                target = vendor / f"{name}-{digest}"
+                require(libraries.get(name) == target.relative_to(project).as_posix(), f"inconsistent library path for {name}")
+            else:
+                require(options.operation == "add" and name not in libraries,
+                        f"package name conflicts with a local library or is unpinned: {name}")
+                target = None
+            if target is not None and target.exists():
+                release = package(target, name, version)
+            else:
+                require(options.operation != "verify", f"vendored source missing for {name}@{version}")
+                release = registry_package(registry, name, version)
+            actual, dependencies, files = release
+            if prior is not None:
+                require(actual == digest, f"content digest changed for {name}@{version}")
+            remaining -= sum(map(len, files.values()))
+            require(remaining >= 0, "dependency source set exceeds 128 MiB")
+            visiting.add(name)
+            for dependency, required in sorted(dependencies.items()):
+                resolve(dependency, required)
+            visiting.remove(name)
+            resolved[name] = (version, actual, vendor / f"{name}-{actual}", files)
+
+        for name, record in sorted(pinned.items()):
+            require(isinstance(record, dict), f"invalid pin for {name}")
+            resolve(name, record.get("version"))
+        if options.operation == "add":
+            name, separator, version = options.spec.partition("@")
+            require(separator, "add requires NAME@VERSION")
+            resolve(name, version)
+        for name, (version, digest, target, files) in resolved.items():
+            if options.operation != "verify":
+                publish(target, files, name, version, digest)
+            if options.operation == "add":
+                libraries[name] = target.relative_to(project).as_posix()
+                pinned[name] = {"version": version, "sha256": digest}
+        if options.operation == "add":
+            require(read_regular(manifest, 1048576) == before, "nex.json changed during installation")
+            temporary = None
+            try:
+                with tempfile.NamedTemporaryFile("w", encoding="utf8", newline="\n", dir=project, delete=False) as out:
+                    temporary = Path(out.name)
+                    json.dump(state, out, ensure_ascii=False, indent=2)
+                    out.write("\n")
+                    out.flush()
+                    os.fsync(out.fileno())
+                temporary.chmod(stat.S_IMODE(manifest.stat().st_mode))
+                temporary.replace(manifest)
+            finally:
+                if temporary is not None:
+                    temporary.unlink(missing_ok=True)
+        return pinned
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="nex dep")
+    parser.add_argument("--kind", dest="operation", choices=("add", "restore", "verify"), required=True)
+    parser.add_argument("--registry", type=Path)
+    parser.add_argument("--directory", type=Path, default=Path("."))
+    parser.add_argument("--json", action="store_true")
+    parser.add_argument("spec", nargs="?", default="")
+    options = parser.parse_args()
+    try:
+        require(bool(options.spec) == (options.operation == "add"), "only add takes NAME@VERSION")
+        pinned = apply(options)
+    except (OSError, ValueError, RecursionError) as error:
+        if options.json:
+            print(json.dumps({"ok": False, "error": {"code": "E_PACKAGE_DEPENDENCY", "message": str(error)}}))
+        else:
+            print(f"E_PACKAGE_DEPENDENCY: {error}", file=sys.stderr)
+        return 1
+    if options.json:
+        print(json.dumps({"schema": "nex.dependencies/1", "ok": True, "packages": pinned}, sort_keys=True))
+    else:
+        for name, record in sorted(pinned.items()):
+            print(f"{name}@{record['version']} {record['sha256']}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

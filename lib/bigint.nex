@@ -1,0 +1,219 @@
+/// Exact signed integers with up to 4096 decimal digits.
+module std::bigint;
+
+import "./text.nex" as text;
+
+/// A signed integer in canonical little-endian limbs.
+pub struct Int { negative: bool; limbs: list<i64>; }
+/// A quotient truncated toward zero and a remainder with the dividend sign.
+pub struct Division { quotient: Int; remainder: Int; }
+
+/// Return the canonical zero.
+pub fn zero() -> Int { return Int(false, []); }
+
+fn canonical(negative: bool, limbs: list<i64>) -> Int {
+  var size: i64 = len(limbs);
+  while size > 0 && limbs[size - 1] == 0 { size = size - 1; }
+  if size == len(limbs) { return Int(negative && size > 0, limbs); }
+  return Int(negative && size > 0, list(size, fn(i: i64) -> i64 { return limbs[i]; }));
+}
+
+fn valid(value: Int) -> bool {
+  if len(value.limbs) > 1024 { return false; }
+  if len(value.limbs) == 0 { return !value.negative; }
+  if value.limbs[len(value.limbs) - 1] == 0 { return false; }
+  var i: i64 = 0;
+  while i < len(value.limbs) {
+    if value.limbs[i] < 0 || value.limbs[i] >= 10000 { return false; }
+    i = i + 1;
+  }
+  return true;
+}
+
+fn bounded(value: Int) -> result<Int> {
+  if len(value.limbs) > 1024 { return err("E_BIGINT_LIMIT", "integer exceeds 4096 decimal digits"); }
+  return ok(value);
+}
+
+/// Parse ASCII decimal digits with an optional leading sign.
+pub fn parse(value: str) -> result<Int> {
+  let data: bytes = utf8_bytes(value);
+  if len(data) > 4097 { return err("E_BIGINT_LIMIT", "integer input exceeds 4096 digits and an optional sign"); }
+  var first: i64 = 0;
+  var negative: bool = false;
+  if len(data) > 0 && (data[0] == 43 || data[0] == 45) {
+    negative = data[0] == 45;
+    first = 1;
+  }
+  if first == len(data) { return err("E_BIGINT_FORMAT", "expected decimal digits"); }
+  var pos: i64 = len(data);
+  var limbs: list<i64> = [];
+  while pos > first {
+    var digit: i64 = 0;
+    var factor: i64 = 1;
+    while pos > first && factor < 10000 {
+      pos = pos - 1;
+      let value: i64 = data[pos] - 48;
+      if value < 0 || value > 9 { return err("E_BIGINT_FORMAT", "expected ASCII decimal digits"); }
+      digit = digit + value * factor;
+      factor = factor * 10;
+    }
+    limbs = push(limbs, digit);
+  }
+  return bounded(canonical(negative, limbs));
+}
+
+/// Return the canonical signed decimal representation.
+pub fn format(value: Int) -> result<str> {
+  if !valid(value) { return err("E_BIGINT", "invalid integer representation"); }
+  if len(value.limbs) == 0 { return ok("0"); }
+  let n: i64 = len(value.limbs);
+  let pieces: list<str> = list(n, fn(i: i64) -> str {
+    var piece: str = str(value.limbs[n - 1 - i]);
+    while i > 0 && len(piece) < 4 { piece = "0" + piece; }
+    return piece;
+  });
+  let digits: str = text::join(pieces, "");
+  if value.negative { return ok("-" + digits); }
+  return ok(digits);
+}
+
+fn magnitude_compare(left: list<i64>, right: list<i64>) -> i64 {
+  if len(left) < len(right) { return -1; }
+  if len(left) > len(right) { return 1; }
+  var i: i64 = len(left);
+  while i > 0 {
+    i = i - 1;
+    if left[i] < right[i] { return -1; }
+    if left[i] > right[i] { return 1; }
+  }
+  return 0;
+}
+
+/// Return negative, zero or positive according to numeric order.
+pub fn compare(left: Int, right: Int) -> result<i64> {
+  if !valid(left) || !valid(right) { return err("E_BIGINT", "invalid integer representation"); }
+  if left.negative && !right.negative { return ok(-1); }
+  if right.negative && !left.negative { return ok(1); }
+  let order: i64 = magnitude_compare(left.limbs, right.limbs);
+  if left.negative { return ok(0 - order); }
+  return ok(order);
+}
+
+fn limb(limbs: list<i64>, i: i64) -> i64 {
+  if i < len(limbs) { return limbs[i]; }
+  return 0;
+}
+
+fn add_magnitude(left: list<i64>, right: list<i64>) -> list<i64> {
+  var result: list<i64> = [];
+  var carry: i64 = 0;
+  var i: i64 = 0;
+  while i < len(left) || i < len(right) || carry != 0 {
+    let sum: i64 = limb(left, i) + limb(right, i) + carry;
+    result = push(result, sum % 10000);
+    carry = sum / 10000;
+    i = i + 1;
+  }
+  return result;
+}
+
+fn sub_magnitude(left: list<i64>, right: list<i64>) -> list<i64> {
+  var result: list<i64> = [];
+  var borrow: i64 = 0;
+  var i: i64 = 0;
+  while i < len(left) {
+    var difference: i64 = left[i] - limb(right, i) - borrow;
+    borrow = 0;
+    if difference < 0 { difference = difference + 10000; borrow = 1; }
+    result = push(result, difference);
+    i = i + 1;
+  }
+  return result;
+}
+
+/// Add two exact integers.
+pub fn add(left: Int, right: Int) -> result<Int> {
+  if !valid(left) || !valid(right) { return err("E_BIGINT", "invalid integer representation"); }
+  if left.negative == right.negative {
+    return bounded(canonical(left.negative, add_magnitude(left.limbs, right.limbs)));
+  }
+  if magnitude_compare(left.limbs, right.limbs) < 0 {
+    return ok(canonical(right.negative, sub_magnitude(right.limbs, left.limbs)));
+  }
+  return ok(canonical(left.negative, sub_magnitude(left.limbs, right.limbs)));
+}
+
+/// Subtract the right operand from the left.
+pub fn subtract(left: Int, right: Int) -> result<Int> {
+  if !valid(right) { return err("E_BIGINT", "invalid integer representation"); }
+  return add(left, Int(!right.negative && len(right.limbs) > 0, right.limbs));
+}
+
+/// Multiply two exact integers within the digit limit.
+pub fn multiply(left: Int, right: Int) -> result<Int> {
+  if !valid(left) || !valid(right) { return err("E_BIGINT", "invalid integer representation"); }
+  let n: i64 = len(left.limbs);
+  let m: i64 = len(right.limbs);
+  if n == 0 || m == 0 { return ok(zero()); }
+  if n + m > 1025 { return err("E_BIGINT_LIMIT", "integer exceeds 4096 decimal digits"); }
+  var result: list<i64> = [];
+  var index: i64 = 0;
+  var carry: i64 = 0;
+  while index < n + m - 1 || carry > 0 {
+    var total: i64 = carry;
+    var i: i64 = 0;
+    if index >= m { i = index - m + 1; }
+    while i < n && i <= index {
+      total = total + left.limbs[i] * right.limbs[index - i];
+      i = i + 1;
+    }
+    result = push(result, total % 10000);
+    carry = total / 10000;
+    index = index + 1;
+  }
+  return bounded(canonical(left.negative != right.negative, result));
+}
+
+fn multiply_digit(limbs: list<i64>, digit: i64) -> list<i64> {
+  if digit == 0 { return []; }
+  var result: list<i64> = [];
+  var carry: i64 = 0;
+  var i: i64 = 0;
+  while i < len(limbs) || carry > 0 {
+    let product: i64 = limb(limbs, i) * digit + carry;
+    result = push(result, product % 10000);
+    carry = product / 10000;
+    i = i + 1;
+  }
+  return result;
+}
+
+/// Return the quotient and remainder. A zero divisor is an error.
+pub fn divide(left: Int, right: Int) -> result<Division> {
+  if !valid(left) || !valid(right) { return err("E_BIGINT", "invalid integer representation"); }
+  if len(right.limbs) == 0 { return err("E_BIGINT_DIVIDE", "division by zero"); }
+  var quotient: list<i64> = [];
+  var remainder: list<i64> = [];
+  var i: i64 = len(left.limbs);
+  while i > 0 {
+    i = i - 1;
+    let prior: list<i64> = remainder;
+    let next: list<i64> = list(len(prior) + 1, fn(j: i64) -> i64 {
+      if j == 0 { return left.limbs[i]; }
+      return prior[j - 1];
+    });
+    remainder = canonical(false, next).limbs;
+    var low: i64 = 0;
+    var high: i64 = 10000;
+    while high - low > 1 {
+      let guess: i64 = (high + low) / 2;
+      if magnitude_compare(multiply_digit(right.limbs, guess), remainder) <= 0 { low = guess; }
+      else { high = guess; }
+    }
+    remainder = canonical(false, sub_magnitude(remainder, multiply_digit(right.limbs, low))).limbs;
+    quotient = push(quotient, low);
+  }
+  let little: list<i64> = list(len(quotient), fn(i: i64) -> i64 { return quotient[len(quotient) - 1 - i]; });
+  return ok(Division(canonical(left.negative != right.negative, little), canonical(left.negative, remainder)));
+}

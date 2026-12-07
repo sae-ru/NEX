@@ -16,7 +16,7 @@ install(FILES tests/sqlite_fixture.py tests/host_fixture.py tests/host_test.h te
 install(FILES tests/fixtures/java-int32/Oracle.java tests/fixtures/java-int32/oracle.json DESTINATION share/nex/tests/fixtures/java-int32)
 install(FILES tests/fixtures/java-long/Oracle.java tests/fixtures/java-long/oracle.json DESTINATION share/nex/tests/fixtures/java-long)
 install(FILES tests/java_long.py tests/java_long_cases.py tests/support.py tests/standard_library.py
-  tests/stdlib_csv_streams.py DESTINATION share/nex/tests)
+  tests/stdlib_csv_streams.py tests/stdlib_everyday.py tests/stdlib_application.py tests/nexdoc.py DESTINATION share/nex/tests)
 install(FILES tests/ieee_numeric.cpp tests/ieee_numeric.py tests/ieee_numeric_cases.py tests/ieee_numeric_build.py DESTINATION share/nex/tests)
 install(DIRECTORY tests/fixtures/java-ieee DESTINATION share/nex/tests/fixtures PATTERN __pycache__ EXCLUDE)
 install(FILES tests/cells.cpp tests/managed_cell_resources.cpp tests/managed_references.cpp DESTINATION share/nex/tests)
@@ -62,7 +62,7 @@ install(FILES tools/compiler_cohort.py DESTINATION share/nex/tools)
 install(FILES tools/nex_rename.py DESTINATION share/nex/tools)
 install(FILES plugins/nex/skills/nex-programming/scripts/api.py plugins/nex/skills/nex-programming/scripts/prompt.py
   DESTINATION share/nex/plugins/nex/skills/nex-programming/scripts)
-install(FILES tools/nex_sample.py DESTINATION share/nex/tools)
+install(FILES tools/nex_sample.py tools/nex_dep.py DESTINATION share/nex/tools)
 install(FILES tools/ctest_report.py DESTINATION share/nex/tools)
 install(DIRECTORY tools/llm/ DESTINATION share/nex/tools/llm PATTERN __pycache__ EXCLUDE)
 install(FILES tests/task_http_server.py tests/http_file_transfers.py tests/http_realtime.py

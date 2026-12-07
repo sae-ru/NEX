@@ -1,0 +1,22 @@
+/// Native subprocess execution using explicit operator grants.
+module std::process;
+
+import "./decimal.nex" as decimal;
+
+/// An exit code and separate byte buffers for standard output and standard error.
+pub struct Output { exit_code: i64; stdout: bytes; stderr: bytes; }
+
+/// Run a granted executable directly with literal arguments.
+///
+/// @param tool Uppercase tool ID configured by the operator as NEX_PROCESS_TOOL_<ID>.
+/// @param arguments Argument strings passed to the executable.
+/// @param timeout_ms Maximum elapsed execution time in milliseconds.
+/// @param output_limit Maximum combined output in bytes.
+/// @error CAPABILITY The tool is unconfigured or the invocation has no grant.
+/// @error E_PROCESS_TIMEOUT The child exceeded the deadline.
+/// @error E_PROCESS_OUTPUT The child exceeded the output limit.
+pub server fn run(tool: str, arguments: list<str>, timeout_ms: i64, output_limit: i64) -> result<Output> !{io} {
+  let fields: list<bytes> = run_process(tool, arguments, timeout_ms, output_limit)?;
+  let code: i64 = decimal::parse_i64(decode_utf8(fields[0])?)?;
+  return ok(Output(code, fields[1], fields[2]));
+}

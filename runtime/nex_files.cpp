@@ -2,6 +2,8 @@
 #include "nex_files_windows.h"
 #else
 #include "nex_files.h"
+#include "nex_file_scan.h"
+#include <dirent.h>
 #include "nex_external_resource.h"
 #include <algorithm>
 #include <array>
@@ -15,6 +17,10 @@
 #include <fcntl.h>
 #include <sys/random.h>
 #include <sys/stat.h>
+#ifdef __linux__
+#include <sys/syscall.h>
+#include <linux/fs.h>
+#endif
 #include <unistd.h>
 
 namespace nexrt {
@@ -110,6 +116,116 @@ int TextFiles::duplicateRoot() const {
   auto fd=::fcntl(impl->root.get(),F_DUPFD_CLOEXEC,0);
   if(fd<0)ioError(errno);
   return fd;
+}
+namespace {
+file_scan::Entry scanInfo(std::string path,const struct stat &info) {
+  const char *kind=S_ISREG(info.st_mode)?"file":S_ISDIR(info.st_mode)?"directory":
+                   S_ISLNK(info.st_mode)?"symlink":"other";
+  return {std::move(path),kind,S_ISREG(info.st_mode)?info.st_size:0,info.st_mtime};
+}
+
+void scanDirectory(int directory,const std::string &prefix,int64_t depth,int64_t limit,
+                   std::vector<file_scan::Entry> &entries,const TextFiles::Poll &poll) {
+  auto *raw=::fdopendir(directory);
+  if(!raw){const auto error=errno;::close(directory);ioError(error);}
+  std::unique_ptr<DIR,decltype(&::closedir)> stream(raw,::closedir);
+  for(;;) {
+    check(poll);
+    errno=0;
+    const auto *record=::readdir(stream.get());
+    if(!record){if(errno)ioError(errno);return;}
+    const std::string name=record->d_name;
+    if(name=="."||name=="..")continue;
+    auto path=prefix.empty()?name:prefix+"/"+name;
+    struct stat info{};
+    if(::fstatat(directory,name.c_str(),&info,AT_SYMLINK_NOFOLLOW))ioError(errno);
+    file_scan::append(entries,scanInfo(path,info),limit);
+    if(depth>0&&S_ISDIR(info.st_mode)) {
+      const auto child=::openat(directory,name.c_str(),O_RDONLY|O_DIRECTORY|O_CLOEXEC|O_NOFOLLOW);
+      if(child<0)ioError(errno);
+      scanDirectory(child,path,depth-1,limit,entries,poll);
+    }
+  }
+}
+}
+Value TextFiles::scan(const std::string &relative,int64_t depth,int64_t limit,const Poll &poll) const {
+  file_scan::bounds(depth,limit);
+  check(poll);
+  const auto parts=relative=="."?std::vector<std::string>{"."}:components(relative);
+  const auto directory=parent(impl->root.get(),parts,poll);
+  std::vector<file_scan::Entry> entries;
+  if(depth<0) {
+    struct stat info{};
+    if(::fstatat(directory.get(),parts.back().c_str(),&info,AT_SYMLINK_NOFOLLOW))ioError(errno);
+    file_scan::append(entries,scanInfo(relative,info),limit);
+  } else {
+    const auto child=::openat(directory.get(),parts.back().c_str(),O_RDONLY|O_DIRECTORY|O_CLOEXEC|O_NOFOLLOW);
+    if(child<0)ioError(errno);
+    scanDirectory(child,relative=="."?"":relative,depth,limit,entries,poll);
+  }
+  return file_scan::result(std::move(entries));
+}
+Value TextFiles::mutate(FileMutation operation,const std::string &path,const std::string &destination,const Poll &poll) const {
+  if(!impl->writable)throw DataError("CAPABILITY","file capability does not permit writes");
+  check(poll);
+  const bool temp=operation==FileMutation::TempFile;
+  const auto parts=temp&&path=="."?std::vector<std::string>{"."}:components(path);
+  const auto directory=parent(impl->root.get(),parts,poll);
+  const auto name=parts.back().c_str();
+  check(poll);
+  if(temp){
+    Descriptor child(::openat(directory.get(),name,O_RDONLY|O_DIRECTORY|O_CLOEXEC|O_NOFOLLOW));
+    if(child.get()<0)ioError(errno);
+    Temporary temporary(child.get());
+    const auto relative=path=="."?temporary.name:path+"/"+temporary.name;
+    components(relative);
+    auto result=success(Value(string(relative)));
+    temporary.published=true;
+    return result;
+  }
+  if(operation==FileMutation::MakeDirectory){
+    if(::mkdirat(directory.get(),name,0700)==0)return success(Value(1,true));
+    if(errno!=EEXIST)ioError(errno);
+    struct stat existing{};
+    if(::fstatat(directory.get(),name,&existing,AT_SYMLINK_NOFOLLOW))ioError(errno);
+    if(!S_ISDIR(existing.st_mode))throw DataError("E_FILE_EXISTS","path already names another entry");
+    return success(Value(0,true));
+  }
+  struct stat info{};
+  const bool rename=operation==FileMutation::Rename;
+  if(::fstatat(directory.get(),name,&info,AT_SYMLINK_NOFOLLOW)){
+    if(errno==ENOENT&&!rename)return success(Value(0,true));
+    ioError(errno);
+  }
+  if(rename){
+    if(!S_ISREG(info.st_mode)&&!S_ISDIR(info.st_mode))throw DataError("VALIDATION","rename requires an ordinary file or directory");
+    const auto target=components(destination);
+    const auto targetParent=parent(impl->root.get(),target,poll);
+    check(poll);
+#if defined(__APPLE__)
+    const auto result=::renameatx_np(directory.get(),name,targetParent.get(),target.back().c_str(),RENAME_EXCL);
+#elif defined(__linux__) && defined(SYS_renameat2)
+    const auto result=::syscall(SYS_renameat2,directory.get(),name,targetParent.get(),target.back().c_str(),RENAME_NOREPLACE);
+#else
+    throw DataError("E_TARGET","exclusive rename is unavailable on this platform");
+    const auto result=-1;
+#endif
+    if(result){
+      if(errno==EEXIST)throw DataError("E_FILE_EXISTS","rename destination exists");
+      if(errno==ENOSYS||errno==ENOTSUP||errno==EINVAL)throw DataError("E_FILE","filesystem rejected exclusive rename");
+      ioError(errno);
+    }
+  }else{
+    const bool removeDirectory=operation==FileMutation::DeleteEmptyDirectory;
+    if(removeDirectory?!S_ISDIR(info.st_mode):!S_ISREG(info.st_mode))
+      throw DataError("VALIDATION","removal requires the declared entry kind");
+    if(::unlinkat(directory.get(),name,removeDirectory?AT_REMOVEDIR:0)){
+      if(errno==ENOENT)return success(Value(0,true));
+      if(errno==ENOTEMPTY||errno==EEXIST)throw DataError("E_DIRECTORY_NOT_EMPTY","directory is not empty");
+      ioError(errno);
+    }
+  }
+  return success(Value(1,true));
 }
 std::unique_ptr<TextFiles> TextFiles::retain() const {return std::unique_ptr<TextFiles>(new TextFiles(impl));}
 template<class Content> Content TextFiles::Impl::read(const std::string &relative,const Poll &poll,size_t reservedBytes) const {
@@ -526,6 +642,14 @@ FileReadGrant captureFileReadGrant(bool environmentAllowed){
 FileWriteGrant captureFileWriteGrant(bool environmentAllowed){
   // Capture may be unused; absent/read-only authority fails on attempted use.
   return FileWriteGrant(captureFileReadGrant(environmentAllowed));
+}
+Value fileMutate(FileMutation operation,const std::string &path,const std::string &destination,bool environmentAllowed,const TextFiles::Poll &poll){
+  try{return access(environmentAllowed).capability().mutate(operation,path,destination,poll);}
+  catch(const DataError &error){return failure(error.code,error.message);}
+}
+Value fileScan(const std::string &relative,int64_t depth,int64_t limit,bool environmentAllowed,const TextFiles::Poll &poll) {
+  try{return access(environmentAllowed).capability().scan(relative,depth,limit,poll);}
+  catch(const DataError &error){return failure(error.code,error.message);}
 }
 Value fileReadText(const std::string &relative,bool environmentAllowed,const TextFiles::Poll &poll){
   try{return access(environmentAllowed).capability().read(relative,poll);}

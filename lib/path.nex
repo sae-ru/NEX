@@ -1,0 +1,70 @@
+/// Lexical paths with slash-separated components.
+module std::path;
+
+import "./text.nex" as text;
+
+/// Check whether the path starts at the slash root.
+pub fn is_absolute(value: str) -> bool {
+  return text::starts_with(value, "/");
+}
+
+/// Collapse duplicate separators and lexical dot segments without opening the filesystem.
+pub fn normalize(value: str) -> result<str> {
+  if len(value) > 4096 || contains(value, "\u0000") {
+    return err("E_PATH", "path is too long or contains NUL");
+  }
+  let absolute: bool = is_absolute(value);
+  let parts: list<str> = text::split(value, "/");
+  var stack: list<str> = [];
+  var i: i64 = 0;
+  while i < len(parts) {
+    let part: str = parts[i];
+    if part == ".." {
+      if len(stack) > 0 && stack[len(stack) - 1] != ".." {
+        let prior: list<str> = stack;
+        stack = list(len(prior) - 1, fn(j: i64) -> str { return prior[j]; });
+      }
+      else { if !absolute { stack = push(stack, part); } }
+    } else {
+      if part != "" && part != "." { stack = push(stack, part); }
+    }
+    i = i + 1;
+  }
+  let joined: str = text::join(stack, "/");
+  if absolute { return ok("/" + joined); }
+  if joined == "" { return ok("."); }
+  return ok(joined);
+}
+
+/// Join two path fragments and normalize them. A rooted child selects its own root.
+pub fn join(parent: str, child: str) -> result<str> {
+  if parent == "" || is_absolute(child) { return normalize(child); }
+  return normalize(parent + "/" + child);
+}
+
+/// Return the last component after lexical normalization.
+pub fn basename(value: str) -> result<str> {
+  let clean: str = normalize(value)?;
+  if clean == "/" { return ok(clean); }
+  let parts: list<str> = text::split(clean, "/");
+  return ok(parts[len(parts) - 1]);
+}
+
+/// Return the normalized parent path.
+pub fn dirname(value: str) -> result<str> {
+  let clean: str = normalize(value)?;
+  if clean == "/" { return ok(clean); }
+  let parts: list<str> = text::split(clean, "/");
+  if len(parts) == 1 { return ok("."); }
+  if len(parts) == 2 && is_absolute(clean) { return ok("/"); }
+  return ok(text::join(list(len(parts) - 1, fn(i: i64) -> str { return parts[i]; }), "/"));
+}
+
+/// Return the final extension with its dot. A leading dot alone does not create an extension.
+pub fn extension(value: str) -> result<str> {
+  let name: str = basename(value)?;
+  var i: i64 = len(name) - 1;
+  while i > 0 && slice(name, i, 1) != "." { i = i - 1; }
+  if i <= 0 { return ok(""); }
+  return ok(slice(name, i, len(name) - i));
+}

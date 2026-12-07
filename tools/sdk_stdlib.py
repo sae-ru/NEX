@@ -10,7 +10,15 @@ EXPECTED='1,1,2,3\nЯ + 🌍\n5\n6\n'
 LEGACY_FILES=('lib/text.nex','lib/list.nex','lib/math.nex','lib/map.nex','lib/set.nex','lib/queue.nex','lib/stack.nex','lib/deque.nex','lib/priority_queue.nex','lib/ordered_map.nex','lib/ordered_set.nex','lib/java_int.nex','lib/java_long.nex','lib/hash.nex','lib/hash_map.nex','lib/hash_set.nex','lib/sequence.nex','lib/fifo.nex','lib/lifo.nex','lib/heap.nex')
 SDK_1_0_FILES=(*LEGACY_FILES,'lib/insertion_ordered_map.nex')
 STREAM_FILES=('lib/csv.nex','lib/decimal.nex','lib/file_io.nex')
-FILES=(*SDK_1_0_FILES,*STREAM_FILES)
+SDK_1_1_FILES=(*SDK_1_0_FILES,*STREAM_FILES)
+EVERYDAY_FILES=tuple(f'lib/{name}.nex' for name in (
+    'archive','bigint','fixed_decimal','fs','glob','log','path','process','random',
+    'regex','time','time_zone','toml','unicode','uuid','xml',
+))
+APPLICATION_FILES=tuple(f'lib/{name}.nex' for name in (
+    'async_io','buffer','cli','float32','float_math','integers','option','sql',
+))
+FILES=(*SDK_1_1_FILES,*EVERYDAY_FILES,*APPLICATION_FILES)
 # Each module's examples are independently verified in the installed tree.
 CONTAINER_EXAMPLES={
     'hash_containers':('hash-containers','nex.hash-container-consumption/1',
@@ -32,12 +40,12 @@ def has_stream_library(toolchain):
     return tuple(map(int, toolchain.split('.'))) >= (1, 1, 0)
 
 
-def resource_names(include_streams=True):
+def resource_names(include_streams=True,include_everyday=False,include_application=False):
     examples=[*('examples/stdlib/'+name for name in ('main.nex','nex.json','nex.lock.json')),
         *('examples/'+example+'/'+name for example,_,programs in CONTAINER_EXAMPLES.values()
             for name in sorted(example_files(programs)))]
-    files=FILES if include_streams else SDK_1_0_FILES
-    return (*files,*examples)
+    files=SDK_1_1_FILES if include_streams else SDK_1_0_FILES
+    return (*files,*(EVERYDAY_FILES if include_everyday else ()),*(APPLICATION_FILES if include_application else ()),*examples)
 
 
 def require(condition,message):
@@ -46,7 +54,11 @@ def require(condition,message):
 
 def resource_pins(resources,capability,include_streams=True):
     modules=capability.get('modules',{})
-    files=FILES if include_streams else SDK_1_0_FILES
+    files=SDK_1_1_FILES if include_streams else SDK_1_0_FILES
+    if set(modules).intersection(Path(name).stem for name in EVERYDAY_FILES):
+        files=(*files,*EVERYDAY_FILES)
+    if set(modules).intersection(Path(name).stem for name in APPLICATION_FILES):
+        files=(*files,*APPLICATION_FILES)
     require(set(modules)=={Path(name).stem for name in files},'standard library module set differs')
     pins={}
     for name in files:
@@ -121,7 +133,8 @@ def exercise(*,cli,run,compiler,resources,root,browser):
     require(lock.read_bytes()==before,'standard library workflow silently changed dependency pins')
     containers={key:container_examples(cli=cli,run=run,resources=resources,root=root,browser=browser,
         name=name,schema=schema,expected_outputs=programs) for key,(name,schema,programs) in CONTAINER_EXAMPLES.items()}
-    return {'schema':'nex.standard-library-consumption/3' if streams else 'nex.standard-library-consumption/2','ok':True,
+    schema_version=5 if 'lib/cli.nex' in pins else 4 if 'lib/time.nex' in pins else 3 if streams else 2
+    return {'schema':f'nex.standard-library-consumption/{schema_version}','ok':True,
         'compiler_sha256':hashlib.sha256(compiler.read_bytes()).hexdigest(),
         **{key:capability[key] for key in ('language','toolchain','compiler_build','descriptor_hash')},
         'compiled_source_pins':pins,'example_hashes':source_hashes,'revision':checked['revision'],
@@ -132,7 +145,7 @@ def exercise(*,cli,run,compiler,resources,root,browser):
 
 def validate(report):
     proof=report.get('evidence',{}).get('standard_library',{})
-    require(isinstance(proof,dict) and proof.get('schema') in ('nex.standard-library-consumption/1','nex.standard-library-consumption/2','nex.standard-library-consumption/3') and
+    require(isinstance(proof,dict) and proof.get('schema') in ('nex.standard-library-consumption/1','nex.standard-library-consumption/2','nex.standard-library-consumption/3','nex.standard-library-consumption/4','nex.standard-library-consumption/5') and
         proof.get('ok') is True and proof.get('compiler_sha256')==report.get('compiler_sha256') and
         proof.get('language')==report.get('language') and proof.get('toolchain')==report.get('version') and
         proof.get('descriptor_hash')==report.get('evidence',{}).get('scoped_discovery',{}).get('descriptor_hash') and
@@ -146,12 +159,18 @@ def validate(report):
     legacy=proof['schema']=='nex.standard-library-consumption/1'
     require(not legacy or 'lib/insertion_ordered_map.nex' not in inventory,
             'SDK library evidence omits insertion-ordered map consumption')
-    current=proof['schema']=='nex.standard-library-consumption/3'
+    application=proof['schema']=='nex.standard-library-consumption/5'
+    everyday=application or proof['schema']=='nex.standard-library-consumption/4'
+    current=everyday or proof['schema']=='nex.standard-library-consumption/3'
     require(current==has_stream_library(proof['toolchain']),
             'SDK stream library evidence version differs from toolchain')
     require(current or not set(STREAM_FILES).intersection(inventory),
             'SDK library evidence omits stream library pins')
-    expected_files=FILES if current else (LEGACY_FILES if legacy else SDK_1_0_FILES)
+    require(everyday or not set(EVERYDAY_FILES).intersection(inventory),
+            'SDK library evidence omits application library pins')
+    require(application or not set(APPLICATION_FILES).intersection(inventory),
+            'SDK library evidence omits expanded application library pins')
+    expected_files=FILES if application else (*SDK_1_1_FILES,*EVERYDAY_FILES) if everyday else SDK_1_1_FILES if current else (LEGACY_FILES if legacy else SDK_1_0_FILES)
     require(isinstance(pins,dict) and set(pins)==set(expected_files) and
         all(isinstance(digest,str) and re.fullmatch('[0-9a-f]{64}',digest) and inventory.get(name)==digest
             for name,digest in pins.items()),'SDK compiled standard-library pins differ')

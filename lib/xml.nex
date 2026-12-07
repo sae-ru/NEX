@@ -1,0 +1,15 @@
+/// Bounded UTF-8 XML event parsing through native Expat.
+module std::xml;
+
+/// A start, end, attribute or text event in document order.
+pub struct Event { kind: str; name: str; value: str; }
+
+/// Parse XML into ordered events. Document type declarations are outside this API.
+pub server fn parse(value: str, event_limit: i64) -> result<list<Event>> {
+  let rows: list<str> = parse_xml(value, event_limit)?;
+  return ok(list(len(rows) / 3, fn(i: i64) -> Event {
+    let first: i64 = i * 3;
+    if rows[first] == "text" { return Event("text", "", rows[first + 1]); }
+    return Event(rows[first], rows[first + 1], rows[first + 2]);
+  }));
+}

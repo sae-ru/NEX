@@ -1,3 +1,4 @@
+#include "nex/sdk_intrinsics.h"
 #include "nex/task_ast.h"
 #include "nex/task_frontend.h"
 #include <algorithm>
@@ -268,7 +269,7 @@ struct TaskAstMachine::Impl {
           if(read&&(!supportsTaskFileReads(program)||frame.function->realm!="server"||
              !frame.function->effects.contains("task")||!frame.function->effects.contains("fs")))
             throw Error("E_TASK_UNIMPLEMENTED","AST file reads require a language020 server task/fs function",e->span);
-          if(e->kind==Expr::Call&&(taskBuiltins().contains(e->text)||read)){
+          if(e->kind==Expr::Call&&(taskBuiltins().contains(e->text)||read||isAsyncSql(e->text))){
             waiting=true;ticket=++sequence;response=e->type;
             TaskTransition next;next.kind=TaskTransition::Waiting;next.operation=e->text;
             next.arguments=std::move(args);next.result=e->type;next.span=e->span;

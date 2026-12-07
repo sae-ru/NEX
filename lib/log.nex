@@ -1,0 +1,32 @@
+/// Structured logging as UTC-stamped JSON records.
+module std::log;
+
+import "./time.nex" as time;
+
+/// The severity of an event.
+pub enum Level { Debug; Info; Warning; Error; }
+/// A named text field attached to an event.
+pub struct Field { name: str; value: str; }
+/// A timestamp, severity label, message and fields.
+pub struct Event { timestamp: str; level: str; message: str; fields: list<Field>; }
+
+/// Build a structured event from an explicit timestamp.
+pub fn event(at: time::Instant, level: Level, message: str, fields: list<Field>) -> result<Event> {
+  let label: str = match level {
+    Level::Debug() => "debug",
+    Level::Info() => "info",
+    Level::Warning() => "warning",
+    Level::Error() => "error"
+  };
+  return ok(Event(time::format_utc(at)?, label, message, fields));
+}
+
+/// Encode an event as JSON using the typed wire format.
+pub fn json(value: Event) -> str { return encode_json(value); }
+
+/// Sample the current UTC time and print one JSON event to standard output.
+pub fn write(level: Level, message: str, fields: list<Field>) -> result<bool> !{io} {
+  let value: Event = event(time::now_utc(), level, message, fields)?;
+  print(json(value));
+  return ok(true);
+}

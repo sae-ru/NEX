@@ -1,3 +1,4 @@
+#include "nex/sdk_intrinsics.h"
 #include "nex/task_frontend.h"
 #include "nex/task_typescript.h"
 #include "nex/operations.h"
@@ -197,6 +198,22 @@ class Generator {
         if(cells.contains(e->text)){std::string result="nex."+cells.at(e->text)+"(";for(size_t i=0;i<e->args.size();++i){if(i)result+=", ";result+=expr(e->args[i]);}return result+")";}
       }
       if(e->text=="$list_start")return "nex.listBuilderStart<"+type(*e->type.element)+">()";
+      if(e->text=="$os_random_bytes"||e->text=="$run_process")throw Error("E_REALM","native system operation cannot run in the browser",e->span);
+      if(e->text.starts_with('$')&&dataIntrinsicIndex(e->text)>=0)throw Error("E_REALM","native data operation cannot run in the browser",e->span);
+      if(e->text.starts_with('$')&&icuIntrinsicIndex(e->text)>=0)throw Error("E_REALM","native ICU operation cannot run in the browser",e->span);
+      if(const auto buffer=bufferIntrinsicIndex(e->text);e->text.starts_with('$')&&buffer>=0){
+        const auto operand=e->args.size()>1?expr(e->args[1]):"0n";
+        const auto item=e->args.size()>2?expr(e->args[2]):"0n";
+        return "nex.bufferOperation<"+type(*e->type.element)+">("+std::to_string(buffer)+", "+expr(e->args[0])+", "+operand+", "+item+")";
+      }
+      if(e->text.starts_with('$')&&(sqlIntrinsicIndex(e->text)>=0||isAsyncSql(e->text)))throw Error("E_REALM","SQL cannot run in the browser",e->span);
+      if(const auto utility=utilityIntrinsicIndex(e->text);e->text.starts_with('$')&&utility>=0){
+        if(utility<firstFloatUtility)throw Error("E_REALM","native SDK operation cannot run in the browser",e->span);
+        return "nex.floatMath("+std::to_string(utility-firstFloatUtility)+", "+expr(e->args[0])+")";
+      }
+      if(e->text=="$scan_files")throw Error("E_REALM","native filesystem scan cannot run in the browser",e->span);
+      if(e->text=="$read_utc_millis")return "nex.utcMilliseconds()";
+      if(e->text=="$read_monotonic_nanos")return "nex.monotonicNanoseconds()";
       if(e->text=="$list_append")return "nex.listBuilderAppend("+expr(e->args[0])+", "+expr(e->args[1])+")";
       if(e->text=="$list_finish")return "nex.listBuilderFinish("+expr(e->args[0])+")";
       if(e->text=="$text_join")return "nex.textBuilderJoin("+expr(e->args[0])+")";

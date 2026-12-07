@@ -2,6 +2,9 @@
 #include "nex_task_file_read.h"
 #include "nex_task_file_write.h"
 #include "nex_task_file_source.h"
+#ifdef NEX_ASYNC_SQL_ENABLED
+#include "nex_sdk_sql.h"
+#endif
 #ifdef NEX_FOREIGN_ENABLED
 #include "nex_task_foreign.h"
 #endif
@@ -198,6 +201,28 @@ TaskBody executeTaskFrame(TaskGroup &group,NativeTaskFrame frame,TaskStepObserve
       case TaskRequestKind::Close:result=checked([&]{const auto &pipe=capability(0,Data::Channel);group.requireScope(pipe.scope);return Value(group.close(pipe.channel),true);});break;
       case TaskRequestKind::Cancel:result=checked([&]{const auto &task=capability(0,Data::Task);group.requireScope(task.scope);return Value(group.cancel(task.ticket),true);});break;
       case TaskRequestKind::CurrentScope:result=checked([&]{return taskScopeValue(group,group.currentScope());});break;
+      case TaskRequestKind::SqliteQuery:case TaskRequestKind::PostgresQuery:
+      case TaskRequestKind::SqliteExecute:case TaskRequestKind::PostgresExecute:
+      case TaskRequestKind::SqliteMigrate:case TaskRequestKind::PostgresMigrate:
+      case TaskRequestKind::SqlBegin:case TaskRequestKind::SqlTxQuery:case TaskRequestKind::SqlTxExecute:
+      case TaskRequestKind::SqlCommit:case TaskRequestKind::SqlRollback:case TaskRequestKind::SqlOpenCursor:
+      case TaskRequestKind::SqlReadCursor:case TaskRequestKind::SqlCloseCursor:{
+#ifdef NEX_ASYNC_SQL_ENABLED
+        try{
+          auto prepared=PreparedSqlRequest(request.operation,request.arguments,
+            sqlSessionRequest(request.operation)?group.resourceAuthority():ResourceRegionAuthority{});
+          auto ticket=checked([&]{return group.submitExternal(prepared.operation(),PreparedSqlRequest::reservation);});
+          auto raw=co_await group.awaitExternal(ticket).at(request.location);
+          result=prepared.admit(std::move(raw));
+        }catch(const DataError &error){
+          if(!ordinarySqlFailure(error)){group.failHostOperation(std::current_exception());throw;}
+          result=failure(error.code,error.message);
+        }catch(...){group.failHostOperation(std::current_exception());throw;}
+#else
+        checked([&]{throw DataError("E_TASK_STATE","compiled SQL query has no linked adapter");});
+#endif
+        break;
+      }
       case TaskRequestKind::Foreign:{
         try{
 #ifdef NEX_FOREIGN_ENABLED
@@ -392,15 +417,17 @@ void nex_task_closure_bind_at(nexrt::Handle *closure,void *code,const nexrt::Nat
 void nex_task_frame_pause_at(void *p,int64_t operation,nexrt::Handle *args,int64_t destination,int64_t kind,int64_t line,const nexrt::NativeSite *site){
   nexrt::hostOperation({line,site},[&]{
     auto &current=frame(p);
-    if(current.completed||current.pendingCall||current.pendingRequest||operation<0||operation>int64_t(nexrt::TaskRequestKind::FileIsOpen)||kind<0||kind>4||destination < -1||(destination>=0&&size_t(destination)>=current.slots.size()))throw nexrt::DataError("E_TASK_STATE","invalid compiled task request");
+    if(current.completed||current.pendingCall||current.pendingRequest||operation<0||operation>int64_t(nexrt::TaskRequestKind::SqlCloseCursor)||kind<0||kind>4||destination < -1||(destination>=0&&size_t(destination)>=current.slots.size()))throw nexrt::DataError("E_TASK_STATE","invalid compiled task request");
     if(!args)throw nexrt::DataError("E_TASK_STATE","missing compiled request arguments");
     auto values=nexrt::readHandle(args);if(values.tag!=nexrt::Value::Object||!values.object||values.object->kind!=nexrt::Data::List)throw nexrt::DataError("E_TASK_STATE","compiled request arguments are not a list");
     static constexpr size_t counts[]={0,2,2,1,2,2,1,1,1,0,1,1,0,2,2,1,1,1,2,2,2,1,1,1,1};
+    static_assert(std::size(counts)==size_t(nexrt::TaskRequestKind::SqliteQuery));
+    const auto request=nexrt::TaskRequestKind(operation);
     if(operation==int64_t(nexrt::TaskRequestKind::Foreign)){
       if(!(current.requirements&nexrt::taskCodeForeign)||values.object->values.empty()||values.object->values.size()>4097||
           (kind==4?destination!=-1:destination<0||current.kinds[destination]!=kind))
         throw nexrt::DataError("E_TASK_STATE","compiled foreign request requires a server task/ffi descriptor and typed result slot");
-    }else if(values.object->values.size()!=counts[operation])throw nexrt::DataError("E_TASK_STATE","compiled request argument count differs");
+    }else if(values.object->values.size()!=(nexrt::sqlTaskRequest(request)?nexrt::sqlTaskOperandCount(request):counts[operation]))throw nexrt::DataError("E_TASK_STATE","compiled request argument count differs");
     if(operation==int64_t(nexrt::TaskRequestKind::FileReadText)||operation==int64_t(nexrt::TaskRequestKind::FileReadBytes)){
       if(!(current.requirements&nexrt::taskCodeFileRead)||kind!=3||destination<0||current.kinds[destination]!=3)
         throw nexrt::DataError("E_TASK_STATE","compiled file read requires a server task/fs descriptor and result slot");
@@ -414,7 +441,11 @@ void nex_task_frame_pause_at(void *p,int64_t operation,nexrt::Handle *args,int64
       if(path.tag!=nexrt::Value::Object||!path.object||path.object->kind!=nexrt::Data::String||content.tag!=nexrt::Value::Object||!content.object||content.object->kind!=(operation==int64_t(nexrt::TaskRequestKind::FileWriteText)?nexrt::Data::String:nexrt::Data::Bytes))
         throw nexrt::DataError("E_TASK_STATE","compiled file write arguments have invalid concrete types");
     }
-    if(operation>=int64_t(nexrt::TaskRequestKind::FileOpenRead)){
+    if(operation>=int64_t(nexrt::TaskRequestKind::SqliteQuery)){
+      if(!nexrt::managedReferenceTaskABI(current.abi)||!(current.requirements&nexrt::taskCodeServer)||kind!=3||
+         destination<0||current.kinds[destination]!=kind)
+        throw nexrt::DataError("E_TASK_STATE","SQL requires a checked source 0.30 server task result slot");
+    }else if(operation>=int64_t(nexrt::TaskRequestKind::FileOpenRead)){
       const bool boolean=operation==int64_t(nexrt::TaskRequestKind::FileClose)||operation==int64_t(nexrt::TaskRequestKind::FileIsOpen);
       if(!nexrt::fileStreamTaskABI(current.abi)||!(current.requirements&nexrt::taskCodeFileStream)||kind!=(boolean?1:3)||destination<0||current.kinds[destination]!=kind)
         throw nexrt::DataError("E_TASK_STATE","file stream requires an ABI5 server task/fs descriptor and typed result slot");

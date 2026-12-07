@@ -41,6 +41,15 @@ TaskOwnerExecution managedTaskOwnerExecution(){
 }
 #endif
 extern "C" {
+nexrt::Handle *nex_buffer_at(int64_t operation,nexrt::Handle *cell,int64_t operand,int64_t byte,int64_t line,const nexrt::NativeSite *site){
+  const nexrt::SourceLocation location{line,site};
+  return nexrt::hostValue(location,[&]{
+    return checked(heap(location).byteStorage(operation,readHandle(cell),operand,byte),location);
+  });
+}
+nexrt::Handle *nex_buffer(int64_t operation,nexrt::Handle *cell,int64_t operand,int64_t byte,int64_t line){
+  return nex_buffer_at(operation,cell,operand,byte,line,nullptr);
+}
 void nex_cell_request_enter(int64_t line){nexrt::hostOperation({line},[&]{if(!nexrt::inRequestScope())throw nexrt::DataError("E_CELL_CONTEXT","request entry requires a live RequestScope");nex_poll(line);});}
 void nex_cell_request_enter_at(int64_t line,const nexrt::NativeSite *site){nexrt::hostOperation({line,site},[&]{if(!nexrt::inRequestScope())throw nexrt::DataError("E_CELL_CONTEXT","request entry requires a live RequestScope");nex_poll(line);});}
 void nex_cell_context_limits(int64_t cells,int64_t nodes,int64_t edges,int64_t line){nexrt::hostOperation({line},[&]{configure(cells,nodes,edges,{line});});}

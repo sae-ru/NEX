@@ -90,6 +90,8 @@ const std::map<std::string,std::string> &cliGuides(){
     {"web","docs/web.md"},
     {"server","docs/server.md"},
     {"api","docs/api.md"},
+    {"doc","docs/nexdoc.md"},
+    {"stdlib-application","docs/stdlib-application.md"},
     {"debug","docs/debugging.md"},
     {"build","docs/incremental.md"},
     {"native-entry-abi","docs/native-entry-abi.md"},
@@ -162,6 +164,7 @@ const std::vector<CliOption> &cliOptions(){
     add("--task-workers","COUNT","Task executor worker ceiling.");
     add("--patch","FILE","Reviewed, revision-guarded graph patch.");
     add("--symbol","NAME","Select a source symbol for this operation.");
+    add("--registry","PATH","Source package registry directory.");
     add("--input","PATH","Relative name of the input fixture inside each sample directory.");
     add("--output","PATH","Command-specific output destination; see its guide.");
     add("--directory","PATH","Command-specific output/project directory.");
@@ -216,6 +219,7 @@ const std::vector<CliOption> &cliOptions(){
     for(auto &o:v){
       if(o.name=="--help")o.aliases={"-h"};
       if(o.name=="--output")o.aliases={"-o"};
+      if(o.name=="--registry"){o.restrictedCommands={"dep"};o.unique=true;o.restrictionMessage="--registry requires dep and a directory";}
       if(o.name=="--input"){o.restrictedCommands={"sample","prompt"};o.unique=true;o.restrictionMessage="--input requires sample or prompt and one fixture path";}
       if(o.name=="--check"||o.name=="--write"){o.restrictedCommands={"fmt"};o.unique=true;o.restrictionMessage=o.name+" requires fmt and may occur only once";}
       if(o.name=="--width"){o.restrictedCommands={"fmt"};o.unique=true;o.restrictionMessage="--width requires fmt and may occur only once";}
@@ -265,6 +269,7 @@ const std::vector<CliCommand> &cliCommands(){
     add("build","[FILE]","Build a native application/library or a supported adapter target.","build",native+" --output --directory --library");
     add("run","[FILE] [-- PROGRAM_ARGS...]","Compile and run a native program.","build",native+" --foreign");
     add("prompt","[TASK] [--input PATH --output PATH] [-- SDK_SELECTORS...]","Prepare an agent task with project context and its first edit and check. Reads omitted task from stdin.","cli","--input --output");
+    add("dep","add NAME@VERSION | restore | verify","Install or verify exact-version source dependencies.","cli","--kind --registry --directory");
     add("sample","[FILE] --input PATH --output PATH","Build once and check file examples from JSON pairs on stdin.","cli","--input --output");
     add("test","[FILE]","Run checked source tests.","language",native+" --foreign --interpreter-only --symbol --repair-context");
     add("emit","[FILE]","Emit checked MLIR/LLVM/TypeScript/Metal/CUDA source.","gpu",native+" --kind --output --directory --library --input-layout --list-capacity --byte-capacity --text-capacity");
@@ -296,6 +301,7 @@ const std::vector<CliCommand> &cliCommands(){
     add("lock","[FILE]","Explicitly update reviewed dependency source pins.","build","--output");
     add("web","[FILE] --directory PATH","Generate the browser adapter from checked reachable code.","web","--revision --directory --output");
     add("api","[FILE]","Describe or generate checked HTTP API code.","api","--revision --directory");
+    add("doc","[FILE]","Generate Markdown or JSON API documentation from checked declarations and /// comments.","doc","--kind --revision --symbol --output");
     add("token","--user USER --auth FILE","Create a token using operator-selected authentication data.","server","--user --auth");
     add("core","[CORE_FILE]","Inspect a matching native core or retained capsule.","core","--manifest --capsule --export --expression --thread --frame --timeout");
     add("diagnose","[FILE] --manifest FILE --log FILE","Attribute captured native diagnostics to retained source.","diagnostic","--revision --manifest --log");
@@ -314,6 +320,8 @@ const std::vector<CliCommand> &cliCommands(){
       if(c.name=="help")for(const auto &entry:v)if(entry.name!="inspect-private-task"&&entry.name!="complete")c.choices["positional"].push_back(entry.name);
       if(c.name=="guide")for(const auto &[name,path]:cliGuides()){(void)path;c.choices["--kind"].push_back(name);}
       if(c.name=="describe")c.choices["--kind"]={"full","index"};
+      if(c.name=="dep"){c.choices["positional"]={"add","restore","verify"};c.choices["--kind"]=c.choices["positional"];}
+      if(c.name=="doc")c.choices["--kind"]={"project","stdlib"};
       if(c.name=="explain")c.choices["--kind"]={"index"};
       if(c.name=="completion")c.choices["--kind"]={"bash","zsh","fish","powershell"};
       if(c.name=="emit")c.choices["--kind"]={"mlir","llvm","typescript","metal","cuda","opencl"};

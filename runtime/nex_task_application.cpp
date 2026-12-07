@@ -14,6 +14,12 @@ TaskBody applicationTask(TaskGroup &group,Value,Value closure,const void *contex
   auto host=*static_cast<const std::shared_ptr<const TaskFrameHostContext>*>(context);
   return executeTaskFrame(group,NativeTaskFrame(code,{},closure,std::move(host)));
 }
+bool usesResourceRegions(const TaskCodeDescriptor &code){
+#ifdef NEX_ASYNC_SQL_ENABLED
+  if(managedReferenceTaskABI(code.abi))return true;
+#endif
+  return code.requirements&(taskCodeImageForeign|taskCodeImageFileStream);
+}
 struct ConfiguredTaskHost {
   std::unique_ptr<FileScope> files;
   std::shared_ptr<TaskFrameHostContext> context;
@@ -96,7 +102,7 @@ static Handle *executeTaskHttpRequestImpl(const TaskCodeDescriptor &code,Handle 
       return std::make_unique<TaskGroup>(workers,4096,TaskExternalLimits{},bool(operations),sourceErrors);
     }();
     auto &group=*ownedGroup;
-    if(code.requirements&(taskCodeImageForeign|taskCodeImageFileStream))
+    if(usesResourceRegions(code))
       group.enableResourceRegions({},true,bool(code.requirements&taskCodeImageFileStream));
     auto root=group.spawnWithContext(httpRequestTask,&invocation,std::move(input),{});
     auto result=group.join(root);group.finish();httpResponseValue(result);
@@ -148,7 +154,7 @@ static int64_t executeTaskApplicationImpl(const TaskCodeDescriptor &code,const T
       return std::make_unique<TaskGroup>(limits.workers,4096,TaskExternalLimits{},io,sourceErrors);
     }();
     auto &group=*ownedGroup;
-    if(code.requirements&(taskCodeImageForeign|taskCodeImageFileStream))group.enableResourceRegions({},true,bool(code.requirements&taskCodeImageFileStream));
+    if(usesResourceRegions(code))group.enableResourceRegions({},true,bool(code.requirements&taskCodeImageFileStream));
     auto environment=Data::make(Data::Closure);
     environment->taskCode=&code;
     std::shared_ptr<const TaskFrameHostContext> retained=context;

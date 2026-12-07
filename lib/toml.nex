@@ -1,0 +1,12 @@
+/// TOML 1.0 configuration parsing for native applications.
+module std::toml;
+
+/// Convert TOML to NEX wire JSON. Integers use decimal strings and date/time values become strings.
+pub server fn to_json(value: str) -> result<str> {
+  return parse_toml(value);
+}
+
+/// Decode TOML into a caller-provided wire type.
+pub server fn decode<T: wire>(value: str) -> result<T> {
+  return decode_json<T>(to_json(value)?);
+}

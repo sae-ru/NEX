@@ -101,3 +101,5 @@ can exceed its own 1 MiB limit even when a raw file fits. See [bytes.md](bytes.m
 Explicitly migrate 0.12 archives and repair new intrinsic/nominal name conflicts,
 keeping old SQL and SDKs; source `bytes` support does not expose a descriptor or
 grant HTTP file access.
+
+See [scoped filesystem operations](stdlib-application.md#scoped-filesystem-operations) for directory creation, exclusive rename, deletion and temporary files.

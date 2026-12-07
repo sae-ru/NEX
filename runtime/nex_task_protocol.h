@@ -1,12 +1,23 @@
 #pragma once
+#include <cstddef>
 #include <cstdint>
 namespace nexrt {
 // Compiler-private request numbers, shared with verified MLIR generation.
 enum class TaskRequestKind:int64_t {
   Yield,WithTasks,Spawn,Wait,ChannelNew,Send,Receive,Close,Cancel,CurrentScope,
   FileReadText,FileReadBytes,Foreign,FileWriteText,FileWriteBytes,
-  FileOpenRead,FileOpenWrite,FileOpenAppend,FileRead,FileWrite,FileSeek,FileSize,FileFlush,FileClose,FileIsOpen
+  FileOpenRead,FileOpenWrite,FileOpenAppend,FileRead,FileWrite,FileSeek,FileSize,FileFlush,FileClose,FileIsOpen,SqliteQuery,PostgresQuery,SqliteExecute,PostgresExecute,SqliteMigrate,PostgresMigrate,
+  SqlBegin,SqlTxQuery,SqlTxExecute,SqlCommit,SqlRollback,SqlOpenCursor,SqlReadCursor,SqlCloseCursor
 };
+inline bool sqlTaskRequest(TaskRequestKind request) {
+  return request>=TaskRequestKind::SqliteQuery&&request<=TaskRequestKind::SqlCloseCursor;
+}
+inline std::size_t sqlTaskOperandCount(TaskRequestKind request) {
+  constexpr std::size_t counts[]={3,3,3,3,3,3,2,4,4,2,2,4,3,2};
+  static_assert(sizeof(counts)/sizeof(counts[0])==int64_t(TaskRequestKind::SqlCloseCursor)-int64_t(TaskRequestKind::SqliteQuery)+1);
+  return sqlTaskRequest(request)?counts[int64_t(request)-int64_t(TaskRequestKind::SqliteQuery)]:0;
+}
+inline bool sqlSessionRequest(TaskRequestKind request) {return request>=TaskRequestKind::SqlBegin&&sqlTaskRequest(request);}
 inline constexpr int64_t taskCodeABI=INT64_C(0x4e45585400000003);
 inline constexpr int64_t taskCodeWriteABI=INT64_C(0x4e45585400000004);
 inline constexpr int64_t taskCodeStreamABI=INT64_C(0x4e45585400000005);

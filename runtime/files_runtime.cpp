@@ -18,6 +18,32 @@ Handle *openFile(Handle *path,nexrt::FileMode mode,nexrt::SourceLocation line){
 }
 }
 extern "C" {
+Handle *nex_fs_mutate_at(int64_t operation,Handle *path,Handle *destination,int64_t line,const nexrt::NativeSite *site){
+  const nexrt::SourceLocation location{line,site};
+  return nexrt::hostValue(location,[&]{
+    prepare();
+    return nexrt::fileMutate(static_cast<nexrt::FileMutation>(operation),nexrt::readHandle(path).object->text,
+      destination?nexrt::readHandle(destination).object->text:std::string{},!nexrt::inRequestScope(),
+      [&]{nexrt::pollHostOperation(location);});
+  });
+}
+Handle *nex_fs_mutate(int64_t operation,Handle *path,Handle *destination,int64_t line){
+  return nex_fs_mutate_at(operation,path,destination,line,nullptr);
+}
+
+static Handle *scanFiles(Handle *path,int64_t depth,int64_t limit,nexrt::SourceLocation line) {
+  return nexrt::hostValue(line,[&]{
+    prepare();
+    return nexrt::fileScan(nexrt::readHandle(path).object->text,depth,limit,
+                          !nexrt::inRequestScope(),[&]{nexrt::pollHostOperation(line);});
+  });
+}
+Handle *nex_scan_files(Handle *path,int64_t depth,int64_t limit,int64_t line) {
+  return scanFiles(path,depth,limit,line);
+}
+Handle *nex_scan_files_at(Handle *path,int64_t depth,int64_t limit,int64_t line,const nexrt::NativeSite *site) {
+  return scanFiles(path,depth,limit,{line,site});
+}
 static Handle * impl_nex_file_open_read(Handle *path,nexrt::SourceLocation line){
   return nexrt::hostOperation(line,[&]() -> Handle * {return openFile(path,nexrt::FileMode::Read,line);});
 }

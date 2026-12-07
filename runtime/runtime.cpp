@@ -21,6 +21,9 @@
 #include <thread>
 #endif
 #include <chrono>
+#include "nex_clocks.h"
+#include "nex_sdk_console.h"
+#include "nex_sdk_float.h"
 #include <unordered_set>
 #include <algorithm>
 #include <vector>
@@ -616,6 +619,26 @@ Handle *updated(Handle *list,int64_t index,nexrt::Value value,int64_t mode) {
 }
 }
 extern "C" {
+Handle *nex_sdk_float_at(int64_t operation,double value,int64_t line,const nexrt::NativeSite *site){
+  return nexrt::hostValue({line,site},[&]{return nexrt::sdkFloat(operation,value);});
+}
+Handle *nex_sdk_float(int64_t operation,double value,int64_t line){
+  return nex_sdk_float_at(operation,value,line,nullptr);
+}
+Handle *nex_sdk_console_at(int64_t operation,int64_t number,Handle *value,int64_t line,const nexrt::NativeSite *site){
+  return nexrt::hostValue({line,site},[&]{
+    return nexrt::sdk_console::call(operation,number,value?nexrt::readHandle(value):nexrt::Value{},!nexrt::inRequestScope());
+  });
+}
+Handle *nex_sdk_console(int64_t operation,int64_t number,Handle *value,int64_t line){
+  return nex_sdk_console_at(operation,number,value,line,nullptr);
+}
+
+int64_t nex_read_utc_millis(){return nexrt::utcMilliseconds();}
+int64_t nex_read_monotonic_nanos(){return nexrt::monotonicNanoseconds();}
+int64_t nex_read_utc_millis_at(const nexrt::NativeSite *){return nexrt::utcMilliseconds();}
+int64_t nex_read_monotonic_nanos_at(const nexrt::NativeSite *){return nexrt::monotonicNanoseconds();}
+
 #ifdef NEX_STRUCTURED_WORKERS
 static Handle *impl_nex_parallel_map(Handle *items,Handle *environment,int64_t workers,void *bridge,int64_t input,int64_t output,nexrt::SourceLocation location){
   return nexrt::hostOperation(location,[&]{
@@ -1085,10 +1108,12 @@ static int64_t impl_nex_application_run(void *entry,int64_t argc,const char *con
   // NEX print preserves UTF-8 bytes, including explicit CR/LF in strings.
   // Flush before restoring the modes of a trusted embedding host.
   struct OutputModes {
+    int input=::_setmode(::_fileno(stdin),_O_BINARY);
     int output=::_setmode(::_fileno(stdout),_O_BINARY);
     int errors=::_setmode(::_fileno(stderr),_O_BINARY);
     ~OutputModes(){
       std::fflush(stdout);std::fflush(stderr);
+      if(input!=-1)::_setmode(::_fileno(stdin),input);
       if(output!=-1)::_setmode(::_fileno(stdout),output);
       if(errors!=-1)::_setmode(::_fileno(stderr),errors);
     }
@@ -1096,6 +1121,7 @@ static int64_t impl_nex_application_run(void *entry,int64_t argc,const char *con
 #endif
   try{
     nexrt::ApplicationScope scope;
+    const nexrt::sdk_console::Invocation invocation(argc,argv);
     if(!entry)nexrt::runtimeFail("E_ENTRY","application entry is absent",location);
     int64_t result;
     try{result=reinterpret_cast<int64_t(*)(int64_t,const char *const *)>(entry)(argc,argv);}

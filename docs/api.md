@@ -2,6 +2,10 @@
 
 Toolchain 0.7.0 / source language 0.5 adds explicit endpoint declarations. The compiler derives request/result codecs, a native dispatcher, pure client helpers and [OpenAPI 3.1.1](https://spec.openapis.org/oas/v3.1.1.html) documentation from one checked graph. This does not make an ordinary client-to-server function call legal.
 
+Document public NEX declarations and endpoints with `///` comments and use
+`nex doc` for the source API reference. The `nex api` command below derives the
+HTTP wire contracts and generates OpenAPI. [NEXDoc guide](nexdoc.md)
+
 ## Declare an endpoint
 
 ```nex

@@ -277,7 +277,7 @@ Relative imports begin with `./` or `../` and stay within the current project or
 }
 ```
 
-Library roots can be absolute or relative to the project root. `std/` defaults to the compiler's installed `lib/`; an explicit `libraries.std` overrides that root, allowing a frozen exported project to vendor its exact standard library. The [standard library](stdlib.md) provides text search/split/replace/trim/join, ordered list helpers and stable sort, plus checked integer math. Import `std/list.nex` as `seq` or `lists`; `list` remains a reserved word. The compiled `standard_library` capability lists exact APIs, resource pins and explicit complexity limitations. These use the same checked arithmetic and Unicode rules as application source. Import depth is limited to 128. Native module object reuse is available in toolchain 0.9; call contracts and referenced layouts participate in invalidation. Remote package retrieval and persistent frontend caching remain pending. See [the build guide](incremental.md) for current function/object reuse and invalidation.
+Library roots can be absolute or relative to the project root. `std/` defaults to the compiler's installed `lib/`; an explicit `libraries.std` overrides that root, allowing a frozen exported project to vendor its exact standard library. The [standard library](stdlib.md) provides text search/split/replace/trim/join, ordered list helpers and stable sort, plus checked integer math. Import `std/list.nex` as `seq` or `lists`; `list` remains a reserved word. The compiled `standard_library` capability lists exact APIs, resource pins and explicit complexity limitations. These use the same checked arithmetic and Unicode rules as application source. Import depth is limited to 128. Native module object reuse is available in toolchain 0.9; call contracts and referenced layouts participate in invalidation. Install named, exact-version source dependencies from a directory with [`nex dep`](stdlib-application.md#install-and-reproduce-source-dependencies). Hosted registry retrieval and persistent frontend caching remain pending. See [the build guide](incremental.md) for current function/object reuse and invalidation.
 
 `nex lock` records content hashes of the reachable library and standard-library sources in `nex.lock.json`. Source-based checks/builds enforce existing pins. After reviewing a dependency change, run `nex lock` explicitly to update its pins. Local application sources are not pinned. Unused pins remain available for other entry points in the project. See the protocol for snapshots and portable export.
 
@@ -479,6 +479,13 @@ receipts/frames. New reserved `f64` and builtin `as_f64`/`as_i64` names may requ
 an explicit archived-source repair before migration; a rejected migration leaves
 HEAD/history unchanged. Regenerate reviewed task/proof pins without changing
 their acceptance intent. The numeric milestone passed the stated macOS/Linux debugger and SDK matrix in toolchain 0.29; current language-version validation is tracked in `STATUS.md`.
+
+### API documentation comments
+
+Consecutive lines beginning with triple slash (`///`) immediately before a
+declaration describe its public API. \`nex doc\` reads them from checked source.
+Comments and documentation tags do not affect program execution or semantic
+revision identity. [Formatting and tags](nexdoc.md)
 
 ### Strings and Unicode
 

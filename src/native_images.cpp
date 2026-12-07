@@ -281,13 +281,15 @@ NativeImageResults buildNativeImages(const std::string &directory,const std::vec
     if(parallel||tasks)runtimeFlags.push_back("-DNEX_STRUCTURED_WORKERS");
     if(tasks)runtimeFlags.push_back("-DNEX_ASYNC_TASKS");
     if(managedTasks)runtimeFlags.push_back("-DNEX_MANAGED_TASKS");
+    if(tasks&&components.contains("sdk_sql.cpp"))runtimeFlags.push_back("-DNEX_ASYNC_SQL_ENABLED");
     if(taskProfiling)runtimeFlags.push_back("-DNEX_TASK_PROFILE_ENABLED");
     if(taskDebug)runtimeFlags.insert(runtimeFlags.end(),{"-DNEX_TASK_DEBUG_ENABLED","-DNEX_ASYNC_TASKS","-DNEX_STRUCTURED_WORKERS","-pthread"});
     if(!foreignDefault.empty())runtimeFlags.push_back("-DNEX_FOREIGN_DEFAULT="+json(foreignDefault,false));
     for(const auto &component:components){auto object=runtimeFolder/("runtime-"+std::to_string(objects.size())+".o");compile(tools,projection/component,object,runtimeFlags);objects.push_back(object.string());}
     if(storage)objects.push_back(tools.sqliteLibrary);
     if(foreign){objects.insert(objects.end(),{tools.opensslCrypto,"-pthread"});if(!darwin&&!windows)objects.push_back("-ldl");}
-    if(profiling){objects.push_back("-pthread");if(!darwin&&!windows)objects.push_back("-ldl");}
+    if(profiling)objects.push_back("-pthread");
+    if(!darwin&&!windows&&!foreign&&(profiling||components.contains("sdk_icu.cpp")||components.contains("sdk_data.cpp")||components.contains("sdk_sql.cpp")))objects.push_back("-ldl");
     if(parallel||tasks||ownedExecutor)objects.push_back("-pthread");
     link(tools,projection,runtime,std::move(objects),darwin,true,storage,foreign,false);
     verifyToolchain();auto record=imageRecord(runtime,runtimeKey,abi,"runtime");record["symbols"]=symbolFiles(runtime);record["inputs"]=Object(runtimeSeed);record["requirements"]=Object(requirements);

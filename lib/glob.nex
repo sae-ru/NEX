@@ -1,0 +1,67 @@
+/// Portable matching of slash-separated paths.
+module std::glob;
+
+import "./text.nex" as text;
+
+fn segment(pattern: list<str>, value: list<str>) -> bool {
+  var p: i64 = 0;
+  var v: i64 = 0;
+  var star: i64 = -1;
+  var after: i64 = 0;
+  while v < len(value) {
+    if p < len(pattern) && pattern[p] == "*" {
+      star = p;
+      p = p + 1;
+      after = v;
+    } else {
+      if p < len(pattern) && (pattern[p] == "?" || pattern[p] == value[v]) {
+        p = p + 1;
+        v = v + 1;
+      } else {
+        if star < 0 { return false; }
+        after = after + 1;
+        p = star + 1;
+        v = after;
+      }
+    }
+  }
+  while p < len(pattern) && pattern[p] == "*" { p = p + 1; }
+  return p == len(pattern);
+}
+
+/// Match a path with * and ? within one component and ** across entire components.
+pub fn matches(pattern: str, value: str) -> result<bool> {
+  if len(pattern) > 4096 || len(value) > 4096 {
+    return err("E_GLOB_LIMIT", "glob input exceeds 4096 Unicode scalars");
+  }
+  let patterns: list<str> = text::split(pattern, "/");
+  let values: list<str> = text::split(value, "/");
+  if len(patterns) > 128 || len(values) > 128 {
+    return err("E_GLOB_LIMIT", "glob input exceeds 128 path components");
+  }
+  let parts: list<list<str>> = list(patterns, fn(part: str) -> list<str> { return text::split(part, ""); });
+  let names: list<list<str>> = list(values, fn(part: str) -> list<str> { return text::split(part, ""); });
+  var p: i64 = 0;
+  var v: i64 = 0;
+  var star: i64 = -1;
+  var after: i64 = 0;
+  while v < len(values) {
+    if p < len(patterns) && patterns[p] == "**" {
+      star = p;
+      p = p + 1;
+      after = v;
+    } else {
+      if p < len(patterns) && segment(parts[p], names[v]) {
+        p = p + 1;
+        v = v + 1;
+      } else {
+        if star < 0 { return ok(false); }
+        after = after + 1;
+        p = star + 1;
+        v = after;
+      }
+    }
+  }
+  while p < len(patterns) && patterns[p] == "**" { p = p + 1; }
+  return ok(p == len(patterns));
+}

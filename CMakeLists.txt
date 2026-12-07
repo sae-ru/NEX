@@ -90,7 +90,32 @@ list(APPEND NEX_COMPILER_FILES
   "${CMAKE_CURRENT_SOURCE_DIR}/lib/csv.nex"
   "${CMAKE_CURRENT_SOURCE_DIR}/lib/decimal.nex"
   "${CMAKE_CURRENT_SOURCE_DIR}/lib/file_io.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/time.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/time_zone.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/path.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/glob.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/fs.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/cli.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/buffer.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/option.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/sql.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/float_math.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/float32.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/integers.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/async_io.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/regex.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/unicode.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/bigint.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/fixed_decimal.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/archive.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/xml.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/toml.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/random.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/uuid.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/process.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/log.nex"
   "${CMAKE_CURRENT_SOURCE_DIR}/tools/nex_sample.py"
+  "${CMAKE_CURRENT_SOURCE_DIR}/tools/nex_dep.py"
   "${CMAKE_CURRENT_SOURCE_DIR}/plugins/nex/skills/nex-programming/scripts/api.py"
   "${CMAKE_CURRENT_SOURCE_DIR}/plugins/nex/skills/nex-programming/scripts/prompt.py"
   "${CMAKE_CURRENT_SOURCE_DIR}/lib/sequence.nex"
@@ -122,7 +147,7 @@ target_sources(nex_frontend PRIVATE runtime/nex_cells.cpp)
 target_sources(nex_frontend PRIVATE runtime/nex_cell_host.cpp)
 target_sources(nex_frontend PRIVATE src/managed_references.cpp)
 target_sources(nex_frontend PRIVATE src/diagnostic_catalogue.cpp)
-foreach(module IN ITEMS csv decimal file_io)
+foreach(module IN ITEMS csv decimal file_io time time_zone path glob fs cli buffer option float_math float32 integers async_io sql regex unicode bigint fixed_decimal archive xml toml random uuid process log)
   string(TOUPPER "${module}" macro)
   file(SHA256 "${CMAKE_CURRENT_SOURCE_DIR}/lib/${module}.nex" module_hash)
   list(APPEND NEX_STREAM_LIBRARY_PINS "NEX_STDLIB_${macro}_SHA256=\"${module_hash}\"")
@@ -159,13 +184,13 @@ file(SHA256 "${CMAKE_CURRENT_SOURCE_DIR}/lib/priority_queue.nex" NEX_STDLIB_PRIO
 set_source_files_properties(src/standard_library.cpp PROPERTIES COMPILE_DEFINITIONS
   "${NEX_STREAM_LIBRARY_PINS};NEX_STDLIB_INSERTION_ORDERED_MAP_SHA256=\"${NEX_STDLIB_INSERTION_ORDERED_MAP_SHA256}\";NEX_STDLIB_SEQUENCE_SHA256=\"${NEX_STDLIB_SEQUENCE_SHA256}\";NEX_STDLIB_FIFO_SHA256=\"${NEX_STDLIB_FIFO_SHA256}\";NEX_STDLIB_LIFO_SHA256=\"${NEX_STDLIB_LIFO_SHA256}\";NEX_STDLIB_HEAP_SHA256=\"${NEX_STDLIB_HEAP_SHA256}\";NEX_STDLIB_HASH_SHA256=\"${NEX_STDLIB_HASH_SHA256}\";NEX_STDLIB_HASH_MAP_SHA256=\"${NEX_STDLIB_HASH_MAP_SHA256}\";NEX_STDLIB_HASH_SET_SHA256=\"${NEX_STDLIB_HASH_SET_SHA256}\";NEX_STDLIB_TEXT_SHA256=\"${NEX_STDLIB_TEXT_SHA256}\";NEX_STDLIB_LIST_SHA256=\"${NEX_STDLIB_LIST_SHA256}\";NEX_STDLIB_MATH_SHA256=\"${NEX_STDLIB_MATH_SHA256}\";NEX_STDLIB_MAP_SHA256=\"${NEX_STDLIB_MAP_SHA256}\";NEX_STDLIB_SET_SHA256=\"${NEX_STDLIB_SET_SHA256}\";NEX_STDLIB_QUEUE_SHA256=\"${NEX_STDLIB_QUEUE_SHA256}\";NEX_STDLIB_STACK_SHA256=\"${NEX_STDLIB_STACK_SHA256}\";NEX_STDLIB_DEQUE_SHA256=\"${NEX_STDLIB_DEQUE_SHA256}\";NEX_STDLIB_PRIORITY_QUEUE_SHA256=\"${NEX_STDLIB_PRIORITY_QUEUE_SHA256}\";NEX_STDLIB_ORDERED_MAP_SHA256=\"${NEX_STDLIB_ORDERED_MAP_SHA256}\";NEX_STDLIB_ORDERED_SET_SHA256=\"${NEX_STDLIB_ORDERED_SET_SHA256}\";NEX_STDLIB_JAVA_INT_SHA256=\"${NEX_STDLIB_JAVA_INT_SHA256}\";NEX_STDLIB_JAVA_LONG_SHA256=\"${NEX_STDLIB_JAVA_LONG_SHA256}\"")
 target_sources(nex_frontend PRIVATE src/editor.cpp src/task_frontend.cpp src/task_lifetime.cpp src/task_ir.cpp src/task_machine.cpp src/task_ast.cpp src/task_reference.cpp)
-target_sources(nex_frontend PRIVATE runtime/runtime.cpp)
+target_sources(nex_frontend PRIVATE runtime/runtime.cpp runtime/sdk_sql.cpp runtime/sdk_data.cpp runtime/sdk_system.cpp)
 target_include_directories(nex_frontend PUBLIC include runtime)
 target_include_directories(nex_frontend PRIVATE runtime)
 target_include_directories(nex_frontend SYSTEM PUBLIC ${LLVM_INCLUDE_DIRS})
 target_link_libraries(nex_frontend PUBLIC LLVM SQLite::SQLite3 OpenSSL::Crypto ${CMAKE_DL_LIBS})
 if(WIN32)
-  target_link_libraries(nex_frontend PUBLIC ntdll bcrypt advapi32)
+  target_link_libraries(nex_frontend PUBLIC ntdll bcrypt advapi32 ws2_32)
 endif()
 target_compile_definitions(nex_frontend PRIVATE NEX_RESOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_options(nex_frontend PRIVATE -Wall -Wextra -Wpedantic)
@@ -181,7 +206,7 @@ if(WIN32)
     MLIRArithToLLVM MLIRFuncToLLVM MLIRMemRefToLLVM MLIRControlFlowToLLVM
     MLIRReconcileUnrealizedCasts MLIRBuiltinToLLVMIRTranslation MLIRLLVMToLLVMIRTranslation)
 endif()
-add_executable(nex src/main.cpp src/native_diagnostics.cpp src/debugging.cpp src/profiling.cpp src/verification.cpp src/tasks.cpp src/task_process.cpp src/project.cpp src/graph_snapshot.cpp src/change_store.cpp src/operation_store.cpp src/graph_store.cpp src/typescript.cpp src/web.cpp src/api.cpp src/packaging.cpp src/foreign_catalogue.cpp)
+add_executable(nex src/main.cpp src/native_diagnostics.cpp src/debugging.cpp src/profiling.cpp src/verification.cpp src/tasks.cpp src/task_process.cpp src/project.cpp src/graph_snapshot.cpp src/change_store.cpp src/operation_store.cpp src/graph_store.cpp src/typescript.cpp src/web.cpp src/api.cpp src/documentation.cpp src/packaging.cpp src/foreign_catalogue.cpp)
 if(WIN32)
   if(NOT CMAKE_RC_COMPILER)
     set(CMAKE_RC_COMPILER "${LLVM_TOOLS_BINARY_DIR}/llvm-windres.exe" CACHE FILEPATH "Native Windows resource compiler")

@@ -73,6 +73,8 @@ constexpr Entry entries[]={
   {"E_NAME","name","The requested identifier or function cannot be resolved.","Check spelling, lexical scope and imports; imported definitions use alias::name and may need pub.","language"},
   {"E_NETWORK_BUSY","provider","The selected TCP provider cannot admit this request now.","Handle its result under the declared socket/capacity policy rather than creating an ungranted connection.","tcp"},
   {"E_NETWORK_TIMEOUT","provider","The selected TCP operation reached its timeout.","Inspect the named operation and total timeout; preserve cancellation/deadline precedence and resource retirement.","tcp"},
+  {"E_DOC_SYMBOL","tool","The requested public API declaration was absent or ambiguous.","Use nex doc to list public declarations, then select the full module-qualified symbol.","doc"},
+  {"E_DOC_TAG","tool","A source documentation tag was unknown, duplicate or referred to an undeclared parameter.","Check the /// comment and use parameter names from the attached signature.","doc"},
   {"E_OPTION","tool","A command-line option or argument is invalid for this command.","Use the selected command's documented positional arguments and flags; do not silently ignore an unsupported option.","discovery"},
   {"E_OVERFLOW","runtime","Checked signed arithmetic exceeded the i64 range.","Validate operands or choose a supported explicit numeric representation; do not replace checked arithmetic with wrapping.","language"},
   {"E_PARALLEL_TYPE","type","parallel_map has an incompatible value/callback signature.","Use a one-argument eligible value-returning callback and the required realm/effects; inspect source_concurrency.","concurrency"},

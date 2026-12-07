@@ -81,7 +81,7 @@ advertised project source languages and toolchain by the same script.
 | [Сколько стоит исправление одного счёта на NEX, C++ и Python](codex-billing-languages-2026-11-23.ru.md) | language 0.30; toolchain 0.281.0 | repository |
 | [Стоимость трёх правок NEX в Codex, 22 ноября 2026 года](codex-maintenance-2026-11-22.ru.md) | language 0.30; toolchain 0.281.0 | repository |
 
-## Reference and history (167)
+## Reference and history (173)
 
 | Document | Applies to | Owner |
 |---|---|---|
@@ -98,6 +98,7 @@ advertised project source languages and toolchain by the same script.
 | [Checked source standard library](stdlib.md) | — | — |
 | [Checked task-provider profiling (toolchain0.118 integration)](profiling.md) | — | — |
 | [Checking CTest results](ctest-results.md) | — | — |
+| [CLI, files, dependencies and SQL](stdlib-application.md) | — | — |
 | [Current CPU mapping scope — language 0.28, development 0.162](concurrency-design.md) | — | — |
 | [Current installation / Актуальная установка](quickstart.md) | — | — |
 | [Current learning corpus](learning-corpus.md) | — | — |
@@ -161,8 +162,10 @@ advertised project source languages and toolchain by the same script.
 | [Native debugging](debugging.md) | — | — |
 | [Native desktop host](desktop.md) | — | — |
 | [Native failure diagnostics](native-diagnostics.md) | — | — |
+| [Native HTTP file handlers](http-file-handlers.md) | — | — |
 | [Native iOS Simulator execution, SDK 0.159](evidence/0.159.0-ios-native/README.md) | — | — |
 | [Native library entry ABI](native-entry-abi.md) | — | — |
+| [Native real-time web applications](web-realtime.md) | — | — |
 | [Native scheduler owned-value retirement](task-value-retirement.md) | — | — |
 | [Native source-error providers (language0.27)](typed-error-providers.md) | — | — |
 | [NEX CLI and graph protocol 2](protocol.md) | — | — |
@@ -175,7 +178,9 @@ advertised project source languages and toolchain by the same script.
 | [NEX language specification](language.md) | — | — |
 | [NEX SDK distribution](sdk.md) | — | — |
 | [NEX source errors (language0.27)](exceptions.md) | — | — |
+| [NEX standard library API](stdlib-api.md) | — | — |
 | [NEX для разработки с LLM. Оценка и план работ](product-review-0.281.0.ru.md) | — | — |
+| [NEXDoc](nexdoc.md) | — | — |
 | [NPU status](npu.md) | — | — |
 | [One command for a committed SDK build](sdk-build.md) | — | — |
 | [Operation graph, source edits and attribution](operations.md) | — | — |
@@ -224,6 +229,7 @@ advertised project source languages and toolchain by the same script.
 | [Source publication update](external-resources-design.md) | — | — |
 | [Source030 reference provider integration](task-providers.md) | — | — |
 | [Source030 reference provider integration](task-shared-providers.md) | — | — |
+| [Standard libraries for applications](stdlib-everyday.md) | — | — |
 | [Start with NEX](getting-started.en.md) | — | — |
 | [Structured source tasks](tasks-runtime-design.md) | — | — |
 | [Task authority and lifetime contract (0.19)](task-lifetimes.md) | — | — |
@@ -255,4 +261,4 @@ advertised project source languages and toolchain by the same script.
 
 ## Totals
 
-228 documents: 50 current, 1 deferred, 6 historical, 167 reference/unclassified.
+234 documents: 50 current, 1 deferred, 6 historical, 173 reference/unclassified.

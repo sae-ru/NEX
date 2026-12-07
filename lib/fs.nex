@@ -1,0 +1,65 @@
+/// Read directory entries and metadata under the host-configured filesystem scope.
+module std::fs;
+
+import "./decimal.nex" as decimal;
+import "./glob.nex" as pattern;
+
+/// Path relative to the scope root, entry kind, regular-file size and modification time in Unix seconds.
+pub struct Entry { path: str; kind: str; size: i64; modified_unix_seconds: i64; }
+
+fn entry(values: list<str>, position: i64) -> Entry {
+  return Entry(values[position], values[position + 1], unwrap(decimal::parse_i64(values[position + 2])),
+               unwrap(decimal::parse_i64(values[position + 3])));
+}
+
+/// Read metadata for one path, including the kind of a symbolic link.
+pub server fn stat(path: str) -> result<Entry> !{fs} {
+  let values: list<str> = scan_files(path, -1, 1)?;
+  return ok(entry(values, 0));
+}
+
+/// Enumerate directory entries in UTF-8 path order without following symbolic links.
+///
+/// @param path Scope-relative directory. Use "." for the scope root.
+/// @param depth Additional directory levels below the immediate children, from zero through 32.
+/// @param limit Maximum number of visited entries, from one through 4096.
+/// @error E_DIRECTORY_LIMIT The depth or entry budget was exceeded.
+pub server fn walk(path: str, depth: i64, limit: i64) -> result<list<Entry>> !{fs} {
+  if depth < 0 { return err("E_DIRECTORY_LIMIT", "negative walk depth"); }
+  let values: list<str> = scan_files(path, depth, limit)?;
+  return ok(list(len(values) / 4, fn(i: i64) -> Entry { return entry(values, i * 4); }));
+}
+
+/// List immediate children in UTF-8 path order.
+pub server fn list_dir(path: str, limit: i64) -> result<list<Entry>> !{fs} {
+  return walk(path, 0, limit);
+}
+
+/// Find paths below the filesystem root that match a portable glob. The scan budget applies before filtering.
+pub server fn glob(value: str, depth: i64, scan_limit: i64) -> result<list<Entry>> !{fs} {
+  let entries: list<Entry> = walk(".", depth, scan_limit)?;
+  var result: list<Entry> = [];
+  var i: i64 = 0;
+  while i < len(entries) {
+    if pattern::matches(value, entries[i].path)? { result = push(result, entries[i]); }
+    i = i + 1;
+  }
+  return ok(result);
+}
+
+/// Create one directory under FileScope. An existing directory returns false.
+pub server fn mkdir(path: str) -> result<bool> !{fs} { return fs_create_dir(path); }
+
+/// Move an entry within FileScope. An existing destination produces an error.
+pub server fn rename(source: str, destination: str) -> result<bool> !{fs} {
+  return fs_rename_entry(source, destination);
+}
+
+/// Remove an ordinary file. A missing file returns false.
+pub server fn remove_file(path: str) -> result<bool> !{fs} { return fs_remove_file(path); }
+
+/// Remove one empty directory. A missing directory returns false.
+pub server fn remove_dir(path: str) -> result<bool> !{fs} { return fs_remove_dir(path); }
+
+/// Exclusively reserve an empty temporary file and return its root-relative path.
+pub server fn temp_file(directory: str) -> result<str> !{fs} { return fs_temp_file(directory); }
