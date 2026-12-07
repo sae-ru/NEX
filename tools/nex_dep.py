@@ -1,5 +1,7 @@
 """Install and verify exact, content-addressed NEX source packages."""
 import argparse
+import base64
+import binascii
 from contextlib import contextmanager
 import hashlib
 import json
@@ -9,6 +11,8 @@ import re
 import stat
 import sys
 import tempfile
+from urllib.parse import quote, urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]{0,63}\Z")
 CORE = r"(?:0|[1-9][0-9]*)"
@@ -17,6 +21,8 @@ DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 FILE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,95}\Z")
 MAX_FILES = 1024
 MAX_BYTES = 32 * 1024 * 1024
+MAX_MANIFEST = 262144
+MAX_TRANSFER = 4 * (MAX_BYTES + MAX_MANIFEST + 2) // 3 + MAX_FILES * 256
 
 
 def require(condition, message):
@@ -62,36 +68,19 @@ def identity(name, version):
                 for part in prerelease.split(".")), f"invalid prerelease: {version!r}")
 
 
-def package(path, name, version):
-    require(stat.S_ISDIR(path.lstat().st_mode), f"expected package directory: {path}")
-    meta = document(read_regular(path / "nex-package.json", 262144))
+def portable_name(name):
+    reserved = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)),
+                *(f"LPT{i}" for i in range(1, 10))}
+    return FILE.fullmatch(name) and not name.endswith(".") and name.split(".")[0].upper() not in reserved
+
+
+def checked_metadata(meta, name, version):
     require(meta.get("schema") == "nex.package/1" and meta.get("name") == name and
             meta.get("version") == version, f"manifest identity differs from {name}@{version}")
-    dependencies = metadata(meta)
-    files = {}
-    portable_keys = set()
-    total = 0
-    pending = [path]
-    while pending:
-        directory = pending.pop()
-        for entry in sorted(directory.iterdir()):
-            if entry == path / "nex-package.json":
-                continue
-            key = entry.relative_to(path).as_posix()
-            require(FILE.fullmatch(entry.name) and not entry.name.endswith(".") and len(key) <= 240
-                    and entry.name.split(".")[0].upper() not in
-                    {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))},
-                    f"nonportable package entry: {key}")
-            require(key.lower() not in portable_keys and len(portable_keys) < MAX_FILES,
-                    f"duplicate path or package exceeds {MAX_FILES} entries: {key}")
-            portable_keys.add(key.lower())
-            mode = entry.lstat().st_mode
-            if stat.S_ISDIR(mode):
-                pending.append(entry)
-                continue
-            data = read_regular(entry, MAX_BYTES - total)
-            files[key] = data
-            total += len(data)
+    return metadata(meta)
+
+
+def content_package(meta, dependencies, files):
     require(any(key.endswith(".nex") for key in files), "package contains no .nex sources")
     canonical = json.dumps(meta, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf8")
     files["nex-package.json"] = canonical + b"\n"
@@ -102,8 +91,90 @@ def package(path, name, version):
     return digest.hexdigest(), dependencies, files
 
 
+def package(path, name, version):
+    require(stat.S_ISDIR(path.lstat().st_mode), f"expected package directory: {path}")
+    meta = document(read_regular(path / "nex-package.json", MAX_MANIFEST))
+    dependencies = checked_metadata(meta, name, version)
+    files = {}
+    portable_keys = set()
+    total = 0
+    pending = [path]
+    while pending:
+        directory = pending.pop()
+        for entry in sorted(directory.iterdir()):
+            if entry == path / "nex-package.json":
+                continue
+            key = entry.relative_to(path).as_posix()
+            require(portable_name(entry.name) and len(key) <= 240, f"nonportable package entry: {key}")
+            require(key.lower() not in portable_keys and len(portable_keys) < MAX_FILES,
+                    f"duplicate path or package exceeds {MAX_FILES} entries: {key}")
+            portable_keys.add(key.lower())
+            mode = entry.lstat().st_mode
+            if stat.S_ISDIR(mode):
+                pending.append(entry)
+                continue
+            data = read_regular(entry, MAX_BYTES - total)
+            files[key] = data
+            total += len(data)
+    return content_package(meta, dependencies, files)
+
+
+def transport_package(data, name, version):
+    envelope = document(data)
+    meta, encoded = envelope.get("manifest"), envelope.get("files")
+    require(envelope.get("schema") == "nex.registry-release/1" and isinstance(meta, dict)
+            and isinstance(encoded, dict) and len(encoded) <= MAX_FILES,
+            "invalid HTTPS registry release")
+    require(len(json.dumps(meta, ensure_ascii=False).encode("utf8")) <= MAX_MANIFEST,
+            "registry manifest exceeds byte budget")
+    dependencies = checked_metadata(meta, name, version)
+    files, paths = {}, {"nex-package.json": ("nex-package.json", False)}
+    remaining = MAX_BYTES
+    for key, value in encoded.items():
+        parts = key.split("/")
+        require(len(key) <= 240 and all(portable_name(name) for name in parts), f"nonportable package entry: {key}")
+        for index in range(1, len(parts) + 1):
+            prefix = "/".join(parts[:index])
+            previous = paths.get(prefix.lower())
+            directory = index != len(parts)
+            require(previous is None or directory and previous == (prefix, True), f"duplicate package path: {prefix}")
+            paths[prefix.lower()] = (prefix, directory)
+        require(len(paths) - 1 <= MAX_FILES and isinstance(value, str) and len(value) <= 4 * ((remaining + 2) // 3),
+                "registry source set exceeds package budget")
+        try:
+            files[key] = base64.b64decode(value, validate=True)
+        except (ValueError, binascii.Error) as error:
+            raise ValueError(f"invalid encoding for package entry: {key}") from error
+        remaining -= len(files[key])
+        require(remaining >= 0, "registry source set exceeds package budget")
+    release = content_package(meta, dependencies, files)
+    require(release[0] == envelope.get("sha256"), f"registry digest differs for {name}@{version}")
+    return release
+
+
+class RegistryRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        # A registry root selects where dependencies are obtained. Keep redirects
+        # within that HTTPS origin and let urllib enforce its redirect budget.
+        before, after = urlsplit(req.full_url), urlsplit(newurl)
+        require(after.scheme == "https" and after.netloc == before.netloc,
+                "registry redirect changes the HTTPS origin")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def https_package(registry, name, version):
+    url = f"{registry.rstrip('/')}/{quote(name, safe='')}/{quote(version, safe='')}.json"
+    request = Request(url, headers={"Accept": "application/json"})
+    with build_opener(RegistryRedirect()).open(request, timeout=15) as response:
+        data = response.read(MAX_TRANSFER + 1)
+    require(len(data) <= MAX_TRANSFER, "registry response exceeds byte budget")
+    return transport_package(data, name, version)
+
+
 def registry_package(registry, name, version):
     require(registry is not None, f"{name}@{version} is missing; supply --registry")
+    if isinstance(registry, str):
+        return https_package(registry, name, version)
     root = registry / name
     require(stat.S_ISDIR(root.lstat().st_mode), f"expected registry package directory: {root}")
     return package(root / version, name, version)
@@ -150,7 +221,13 @@ def edit_project(project):
 def apply(options):
     project = options.directory.resolve()
     manifest = project / "nex.json"
-    registry = options.registry.resolve() if options.registry else None
+    registry = options.registry
+    if registry and ("://" in registry or registry.startswith("https:")):
+        parsed = urlsplit(registry)
+        require(parsed.scheme == "https" and parsed.hostname and not parsed.username and not parsed.password
+                and not parsed.query and not parsed.fragment, "registry URL must be HTTPS without credentials, query or fragment")
+    elif registry:
+        registry = Path(registry).resolve()
     with edit_project(project):
         before = read_regular(manifest, 1048576)
         state = document(before)
@@ -235,7 +312,7 @@ def apply(options):
 def main():
     parser = argparse.ArgumentParser(prog="nex dep")
     parser.add_argument("--kind", dest="operation", choices=("add", "restore", "verify"), required=True)
-    parser.add_argument("--registry", type=Path)
+    parser.add_argument("--registry")
     parser.add_argument("--directory", type=Path, default=Path("."))
     parser.add_argument("--json", action="store_true")
     parser.add_argument("spec", nargs="?", default="")
