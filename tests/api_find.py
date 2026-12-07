@@ -1,0 +1,113 @@
+"""Check the shipped API search results and execute their maintained examples."""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+RESOURCES = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(RESOURCES / "tools"))
+from nex_dep import transport_package
+
+
+def invoke(nex, cwd, *args, environment=None, success=True):
+    result = subprocess.run([nex, *args, "--json"], cwd=cwd, check=False, text=True,
+                            capture_output=True, timeout=120, env=environment)
+    assert (result.returncode == 0) == success, (args, result.stdout, result.stderr)
+    return json.loads(result.stdout)
+
+
+def manifest(root, language="0.30", libraries=None):
+    data = {"schema": "nex.project/1", "entry": "demo.nex", "language": language}
+    if libraries:
+        data["libraries"] = libraries
+    (root / "nex.json").write_text(json.dumps(data), encoding="utf-8")
+
+
+def check_examples(nex, root, interpreter):
+    examples = json.loads((RESOURCES / "llm/api-recipes.json").read_text(encoding="utf-8"))["recipes"]
+    executed = 0
+    for index, recipe in enumerate(examples):
+        case = root / str(index)
+        case.mkdir()
+        libraries = {}
+        if recipe.get("package"):
+            name, version = recipe["package"].split("@")
+            payload = (RESOURCES / "registry" / name / (version + ".json")).read_bytes()
+            _, _, files = transport_package(payload, name, version)
+            libraries[name] = "vendor/" + name
+            for relative, content in files.items():
+                path = case / libraries[name] / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(content)
+        manifest(case, libraries=libraries)
+        (case / "demo.nex").write_text(recipe["source"], encoding="utf-8")
+        for path, content in recipe.get("files", {}).items():
+            (case / path).write_text(content, encoding="utf-8")
+        environment = dict(os.environ)
+        for name, value in recipe.get("environment", {}).items():
+            environment[name] = value.replace("{project}", str(case))
+        if recipe.get("requires_postgresql") and not environment.get("NEX_POSTGRES_DSN"):
+            assert invoke(nex, case, "check", environment=environment)["ok"]
+        else:
+            flags = ["--interpreter-only"] if interpreter else []
+            result = invoke(nex, case, "test", *flags, environment=environment)
+            assert result["ok"] and result["tests"], (recipe["title"], result)
+            executed += 1
+    return len(examples), executed
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("nex", type=Path)
+    parser.add_argument("--native", action="store_true")
+    args = parser.parse_args()
+    nex = args.nex.resolve(strict=True)
+    with tempfile.TemporaryDirectory(prefix="nex-api-find-") as folder:
+        root = Path(folder).resolve()
+        result = invoke(nex, root, "find", "прочитать CSV и разобрать целое число")
+        assert result["schema"] == "nex.find/1" and result["language"] == "0.30", result
+        assert {name for row in result["results"] for name in row["imports"]} == {"std/csv.nex", "std/decimal.nex"}, result
+        exact = invoke(nex, root, "find", "preserve exact trailing zero fractional timestamp precision format utc ISO 8601", "--limit", "1")["results"]
+        assert len(exact) == 1 and exact[0]["example"]["argv"] == ["nex", "test", "demo.nex"], exact
+        assert exact[0]["imports"] == ["std/time_format.nex"], exact
+        assert any("normalize_iso8601_utc" in item["signature"] for item in exact[0]["declarations"]), exact
+        assert ".1200Z" in exact[0]["example"]["source"], exact
+        package = invoke(nex, root, "find", "persistent background job queue", "--limit", "1")["results"][0]
+        assert package["package"]["id"] == "workboard_jobs@0.1.0"
+        assert "workboard_jobs/queue.nex" in package["imports"]
+        assert not (root / "nex.json").exists() and not (root / "vendor").exists()
+        described = invoke(nex, root, "find", "zip", "--limit", "1")["results"]
+        assert described[0]["imports"] == ["std/archive.nex"], described
+        assert not invoke(nex, root, "find", "zxqv nonexistent")["results"]
+        assert not invoke(nex, root, "find", "UTC", "--limit", "5", success=False)["ok"]
+        manifest(root, "0.28")
+        (root / "demo.nex").write_text("module demo; pub fn crate_tariff() -> i64 { return 42; }", encoding="utf8")
+        local = invoke(nex, root, "find", "crate tariff")["results"]
+        assert local[0]["scope"] == "project" and "crate_tariff" in local[0]["declarations"][0]["signature"], local
+        assert not invoke(nex, root, "find", "UTC")["results"]
+        assert invoke(nex, root, "find", "UTC", "--language-version", "0.30")["results"]
+        vendor = root / "vendor" / "sample"
+        vendor.mkdir(parents=True)
+        (vendor / "units.nex").write_text(
+            'module sample::units; pub fn warehouse_crates() -> i64 { return 8; }', encoding="utf8")
+        manifest(root, libraries={"sample": "vendor/sample"})
+        (root / "demo.nex").write_text(
+            'module demo; import "sample/units.nex" as units; pub fn count()->i64{return units::warehouse_crates();}',
+            encoding="utf8")
+        imported = invoke(nex, root, "find", "warehouse crates", "--limit", "1")["results"]
+        assert imported[0]["scope"] == "project" and imported[0]["imports"] == ["sample/units.nex"], imported
+        (root / "demo.nex").write_text("invalid project source", encoding="utf8")
+        manifest(root, "0.30")
+        fallback = invoke(nex, root, "find", "UTC")
+        assert fallback["project_api"] == "unavailable" and fallback["results"], fallback
+        assert not (root / ".nex").exists()
+        total, executed = check_examples(nex, root, not args.native)
+        print(json.dumps({"ok": True, "examples_checked": total, "examples_executed": executed,
+                          "native": args.native}))
+
+
+if __name__ == "__main__":
+    main()

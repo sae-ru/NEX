@@ -1,0 +1,87 @@
+{
+  "schema": "nex.codex-plugin-package/1",
+  "name": "nex-developer-tools",
+  "version": "0.1.13",
+  "archive": "nex-developer-tools-0.1.13.zip",
+  "bytes": 58353,
+  "sha256": "adc71ae714a776b3dec6cb5f8f156043502ff3a44768de648b1731b875569bd2",
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 1073,
+      "sha256": "3e609ea0cdf472612ddda1023fb1ecdee13ebc2eb18e011af6eb11a4d6538200"
+    },
+    {
+      "path": "PUBLISHING.md",
+      "bytes": 4184,
+      "sha256": "91e05f3943730b3de2ecfe32a634340de04c7b763bed889db17bbdc8f8ce670e"
+    },
+    {
+      "path": "README.md",
+      "bytes": 5379,
+      "sha256": "77e7cdd848bd080567611dd282141accaa5f4adea9753f3c4c7bf178b9c7df42"
+    },
+    {
+      "path": "README.ru.md",
+      "bytes": 7393,
+      "sha256": "9f21248e2f2dcf406de9b024359a8757d3cb8a0530534440ac16bfbda061c60d"
+    },
+    {
+      "path": "assets/icon-dark.svg",
+      "bytes": 552,
+      "sha256": "555c34cf67e2be0b56690c26e60e49bd090550e49e461d50e2a2aed619669033"
+    },
+    {
+      "path": "assets/icon.svg",
+      "bytes": 552,
+      "sha256": "21b2612bff142a217f802a194993edd95c04ac9481ba735a2db6af36d44f9499"
+    },
+    {
+      "path": "plugin.json",
+      "bytes": 2623,
+      "sha256": "99aa5079e2c10eb8efacb0590f1fc95b5cc81547fd37a8078d0ce145f81c5ad9"
+    },
+    {
+      "path": "skills/nex-programming/LICENSE",
+      "bytes": 1073,
+      "sha256": "3e609ea0cdf472612ddda1023fb1ecdee13ebc2eb18e011af6eb11a4d6538200"
+    },
+    {
+      "path": "skills/nex-programming/SKILL.md",
+      "bytes": 2803,
+      "sha256": "994422b39ba3d7d88ac6e7d98b15e5f2d56ded84a7957aa718f1777311b2c945"
+    },
+    {
+      "path": "skills/nex-programming/agents/openai.yaml",
+      "bytes": 236,
+      "sha256": "623a86862db45d16c54b11ccc221b481dddc2a63dfc9a1fafd3401576b6f7d0e"
+    },
+    {
+      "path": "skills/nex-programming/assets/hello.nex",
+      "bytes": 221,
+      "sha256": "646ea396716bbc9906f7f31671e15eedd4f2bba5e04d0305cfac73bfcbd8db86"
+    },
+    {
+      "path": "skills/nex-programming/references/sdk-setup.md",
+      "bytes": 2236,
+      "sha256": "bf364d08c6b1e5696a0c8cbfa595dd1e312255a9acf0b3b6f401d1b524b9ae6a"
+    },
+    {
+      "path": "skills/nex-programming/references/workflows.md",
+      "bytes": 5320,
+      "sha256": "7e81a3aef35d7d0997f73c9b4cb4d527b14ce6ff384955c089e19f55c793115f"
+    },
+    {
+      "path": "skills/nex-programming/scripts/api.py",
+      "bytes": 16001,
+      "sha256": "9c522a01819a03e69778aa169e0033ae898962a9d59101c02dcd2b2f21ebd435"
+    },
+    {
+      "path": "skills/nex-programming/scripts/prompt.py",
+      "bytes": 6751,
+      "sha256": "88d858b30507a340a5a1a3561508c0698b90e7878cb5c2cced3aed778de5db10"
+    }
+  ],
+  "directory_submitted": false,
+  "directory_approved": false
+}

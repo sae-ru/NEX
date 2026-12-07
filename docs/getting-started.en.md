@@ -1,6 +1,6 @@
 # Start with NEX
 
-Download **SDK 1.1.0** for macOS ARM64, Windows x64, Linux x86-64 or Linux ARM64. New projects select language **0.30**.
+Download **SDK 1.2.0** for macOS ARM64, Windows x64, Linux x86-64 or Linux ARM64. New projects select language **0.30**.
 The compiler fallback is 0.28 and the task ABIs are 7/8.
 Readable source, runtime contracts and explicit history-preserving migrations
 are available through the ordinary CLI.
@@ -9,7 +9,7 @@ are available through the ordinary CLI.
 
 Choose a published tag that lists both the SDK archive for your OS and processor
 and its matching `.sha256` file under Assets. The release notes specify the host
-requirements. [GitHub Releases](https://github.com/sae-ru/NEX/releases/tag/v1.1.0)
+requirements. [GitHub Releases](https://github.com/sae-ru/NEX/releases/tag/v1.2.0)
 
 ## Install a Linux or Windows SDK from a release
 
@@ -74,19 +74,19 @@ your host, use the [source build](#build-the-current-version).
 
 ## Install the macOS ARM64 SDK
 
-[SDK 1.1.0](https://github.com/sae-ru/NEX/releases/tag/v1.1.0) requires macOS 27.0+ on ARM64, Apple command-line
+[SDK 1.2.0](https://github.com/sae-ru/NEX/releases/tag/v1.2.0) requires macOS 27.0+ on ARM64, Apple command-line
 tools with a macOS SDK and Python 3.10+. Web builds also require Node.js 22.18+
 and npm. This portable development archive includes its selected compiler and
 library dependencies. Keep its entire directory together.
 
-In an empty directory, enter the release tag (for example, `v1.1.0`).
+In an empty directory, enter the release tag (for example, `v1.2.0`).
 The archive stays in this directory. The extracted SDK goes under `~/.local/nex`.
 Each version gets its own directory.
 
 ```sh
-printf 'Release tag (e.g. v1.1.0): '
+printf 'Release tag (e.g. v1.2.0): '
 IFS= read -r tag
-printf 'Archive filename (e.g. nex-sdk-1.1.0-macos-arm64.tar.gz): '
+printf 'Archive filename (e.g. nex-sdk-1.2.0-macos-arm64.tar.gz): '
 IFS= read -r archive
 url="https://github.com/sae-ru/NEX/releases/download/$tag"
 sdk_dir="$HOME/.local/nex"
@@ -102,7 +102,7 @@ curl -fL "$url/$archive" -o "$archive" &&
   nex describe --kind index --json
 ```
 
-The [release receipts](https://github.com/sae-ru/NEX/releases/download/v1.1.0/qualification.json) identify the
+The [release receipts](https://github.com/sae-ru/NEX/releases/download/v1.2.0/qualification.json) identify the
 exact source, archive and moved/restored acceptance. Signatures are ad-hoc;
 Live LLDB/DAP is qualified for this archive; Developer ID signing/notarization
 remain separate work.

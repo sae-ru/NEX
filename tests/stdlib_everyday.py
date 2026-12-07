@@ -16,6 +16,7 @@ COMPILER = Path(sys.argv.pop(1)).resolve()
 SOURCE = r'''
 module everyday;
 import "std/time.nex" as time;
+import "std/time_format.nex" as time_format;
 import "std/time_zone.nex" as zones;
 import "std/path.nex" as path;
 import "std/glob.nex" as glob;
@@ -38,6 +39,11 @@ test fn portable() -> unit !{io} {
   assert(unwrap(time::format_utc(unwrap(time::parse_iso8601("9999-12-31T23:59:59Z")))) == "9999-12-31T23:59:59Z");
   assert(unwrap(time::format_utc(unwrap(time::parse_iso8601("0000-01-01T00:00:00Z")))) == "0000-01-01T00:00:00Z");
   assert(unwrap(time::parse_iso8601("1969-12-31T23:59:59Z")).seconds == -1);
+  assert(unwrap(time_format::normalize_iso8601_utc("2026-01-01T00:10:00.1200+01:00")) == "2025-12-31T23:10:00.1200Z");
+  assert(unwrap(time_format::normalize_iso8601_utc("2024-02-29t23:59:59.000000000z")) == "2024-02-29T23:59:59.000000000Z");
+  assert(unwrap(time_format::normalize_iso8601_utc("2024-02-29T23:59:59-03:30")) == "2024-03-01T03:29:59Z");
+  assert(error_code(time_format::normalize_iso8601_utc("2024-01-01T12:00:00.1234567890Z")) == "E_ISO8601");
+  assert(error_code(time_format::normalize_iso8601_utc("1900-02-29T00:00:00.1200Z")) == "E_DATE");
   assert(error_code(time::parse_iso8601("1900-02-29T00:00:00Z")) == "E_DATE");
   assert(error_code(time::parse_iso8601("2024-01-01T12:00:00.1234567890Z")) == "E_ISO8601");
   assert(error_code(time::parse_iso8601("2024-01-01T12:00:00")) == "E_ISO8601");

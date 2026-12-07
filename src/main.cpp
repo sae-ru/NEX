@@ -401,6 +401,22 @@ int run(const Options &o) {
     if(o.has("--json"))print(std::move(result));else std::cout<<diagnosticExplanationText(result);
     return 0;
   }
+  if(o.command=="find"){
+    if(o.positional.size()!=1||!o.extra.empty())
+      throw Error("E_OPTION","find requires one quoted task description");
+    const auto root=projectRoot(fs::current_path());
+    const bool project=fs::is_regular_file(root/"nex.json");
+    const std::string detected=project?programLanguage(projectSourceLanguage(root.string())):developmentLanguageVersion;
+    const auto language=o.get("--language-version",detected);
+    if(language!="0.28"&&language!="0.29"&&language!="0.30")
+      throw Error("E_OPTION","find language-version must be 0.28, 0.29 or 0.30");
+    std::vector<std::string> args{pythonProgram(),"-I","-B","-X","utf8",resourceFile("tools/nex_find.py"),
+      "--nex",o.compiler,"--language",language,"--catalogue",resourceFile("llm/api-recipes.json"),
+      "--limit="+o.get("--limit","2"),"--task="+o.positional.front()};
+    if(project&&language==detected)args.insert(args.end(),{"--project",root.string()});
+    if(o.has("--json"))args.push_back("--json");
+    return execute(args);
+  }
   if(o.command=="prompt"){
     if(o.values.contains("--from-trace")){
       if(o.get("--from-trace").empty()||o.positional.size()>1||!o.extra.empty()||
@@ -777,7 +793,8 @@ int run(const Options &o) {
   if(o.command=="doctor") {
     BuildOptions nativeOptions;nativeOptions.toolchain=o.get("--toolchain");
     auto runtime=resourceFile("runtime/runtime.cpp");auto native=configureNative(nativeOptions);
-    print(llvm::json::Object{{"schema","nex.doctor/1"},{"version",NEX_VERSION},{"language",languageVersion},{"llvm",LLVM_VERSION_STRING},{"host",llvm::sys::getDefaultTargetTriple()},{"cpu",llvm::sys::getHostCPUName().str()},{"native_compiler",native.compiler},{"wasm_linker",native.wasmLinker},{"wasm_compiler",configureWasm().compiler},{"native_archiver",native.archiver},{"native_debug_packager",native.debugPackager},{"native_linker",native.linker},{"native_sysroot",native.sysroot},{"native_windows_runtime",native.windowsRuntime},{"native_windows_notices",native.windowsNotices},{"sdk_manifest",native.sdkManifest},{"native_sqlite_include",native.sqliteInclude},{"native_sqlite_library",native.sqliteLibrary},{"native_openssl_include",native.opensslInclude},{"native_openssl_ssl",native.opensslSSL},{"native_openssl_crypto",native.opensslCrypto},{"runtime",runtime},{"runtime_available",fs::exists(runtime)},{"verifier","Z3"},{"verifier_version",verifierVersion()}});return 0;
+    auto selected=programLanguage(projectSourceLanguage(projectRoot(fs::current_path()).string()));
+    print(llvm::json::Object{{"schema","nex.doctor/1"},{"version",NEX_VERSION},{"language",languageVersion},{"project_language",selected},{"llvm",LLVM_VERSION_STRING},{"host",llvm::sys::getDefaultTargetTriple()},{"cpu",llvm::sys::getHostCPUName().str()},{"native_compiler",native.compiler},{"wasm_linker",native.wasmLinker},{"wasm_compiler",configureWasm().compiler},{"native_archiver",native.archiver},{"native_debug_packager",native.debugPackager},{"native_linker",native.linker},{"native_sysroot",native.sysroot},{"native_windows_runtime",native.windowsRuntime},{"native_windows_notices",native.windowsNotices},{"sdk_manifest",native.sdkManifest},{"native_sqlite_include",native.sqliteInclude},{"native_sqlite_library",native.sqliteLibrary},{"native_openssl_include",native.opensslInclude},{"native_openssl_ssl",native.opensslSSL},{"native_openssl_crypto",native.opensslCrypto},{"runtime",runtime},{"runtime_available",fs::exists(runtime)},{"verifier","Z3"},{"verifier_version",verifierVersion()}});return 0;
   }
   if(o.command=="init") {
     fs::path root=fs::absolute(o.positional.empty()?".":o.positional[0]);
@@ -799,7 +816,9 @@ int run(const Options &o) {
     const auto kind=o.get("--kind","project");
     if(kind!="project"&&kind!="stdlib")throw Error("E_OPTION","doc kind must be project or stdlib");
     const bool sdk=kind=="stdlib";
+    const bool packages=o.has("--include-packages");
     const auto requested=o.get("--revision");
+    if(sdk&&packages)throw Error("E_OPTION","doc --include-packages requires project documentation");
     if(sdk&&(!o.positional.empty()||!requested.empty()))throw Error("E_OPTION","doc --kind stdlib reads installed SDK sources");
     if(!requested.empty()&&!o.positional.empty())throw Error("E_OPTION","doc --revision selects archived source without a file argument");
     auto document=[&]() -> llvm::json::Value {
@@ -809,7 +828,7 @@ int run(const Options &o) {
       if(requested.empty()){
         validateProjectMetadata(root.string(),projectSourceLanguage(root.string()));
         const auto entry=fs::absolute(o.positional.empty()?defaultSource(root):o.positional.front());
-        return documentApi(loadProgram(entry.string(),root.string(),true),false,symbol);
+        return documentApi(loadProgram(entry.string(),root.string(),true),false,symbol,packages);
       }
       if(!fs::is_regular_file(root/".nex/graph.db"))throw Error("E_REVISION","no retained graph for documentation");
       Store archive(root/".nex",StoreOpenMode::ReadOnly);
@@ -817,7 +836,7 @@ int run(const Options &o) {
       if(selected.empty())throw Error("E_REVISION","no archived HEAD for documentation");
       auto archived=loadVersionedBundle(archive.bundle(selected),root.string(),archive.revisionLanguage(selected));
       if(revision(archived)!=selected)throw Error("E_REVISION","archived documentation source revision differs");
-      return documentApi(archived,false,symbol);
+      return documentApi(archived,false,symbol,packages);
     }();
     const auto output=o.get("--output");
     const auto result=o.has("--json")?json(document)+"\n":documentationMarkdown(document);

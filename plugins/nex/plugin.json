@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "nex-developer-tools",
-  "version": "0.1.12",
-  "description": "Write and maintain NEX applications using the installed compiler's language guides, bounded symbol context and diagnostics.",
+  "version": "0.1.13",
+  "description": "Write and maintain NEX applications using the installed compiler's task-based API search, bounded symbol context and diagnostics.",
   "author": {
     "name": "sae-ru",
     "url": "https://github.com/sae-ru"

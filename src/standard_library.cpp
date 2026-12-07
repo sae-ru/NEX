@@ -25,6 +25,7 @@ llvm::json::Object standardLibraryCapability(){
     {"callback_effects",llvm::json::Array{"pure","io"}},{"effect_parameters","?E inferred from callable effects; caller must declare them"},{"implicit_worker_threads",false},
     {"modules",llvm::json::Object{
       {"time",module("time",NEX_STDLIB_TIME_SHA256,{"parse_date","format_date","parse_iso8601","format_iso8601","format_utc","unix_days","date_from_unix_days","at_offset","from_offset","now_utc","monotonic","elapsed"},"native and TypeScript",{"Instant","Date","Civil","Tick"})},
+      {"time_format",module("time_format",NEX_STDLIB_TIME_FORMAT_SHA256,{"normalize_iso8601_utc"},"native and TypeScript")},
       {"time_zone",module("time_zone",NEX_STDLIB_TIME_ZONE_SHA256,{"utc","fixed_offset","parse_tzif","offset_at","local_time","format_iso8601","load_tzif","iana_offset","iana_local","format_iana"},"portable TZif; server file and ICU operations",{"Transition","Zone"})},
       {"path",module("path",NEX_STDLIB_PATH_SHA256,{"is_absolute","normalize","join","basename","dirname","extension"},"native and TypeScript")},
       {"glob",module("glob",NEX_STDLIB_GLOB_SHA256,{"matches"},"native and TypeScript")},

@@ -4,15 +4,15 @@
 
 **A language and SDK for building software with a coding agent.** A fresh agent can open an unfamiliar repository, follow a failing test to a source function and build a checked native binary. The application runs independently of the model.
 
-[Download SDK 1.1.0](https://github.com/sae-ru/NEX/releases/tag/v1.1.0) · [Quickstart](#run-your-first-nex-program) · [Codex and DeepSeek](#develop-with-an-agent) · [Русский](README.ru.md)
+[Download SDK 1.2.0](https://github.com/sae-ru/NEX/releases/tag/v1.2.0) · [Quickstart](#run-your-first-nex-program) · [Codex and DeepSeek](#develop-with-an-agent) · [Русский](README.ru.md)
 
 [![Core CI](https://github.com/sae-ru/NEX/actions/workflows/core.yml/badge.svg?branch=main)](https://github.com/sae-ru/NEX/actions/workflows/core.yml) · [MIT](LICENSE) · [Language 0.30](docs/language.md)
 
 ## Run your first NEX program
 
-**Download SDK 1.1.0** to try `nex prompt` and `nex sample`. [Windows x64](https://github.com/sae-ru/NEX/releases/download/v1.1.0/nex-sdk-1.1.0-windows-x86_64.tar.gz) · [macOS ARM64](https://github.com/sae-ru/NEX/releases/download/v1.1.0/nex-sdk-1.1.0-macos-arm64.tar.gz) · [Linux x86-64](https://github.com/sae-ru/NEX/releases/download/v1.1.0/nex-sdk-1.1.0-linux-x86_64.tar.gz) · [Linux ARM64](https://github.com/sae-ru/NEX/releases/download/v1.1.0/nex-sdk-1.1.0-linux-arm64.tar.gz)
+**Download SDK 1.2.0** to try `nex find`, `nex prompt` and `nex sample`. [Windows x64](https://github.com/sae-ru/NEX/releases/download/v1.2.0/nex-sdk-1.2.0-windows-x86_64.tar.gz) · [macOS ARM64](https://github.com/sae-ru/NEX/releases/download/v1.2.0/nex-sdk-1.2.0-macos-arm64.tar.gz) · [Linux x86-64](https://github.com/sae-ru/NEX/releases/download/v1.2.0/nex-sdk-1.2.0-linux-x86_64.tar.gz) · [Linux ARM64](https://github.com/sae-ru/NEX/releases/download/v1.2.0/nex-sdk-1.2.0-linux-arm64.tar.gz)
 
-Verify the archive, extract it and add its `bin` directory to your PATH. Then run the commands below. [Checksums and host prerequisites](https://github.com/sae-ru/NEX/releases/tag/v1.1.0)
+Verify the archive, extract it and add its `bin` directory to your PATH. Then run the commands below. [Checksums and host prerequisites](https://github.com/sae-ru/NEX/releases/tag/v1.2.0)
 
 ```sh
 nex init nex-demo
@@ -47,13 +47,13 @@ The SDK can show a function’s source, its callees and related tests. To hand o
 **Codex.** Add the GitHub marketplace and install the plugin. In a new chat, invoke `$nex-developer-tools:nex-programming`.
 
 ```sh
-codex plugin marketplace add sae-ru/NEX --ref codex-plugin-v0.1.10 --sparse .agents/plugins --sparse plugins/nex
+codex plugin marketplace add sae-ru/NEX --ref codex-plugin-v0.1.13 --sparse .agents/plugins --sparse plugins/nex
 codex plugin add nex-developer-tools@nex-plugins
 ```
 
-**DeepSeek Harness.** Extract the skill ZIP into `~/.dsh/skills/` or the project’s `.agents/skills/`, then invoke `/nex-programming`. [Download the skill](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.10/nex-programming-0.1.10.zip)
+**DeepSeek Harness.** Extract the skill ZIP into `~/.dsh/skills/` or the project’s `.agents/skills/`, then invoke `/nex-programming`. [Download the skill](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.13/nex-programming-0.1.13.zip)
 
-**SDK 1.1.** `nex prompt` adds selected API signatures, available entry source and an edit-and-test command to an assignment. Pass the resulting text to any agent as its first message. [Example invocation](docs/cli.md#prepare-a-coding-task-before-starting-the-agent) · [Agent instructions](llms.txt) · [Offline installation](docs/codex-plugin-install.md#installation)
+**SDK 1.2.** `nex prompt` adds selected API signatures, available entry source and an edit-and-test command to an assignment. Pass the resulting text to any agent as its first message. [Example invocation](docs/cli.md#prepare-a-coding-task-before-starting-the-agent) · [Agent instructions](llms.txt) · [Offline installation](docs/codex-plugin-install.md#installation)
 
 ## What the measurements show
 
@@ -107,14 +107,18 @@ platform acceptance.
 
 ## Development status
 
-**SDK 1.1.0** creates projects in language **0.30**. Download the archive for
+**SDK 1.2.0** creates projects in language **0.30**. Download the archive for
 macOS ARM64, Windows x64, Linux x86-64 or Linux ARM64. The compiler reports
-**toolchain 1.1.0 / language 0.28 / task ABIs 7/8**. Here 0.28 is the fallback
+**toolchain 1.2.0 / language 0.28 / task ABIs 7/8**. Here 0.28 is the fallback
 for projects without a language selection. Projects can select 0.28, 0.29 or
 0.30 in `nex.json`. Changing the language of a stored graph requires an explicit
-migration. [Download the SDK](https://github.com/sae-ru/NEX/releases/tag/v1.1.0) · [Host prerequisites](https://github.com/sae-ru/NEX/releases/tag/v1.1.0)
+migration. [Download the SDK](https://github.com/sae-ru/NEX/releases/tag/v1.2.0) · [Host prerequisites](https://github.com/sae-ru/NEX/releases/tag/v1.2.0)
 
-SDK 1.1 adds [streaming CSV, decimal parsing and complete file writes](docs/stdlib.md#streaming-csv-and-file-io).
+The stable SDK 1.2.0 includes [streaming CSV, decimal parsing and complete file writes](docs/stdlib.md#streaming-csv-and-file-io).
+SDK 1.2.0 includes [PostgreSQL pools and cursors](docs/stdlib-application.md#sqlite-and-postgresql),
+[the Workboard service](examples/workboard/README.md) and
+[HTTP/SQL latency diagnostics](docs/server.md#sql-incident-traces-for-native-task-handlers).
+[PLAN.md](PLAN.md) tracks future work.
 
 The 1.x compatibility contract covers documented 0.30 source behavior, public
 standard-library declarations, specified CLI fields and project history. On each
@@ -193,7 +197,7 @@ To build the SDK, Codex plugin and standalone skill from one clean checkout,
 run `python3 -B tools/sdk_build.py run --with-plugins` with a host configuration and a
 fresh output directory. [SDK and plugin build guide](docs/sdk-build.md)
 The published release includes the acceptance results for each portable archive.
-[SDK 1.1.0 qualification results](https://github.com/sae-ru/NEX/releases/download/v1.1.0/qualification.json)
+[SDK 1.2.0 qualification results](https://github.com/sae-ru/NEX/releases/download/v1.2.0/qualification.json)
 
 Use the complete workflow below at the agreed milestone:
 

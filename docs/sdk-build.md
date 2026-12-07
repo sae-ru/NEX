@@ -30,6 +30,24 @@ the native build and distribution commands. Each host has its own compiler,
 archive checksum and acceptance results. The release record identifies the
 source and packaging inputs used for each archive. [SDK 1.0.0 qualification](https://github.com/sae-ru/NEX/releases/download/v1.0.0/qualification.json)
 
+For a stable release, use `tools/sdk_build.py release` with the same
+build options as `run` and these additional inputs.
+
+```sh
+python3 -B tools/sdk_build.py release --config host-sdk.json --output build/release \
+  --baseline-record downloads/stable/qualification.json \
+  --baseline-archive downloads/stable/SDK.tar.gz \
+  --compatibility-tsc web/node_modules/typescript/bin/tsc
+```
+
+Run the gate on a host that can execute both archives. On Linux, use a
+matching Linux host or container. Install the locked TypeScript dependencies
+first and select Node with `--compatibility-node` if needed. The command
+builds the SDK and checks the exact output archive against the qualified
+stable SDK. It compares public APIs, CLI responses, dependencies, graph
+restoration, published projects, migrations and backend agreement. Keep
+`release-compatibility/report.json` with the accepted archive identity.
+
 ## Earlier build results
 
 The [published0.280.1 macOS delivery](evidence/sdk-current-0.280.1-2026-11-17.json)

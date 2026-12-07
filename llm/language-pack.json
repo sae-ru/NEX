@@ -5784,6 +5784,17 @@
         "resource": "lib/time.nex",
         "sha256": "f3dfbf1c26c2ba9d662593f41de83a56097cc9dd43fb68903c9795aee0f7e30c"
       },
+      "time_format": {
+        "execution": "native and TypeScript",
+        "functions": [
+          "normalize_iso8601_utc"
+        ],
+        "guide": "docs/stdlib-everyday.md",
+        "import": "std/time_format.nex",
+        "module": "std::time_format",
+        "resource": "lib/time_format.nex",
+        "sha256": "ae7ae4a953b4a16cf5dd57ffa334db6c1d9fe5586485ca411f55e353c20a9a86"
+      },
       "time_zone": {
         "execution": "portable TZif; server file and ICU operations",
         "functions": [

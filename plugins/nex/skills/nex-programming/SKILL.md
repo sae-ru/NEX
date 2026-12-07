@@ -1,12 +1,14 @@
 ---
 name: nex-programming
-description: Write, debug and test NEX (.nex, nex.json) applications. Discover only the SDK operations a task needs, check file examples with nex sample and follow source-level repair diagnostics.
+description: Write, debug and test NEX (.nex, nex.json) applications. Find SDK APIs by task description, check file examples with nex sample and follow source-level repair diagnostics.
 license: MIT
 ---
 
 # NEX programming
 
 When the task includes a Native NEX project context card, use its supplied source and shell template immediately. Run the edit and real checks together. Look up additional code only when the card omits something the change needs.
+
+**Find an unfamiliar API.** Run `nex find "what the program needs to do" --limit 1`. Use the returned import, checked signatures and small example. If the command is unavailable, use `scripts/api.py --start MODULE` for a known module or `nex describe --kind index --json` to locate it. Use the exact selector when you already know it.
 
 **Edit an app.** At the project root, `python3 <skill-dir>/scripts/api.py --project` reads the manifest entry and its launcher together. If the affected source and launcher are already in context, edit directly. Mirror their imports, calls and run command. Request `module.member,member` only for operations the change introduces. For a large entry or a failing test, use [symbol context and repair](references/workflows.md#symbol-context-and-repair).
 

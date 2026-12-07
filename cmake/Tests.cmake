@@ -1790,6 +1790,10 @@ set_tests_properties(stdlib_application PROPERTIES TIMEOUT 650)
 add_test(NAME nexdoc COMMAND ${Python3_EXECUTABLE} -B
   ${CMAKE_CURRENT_SOURCE_DIR}/tests/nexdoc.py $<TARGET_FILE:nex>)
 set_tests_properties(nexdoc PROPERTIES TIMEOUT 330)
+add_test(NAME api_find COMMAND ${Python3_EXECUTABLE} -B
+  ${CMAKE_CURRENT_SOURCE_DIR}/tests/api_find.py $<TARGET_FILE:nex>)
+set_tests_properties(api_find PROPERTIES TIMEOUT 180)
+
 
 
 

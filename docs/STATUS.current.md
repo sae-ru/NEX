@@ -1,6 +1,6 @@
 ---
 status: current
-applies_to: "language 0.28; toolchain 1.1.0"
+applies_to: "language 0.28; toolchain 1.2.0"
 owner: repository
 generated_from: README.md#development-status
 ---
@@ -12,14 +12,18 @@ It reports recorded evidence, not a live observation of devices or remote jobs.
 For syntax and capabilities, query the selected compiler. For detailed history,
 use [STATUS](../STATUS.md); for next work, use [development priorities](development-priorities.md).
 
-**SDK 1.1.0** creates projects in language **0.30**. Download the archive for
+**SDK 1.2.0** creates projects in language **0.30**. Download the archive for
 macOS ARM64, Windows x64, Linux x86-64 or Linux ARM64. The compiler reports
-**toolchain 1.1.0 / language 0.28 / task ABIs 7/8**. Here 0.28 is the fallback
+**toolchain 1.2.0 / language 0.28 / task ABIs 7/8**. Here 0.28 is the fallback
 for projects without a language selection. Projects can select 0.28, 0.29 or
 0.30 in `nex.json`. Changing the language of a stored graph requires an explicit
-migration. [Download the SDK](https://github.com/sae-ru/NEX/releases/tag/v1.1.0) · [Host prerequisites](https://github.com/sae-ru/NEX/releases/tag/v1.1.0)
+migration. [Download the SDK](https://github.com/sae-ru/NEX/releases/tag/v1.2.0) · [Host prerequisites](https://github.com/sae-ru/NEX/releases/tag/v1.2.0)
 
-SDK 1.1 adds [streaming CSV, decimal parsing and complete file writes](stdlib.md#streaming-csv-and-file-io).
+The stable SDK 1.2.0 includes [streaming CSV, decimal parsing and complete file writes](stdlib.md#streaming-csv-and-file-io).
+SDK 1.2.0 includes [PostgreSQL pools and cursors](stdlib-application.md#sqlite-and-postgresql),
+[the Workboard service](../examples/workboard/README.md) and
+[HTTP/SQL latency diagnostics](server.md#sql-incident-traces-for-native-task-handlers).
+[PLAN.md](../PLAN.md) tracks future work.
 
 The 1.x compatibility contract covers documented 0.30 source behavior, public
 standard-library declarations, specified CLI fields and project history. On each

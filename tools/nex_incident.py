@@ -61,6 +61,15 @@ def record(build_file, output, application=None):
     receipt = {'schema': 'nex.incident-build/1', 'binary_sha256': sha256(executable),
                'debug_map_sha256': sha256(debug_path), 'source_hash': debug['source_hash'],
                **{key: build[key] for key in keys}}
+    metadata_path = build.get('metadata')
+    if isinstance(metadata_path, str) and Path(metadata_path).is_file():
+        metadata = read(metadata_path, 16 * 1024 * 1024)
+        entry = metadata.get('entry')
+        if metadata.get('key') == build['build_key'] and metadata.get('revision') == build['revision'] and isinstance(entry, str) and entry:
+            functions = [item['name'] for item in debug.get('functions', []) if 'name' in item]
+            names = [name for name in functions if name == entry or name.endswith('::' + entry)]
+            if len(names) == 1:
+                receipt['entry'] = names[0]
     with output.open('x', encoding='utf-8') as stream:
         json.dump(receipt, stream, indent=2)
         stream.write('\n')
@@ -106,7 +115,7 @@ def prompt(compiler, incident_path, manifest_path, assignment):
             'incident does not match the release manifest')
     trace, site = incident.get('trace_id'), incident.get('operation_site')
     require(isinstance(trace, str) and re.fullmatch('[0-9a-f]{32}', trace) and trace != '0' * 32
-            and digest_field(site), 'incident lacks a valid Trace ID or source operation site')
+            and (site is None or digest_field(site)), 'incident lacks a valid Trace ID or source operation site')
     revision = manifest['revision']
     callers = incident.get('caller_sites', [])
     require(isinstance(callers, list) and len(callers) <= 8 and all(digest_field(key) for key in callers),
@@ -120,25 +129,43 @@ def prompt(compiler, incident_path, manifest_path, assignment):
         require(node.get('site') == operation_site, 'operation site differs from the graph')
         return node
 
-    observed = node = resolve(site)
-    if node['location']['file'].startswith('@std/'):
+    observed = node = resolve(site) if site else None
+    if node and node['location']['file'].startswith('@std/'):
         for frame in callers:
             caller = resolve(frame)
             if not caller['location']['file'].startswith('@std/'):
                 node = caller
                 break
-    symbol = node.get('source_owner') or node['function']
+    symbol = (node.get('source_owner') or node['function']) if node else manifest.get('entry')
+    require(isinstance(symbol, str) and symbol, 'incident has no source operation or recorded server entry')
     brief = context(compiler, '--kind', 'brief', '--symbol', symbol, '--revision', revision)
     require(brief.get('revision') == revision and brief.get('source_hash') == manifest['source_hash'],
             'function sources differ from the release')
     tests = brief['direct_tests']
     test_args = ['nex', 'test', brief['entry'], '--symbol', tests[0], '--json'] if tests else []
-    location = node['location']
-    details = [f'Trace {trace} came from revision {revision}.',
-               f'Open {location["file"]}:{location["line"]} in {symbol} (node {node["function_id"]}).']
+    details = [f'Trace {trace} came from revision {revision}.']
+    language = application.get('language')
+    if isinstance(language, str) and re.fullmatch(r'[0-9]+\.[0-9]+', language):
+        details.append(f'Project language: {language}.')
+    if node:
+        location = node['location']
+        details.append(f'Open {location["file"]}:{location["line"]} in {symbol} (node {node["function_id"]}).')
+    else:
+        details.append(f'Inspect server entry {symbol}. This trace has no SQL call site.')
     stage = incident.get('stage')
     if isinstance(stage, str) and re.fullmatch('[a-z.]{1,64}', stage):
         details.append(f'Runtime stage: {stage}.')
+    state = incident.get('state')
+    if state in ('active', 'slow'):
+        details.append('Request state: ' + state + '.')
+    timing = incident.get('timings_us')
+    phases = ('http.queue', 'http.handler', 'sql.queue', 'sql.pool', 'sql.execute')
+    timings = {}
+    if isinstance(timing, dict):
+        timings = {phase: timing[phase] for phase in phases
+                   if type(timing.get(phase)) is int and 0 <= timing[phase] <= 2**63 - 1}
+        if timings:
+            details.append('Timings in microseconds: ' + ', '.join(f'{key}={value}' for key, value in timings.items()) + '.')
     if test_args:
         details.append('Focused test in the editable checkout: ' + json.dumps(test_args, ensure_ascii=False))
     else:
@@ -152,9 +179,14 @@ def prompt(compiler, incident_path, manifest_path, assignment):
     duration = incident.get('duration_ms')
     if type(duration) is int and 0 <= duration <= 2**63 - 1:
         details.insert(2, f'Operation elapsed {duration} ms.')
-    return {'schema': 'nex.prompt/1', 'ok': True, 'prompt': '\n\n'.join([assignment or 'Investigate this NEX incident.', *details]),
-            'revision': revision, 'trace_id': trace, 'symbol': symbol, 'operation_id': node['id'],
-            'observed_operation_id': observed['id'], 'binary_sha256': manifest['binary_sha256'], 'test_argv': test_args}
+    result = {'schema': 'nex.prompt/1', 'ok': True, 'prompt': '\n\n'.join([assignment or 'Investigate this NEX incident.', *details]),
+              'revision': revision, 'trace_id': trace, 'symbol': symbol, 'operation_id': node['id'] if node else None,
+              'observed_operation_id': observed['id'] if observed else None,
+              'binary_sha256': manifest['binary_sha256'], 'test_argv': test_args}
+    if timings:
+        result.update(timings_us=timings, stage=stage if stage in phases else None,
+                      trace_state=state if state in ('active', 'slow') else None)
+    return result
 
 
 def main():

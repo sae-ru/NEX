@@ -144,6 +144,7 @@ function createLanguageIntegration(vscode, options = {}) {
       const value = await query('textDocument/hover', document, position, token);
       if (!value || value.contents?.kind !== 'plaintext' || typeof value.contents.value !== 'string') return undefined;
       const content = new vscode.MarkdownString(); content.appendCodeblock(value.contents.value, 'nex');
+      if (typeof value.nexLanguage === 'string') content.appendText('NEX language ' + value.nexLanguage);
       content.isTrusted = false; content.supportHtml = false;
       return new vscode.Hover(content, value.range ? range(value.range) : undefined);
     }},

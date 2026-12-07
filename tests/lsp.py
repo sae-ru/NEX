@@ -82,8 +82,11 @@ class Client:
             raise AssertionError(response)
         return response['result']
 
-    def initialize(self):
-        ident = self.send('initialize', {'processId': os.getpid(), 'capabilities': {}}, request=True, fragments=True)
+    def initialize(self, options=None):
+        params = {'processId': os.getpid(), 'capabilities': {}}
+        if options is not None:
+            params['initializationOptions'] = options
+        ident = self.send('initialize', params, request=True, fragments=True)
         result = self.response(ident)['result']
         self.send('initialized', {})
         return result
@@ -848,7 +851,7 @@ class LanguageServer(harness.ToolchainCase):
 
     def test_definitions_symbols_types_and_local_binding(self):
         text='module app;\nfn twice(n:i64)->i64 {let x:i64=n+1;return x*2;}\nfn main()->i64{return twice(20);}\n'
-        client=self.client();client.initialize();client.open(self.file,text)
+        client=self.client();client.initialize({"nexProjectLanguage":True});client.open(self.file,text)
         self.assertEqual(client.diagnostics(self.file,1),[])
         params={'textDocument':{'uri':self.file.as_uri()}}
         symbols=client.request('textDocument/documentSymbol',params)
@@ -859,7 +862,9 @@ class LanguageServer(harness.ToolchainCase):
         query['position']={'line':1,'character':43}
         local=client.request('textDocument/definition',query)
         self.assertEqual(local[0]['range']['start'],{'line':1,'character':26})
-        self.assertEqual(client.request('textDocument/hover',query)['contents']['value'],'x: i64')
+        hover=client.request('textDocument/hover',query)
+        self.assertEqual(hover['contents']['value'],'x: i64')
+        self.assertEqual(hover['nexLanguage'],'0.28')
         self.assertFalse((self.root/'.nex').exists())
 
     def test_imported_document_unsaved_and_old_versions_are_ignored(self):

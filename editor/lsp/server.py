@@ -165,6 +165,7 @@ class Server:
         self.timer = None
         self.process = None
         self.initialized = False
+        self.show_project_language = False
         self.shutting_down = False
 
     def send(self, message):
@@ -1069,6 +1070,12 @@ class Server:
                     raise RPCError(-32800, 'Request cancelled')
                 cache = self.analyze(epoch, documents)
                 result = self.query(method, params, cache, cancelled)
+                if self.show_project_language and method == 'textDocument/hover' and result:
+                    path, _ = self.document(params)
+                    languages = {index['language'] for index in cache['indices']
+                                 if any(Path(file['path']).resolve() == path for file in index['files'])}
+                    if len(languages) == 1:
+                        result['nexLanguage'] = next(iter(languages))
                 self.current(epoch)
                 if cancelled.is_set():
                     raise RPCError(-32800, 'Request cancelled')
@@ -1111,6 +1118,8 @@ class Server:
             if self.initialized:
                 raise RPCError(-32600, 'Server is already initialized')
             self.initialized = True
+            options = params.get('initializationOptions')
+            self.show_project_language = isinstance(options, dict) and options.get('nexProjectLanguage') is True
             self.respond(ident, {'capabilities': {'positionEncoding': 'utf-16',
                 'textDocumentSync': {'openClose': True, 'change': 1, 'save': {'includeText': True}},
                 'hoverProvider': True, 'definitionProvider': True, 'documentSymbolProvider': True, 'referencesProvider': True, 'documentFormattingProvider': True, 'renameProvider': {'prepareProvider': True}, 'completionProvider': {'triggerCharacters': [':']}, 'signatureHelpProvider': {'triggerCharacters': ['(', ',']}, 'workspaceSymbolProvider': True, 'documentHighlightProvider': True, 'diagnosticProvider': {'interFileDependencies': True, 'workspaceDiagnostics': False}, 'foldingRangeProvider': True, 'selectionRangeProvider': True, 'documentLinkProvider': {}, 'inlayHintProvider': {}},

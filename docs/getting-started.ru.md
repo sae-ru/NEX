@@ -1,6 +1,6 @@
 # Начать работу с NEX
 
-**SDK 1.1.0** доступен для macOS ARM64, Windows x64, Linux x86-64 и Linux ARM64. Новые проекты используют язык **0.30**.
+**SDK 1.2.0** доступен для macOS ARM64, Windows x64, Linux x86-64 и Linux ARM64. Новые проекты используют язык **0.30**.
 Если версия языка не указана, компилятор использует 0.28. Версии ABI задач — 7/8.
 Обычный CLI поддерживает читаемый исходный код, runtime-контракты и явную
 миграцию старых графов с сохранением истории.
@@ -9,7 +9,7 @@
 
 Выберите опубликованный тег, у которого в разделе Assets есть архив для вашей ОС
 и процессора и соответствующий файл `.sha256`. Системные требования указаны
-в описании релиза. [Релизы GitHub](https://github.com/sae-ru/NEX/releases/tag/v1.1.0)
+в описании релиза. [Релизы GitHub](https://github.com/sae-ru/NEX/releases/tag/v1.2.0)
 
 ## Установить SDK для Linux или Windows из релиза
 
@@ -75,18 +75,18 @@ nex.exe doctor --json
 
 ## Установить SDK для macOS ARM64
 
-[SDK 1.1.0](https://github.com/sae-ru/NEX/releases/tag/v1.1.0) требует macOS 27.0+ на ARM64, Apple command-line
+[SDK 1.2.0](https://github.com/sae-ru/NEX/releases/tag/v1.2.0) требует macOS 27.0+ на ARM64, Apple command-line
 tools с macOS SDK и Python 3.10+. Для веб-сборок нужны также Node.js 22.18+ и npm.
 Переносимый архив для разработки включает выбранный компилятор и зависимости
 библиотек. Храните весь распакованный каталог вместе.
 
-В пустом каталоге введите тег релиза (например, `v1.1.0`). Архив останется
+В пустом каталоге введите тег релиза (например, `v1.2.0`). Архив останется
 в этом каталоге. Каждая версия SDK распакуется в свой каталог под `~/.local/nex`.
 
 ```sh
-printf 'Release tag (e.g. v1.1.0): '
+printf 'Release tag (e.g. v1.2.0): '
 IFS= read -r tag
-printf 'Archive filename (e.g. nex-sdk-1.1.0-macos-arm64.tar.gz): '
+printf 'Archive filename (e.g. nex-sdk-1.2.0-macos-arm64.tar.gz): '
 IFS= read -r archive
 url="https://github.com/sae-ru/NEX/releases/download/$tag"
 sdk_dir="$HOME/.local/nex"
@@ -102,7 +102,7 @@ curl -fL "$url/$archive" -o "$archive" &&
   nex describe --kind index --json
 ```
 
-[Результаты приёмки](https://github.com/sae-ru/NEX/releases/download/v1.1.0/qualification.json) закрепляют
+[Результаты приёмки](https://github.com/sae-ru/NEX/releases/download/v1.2.0/qualification.json) закрепляют
 исходный коммит, архив и проверки перенесённой/восстановленной установок.
 Живые LLDB/DAP прошли приёмку этого архива. Подписи ad-hoc; Developer ID
 и notarization остаются отдельными этапами.

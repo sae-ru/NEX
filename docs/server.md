@@ -193,6 +193,35 @@ directory. Put each record at `TRACE_ID.json` and its release manifest at
 `manifests/BUILD_KEY.json`. Then use `nex prompt --from-trace TRACE_ID --json`.
 The lookup reads local files from the configured export.
 
+With `NEX_INCIDENT_TRACE=1`, set `NEX_HTTP_SLOW_MS` to a positive threshold
+between 1 and 300000. The server logs a `state: "slow"` record for a completed
+authenticated request over that threshold, including successful requests.
+With the operator bearer token, request `GET /metrics/trace/TRACE_ID` while a
+request is running to export a `state: "active"` record. Use the trace ID from
+the incoming `traceparent`, or save the response header after completion.
+A duplicate active ID returns 409. An ID that has finished or never entered
+the handler returns 404. The lookup uses the server's HTTP workers, so an
+operator needs an available worker for the live request.
+
+`timings_us` reports `http.queue`, `http.handler`, `sql.queue`, `sql.pool`
+and `sql.execute`. HTTP queue time measures a connection's wait for the
+worker and is charged once. Handler wall time includes its SQL waits.
+SQL timings sum structured operations, including concurrent ones, and
+can exceed handler wall time. A completed record names the largest measured phase. Its handler-only
+estimate subtracts summed SQL timings and floors the result at zero.
+SQL execution includes preparation of the connection and transaction cleanup. An async SQL operation still returns
+`E_SQL_BUSY` when the PostgreSQL pool is full. The associated contention
+counter and stage identify that case even when the measured wait is tiny.
+`NEX_HTTP_METRICS=1` exposes cumulative Prometheus histogram buckets and
+the PostgreSQL pool contention count through `/metrics`.
+
+Export the active or slow record as `TRACE_ID.json` and use the same release
+manifest and archived graph as for failed SQL. If the record has a compiled
+SQL site, the prompt locates its application caller and related test where
+available. A request without a SQL site falls back to the recorded server
+entry. These timings cover the standalone native HTTP adapter used by
+Workboard PostgreSQL.
+
 `tools/nex_release_server.py` runs the native build, package assembly and an
 authenticated HTTP probe after unpacking `application.tar.gz` in a fresh
 directory. The Linux server release workflow attaches the archive, build

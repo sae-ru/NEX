@@ -87,6 +87,36 @@ rollback while preserving the same stored items.
 python3 tests/workboard_postgres.py /absolute/path/to/nex --output /new/output
 ```
 
+### Run the PostgreSQL server from VS Code
+
+Open a copy of this directory with the NEX editor extension installed and
+configured to use the same SDK as the shell. Restore the pinned dependencies,
+apply the migrations, and generate the operator auth file with `nex token`.
+Keep the auth file and database in a local `var/` directory.
+
+Add a NEX launch configuration to `.vscode/launch.json` and select it
+in Run and Debug.
+
+```json
+{
+  "type": "nex",
+  "request": "launch",
+  "name": "Debug Workboard",
+  "source": "${workspaceFolder}/server_postgres.nex",
+  "cwd": "${workspaceFolder}",
+  "target": "server",
+  "args": ["--auth", "var/auth.json", "--database", "var/http.sqlite", "--port", "8080"]
+}
+```
+
+Start VS Code from a shell that has the application's `NEX_POSTGRES_DSN`.
+In CI, check the migration format with `nex fmt postgres_migrate.nex --check`.
+Run the storage fixture against a disposable database with
+`--previous-server PATH` to check update and rollback. Use
+`tests/workboard_latency.py` for the load and trace exercise on Linux;
+it stages its own project, injects a reproducible slow query, verifies the
+linked source and test, and runs the packaged repair.
+
 For browser sign-in through an OIDC provider and S3-compatible attachments,
 run the optional [Workboard gateway](gateway/README.md).
 

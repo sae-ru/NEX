@@ -2,7 +2,7 @@ module workboard::postgres_migrate;
 import "workboard_pg/store.nex" as store;
 import "workboard_jobs/queue.nex" as jobs;
 
-server fn main() -> unit !{task,db,throw} {
+server fn main() -> unit !{task, db, throw} {
   assert(is_ok(store::migrate(5000)));
   assert(is_ok(jobs::migrate(5000)));
 }

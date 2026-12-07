@@ -1,0 +1,291 @@
+{
+  "schema": "nex.api-recipes/1",
+  "recipes": [
+    {
+      "title": "Read CSV rows as a stream",
+      "terms": [
+        "csv",
+        "comma separated",
+        "spreadsheet",
+        "read rows",
+        "stream csv",
+        "таблиц*",
+        "строк* csv",
+        "читать csv"
+      ],
+      "symbols": [
+        "std::csv::open",
+        "std::csv::next_row",
+        "std::csv::close"
+      ],
+      "source": "module demo;\nimport \"std/csv.nex\" as csv;\nserver test fn reads() -> unit !{fs,state} {\n  let reader: csv::Reader = unwrap(csv::open(\"input.csv\"));\n  assert(unwrap(csv::next_row(reader)) == [\"name\",\"count\"]);\n  assert(unwrap(csv::next_row(reader)) == [\"tea\",\"2\"]);\n  assert(len(unwrap(csv::next_row(reader))) == 0);\n  assert(csv::close(reader));\n}\n",
+      "files": {
+        "input.csv": "name,count\ntea,2\n"
+      },
+      "environment": {
+        "NEX_FILES_ROOT": "{project}"
+      }
+    },
+    {
+      "title": "Write a complete CSV row",
+      "terms": [
+        "write csv",
+        "csv output",
+        "serialize csv",
+        "записать csv",
+        "выгрузить csv"
+      ],
+      "symbols": [
+        "std::csv::write_row",
+        "std::file_io::write_all"
+      ],
+      "source": "module demo;\nimport \"std/csv.nex\" as csv;\nimport \"std/file_io.nex\" as output;\nserver test fn writes() -> unit !{fs} {\n  let file_out: file = unwrap(file_open_write(\"out.csv\"));\n  unwrap(output::write_all(file_out, utf8_bytes(\"name,count\\n\")));\n  unwrap(csv::write_row(file_out, [\"tea, green\",\"2\"]));\n  assert(file_close(file_out));\n  assert(unwrap(file_read_text(\"out.csv\")) == \"name,count\\n\\\"tea, green\\\",2\\n\");\n}\n",
+      "environment": {
+        "NEX_FILES_ROOT": "{project}",
+        "NEX_FILES_WRITE": "1"
+      }
+    },
+    {
+      "title": "Parse signed decimal integers",
+      "terms": [
+        "parse integer",
+        "decimal integer",
+        "integer from text",
+        "i64",
+        "числ* цел*",
+        "цел* строк*",
+        "разбор числа"
+      ],
+      "symbols": [
+        "std::decimal::parse_i64"
+      ],
+      "source": "module demo;\nimport \"std/decimal.nex\" as decimal;\ntest fn parses() -> unit {\n  assert(unwrap(decimal::parse_i64(\"-42\")) == -42);\n  assert(!is_ok(decimal::parse_i64(\"4.2\")));\n}\n"
+    },
+    {
+      "title": "Convert ISO 8601 to UTC and preserve fractional digits",
+      "terms": [
+        "iso8601",
+        "iso 8601",
+        "timestamp",
+        "utc",
+        "time offset",
+        "timezone offset",
+        "date time",
+        "дата",
+        "дату",
+        "преобразовать время",
+        "смещен*",
+        "fractional precision",
+        "trailing zeros",
+        "normalize utc",
+        "дробн* секунд*",
+        "конечн* нул*"
+      ],
+      "symbols": [
+        "std::time_format::normalize_iso8601_utc"
+      ],
+      "source": "module demo;\nimport \"std/time_format.nex\" as time;\ntest fn formats() -> unit {\n  assert(unwrap(time::normalize_iso8601_utc(\"2026-01-01T00:10:00.1200+01:00\")) == \"2025-12-31T23:10:00.1200Z\");\n  assert(!is_ok(time::normalize_iso8601_utc(\"2026-01-01T00:10:00\")));\n}\n",
+      "requirements": "Accepts Z or ±HH:MM and an optional 1–9 digit fraction. The output keeps its written digits, including trailing zeros."
+    },
+    {
+      "title": "Add exact decimal amounts",
+      "terms": [
+        "decimal",
+        "fixed decimal",
+        "exact decimal",
+        "money",
+        "currency",
+        "amount",
+        "financial",
+        "денежн*",
+        "сумм*",
+        "деньги",
+        "денежные суммы",
+        "десятичн*"
+      ],
+      "symbols": [
+        "std::fixed_decimal::parse",
+        "std::fixed_decimal::add",
+        "std::fixed_decimal::format"
+      ],
+      "source": "module demo;\nimport \"std/fixed_decimal.nex\" as decimal;\ntest fn adds() -> unit {\n  let left: decimal::Decimal = unwrap(decimal::parse(\"0.1\"));\n  let right: decimal::Decimal = unwrap(decimal::parse(\"0.2\"));\n  assert(unwrap(decimal::format(unwrap(decimal::add(left, right)))) == \"0.3\");\n}\n"
+    },
+    {
+      "title": "Validate text with a regular expression",
+      "terms": [
+        "regex",
+        "regexp",
+        "regular expression",
+        "full match",
+        "validate pattern",
+        "регулярн*",
+        "регекс",
+        "проверить шаблон"
+      ],
+      "symbols": [
+        "std::regex::fullmatch"
+      ],
+      "source": "module demo;\nimport \"std/regex.nex\" as regex;\nserver test fn matches() -> unit {\n  assert(unwrap(regex::fullmatch(\"[A-Z]{2}[0-9]{3}\", \"AB123\")));\n  assert(!unwrap(regex::fullmatch(\"[A-Z]{2}[0-9]{3}\", \"AB1234\")));\n}\n",
+      "requirements": "Requires the host ICU libraries."
+    },
+    {
+      "title": "Normalize Unicode text to NFC",
+      "terms": [
+        "unicode",
+        "nfc",
+        "normalize unicode",
+        "unicode normalization",
+        "юникод",
+        "нормализац*"
+      ],
+      "symbols": [
+        "std::unicode::normalize"
+      ],
+      "source": "module demo;\nimport \"std/unicode.nex\" as unicode;\nserver test fn normalizes() -> unit {\n  assert(unwrap(unicode::normalize(\"é\", \"NFC\")) == \"é\");\n}\n",
+      "requirements": "Requires the host ICU libraries."
+    },
+    {
+      "title": "Normalize and extract parts of a path",
+      "terms": [
+        "path",
+        "basename",
+        "filename extension",
+        "normalize path",
+        "file name",
+        "путь",
+        "пути",
+        "имя файла",
+        "расширение"
+      ],
+      "symbols": [
+        "std::path::normalize",
+        "std::path::basename",
+        "std::path::extension"
+      ],
+      "source": "module demo;\nimport \"std/path.nex\" as path;\ntest fn finds_name() -> unit {\n  let clean: str = unwrap(path::normalize(\"reports/old/../daily.csv\"));\n  assert(unwrap(path::basename(clean)) == \"daily.csv\");\n  assert(unwrap(path::extension(clean)) == \".csv\");\n}\n"
+    },
+    {
+      "title": "Read TOML configuration as JSON",
+      "terms": [
+        "toml",
+        "parse toml",
+        "toml config",
+        "configuration file",
+        "конфигурац* toml"
+      ],
+      "symbols": [
+        "std::toml::to_json"
+      ],
+      "source": "module demo;\nimport \"std/toml.nex\" as toml;\nserver test fn decodes() -> unit {\n  assert(unwrap(toml::to_json(\"name = \\\"demo\\\"\")) == \"{\\\"name\\\":\\\"demo\\\"}\");\n}\n"
+    },
+    {
+      "title": "Query SQLite with a bound parameter",
+      "terms": [
+        "sqlite",
+        "select sqlite",
+        "sqlite parameter",
+        "embedded database",
+        "sql запрос sqlite"
+      ],
+      "symbols": [
+        "std::sql::sqlite_query",
+        "std::sql::integer"
+      ],
+      "source": "module demo;\nimport \"std/sql.nex\" as sql;\nserver test fn reads() -> unit !{db} {\n  let rows: list<list<sql::Column>> = unwrap(sql::sqlite_query(\"SELECT ? AS answer\", [sql::Value::Integer(42)]));\n  assert(unwrap(sql::integer(rows[0], \"answer\")) == 42);\n}\n",
+      "environment": {
+        "NEX_SQLITE_DATABASE": "{project}/demo.sqlite"
+      }
+    },
+    {
+      "title": "Read a PostgreSQL cursor in batches",
+      "terms": [
+        "postgres cursor",
+        "postgresql cursor",
+        "stream rows",
+        "cursor batch",
+        "постгрес курсор",
+        "стриминг sql"
+      ],
+      "symbols": [
+        "std::sql::open_cursor",
+        "std::sql::cursor_next",
+        "std::sql::close_cursor"
+      ],
+      "source": "module demo;\nimport \"std/sql.nex\" as sql;\nserver test fn reads() -> unit !{task,db} {\n  let cursor: sql::Cursor = unwrap(sql::open_cursor(sql::Database::PostgreSQL(), \"SELECT 42::bigint AS answer\", [], 2000));\n  let rows: list<list<sql::Column>> = unwrap(sql::cursor_next(cursor, 1, 2000));\n  assert(unwrap(sql::integer(rows[0], \"answer\")) == 42);\n  assert(unwrap(sql::close_cursor(cursor, 2000)));\n}\n",
+      "requirements": "Set NEX_POSTGRES_DSN for a disposable PostgreSQL database and install libpq.",
+      "requires_postgresql": true
+    },
+    {
+      "title": "Store and read a Workboard snapshot in PostgreSQL",
+      "terms": [
+        "workboard_pg",
+        "workboard snapshot",
+        "postgres snapshot",
+        "postgres application state",
+        "хранение снимка"
+      ],
+      "symbols": [
+        "workboard_pg::store::migrate",
+        "workboard_pg::store::load",
+        "workboard_pg::store::save"
+      ],
+      "source": "module demo;\nimport \"workboard_pg/store.nex\" as store;\nserver test fn stores() -> unit !{task,db} {\n  unwrap(store::migrate(2000));\n  let previous: result<str> = store::load(\"demo\", 2000);\n  var expected: str = \"\";\n  if is_ok(previous) { expected = unwrap(previous); }\n  assert(unwrap(store::save(\"demo\", expected, \"snapshot\", 2000)));\n  assert(unwrap(store::load(\"demo\", 2000)) == \"snapshot\");\n}\n",
+      "package": "workboard_pg@0.1.0",
+      "requirements": "Set NEX_POSTGRES_DSN for a disposable PostgreSQL database and install libpq.",
+      "requires_postgresql": true
+    },
+    {
+      "title": "Queue a persistent PostgreSQL background job",
+      "terms": [
+        "background job",
+        "durable job",
+        "job queue",
+        "worker lease",
+        "postgres job",
+        "workboard_jobs",
+        "фонов* задач*",
+        "очеред* задач*"
+      ],
+      "symbols": [
+        "workboard_jobs::queue::migrate",
+        "workboard_jobs::queue::enqueue"
+      ],
+      "source": "module demo;\nimport \"workboard_jobs/queue.nex\" as jobs;\nserver test fn enqueues() -> unit !{task,db} {\n  unwrap(jobs::migrate(2000));\n  assert(unwrap(jobs::enqueue(\"demo\", \"calculate\", 2000)) > 0);\n}\n",
+      "package": "workboard_jobs@0.1.0",
+      "requirements": "Set NEX_POSTGRES_DSN for a disposable PostgreSQL database and install libpq.",
+      "requires_postgresql": true
+    },
+    {
+      "title": "Return JSON from an HTTP handler",
+      "terms": [
+        "http server",
+        "http response",
+        "http json",
+        "api response",
+        "endpoint",
+        "веб сервер",
+        "http ответ",
+        "вернуть json"
+      ],
+      "symbols": [
+        "std::http::json_response"
+      ],
+      "source": "module demo;\nimport \"std/http.nex\" as http;\nstruct Health { ok: bool; }\nserver fn handle(request: http::Request) -> http::Response {\n  return http::json_response(200, encode_json(Health(true)));\n}\ntest fn builds_response() -> unit {\n  let reply: http::Response = http::json_response(200, encode_json(Health(true)));\n  assert(reply.status == 200);\n}\n"
+    },
+    {
+      "title": "Match paths with a glob pattern",
+      "terms": [
+        "glob",
+        "wildcard path",
+        "match path pattern",
+        "recursive pattern",
+        "маска файлов",
+        "шаблон пути"
+      ],
+      "symbols": [
+        "std::glob::matches"
+      ],
+      "source": "module demo;\nimport \"std/glob.nex\" as glob;\ntest fn matches_paths() -> unit {\n  assert(unwrap(glob::matches(\"**/*.txt\", \"a/b/notes.txt\")));\n  assert(!unwrap(glob::matches(\"*.txt\", \"a/b/notes.txt\")));\n}\n"
+    }
+  ]
+}

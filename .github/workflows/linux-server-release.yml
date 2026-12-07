@@ -36,6 +36,7 @@ jobs:
               cp -r /src/examples/workboard /build/workboard
               export NEX_RESOURCE_DIR=/src
               cd /build/workboard
+              /build/nex fmt postgres_migrate.nex --check
               python3 -B /src/tools/nex_release_server.py --nex /build/nex \
                 --entry server.nex --probe-path /api/items --dpkg-notices --retain-investigation --output /build/delivery
             '

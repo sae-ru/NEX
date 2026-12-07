@@ -210,21 +210,23 @@ TaskBody executeTaskFrame(TaskGroup &group,NativeTaskFrame frame,TaskStepObserve
       case TaskRequestKind::SqlCommit:case TaskRequestKind::SqlRollback:case TaskRequestKind::SqlOpenCursor:
       case TaskRequestKind::SqlReadCursor:case TaskRequestKind::SqlCloseCursor:{
 #ifdef NEX_ASYNC_SQL_ENABLED
-        auto started=std::chrono::steady_clock::time_point{};
-        if(currentIncident)started=std::chrono::steady_clock::now();
+        const auto started=currentIncident?IncidentClock::now():IncidentClock::time_point{};
+        std::array<const NativeSite *,8> callers{};
+        size_t callerCount=0;
+        if(currentIncident)
+          for(auto frame=stack.rbegin();frame!=stack.rend()&&callerCount<callers.size();++frame)
+            if(auto site=frame->callerLocation.site)callers[callerCount++]=site;
+        ObserveSqlIncident observation(request.location.site,currentIncident?group.currentIncidentTask():0,callers);
         auto reportSqlFailure=[&](std::string_view code)noexcept{
           if(!currentIncident)return;
-          std::array<const NativeSite *,8> callers{};size_t count=0;
-          for(auto frame=stack.rbegin();frame!=stack.rend()&&count<callers.size();++frame)
-            if(auto site=frame->callerLocation.site)callers[count++]=site;
-          const auto duration=std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-started);
+          const auto duration=std::chrono::duration_cast<std::chrono::milliseconds>(IncidentClock::now()-started);
           sqlIncident(request.location,group.currentIncidentTask(),
             request.operation==TaskRequestKind::SqlReadCursor?"sql.cursor.read":"sql",code,
-            duration.count(),std::span<const NativeSite *const>(callers.data(),count));
+            duration.count(),std::span<const NativeSite *const>(callers.data(),callerCount));
         };
         try{
           auto prepared=PreparedSqlRequest(request.operation,request.arguments,
-            sqlSessionRequest(request.operation)?group.resourceAuthority():ResourceRegionAuthority{});
+            sqlSessionRequest(request.operation)?group.resourceAuthority():ResourceRegionAuthority{},observation.operation);
           auto ticket=checked([&]{return group.submitExternal(prepared.operation(),PreparedSqlRequest::reservation);});
           auto raw=co_await group.awaitExternal(ticket).at(request.location);
           result=prepared.admit(std::move(raw));
