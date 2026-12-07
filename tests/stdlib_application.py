@@ -254,6 +254,11 @@ server fn main() -> unit !{task,db,throw} {
   assert(unwrap(sql::boolean(rows[0], "paid")));
   assert(unwrap(sql::blob(rows[0], "raw")) == unwrap(bytes([0,255])));
   assert(unwrap(sql::real(rows[0], "rate")) == 1.5);
+  let floats: list<list<sql::Column>> = unwrap(sql::postgres_query(
+      "SELECT '-1.25'::real AS single, '1.5e100'::double precision AS scientific", []));
+  assert(unwrap(sql::real(floats[0], "single")) == -1.25);
+  assert(unwrap(sql::real(floats[0], "scientific")) > 1.0);
+  assert(error_code(sql::postgres_query("SELECT 'Infinity'::double precision", [])) == "E_SQL_TYPE");
 }
 """
         for version, mode in enumerate(["eval", "run"], 1):

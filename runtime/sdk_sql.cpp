@@ -16,8 +16,10 @@
 #include <exception>
 #include <filesystem>
 #include <cerrno>
+#include <locale>
 #include <memory>
 #include <condition_variable>
+#include <sstream>
 
 namespace nexrt {
 namespace {
@@ -429,9 +431,10 @@ class Postgres {
       case 16:return field(Boolean,Value(text=="t",true));
       case 20:case 21:case 23:return field(Integer,Value(integer(text)));
       case 700:case 701:{
+        std::istringstream input{std::string(text)};
+        input.imbue(std::locale::classic());
         double value=0;
-        const auto parsed=std::from_chars(text.data(),text.data()+text.size(),value);
-        if(parsed.ec!=std::errc{}||parsed.ptr!=text.data()+text.size())
+        if(!(input>>std::noskipws>>value)||!input.eof())
           throw DataError("E_SQL_TYPE","unsupported PostgreSQL real");
         return field(Real,finite(value));
       }
