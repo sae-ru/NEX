@@ -13,6 +13,7 @@
 #include "nex_io.h"
 #include "nex_json.h"
 #include "nex_auth.h"
+#include "nex_incident.h"
 #ifdef _WIN32
 #include "nex_host_windows.h"
 #endif
@@ -37,6 +38,7 @@
 #endif
 #include <openssl/crypto.h>
 #include <openssl/evp.h>
+#include <openssl/rand.h>
 #include <array>
 #include <csignal>
 #include <filesystem>
@@ -44,6 +46,7 @@
 #include <iostream>
 #include <optional>
 #include <regex>
+
 
 #ifdef NEX_ASYNC_TASKS
 extern "C" nexrt::Handle *nex_server_task_dispatch(nexrt::Handle *request,unsigned workers);
@@ -62,6 +65,20 @@ namespace fs=std::filesystem;
 std::atomic<bool> interrupted{false};
 static_assert(std::atomic<bool>::is_always_lock_free);
 void signal(int){interrupted=1;}
+std::string incidentTraceId(std::string_view parent){
+  auto hex=[](char c){return (c>='0'&&c<='9')||(c>='a'&&c<='f');};
+  if(parent.size()==55&&parent.starts_with("00-")&&parent[35]=='-'&&parent[52]=='-'){
+    auto trace=parent.substr(3,32),span=parent.substr(36,16),flags=parent.substr(53,2);
+    if(std::all_of(trace.begin(),trace.end(),hex)&&std::all_of(span.begin(),span.end(),hex)&&
+       std::all_of(flags.begin(),flags.end(),hex)&&trace.find_first_not_of('0')!=std::string_view::npos&&
+       span.find_first_not_of('0')!=std::string_view::npos)return std::string(trace);
+  }
+  std::array<unsigned char,16> random{};
+  if(RAND_bytes(random.data(),int(random.size()))!=1)return {};
+  const char digits[]="0123456789abcdef";std::string trace;
+  for(auto value:random){trace+=digits[value>>4];trace+=digits[value&15];}
+  return trace;
+}
 std::string read(const std::string &path){std::ifstream file(path,std::ios::binary);if(!file)throw std::runtime_error("cannot read configured file");return {std::istreambuf_iterator<char>(file),{}};}
 std::array<unsigned char,32> digest(const std::string &token){
   std::array<unsigned char,32> out{};unsigned size=0;
@@ -129,6 +146,8 @@ bool corsHeaders(const httplib::Request &request){
 struct Config {
   std::string host="127.0.0.1",auth,database,assets,cert,key,foreign,filesRoot;
   bool filesWritable=false,filesWriteSpecified=false;
+  std::string apiProxyKeyFile;
+  std::optional<std::array<unsigned char,32>> apiProxyKey;
   std::set<std::string> cors;
   int port=8080,workers=8,queue=64;uint64_t budget=1000000,timeout=5000;
 #ifdef NEX_HTTP_FILE_HANDLER
@@ -222,7 +241,11 @@ Config config(int argc,char **argv){
       continue;
     }
 #endif
-    if(option=="--files-root"){
+    if(option=="--api-proxy-key"){
+      if(!c.apiProxyKeyFile.empty()||!fs::path(value).is_absolute())
+        throw std::runtime_error("--api-proxy-key requires one absolute key file");
+      c.apiProxyKeyFile=fs::canonical(value).string();
+    }else if(option=="--files-root"){
       if(!c.filesRoot.empty()||value.empty()||!fs::path(value).is_absolute())throw std::runtime_error("--files-root requires one absolute directory");
       c.filesRoot=value;
     }else if(option=="--files-write"){
@@ -250,6 +273,21 @@ Config config(int argc,char **argv){
 #endif
   if(c.auth.empty()||c.database.empty())throw std::runtime_error("server requires --auth FILE and --database FILE");
   if(c.cert.empty()!=c.key.empty())throw std::runtime_error("TLS requires both --cert FILE and --key FILE");
+  if(!c.apiProxyKeyFile.empty()){
+#ifdef NEX_HTTP_FILE_HANDLER
+    throw std::runtime_error("--api-proxy-key applies to the native API handler");
+#endif
+    if(c.host!="127.0.0.1"||!c.cors.empty())
+      throw std::runtime_error("--api-proxy-key requires an IPv4 loopback listener with no CORS rules");
+    if(!fs::is_regular_file(c.apiProxyKeyFile)||fs::file_size(c.apiProxyKeyFile)>65)
+      throw std::runtime_error("invalid API proxy key file");
+    auto key=read(c.apiProxyKeyFile);
+    if(key.ends_with("\n"))key.pop_back();
+    if(key.size()!=64||!std::all_of(key.begin(),key.end(),[](char c){
+      return (c>='0'&&c<='9')||(c>='a'&&c<='f');
+    }))throw std::runtime_error("API proxy key must contain 64 lowercase hex digits");
+    c.apiProxyKey=digest(key);
+  }
 #ifdef NEX_HTTP_FILE_HANDLER
   if(c.fileHttpPrefix.empty()||c.filesRoot.empty()||!c.cors.empty())
     throw std::runtime_error("HTTP file handler requires --http-files-prefix and --files-root, with no API CORS options");
@@ -292,10 +330,26 @@ Config config(int argc,char **argv){
 #endif
   if(!c.assets.empty()){
     auto root=fs::weakly_canonical(c.assets);if(!fs::is_regular_file(root/"index.html"))throw std::runtime_error("static root must contain built index.html");
-    for(const auto &privateFile:{c.auth,c.database,c.cert,c.key})if(!privateFile.empty()&&inside(fs::weakly_canonical(privateFile),root))throw std::runtime_error("server credentials and database must be outside the static root");
+    for(const auto &privateFile:{c.auth,c.database,c.cert,c.key,c.apiProxyKeyFile})if(!privateFile.empty()&&inside(fs::weakly_canonical(privateFile),root))throw std::runtime_error("server credentials and database must be outside the static root");
     c.assets=root.string();
   }
   return c;
+}
+std::optional<std::string> authenticateApi(const httplib::Request &request,
+    const std::vector<Credential> &entries,const Config &config){
+  if(!config.apiProxyKey)return authenticate(request,entries);
+  if(request.remote_addr!="127.0.0.1"||request.get_header_value_count("X-NEX-Proxy-Key")!=1||
+     request.get_header_value_count("X-NEX-Principal")!=1)return {};
+  auto key=request.get_header_value("X-NEX-Proxy-Key");
+  if(key.size()!=64)return {};
+  const auto hash=digest(key);
+  if(CRYPTO_memcmp(hash.data(),config.apiProxyKey->data(),hash.size())!=0)return {};
+  auto principal=request.get_header_value("X-NEX-Principal");
+  if(!principal.starts_with("oidc-")||principal.size()!=69||
+     !std::all_of(principal.begin()+5,principal.end(),[](char c){
+       return (c>='0'&&c<='9')||(c>='a'&&c<='f');
+     }))return {};
+  return principal;
 }
 std::string mime(const fs::path &path){
   static const std::map<std::string,std::string> types={{".html","text/html; charset=utf-8"},{".css","text/css; charset=utf-8"},{".js","text/javascript; charset=utf-8"},{".json","application/json"},{".map","application/json"},{".txt","text/plain; charset=utf-8"},{".svg","image/svg+xml"},{".png","image/png"},{".jpg","image/jpeg"},{".webp","image/webp"},{".woff2","font/woff2"}};
@@ -931,7 +985,7 @@ int main(int argc,char **argv){
           return httplib::Server::HandlerResponse::Handled;
         }
       }
-      if(request.path.starts_with("/api/")&&!authenticate(request,auth)){error(response,401,"UNAUTHORIZED");response.set_header("WWW-Authenticate","Bearer");response.set_header("Connection","close");return httplib::Server::HandlerResponse::Handled;}
+      if(request.path.starts_with("/api/")&&!authenticateApi(request,auth,c)){error(response,401,"UNAUTHORIZED");response.set_header("WWW-Authenticate","Bearer");response.set_header("Connection","close");return httplib::Server::HandlerResponse::Handled;}
       if(request.path.starts_with("/api/")&&request.has_header("Content-Length")){
         auto text=request.get_header_value("Content-Length");uint64_t size=0;auto parsed=std::from_chars(text.data(),text.data()+text.size(),size);
         if(parsed.ec!=std::errc()||parsed.ptr!=text.data()+text.size()||size>1024*1024){error(response,size>1024*1024?413:400,"INVALID_BODY_LENGTH");response.set_header("Connection","close");return httplib::Server::HandlerResponse::Handled;}
@@ -939,10 +993,38 @@ int main(int argc,char **argv){
       return httplib::Server::HandlerResponse::Unhandled;
     });
     std::atomic<uint64_t> sequence{0};
+    const auto incidentSetting=std::getenv("NEX_INCIDENT_TRACE");
+    const bool incidents=incidentSetting&&std::string_view(incidentSetting)=="1"&&nex_application_identity();
+    std::array<std::atomic<uint64_t>,6> responses{};
+    const auto metricsSetting=std::getenv("NEX_HTTP_METRICS");
+    if(metricsSetting&&std::string_view(metricsSetting)=="1"){
+      server->set_logger([&](const httplib::Request &request,const httplib::Response &response){
+        if(request.path.starts_with("/api/")&&response.status>=100&&response.status<600)
+          responses[size_t(response.status/100)].fetch_add(1,std::memory_order_relaxed);
+      });
+      server->Get("/metrics",[&](const httplib::Request &request,httplib::Response &response){
+        if(!authenticate(request,auth)){error(response,401,"UNAUTHORIZED");return;}
+        std::string body="# TYPE nex_http_responses_total counter\n";
+        for(size_t family=1;family<responses.size();++family)
+          body+="nex_http_responses_total{status_class=\""+std::to_string(family)+"xx\"} "+
+            std::to_string(responses[family].load(std::memory_order_relaxed))+"\n";
+        response.set_content(std::move(body),"text/plain; version=0.0.4; charset=utf-8");
+      });
+    }
     auto dispatch=[&](const httplib::Request &request,httplib::Response &response){
       auto id=std::to_string(++sequence);response.set_header("X-Request-Id",id);response.set_header("Cache-Control","no-store");
-      auto user=authenticate(request,auth);if(!user){error(response,401,"UNAUTHORIZED",id);return;}
+      auto user=authenticateApi(request,auth,c);if(!user){error(response,401,"UNAUTHORIZED",id);return;}
       try{
+        std::shared_ptr<const nexrt::IncidentContext> incident;
+        if(incidents){
+          auto parent=request.get_header_value_count("traceparent")==1?request.get_header_value("traceparent"):std::string{};
+          auto trace=incidentTraceId(parent);
+          if(!trace.empty()){
+            response.set_header("X-Trace-Id",trace);
+            incident=std::make_shared<const nexrt::IncidentContext>(nexrt::IncidentContext{std::move(trace),id});
+          }
+        }
+        nexrt::IncidentBinding trace(std::move(incident));
         nexrt::RequestScope scope(c.budget,c.timeout);scope.setCancellation([&]{return interrupted||request.is_connection_closed();});scope.poll();
 #ifdef NEX_HTTP_FILES_ENABLED
         std::unique_ptr<nexrt::FileScope> filesScope;

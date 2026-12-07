@@ -110,6 +110,7 @@ public:
   TaskGroup(size_t workers,size_t maximumTasks,TaskExternalLimits externalLimits,bool sourceFileReadFailures,bool sourceExceptionPrototype);
   explicit TaskGroup(TaskOwnerExecution,size_t maximumTasks=4096,TaskExternalLimits externalLimits={},bool sourceFileReadFailures=false,bool sourceExceptionPrototype=false);
   bool ownerThreadExecution()const;
+  size_t currentIncidentTask()const noexcept;
   void validateCell(const Value &)const;
   bool sourceExceptionPrototype()const;
   ~TaskGroup();

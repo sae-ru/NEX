@@ -402,6 +402,18 @@ int run(const Options &o) {
     return 0;
   }
   if(o.command=="prompt"){
+    if(o.values.contains("--from-trace")){
+      if(o.get("--from-trace").empty()||o.positional.size()>1||!o.extra.empty()||
+         o.values.size()!=(o.values.contains("--manifest")?2u:1u)||
+         (o.values.contains("--manifest")&&o.get("--manifest").empty())||
+         std::any_of(o.flags.begin(),o.flags.end(),[](const auto &f){return f!="--json";}))
+        throw Error("E_OPTION","prompt --from-trace requires FILE and accepts [TASK] [--manifest FILE] [--json]");
+      std::vector<std::string> args{pythonProgram(),"-I","-B","-X","utf8",resourceFile("tools/nex_incident.py"),"prompt",
+        "--nex",o.compiler,"--incident="+o.get("--from-trace"),"--task="+(o.positional.empty()?"":o.positional.front())};
+      if(o.values.contains("--manifest"))args.push_back("--manifest="+o.get("--manifest"));
+      if(o.has("--json"))args.push_back("--json");
+      return execute(args);
+    }
     const bool files=o.values.contains("--input");
     if(files!=o.values.contains("--output")||(files&&(o.get("--input").empty()||o.get("--output").empty()))||
        o.values.size()!=(files?2u:0u)||
@@ -1358,7 +1370,7 @@ int run(const Options &o) {
   auto output=o.get("--output");if(!output.empty()){copyFile(result.executable,output,true);if(!buildOptions.libraryEntry)fs::permissions(output,fs::perms::owner_exec|fs::perms::group_exec|fs::perms::others_exec,fs::perm_options::add);}
   auto notices=result.notices;
   if(!output.empty()&&!notices.empty()){notices=fs::absolute(output).string()+".THIRD_PARTY_NOTICES.txt";copyFile(result.notices,notices,true);}
-  if(o.has("--json")){llvm::json::Object observed{{"ok",true},{"executable",output.empty()?result.executable:fs::absolute(output).string()},{"kind",buildOptions.target=="server"?"http_server":buildOptions.libraryEntry?"static_library":"executable"},{"cached",result.cached},{"target",result.target},{"compiler_target",result.compilerTarget},{"host_compatible",result.hostCompatible},{"revision",revision(p)},{"build_key",result.key},{"mlir",result.mlir},{"llvm",result.llvm},{"notices",notices},{"metadata",(fs::path(result.executable).parent_path()/"build.json").string()},{"debug_manifest",(fs::path(result.executable).parent_path()/"debug.json").string()},{"compilation",result.compilation},{"compiled_modules",result.compiledModules},{"reused_modules",result.reusedModules},{ "compiled_functions",result.compiledFunctions},{"reused_functions",result.reusedFunctions}};if(!result.nativeEntryABI.empty()){auto abi=llvm::json::parse(result.nativeEntryABI);if(!abi)throw Error("E_NATIVE_ABI","invalid native entry ABI record");observed["native_entry_abi"]=std::move(*abi);}if(usesTaskEffects(p,buildOptions.entry))observed["task_limits"]=taskLimitsJSON(taskLimits);print(std::move(observed));}
+  if(o.has("--json")){llvm::json::Object observed{{"ok",true},{"executable",output.empty()?result.executable:fs::absolute(output).string()},{"kind",buildOptions.target=="server"?"http_server":buildOptions.libraryEntry?"static_library":"executable"},{"cached",result.cached},{"target",result.target},{"compiler_target",result.compilerTarget},{"host_compatible",result.hostCompatible},{"revision",revision(p)},{"build_key",result.key},{"mlir",result.mlir},{"llvm",result.llvm},{"notices",notices},{"metadata",(fs::path(result.executable).parent_path()/"build.json").string()},{"debug_manifest",(fs::path(result.executable).parent_path()/"debug.json").string()},{"compilation",result.compilation},{"compiled_modules",result.compiledModules},{"reused_modules",result.reusedModules},{ "compiled_functions",result.compiledFunctions},{"reused_functions",result.reusedFunctions}};if(!buildOptions.libraryEntry){auto bytes=readFile((output.empty()?fs::path(result.executable):fs::absolute(output)).string());observed["binary_sha256"]=llvm::toHex(llvm::SHA256::hash(llvm::arrayRefFromStringRef(bytes)),true);}if(!result.nativeEntryABI.empty()){auto abi=llvm::json::parse(result.nativeEntryABI);if(!abi)throw Error("E_NATIVE_ABI","invalid native entry ABI record");observed["native_entry_abi"]=std::move(*abi);}if(usesTaskEffects(p,buildOptions.entry))observed["task_limits"]=taskLimitsJSON(taskLimits);print(std::move(observed));}
   else std::cout<<(result.cached?"Cached ":"Built ")<<(output.empty()?result.executable:output)<<'\n';return 0;
 }
 }

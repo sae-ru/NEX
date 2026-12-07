@@ -72,6 +72,7 @@ public:
   std::optional<TaskGroup::Scope> closingScope;
   TaskGroup::Scope parentScope;
   SourceLocation scopeLocation;
+  SourceLocation callerLocation;
 #ifdef NEX_TASK_PROFILE_ENABLED
   const TaskProfileCodeSite *profileSite=nullptr;
   bool profileStarted=false;

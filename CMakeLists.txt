@@ -116,6 +116,7 @@ list(APPEND NEX_COMPILER_FILES
   "${CMAKE_CURRENT_SOURCE_DIR}/lib/log.nex"
   "${CMAKE_CURRENT_SOURCE_DIR}/tools/nex_sample.py"
   "${CMAKE_CURRENT_SOURCE_DIR}/tools/nex_dep.py"
+  "${CMAKE_CURRENT_SOURCE_DIR}/tools/nex_incident.py"
   "${CMAKE_CURRENT_SOURCE_DIR}/plugins/nex/skills/nex-programming/scripts/api.py"
   "${CMAKE_CURRENT_SOURCE_DIR}/plugins/nex/skills/nex-programming/scripts/prompt.py"
   "${CMAKE_CURRENT_SOURCE_DIR}/lib/sequence.nex"

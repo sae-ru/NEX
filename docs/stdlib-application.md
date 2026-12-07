@@ -80,8 +80,39 @@ Commit `nex.json`, `nex.lock.json`, project sources and the referenced
 only the manifests, use `nex dep restore --registry /path/to/registry`
 before building. Restore requires matching digests. Use `nex dep verify`
 to check the whole vendored tree and `nex check` to check imported files
-against the compiler's source lock. Hosted registry discovery, version
-ranges and a package-publishing service remain future work.
+against the compiler's source lock.
+
+A static HTTPS registry can serve the same exact-version packages. Export a
+package from a reviewed source directory with `python3 tools/nex_registry.py
+billing@2.1.0 --source path/to/billing --output registry`. Publish the resulting
+`billing/2.1.0.json` at the registry root over HTTPS. A repeat export with the
+same bytes succeeds, and an existing version with different bytes is rejected.
+
+```sh
+nex dep add billing@2.1.0 --registry https://packages.example.com/nex
+nex dep restore --registry https://packages.example.com/nex
+nex dep verify --json
+```
+
+The HTTPS representation carries the manifest, source files and their package
+digest. Both registry modes produce the same package pins and vendored bytes.
+Restore fetches only missing pinned releases. With a complete `vendor/`, restore
+and verify run offline. The registry root can be scoped to an organization; the
+package names used in source imports remain unchanged. Search and version ranges
+remain separate work.
+
+NEX's initial registry lives in `registry/`. CI regenerates both Workboard
+packages from source, compares them with the checked-in releases and exports
+the static tree. For published trees, set `--registry` to the HTTPS directory
+containing `workboard_pg/` and `workboard_jobs/`.
+[Workboard setup](../examples/workboard/README.md#optional-postgresql-storage)
+
+For a repository dedicated to this registry, select GitHub Actions as its
+Pages source and run the `NEX source package registry` workflow on `main`
+with the `publish` input. The release files are served below `/registry/`.
+The Pages deployment artifact contains only the registry. To keep an existing
+project site, serve the exported `nex-registry` directory through its existing
+deployment. [GitHub Pages workflows](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
 
 ## SQLite and PostgreSQL
 

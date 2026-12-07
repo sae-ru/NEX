@@ -8,6 +8,7 @@
 #endif
 #include <limits>
 #include "nex_host.h"
+#include "nex_incident.h"
 #include "nex_io.h"
 #include "nex_source_error.h"
 #ifdef NEX_ASYNC_TASKS

@@ -5413,6 +5413,9 @@
           "gzip",
           "gunzip"
         ],
+        "types": [
+          "File"
+        ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/archive.nex",
         "module": "std::archive",
@@ -5429,6 +5432,11 @@
           "write_file",
           "row_at",
           "query"
+        ],
+        "types": [
+          "Chunk",
+          "HttpReader",
+          "Database"
         ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/async_io.nex",
@@ -5448,6 +5456,10 @@
           "multiply",
           "divide"
         ],
+        "types": [
+          "Int",
+          "Division"
+        ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/bigint.nex",
         "module": "std::bigint",
@@ -5463,6 +5475,9 @@
           "freeze",
           "close"
         ],
+        "types": [
+          "Buffer"
+        ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/buffer.nex",
         "module": "std::buffer",
@@ -5477,6 +5492,12 @@
           "write_stdout",
           "write_stderr",
           "parse"
+        ],
+        "types": [
+          "Mode",
+          "Flag",
+          "Argument",
+          "Parsed"
         ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/cli.nex",
@@ -5495,6 +5516,10 @@
           "multiply",
           "divide"
         ],
+        "types": [
+          "Decimal",
+          "Rounding"
+        ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/fixed_decimal.nex",
         "module": "std::fixed_decimal",
@@ -5510,6 +5535,9 @@
           "subtract",
           "multiply",
           "divide"
+        ],
+        "types": [
+          "F32"
         ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/float32.nex",
@@ -5546,6 +5574,9 @@
           "remove_dir",
           "temp_file"
         ],
+        "types": [
+          "Entry"
+        ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/fs.nex",
         "module": "std::fs",
@@ -5577,6 +5608,10 @@
           "add_u64",
           "subtract_u64"
         ],
+        "types": [
+          "Width",
+          "U64"
+        ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/integers.nex",
         "module": "std::integers",
@@ -5589,6 +5624,11 @@
           "event",
           "json",
           "write"
+        ],
+        "types": [
+          "Level",
+          "Field",
+          "Event"
         ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/log.nex",
@@ -5604,6 +5644,9 @@
           "map",
           "and_then",
           "to_result"
+        ],
+        "types": [
+          "Option<T>"
         ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/option.nex",
@@ -5632,6 +5675,9 @@
         "functions": [
           "run"
         ],
+        "types": [
+          "Output"
+        ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/process.nex",
         "module": "std::process",
@@ -5655,6 +5701,9 @@
         "functions": [
           "search",
           "fullmatch"
+        ],
+        "types": [
+          "Span"
         ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/regex.nex",
@@ -5694,6 +5743,13 @@
           "cursor_next",
           "close_cursor"
         ],
+        "types": [
+          "Value",
+          "Column",
+          "Database",
+          "Transaction",
+          "Cursor"
+        ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/sql.nex",
         "module": "std::sql",
@@ -5716,6 +5772,12 @@
           "monotonic",
           "elapsed"
         ],
+        "types": [
+          "Instant",
+          "Date",
+          "Civil",
+          "Tick"
+        ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/time.nex",
         "module": "std::time",
@@ -5735,6 +5797,10 @@
           "iana_offset",
           "iana_local",
           "format_iana"
+        ],
+        "types": [
+          "Transition",
+          "Zone"
         ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/time_zone.nex",
@@ -5782,6 +5848,9 @@
         "execution": "server Expat",
         "functions": [
           "parse"
+        ],
+        "types": [
+          "Event"
         ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/xml.nex",

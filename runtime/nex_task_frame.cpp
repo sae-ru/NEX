@@ -4,6 +4,8 @@
 #include "nex_task_file_source.h"
 #ifdef NEX_ASYNC_SQL_ENABLED
 #include "nex_sdk_sql.h"
+#include "nex_incident.h"
+#include <array>
 #endif
 #ifdef NEX_FOREIGN_ENABLED
 #include "nex_task_foreign.h"
@@ -170,7 +172,7 @@ TaskBody executeTaskFrame(TaskGroup &group,NativeTaskFrame frame,TaskStepObserve
           auto closure=request.arguments[1];const auto &code=closureCode(closure);
           validateTaskSnapshot(group,closure,scope);
           auto body=std::make_unique<NativeTaskFrame>(code,std::vector<Value>{taskScopeValue(group,scope)},closure,current.host);
-          body->closingScope=scope;body->parentScope=parent;body->scopeLocation=request.location;body->returnDestination=request.destination;body->depth=stack.size()+1;return body;
+          body->closingScope=scope;body->parentScope=parent;body->scopeLocation=request.location;body->callerLocation=request.location;body->returnDestination=request.destination;body->depth=stack.size()+1;return body;
         });
         stack.push_back(std::move(*child));continue;
       }
@@ -208,6 +210,18 @@ TaskBody executeTaskFrame(TaskGroup &group,NativeTaskFrame frame,TaskStepObserve
       case TaskRequestKind::SqlCommit:case TaskRequestKind::SqlRollback:case TaskRequestKind::SqlOpenCursor:
       case TaskRequestKind::SqlReadCursor:case TaskRequestKind::SqlCloseCursor:{
 #ifdef NEX_ASYNC_SQL_ENABLED
+        auto started=std::chrono::steady_clock::time_point{};
+        if(currentIncident)started=std::chrono::steady_clock::now();
+        auto reportSqlFailure=[&](std::string_view code)noexcept{
+          if(!currentIncident)return;
+          std::array<const NativeSite *,8> callers{};size_t count=0;
+          for(auto frame=stack.rbegin();frame!=stack.rend()&&count<callers.size();++frame)
+            if(auto site=frame->callerLocation.site)callers[count++]=site;
+          const auto duration=std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-started);
+          sqlIncident(request.location,group.currentIncidentTask(),
+            request.operation==TaskRequestKind::SqlReadCursor?"sql.cursor.read":"sql",code,
+            duration.count(),std::span<const NativeSite *const>(callers.data(),count));
+        };
         try{
           auto prepared=PreparedSqlRequest(request.operation,request.arguments,
             sqlSessionRequest(request.operation)?group.resourceAuthority():ResourceRegionAuthority{});
@@ -217,7 +231,11 @@ TaskBody executeTaskFrame(TaskGroup &group,NativeTaskFrame frame,TaskStepObserve
         }catch(const DataError &error){
           if(!ordinarySqlFailure(error)){group.failHostOperation(std::current_exception());throw;}
           result=failure(error.code,error.message);
+        }catch(const Trap &error){
+          reportSqlFailure(error.code);
+          group.failHostOperation(std::current_exception());throw;
         }catch(...){group.failHostOperation(std::current_exception());throw;}
+        if(!isSuccess(result))reportSqlFailure(result.object->text);
 #else
         checked([&]{throw DataError("E_TASK_STATE","compiled SQL query has no linked adapter");});
 #endif
@@ -405,7 +423,7 @@ void nex_task_frame_call_at(void *p,void *code,nexrt::Handle *closure,nexrt::Han
     if(nexrt::sourceExceptionTaskABI(caller.abi)!=nexrt::sourceExceptionTaskABI(d.abi)||(nexrt::sourceExceptionTaskABI(caller.abi)&&caller.abi!=d.abi))throw nexrt::DataError("E_TASK_STATE","private task call ABI differs");
     if(destination < -1||(destination<0&&d.resultKind!=4)||(destination>=0&&(size_t(destination)>=caller.slots.size()||caller.kinds[destination]!=d.resultKind)))throw nexrt::DataError("E_TASK_STATE","compiled task call result destination differs");
     auto arguments=nexrt::readHandle(args);if(arguments.tag!=nexrt::Value::Object||!arguments.object||arguments.object->kind!=nexrt::Data::List)throw nexrt::DataError("E_TASK_STATE","compiled task call arguments are not a list");
-    auto child=std::make_unique<nexrt::NativeTaskFrame>(d,arguments.object->values,environment,caller.host);child->returnDestination=destination;caller.pendingCall=std::move(child);
+    auto child=std::make_unique<nexrt::NativeTaskFrame>(d,arguments.object->values,environment,caller.host);child->returnDestination=destination;child->callerLocation={line,site};caller.pendingCall=std::move(child);
   });
 }
 nexrt::Handle *nex_task_closure_new_at(void *code,int64_t count,const nexrt::NativeSite *site){

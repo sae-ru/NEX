@@ -164,7 +164,8 @@ const std::vector<CliOption> &cliOptions(){
     add("--task-workers","COUNT","Task executor worker ceiling.");
     add("--patch","FILE","Reviewed, revision-guarded graph patch.");
     add("--symbol","NAME","Select a source symbol for this operation.");
-    add("--registry","PATH","Source package registry directory.");
+    add("--registry","PATH_OR_HTTPS_URL","Source package registry directory or HTTPS root.");
+    add("--from-trace","FILE","Prepare a task from an incident and its release manifest.");
     add("--input","PATH","Relative name of the input fixture inside each sample directory.");
     add("--output","PATH","Command-specific output destination; see its guide.");
     add("--directory","PATH","Command-specific output/project directory.");
@@ -219,7 +220,7 @@ const std::vector<CliOption> &cliOptions(){
     for(auto &o:v){
       if(o.name=="--help")o.aliases={"-h"};
       if(o.name=="--output")o.aliases={"-o"};
-      if(o.name=="--registry"){o.restrictedCommands={"dep"};o.unique=true;o.restrictionMessage="--registry requires dep and a directory";}
+      if(o.name=="--registry"){o.restrictedCommands={"dep"};o.unique=true;o.restrictionMessage="--registry requires dep and a directory or HTTPS URL";}
       if(o.name=="--input"){o.restrictedCommands={"sample","prompt"};o.unique=true;o.restrictionMessage="--input requires sample or prompt and one fixture path";}
       if(o.name=="--check"||o.name=="--write"){o.restrictedCommands={"fmt"};o.unique=true;o.restrictionMessage=o.name+" requires fmt and may occur only once";}
       if(o.name=="--width"){o.restrictedCommands={"fmt"};o.unique=true;o.restrictionMessage="--width requires fmt and may occur only once";}
@@ -268,7 +269,7 @@ const std::vector<CliCommand> &cliCommands(){
     add("eval","[FILE]","Evaluate with the reference engine; preserve source stdout.","language","--revision --entry --steps --task-steps --task-timeout-ms --task-workers --foreign");
     add("build","[FILE]","Build a native application/library or a supported adapter target.","build",native+" --output --directory --library");
     add("run","[FILE] [-- PROGRAM_ARGS...]","Compile and run a native program.","build",native+" --foreign");
-    add("prompt","[TASK] [--input PATH --output PATH] [-- SDK_SELECTORS...]","Prepare an agent task with project context and its first edit and check. Reads omitted task from stdin.","cli","--input --output");
+    add("prompt","[TASK] [--input PATH --output PATH] [-- SDK_SELECTORS...] | --from-trace FILE [--manifest FILE]","Prepare an agent task with project context and its first edit and check. Reads omitted task from stdin for ordinary tasks.","cli","--input --output --from-trace --manifest");
     add("dep","add NAME@VERSION | restore | verify","Install or verify exact-version source dependencies.","cli","--kind --registry --directory");
     add("sample","[FILE] --input PATH --output PATH","Build once and check file examples from JSON pairs on stdin.","cli","--input --output");
     add("test","[FILE]","Run checked source tests.","language",native+" --foreign --interpreter-only --symbol --repair-context");

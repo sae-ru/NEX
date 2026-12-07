@@ -62,7 +62,7 @@ install(FILES tools/compiler_cohort.py DESTINATION share/nex/tools)
 install(FILES tools/nex_rename.py DESTINATION share/nex/tools)
 install(FILES plugins/nex/skills/nex-programming/scripts/api.py plugins/nex/skills/nex-programming/scripts/prompt.py
   DESTINATION share/nex/plugins/nex/skills/nex-programming/scripts)
-install(FILES tools/nex_sample.py tools/nex_dep.py DESTINATION share/nex/tools)
+install(FILES tools/nex_sample.py tools/nex_dep.py tools/nex_registry.py tools/nex_incident.py DESTINATION share/nex/tools)
 install(FILES tools/ctest_report.py DESTINATION share/nex/tools)
 install(DIRECTORY tools/llm/ DESTINATION share/nex/tools/llm PATTERN __pycache__ EXCLUDE)
 install(FILES tests/task_http_server.py tests/http_file_transfers.py tests/http_realtime.py
@@ -127,7 +127,7 @@ install(FILES tools/mobile_project.py DESTINATION share/nex/tools)
 install(FILES tools/core_capsule.py DESTINATION share/nex/tools)
 install(FILES tools/sdk_bundle.py tools/windows_pe.py tools/windows_files.py DESTINATION share/nex/tools)
 install(FILES tools/sdk_archive.py DESTINATION share/nex/tools)
-install(FILES tools/sdk_compatibility.py tools/sdk_compat_cli.py tools/sdk_compat_stdlib.py
+install(FILES tools/sdk_compatibility.py tools/sdk_compat_cli.py tools/sdk_compat_stdlib.py tools/sdk_compat_project.py
   tools/sdk_compat_examples.py tools/sdk_compat_snapshot.py DESTINATION share/nex/tools)
 install(FILES tools/app_bundle.py DESTINATION share/nex/tools)
 install(FILES tools/foreign_bundle.py DESTINATION share/nex/tools)

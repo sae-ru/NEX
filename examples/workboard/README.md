@@ -40,9 +40,55 @@ Existing1MiB JSON/storage/file limits also apply; not every combination of the
 item-count and text-length upper bounds fits in one snapshot.
 SQLite transactions and file publication are separate: exporting a file does
 not become part of a database rollback. Restore is an explicit replacement,
-not a merge. This example has no registration, collaborative editing or detached
-server job queue. The server's child task joins before its HTTP response; the
+not a merge. The SQLite example has no registration, collaborative editing or
+detached server job queue. The server's child task joins before its HTTP response; the
 browser Worker is the independently running background computation.
+
+## Optional PostgreSQL storage
+
+From the example copy, install both pinned packages from the HTTPS root of
+an exported registry:
+
+```sh
+nex dep add workboard_pg@0.1.0 --registry "$REGISTRY"
+nex dep add workboard_jobs@0.1.0 --registry "$REGISTRY"
+```
+
+A local source-directory registry also works. Place each package from
+`packages/` in `REGISTRY/NAME/0.1.0/` and set `REGISTRY` to its directory.
+Keep the project manifest and package pins with the project. To pin the
+deployable server specifically, run `nex lock server_postgres.nex --json`.
+
+Point `NEX_POSTGRES_DSN` at a dedicated application database with a compatible
+`libpq` installed. Run `nex check postgres_migrate.nex --json` and
+`nex run postgres_migrate.nex`, then build `server_postgres.nex` using the same
+`--target server --profile release` and launch options as above. HTTP
+authentication still uses the operator's bearer-token file. The storage package
+uses the authenticated principal as its key and checks the previously read
+snapshot on updates. A concurrent change returns `409 snapshot_changed`, and
+the client can refresh before retrying. The host's SQLite path remains required
+by the native HTTP host; Workboard state in this mode goes to PostgreSQL.
+
+A POST to `/api/jobs` queues a summary of the current snapshot. An authenticated
+GET lists up to 20 recent jobs for the current user. Schedule
+`nex run postgres_worker.nex` on a development installation or compile the
+worker and schedule its binary in production. Each invocation processes at
+most one job. An unfinished attempt is eligible again after its lease expires.
+The database commits the result only for the current, live lease; the worker
+must keep computation free of external side effects. After five expired
+attempts the next worker marks the job failed.
+
+Run the PostgreSQL fixture against a dedicated test database with
+`NEX_WORKBOARD_TEST_DSN` set. An optional `--previous-server PATH` uses a built
+PostgreSQL server from before the queue migration to exercise the upgrade and
+rollback while preserving the same stored items.
+
+```sh
+python3 tests/workboard_postgres.py /absolute/path/to/nex --output /new/output
+```
+
+For browser sign-in through an OIDC provider and S3-compatible attachments,
+run the optional [Workboard gateway](gateway/README.md).
 
 Client state contains typed cells retained by one application owner. Published
 views and outgoing commands are copied values. Each event carries its outgoing
