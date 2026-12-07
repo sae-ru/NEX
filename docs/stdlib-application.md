@@ -101,7 +101,14 @@ and verify run offline. The registry root can be scoped to an organization; the
 package names used in source imports remain unchanged. Search and version ranges
 remain separate work.
 
-NEX's initial registry lives in `registry/`. CI regenerates both Workboard
+The public registry root is `https://sae-ru.github.io/NEX/registry`.
+
+```sh
+nex dep add workboard_pg@0.1.0 --registry https://sae-ru.github.io/NEX/registry
+nex dep add workboard_jobs@0.1.0 --registry https://sae-ru.github.io/NEX/registry
+```
+
+The repository's `registry/` directory contains the releases. CI regenerates both Workboard
 packages from source, compares them with the checked-in releases and exports
 the static tree. For published trees, set `--registry` to the HTTPS directory
 containing `workboard_pg/` and `workboard_jobs/`.

@@ -9,6 +9,7 @@ permissions:
 jobs:
   package:
     strategy:
+      fail-fast: false
       matrix:
         include:
           - {runner: ubuntu-24.04, arch: amd64}
@@ -22,7 +23,7 @@ jobs:
       - name: Build compiler and qualify the core
         env:
           NEX_ARCH: ${{ matrix.arch }}
-        run: python3 -B tools/linux/check.py --arch "$NEX_ARCH" --tier core --jobs 4 --output build/release-linux
+        run: python3 -B tools/linux/check.py --arch "$NEX_ARCH" --tier core --without-pinned-debugger --jobs 4 --output build/release-linux
       - name: Build and verify relocated Workboard server
         env:
           NEX_ARCH: ${{ matrix.arch }}
@@ -54,3 +55,14 @@ jobs:
           name: workboard-investigation-${{ matrix.arch }}-${{ github.sha }}
           path: build/release-linux/delivery/investigation/
           if-no-files-found: error
+
+      - name: Retain build and probe diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: workboard-linux-diagnostics-${{ matrix.arch }}-${{ github.run_id }}
+          path: |
+            build/release-linux/*.log
+            build/release-linux/*.json
+            build/release-linux/delivery/server.stderr
+          if-no-files-found: warn

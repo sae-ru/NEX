@@ -53,9 +53,11 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def invoke(nex, project, *args, expected_error=None):
+def invoke(nex, project, *args, expected_error=None, runtime_cache=None):
     env = os.environ.copy()
     env.pop("NEX_RESOURCE_DIR", None)
+    if runtime_cache is not None:
+        env["NEX_RUNTIME_CACHE_DIR"] = str(runtime_cache)
     proc = subprocess.run([str(nex), *args, "--json"], cwd=project, env=env,
                           capture_output=True, timeout=300)
     if proc.returncode and expected_error is None:
@@ -105,11 +107,12 @@ def check_lock(nex, project, entry, sha, scratch):
     return {**result, "stale_lock_error": error["code"], "stale_lock_sha256": digest(body)}
 
 
-def named_tests(nex, project, entry, backend, names, build_dir):
+def named_tests(nex, project, entry, backend, names, build_dir, runtime_cache):
     records = []
     for name in names:
         options = ["--target", "web"] if backend == "web" else []
-        result = invoke(nex, project, "test", entry, "--symbol", name, "--build-directory", str(build_dir), *options)
+        result = invoke(nex, project, "test", entry, "--symbol", name, "--build-directory",
+                        str(build_dir), *options, runtime_cache=runtime_cache)
         rows = result["tests"]
         if (len(rows) != 1 or rows[0].get("name") != name or rows[0].get("ok") is not True
                 or rows[0].get("native") is not (backend == "native")
@@ -126,17 +129,18 @@ def check_entry(nex, project, entry):
     return revision
 
 
-def observe(nex, project, name, build_dir):
+def observe(nex, project, name, build_dir, runtime_cache):
     entries = []
     if name == "workboard":
         for entry, (backend, tests) in WORKBOARD.items():
             entries.append({"entry": entry, "revision": check_entry(nex, project, entry),
-                            "tests": named_tests(nex, project, entry, backend, tests, build_dir)})
+                            "tests": named_tests(nex, project, entry, backend, tests, build_dir, runtime_cache)})
     else:
         for entry, (expected, tests) in PROGRAMS[name].items():
             revision = check_entry(nex, project, entry)
             reference = invoke(nex, project, "eval", entry)
-            native = invoke(nex, project, "run", entry, "--profile", "release", "--build-directory", str(build_dir))
+            native = invoke(nex, project, "run", entry, "--profile", "release", "--build-directory",
+                            str(build_dir), runtime_cache=runtime_cache)
             if (reference.get("stdout") != native.get("stdout") or native.get("exit_code") != 0
                     or native.get("stderr") != "" or "value" not in reference or reference["value"] is not None
                     or not isinstance(reference.get("stdout"), str)
@@ -144,7 +148,7 @@ def observe(nex, project, name, build_dir):
                 raise ValueError(f"{name}/{entry}: wrong reference or native result")
             entries.append({"entry": entry, "revision": revision, "stdout": native["stdout"],
                             "reference_value": reference["value"], "native_exit": native["exit_code"],
-                            "tests": named_tests(nex, project, entry, "native", tests, build_dir)})
+                            "tests": named_tests(nex, project, entry, "native", tests, build_dir, runtime_cache)})
     return entries
 
 
@@ -180,11 +184,14 @@ def check_examples(baseline_nex: Path, candidate_nex: Path, examples: Path, root
             data.update(ok=False, reason="published example is missing its dependency lock")
             continue
         observed, errors, locks = {}, {}, {}
+        build_dirs = {}
         for role, nex in roles.items():
+            build_dirs[role] = root / "build" / role / name
+            runtime_cache = root / "build" / "runtime-cache" / role
             work = root / role / name
             shutil.copytree(src, work, ignore=shutil.ignore_patterns(".nex", "node_modules", ".build"))
             try:
-                observed[role] = observe(nex, work, name, root / "build" / role)
+                observed[role] = observe(nex, work, name, build_dirs[role], runtime_cache)
                 if lock_sha is not None:
                     locks[role] = check_lock(nex, work, spec["entry"], lock_sha,
                                              root / "dependency-locks" / role / name)
@@ -202,6 +209,10 @@ def check_examples(baseline_nex: Path, candidate_nex: Path, examples: Path, root
         def behavior(rows):
             return [{k: v for k, v in row.items() if k != "revision"} for row in rows]
         data.update(observed=observed, ok=behavior(observed["candidate"]) == behavior(observed["baseline"]))
+        if data["ok"]:
+            for build_dir in build_dirs.values():
+                if build_dir.is_dir():
+                    shutil.rmtree(build_dir)
     missing = sorted(PUBLISHED_02801 - {p["name"] for p in projects})
     return {"schema": "nex.sdk-compat-examples/1", "ok": not missing and all(p["ok"] for p in projects),
             "language": "0.30", "projects": projects, "other_manifest_counts": other_languages,
