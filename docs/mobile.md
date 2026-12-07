@@ -142,8 +142,8 @@ SHA-256 receipt. The same platform steps can run locally with
   notarytool keychain profile. The workflow verifies the signature,
   submits the app, staples the accepted ticket and returns the signed ZIP.
   [Apple notarization](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution/)
-- **iOS** uses the configured Xcode signing identity, provisioning and
-  export options file. The workflow archives, exports the IPA and verifies
+- **iOS** uses the configured Xcode signing identity, provisioning,
+  `NEX_IOS_TEAM` and the export options file. The workflow archives, exports the IPA and verifies
   the app signature.
 - **Android** builds a Release AAB and signs it with the configured Play
   upload key. The workflow verifies the JAR signature and compares the upload

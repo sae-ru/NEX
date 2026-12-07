@@ -39,6 +39,7 @@ jobs:
       NEX_MOBILE_CACHE: ${{ vars.NEX_MOBILE_CACHE }}
       NEX_MACOS_IDENTITY: ${{ vars.NEX_MACOS_IDENTITY }}
       NEX_MACOS_NOTARY_PROFILE: ${{ vars.NEX_MACOS_NOTARY_PROFILE }}
+      NEX_IOS_TEAM: ${{ vars.NEX_IOS_TEAM }}
       NEX_IOS_EXPORT_OPTIONS: ${{ vars.NEX_IOS_EXPORT_OPTIONS }}
       NEX_ANDROID_KEYSTORE: ${{ vars.NEX_ANDROID_KEYSTORE }}
       NEX_ANDROID_ALIAS: ${{ vars.NEX_ANDROID_ALIAS }}
@@ -75,7 +76,7 @@ jobs:
             ios|android)
               python3 -B tools/mobile_project.py "$entry" --nex "$NEX_SDK_ROOT/bin/nex"                 --directory "$project/native" --platform "$PLATFORM" --profile release                 --app-id "$APP_ID" --name "$APP_NAME" --artifact-cache "$NEX_MOBILE_CACHE"
               if [[ "$PLATFORM" == ios ]]; then
-                python3 -B tools/nex_signed_delivery.py ios                   --project "$project/native/ios/App/App.xcodeproj"                   --export-options "$NEX_IOS_EXPORT_OPTIONS" --output "$project/delivery"
+                python3 -B tools/nex_signed_delivery.py ios                   --project "$project/native/ios/App/App.xcodeproj"                   --team "$NEX_IOS_TEAM" --export-options "$NEX_IOS_EXPORT_OPTIONS" --output "$project/delivery"
               else
                 python3 -B tools/nex_signed_delivery.py android --project "$project/native/android"                   --keystore "$NEX_ANDROID_KEYSTORE" --alias "$NEX_ANDROID_ALIAS"                   --fingerprint "$NEX_ANDROID_CERT_SHA256" --output "$project/delivery"
               fi

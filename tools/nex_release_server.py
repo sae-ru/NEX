@@ -99,7 +99,11 @@ def run(nex, output, entry, route, notices, dpkg, retain_investigation):
                 'graph snapshot does not contain the released revision at its head')
         shutil.copyfile(built['debug_manifest'], evidence / 'debug.json')
         require(sha256(evidence / 'debug.json') == release['debug_map_sha256'], 'debug map changed during staging')
+        investigation_archive = output / 'investigation.tar.gz'
+        with tarfile.open(investigation_archive, 'x:gz') as payload:
+            payload.add(evidence, arcname='investigation')
         report['graph_sha256'] = snapshot['database_sha256']
+        report['investigation_archive_sha256'] = sha256(investigation_archive)
     write(output / 'verification.json', report)
     return report
 

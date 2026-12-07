@@ -196,8 +196,10 @@ The lookup reads local files from the configured export.
 `tools/nex_release_server.py` runs the native build, package assembly and an
 authenticated HTTP probe after unpacking `application.tar.gz` in a fresh
 directory. The Linux server release workflow attaches the archive, build
-identity and verification report to its CI run. The graph snapshot and
-debug map are retained in a separate investigation artifact.
+identity and verification report to its CI run. The report includes the
+graph hash. To retain the snapshot and debug map in controlled storage,
+run the release helper with `--retain-investigation` and save the separate
+`investigation.tar.gz`.
 
 `nex build FILE --library --entry NAME` creates a native static archive containing the selected function's reachable closure and only the runtime components it needs. No C main wrapper is generated. A trusted C++ host can use the matching installed `runtime/nex_host.h`, the symbol reported by `nex context`, and request scopes to contain traps. Heap arguments/results use opaque handle pointers; immutable values may be read by trusted host helpers. Release owned handles or let their request scope reclaim them. This is an internal/version-matched host ABI, not source-level unsafe FFI syntax or a stable ABI promise across versions. Storage consumers additionally link the configured SQLite library. Target selection and target-specific dependencies use `--target TRIPLE` or `--toolchain FILE` from the native build guide; the host embedding the archive must match its architecture/runtime ABI.
 

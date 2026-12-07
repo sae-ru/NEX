@@ -63,7 +63,8 @@ def ios(args):
     archive = args.output / "application.xcarchive"
     export = args.output / "export"
     run("xcodebuild", "-project", args.project, "-scheme", args.scheme, "-configuration", "Release",
-        "-destination", "generic/platform=iOS", "-archivePath", archive, "archive", timeout=1800)
+        "-destination", "generic/platform=iOS", "-archivePath", archive,
+        "DEVELOPMENT_TEAM=" + args.team, "archive", timeout=1800)
     run("xcodebuild", "-exportArchive", "-archivePath", archive, "-exportPath", export,
         "-exportOptionsPlist", args.export_options, timeout=1200)
     artifact = select_one(export.glob("*.ipa"), "exported iOS IPA")
@@ -76,18 +77,19 @@ def ios(args):
 
 
 def android(args):
+    if not all(os.environ.get(name) for name in ("NEX_ANDROID_STORE_PASSWORD", "NEX_ANDROID_KEY_PASSWORD")):
+        raise ValueError("configure NEX_ANDROID_STORE_PASSWORD and NEX_ANDROID_KEY_PASSWORD in CI")
+    lang = ("-J-Duser.language=en", "-J-Duser.country=US")
     module = args.project / "app"
     run(args.project / "gradlew", "--no-daemon", ":app:bundleRelease", cwd=args.project, timeout=1800)
     unsigned = select_one((module / "build/outputs/bundle/release").glob("*.aab"), "Android release bundle")
     artifact = args.output / unsigned.name
-    if not all(os.environ.get(name) for name in ("NEX_ANDROID_STORE_PASSWORD", "NEX_ANDROID_KEY_PASSWORD")):
-        raise ValueError("configure NEX_ANDROID_STORE_PASSWORD and NEX_ANDROID_KEY_PASSWORD in CI")
-    run("jarsigner", "-keystore", args.keystore, "-storepass:env", "NEX_ANDROID_STORE_PASSWORD",
+    run("jarsigner", *lang, "-keystore", args.keystore, "-storepass:env", "NEX_ANDROID_STORE_PASSWORD",
         "-keypass:env", "NEX_ANDROID_KEY_PASSWORD", "-signedjar", artifact, unsigned, args.alias)
-    verified = run("jarsigner", "-verify", "-verbose", "-certs", artifact, capture=True)
+    verified = run("jarsigner", *lang, "-verify", "-verbose", "-certs", artifact, capture=True)
     if "jar verified." not in verified or re.search(r"^\s*\?\s", verified, re.MULTILINE):
         raise ValueError("Android archive signature did not cover every signed entry")
-    certificate = run("keytool", "-printcert", "-jarfile", artifact, capture=True)
+    certificate = run("keytool", *lang, "-printcert", "-jarfile", artifact, capture=True)
     fingerprints = re.findall(r"SHA256:\s*([0-9A-Fa-f:]{95})", certificate)
     if not fingerprints or fingerprints[0].replace(":", "").lower() != args.fingerprint.lower():
         raise ValueError("Android bundle signing certificate differs from the configured upload certificate")
@@ -113,6 +115,7 @@ def main():
             command.add_argument("--project", type=lambda value: Path(value).resolve(strict=True), required=True)
             if name == "ios":
                 command.add_argument("--scheme", default="App")
+                command.add_argument("--team", required=True, help="Apple Developer team ID")
                 command.add_argument("--export-options", type=Path, required=True)
             else:
                 command.add_argument("--keystore", type=Path, required=True)
@@ -121,6 +124,8 @@ def main():
     args = parser.parse_args()
     if args.platform == "android" and not re.fullmatch("[0-9a-fA-F]{64}", args.fingerprint):
         parser.error("expected the 64 hexadecimal digits of the upload certificate fingerprint")
+    if args.platform == "ios" and not re.fullmatch("[A-Z0-9]{10}", args.team):
+        parser.error("expected a 10-character Apple Developer team ID")
     if args.platform != "android" and sys.platform != "darwin":
         parser.error("Apple delivery requires a macOS host with Xcode")
     args.output = args.output.resolve()
