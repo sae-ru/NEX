@@ -292,7 +292,7 @@ nex snapshot --directory ../my-app-snapshot --json
 
 ### DeepSeek Harness
 
-Скачайте [nex-programming-0.1.10.zip](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.10/nex-programming-0.1.10.zip) и распакуйте в `.agents/skills/` в корне приложения. Harness найдёт файл `.agents/skills/nex-programming/SKILL.md` и загрузит инструкции по запросу.
+Скачайте [nex-programming-0.1.14.zip](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.14/nex-programming-0.1.14.zip) и распакуйте в `.agents/skills/` в корне приложения. Harness найдёт файл `.agents/skills/nex-programming/SKILL.md` и загрузит инструкции по запросу.
 
 Чтобы получить навык из текущей ветки `main`, выполните команды Git в Bash или PowerShell.
 

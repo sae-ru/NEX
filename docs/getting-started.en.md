@@ -288,7 +288,7 @@ plugin adds a NEX programming skill. [Codex plugin](https://github.com/sae-ru/NE
 
 ### DeepSeek Harness
 
-Download [nex-programming-0.1.10.zip](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.10/nex-programming-0.1.10.zip) and extract it into `.agents/skills/` at the root of the application. Harness discovers `.agents/skills/nex-programming/SKILL.md` and loads its instructions on demand.
+Download [nex-programming-0.1.14.zip](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.14/nex-programming-0.1.14.zip) and extract it into `.agents/skills/` at the root of the application. Harness discovers `.agents/skills/nex-programming/SKILL.md` and loads its instructions on demand.
 
 To get the skill from the current `main`, use Git in Bash or PowerShell.
 

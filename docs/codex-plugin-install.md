@@ -1,6 +1,6 @@
 # NEX Developer Tools for Codex
 
-В репозитории дистрибутив и его контрольная сумма находятся в `plugins/releases`. Файл для установки в Codex заканчивается на `-codex.zip`. [Каталог дистрибутивов на GitHub](https://github.com/sae-ru/NEX/tree/main/plugins/releases)
+Дистрибутив для Codex заканчивается на `-codex.zip`. Архив и его контрольная сумма доступны в релизе. [NEX Developer Tools 0.1.14](https://github.com/sae-ru/NEX/releases/tag/codex-plugin-v0.1.14)
 
 ## Установка
 
@@ -20,6 +20,6 @@ codex plugin list --marketplace nex-plugins --json
 
 ## Installation
 
-Extract the `-codex.zip` release from `plugins/releases` into a permanent directory, keeping the hidden `.agents` folder. From the directory containing the extracted README, run the three Codex commands above. The last command reports the installed version and whether the plugin is enabled. Open a new Codex chat and invoke `$nex-developer-tools:nex-programming`. Compiling NEX programs requires the separate NEX SDK on `PATH`.
+Download the `-codex.zip` archive and its checksum from the release. Extract it into a permanent directory, keeping the hidden `.agents` folder. From the directory containing the extracted README, run the three Codex commands above. The last command reports the installed version and whether the plugin is enabled. Open a new Codex chat and invoke `$nex-developer-tools:nex-programming`. Compiling NEX programs requires the separate NEX SDK on `PATH`. [NEX Developer Tools 0.1.14](https://github.com/sae-ru/NEX/releases/tag/codex-plugin-v0.1.14)
 
 If `codex plugin marketplace list --json` shows an earlier source for `nex-plugins`, remove that registration with `codex plugin marketplace remove nex-plugins` before adding the extracted directory. For an upgrade, extract the new distribution at the same path and run `codex plugin add nex-developer-tools@nex-plugins` again. Each distribution ships with a SHA-256 checksum.

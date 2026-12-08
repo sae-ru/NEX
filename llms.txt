@@ -6,13 +6,13 @@
 
 ## Start a task
 
-With SDK 1.1 built from the Developer Tools 0.1.10 tag, run `nex prompt`
-before starting the agent. Pass the resulting text as its first message. If a
-task already includes this card, use its entry and edit/check template directly.
+With the current SDK 1.2.0 release, run `nex prompt` before starting the agent.
+Pass the resulting text as its first message. If a task already includes that
+context, use its entry and edit/check template directly.
 
 1. Read the project's instructions, `nex.json`, the affected source and its test.
    Run `nex doctor --json` to identify the SDK and `nex guide --kind prompt` for
-   its coding contract. SDK 1.0.0 creates language 0.30 projects. Preserve the
+   its coding contract. `nex init` creates language 0.30 projects. Preserve the
    selected language in existing projects.
 2. Use `nex context ENTRY --kind brief --symbol QUALIFIED_NAME --json` to inspect
    a function. For an unfamiliar feature, query `nex describe --field PATH --json`.
@@ -28,7 +28,7 @@ task already includes this card, use its entry and edit/check template directly.
 - [Model-independent guide](llm/LEARNING.md)
 - [Repository instructions](AGENTS.md)
 - [Codex plugin and DeepSeek Harness skill](https://github.com/sae-ru/NEX/blob/main/plugins/nex/README.md)
-- [Standalone skill ZIP](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.10/nex-programming-0.1.10.zip)
+- [Standalone skill ZIP](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.14/nex-programming-0.1.14.zip)
 - [Repair helper for SDK 1.0.0](https://github.com/sae-ru/NEX/releases/download/v1.0.0/nex-repair-context.py)
 - [Small checked program](examples/learn/hello/main.nex)
 - [Workboard web and server example](examples/workboard/README.md)
@@ -39,7 +39,7 @@ task already includes this card, use its entry and edit/check template directly.
 - [Grammar](docs/grammar.ebnf)
 - [Capability and guide manifest](llm/language-pack.json)
 - [Labelled example corpus](llm/corpus.json)
-- [SDK 1.0.0 downloads](https://github.com/sae-ru/NEX/releases/tag/v1.0.0)
+- [Current stable SDK downloads](https://github.com/sae-ru/NEX/releases/latest)
 - [Platform and device checks for each SDK archive](https://github.com/sae-ru/NEX/releases/download/v1.0.0/qualification.json)
 - [Language 0.30 source and project compatibility](docs/compatibility.md#compatibility-target-for-10)
 - [Public 1.x standard-library API](llm/stdlib-public-api-1.0.0.json)
