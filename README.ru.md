@@ -4,20 +4,20 @@
 
 **Язык и SDK для разработки с ИИ-агентом.** Новый агент получает незнакомый репозиторий, находит функцию по упавшему тесту и собирает проверенный бинарник. Рабочему приложению модель не нужна.
 
-[Скачать SDK 1.2.0](https://github.com/sae-ru/NEX/releases/tag/sdk-1.2.0-build.e1bc8679) · [Быстрый старт](#запустите-первую-программу) · [Codex и DeepSeek](#разработка-с-агентом) · [English](README.md)
+[Скачать SDK 1.3.0](https://github.com/sae-ru/NEX/releases/tag/v1.3.0) · [Быстрый старт](#запустите-первую-программу) · [Codex и DeepSeek](#разработка-с-агентом) · [English](README.md)
 
 [![Core CI](https://github.com/sae-ru/NEX/actions/workflows/core.yml/badge.svg?branch=main)](https://github.com/sae-ru/NEX/actions/workflows/core.yml) · [MIT](LICENSE) · [Language 0.30](docs/language.md)
 
 ## Запустите первую программу
 
-**Скачайте SDK 1.2.0**, чтобы попробовать `nex prompt` и `nex sample`. [Windows x64](https://github.com/sae-ru/NEX/releases/download/sdk-1.2.0-build.e1bc8679/nex-sdk-1.2.0-windows-x86_64-build.e1bc8679.tar.gz) · [macOS ARM64](https://github.com/sae-ru/NEX/releases/download/sdk-1.2.0-build.e1bc8679/nex-sdk-1.2.0-macos-arm64-build.e1bc8679.tar.gz) · [Linux x86-64](https://github.com/sae-ru/NEX/releases/download/sdk-1.2.0-build.e1bc8679/nex-sdk-1.2.0-linux-x86_64-build.e1bc8679.tar.gz) · [Linux ARM64](https://github.com/sae-ru/NEX/releases/download/sdk-1.2.0-build.e1bc8679/nex-sdk-1.2.0-linux-arm64-build.e1bc8679.tar.gz)
+**Скачайте SDK 1.3.0**, чтобы попробовать `nex prompt` и `nex sample`. [Windows x64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-windows-x86_64.tar.gz) · [macOS ARM64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-macos-arm64.tar.gz) · [Linux x86-64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-x86_64.tar.gz) · [Linux ARM64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-arm64.tar.gz)
 
 В стабильном SDK доступны `nex prompt`, `nex sample` и переносимый SDK.
 SDK 1.2.0 включает [пул PostgreSQL и потоковые курсоры](docs/stdlib-application.md#sqlite-and-postgresql)
 и [диагностика задержек HTTP и SQL](docs/server.md#sql-incident-traces-for-native-task-handlers).
 Будущие задачи перечислены в [PLAN.md](PLAN.md).
 
-Сверьте контрольную сумму, распакуйте архив и добавьте каталог `bin` в PATH. Затем выполните команды ниже. [Контрольные суммы и требования к системе](https://github.com/sae-ru/NEX/releases/tag/sdk-1.2.0-build.e1bc8679)
+Сверьте контрольную сумму, распакуйте архив и добавьте каталог `bin` в PATH. Затем выполните команды ниже. [Контрольные суммы и требования к системе](https://github.com/sae-ru/NEX/releases/tag/v1.3.0)
 
 ```sh
 nex init nex-demo
@@ -115,10 +115,9 @@ TypeScript / React / Vite клиентом. Устройства подключ�
 ## Состояние разработки
 
 Компилятор из `main` использует **0.30** для обычной разработки. Графы 0.28 и 0.29
-можно просматривать и явно мигрировать с сохранением истории. Опубликованный
-**SDK 1.2.0** создаёт проекты на 0.30 и ещё поддерживает прежние режимы разработки.
-Доступны архивы для macOS ARM64, Windows x64, Linux x86-64 и Linux ARM64.
-[Скачать SDK](https://github.com/sae-ru/NEX/releases/tag/sdk-1.2.0-build.e1bc8679) · [Совместимость](docs/compatibility.ru.md)
+можно просматривать и явно мигрировать с сохранением истории. **SDK 1.3.0**
+доступен для macOS ARM64, Windows x64, Linux x86-64 и Linux ARM64.
+[Скачать SDK](https://github.com/sae-ru/NEX/releases/tag/v1.3.0) · [Совместимость](docs/compatibility.ru.md)
 
 В SDK 1.2.0 для языка 0.30 появились потоковое чтение и запись CSV, строгий разбор десятичных целых и запись всех байтов при частичной записи в файл. [Справочник стандартной библиотеки](docs/stdlib.md#streaming-csv-and-file-io)
 
@@ -126,7 +125,7 @@ TypeScript / React / Vite клиентом. Устройства подключ�
 публичные сигнатуры стандартной библиотеки, поля ответов CLI и восстановление
 истории проекта. На каждой платформе сборку с навыком 0.1.14 сравнили с прежним
 стабильным SDK 1.2.0. Для каждой пары архивов сохранены контрольные
-суммы и результаты. [Условия совместимости](docs/compatibility.ru.md) · [Результаты проверки](https://github.com/sae-ru/NEX/releases/download/sdk-1.2.0-build.e1bc8679/compatibility.json)
+суммы и результаты. [Условия совместимости](docs/compatibility.ru.md) · [Результаты проверки](https://github.com/sae-ru/NEX/releases/download/v1.3.0/compatibility.json)
 
 Язык 0.30 поддерживает типизированные ячейки, [ссылочные задачи](docs/reference-tasks.md),
 [постоянное состояние UI](docs/persistent-ui.md), нативные библиотеки и
@@ -197,7 +196,7 @@ ctest --test-dir build -L '^core$' --output-on-failure
 `python3 -B tools/sdk_build.py run --with-plugins` с конфигурацией платформы и новым
 каталогом для результатов. [Руководство по сборке](docs/sdk-build.md)
 К релизу приложен отчёт о приёмке каждого переносимого архива.
-[Результаты SDK 1.2.0 по платформам](https://github.com/sae-ru/NEX/releases/download/sdk-1.2.0-build.e1bc8679/qualification.json)
+[Результаты SDK 1.3.0 по платформам](https://github.com/sae-ru/NEX/releases/download/v1.3.0/qualification.json)
 
 Полный цикл для согласованного этапа приёмки:
 

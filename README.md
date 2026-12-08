@@ -4,15 +4,15 @@
 
 **A language and SDK for building software with a coding agent.** A fresh agent can open an unfamiliar repository, follow a failing test to a source function and build a checked native binary. The application runs independently of the model.
 
-[Download SDK 1.2.0](https://github.com/sae-ru/NEX/releases/tag/sdk-1.2.0-build.e1bc8679) · [Quickstart](#run-your-first-nex-program) · [Codex and DeepSeek](#develop-with-an-agent) · [Русский](README.ru.md)
+[Download SDK 1.3.0](https://github.com/sae-ru/NEX/releases/tag/v1.3.0) · [Quickstart](#run-your-first-nex-program) · [Codex and DeepSeek](#develop-with-an-agent) · [Русский](README.ru.md)
 
 [![Core CI](https://github.com/sae-ru/NEX/actions/workflows/core.yml/badge.svg?branch=main)](https://github.com/sae-ru/NEX/actions/workflows/core.yml) · [MIT](LICENSE) · [Language 0.30](docs/language.md)
 
 ## Run your first NEX program
 
-**Download SDK 1.2.0** to try `nex find`, `nex prompt` and `nex sample`. [Windows x64](https://github.com/sae-ru/NEX/releases/download/sdk-1.2.0-build.e1bc8679/nex-sdk-1.2.0-windows-x86_64-build.e1bc8679.tar.gz) · [macOS ARM64](https://github.com/sae-ru/NEX/releases/download/sdk-1.2.0-build.e1bc8679/nex-sdk-1.2.0-macos-arm64-build.e1bc8679.tar.gz) · [Linux x86-64](https://github.com/sae-ru/NEX/releases/download/sdk-1.2.0-build.e1bc8679/nex-sdk-1.2.0-linux-x86_64-build.e1bc8679.tar.gz) · [Linux ARM64](https://github.com/sae-ru/NEX/releases/download/sdk-1.2.0-build.e1bc8679/nex-sdk-1.2.0-linux-arm64-build.e1bc8679.tar.gz)
+**Download SDK 1.3.0** to try `nex find`, `nex prompt` and `nex sample`. [Windows x64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-windows-x86_64.tar.gz) · [macOS ARM64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-macos-arm64.tar.gz) · [Linux x86-64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-x86_64.tar.gz) · [Linux ARM64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-arm64.tar.gz)
 
-Verify the archive, extract it and add its `bin` directory to your PATH. Then run the commands below. [Checksums and host prerequisites](https://github.com/sae-ru/NEX/releases/tag/sdk-1.2.0-build.e1bc8679)
+Verify the archive, extract it and add its `bin` directory to your PATH. Then run the commands below. [Checksums and host prerequisites](https://github.com/sae-ru/NEX/releases/tag/v1.3.0)
 
 ```sh
 nex init nex-demo
@@ -111,12 +111,11 @@ platform acceptance.
 
 The compiler in `main` reports **toolchain 1.3.0 / language 0.30 / task ABIs 7/8**.
 All ordinary projects use 0.30. Retained 0.28 and 0.29 graphs can be inspected
-and explicitly migrated. The published **SDK 1.2.0** still creates projects in
-0.30 and accepts the older development modes. Download it for macOS ARM64,
-Windows x64, Linux x86-64 or Linux ARM64. [Download the SDK](https://github.com/sae-ru/NEX/releases/tag/sdk-1.2.0-build.e1bc8679) · [Migration guide](docs/compatibility.md#archived-source-and-the-physical-projection)
+and explicitly migrated. **SDK 1.3.0** is available for macOS ARM64, Windows x64,
+Linux x86-64 and Linux ARM64. [Download the SDK](https://github.com/sae-ru/NEX/releases/tag/v1.3.0) · [Migration guide](docs/compatibility.md#archived-source-and-the-physical-projection)
 
-The stable SDK 1.2.0 includes [streaming CSV, decimal parsing and complete file writes](docs/stdlib.md#streaming-csv-and-file-io).
-SDK 1.2.0 includes [PostgreSQL pools and cursors](docs/stdlib-application.md#sqlite-and-postgresql),
+The SDK includes [streaming CSV, decimal parsing and complete file writes](docs/stdlib.md#streaming-csv-and-file-io).
+It includes [PostgreSQL pools and cursors](docs/stdlib-application.md#sqlite-and-postgresql),
 [the Workboard service](examples/workboard/README.md) and
 [HTTP/SQL latency diagnostics](docs/server.md#sql-incident-traces-for-native-task-handlers).
 [PLAN.md](PLAN.md) tracks future work.
@@ -125,7 +124,7 @@ The 1.x compatibility contract covers documented 0.30 source behavior, public
 standard-library declarations, specified CLI fields and project history. On each
 supported host, the build with skill 0.1.14 was compared with the previous stable SDK 1.2.0.
 The comparison records the archive hashes and results for each host.
-[Compatibility contract](docs/compatibility.md#compatibility-target-for-10) · [Results by host](https://github.com/sae-ru/NEX/releases/download/sdk-1.2.0-build.e1bc8679/compatibility.json)
+[Compatibility contract](docs/compatibility.md#compatibility-target-for-10) · [Results by host](https://github.com/sae-ru/NEX/releases/download/v1.3.0/compatibility.json)
 
 Language 0.30 supports typed cells, [structured reference tasks](docs/reference-tasks.md),
 [persistent UI](docs/persistent-ui.md), native libraries and
@@ -198,7 +197,7 @@ To build the SDK, Codex plugin and standalone skill from one clean checkout,
 run `python3 -B tools/sdk_build.py run --with-plugins` with a host configuration and a
 fresh output directory. [SDK and plugin build guide](docs/sdk-build.md)
 The published release includes the acceptance results for each portable archive.
-[SDK 1.2.0 qualification results](https://github.com/sae-ru/NEX/releases/download/sdk-1.2.0-build.e1bc8679/qualification.json)
+[SDK 1.3.0 qualification results](https://github.com/sae-ru/NEX/releases/download/v1.3.0/qualification.json)
 
 Use the complete workflow below at the agreed milestone:
 

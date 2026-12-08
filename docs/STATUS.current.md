@@ -14,12 +14,11 @@ use [STATUS](../STATUS.md); for next work, use [development priorities](developm
 
 The compiler in `main` reports **toolchain 1.3.0 / language 0.30 / task ABIs 7/8**.
 All ordinary projects use 0.30. Retained 0.28 and 0.29 graphs can be inspected
-and explicitly migrated. The published **SDK 1.2.0** still creates projects in
-0.30 and accepts the older development modes. Download it for macOS ARM64,
-Windows x64, Linux x86-64 or Linux ARM64. [Download the SDK](https://github.com/sae-ru/NEX/releases/tag/sdk-1.2.0-build.e1bc8679) · [Migration guide](compatibility.md#archived-source-and-the-physical-projection)
+and explicitly migrated. **SDK 1.3.0** is available for macOS ARM64, Windows x64,
+Linux x86-64 and Linux ARM64. [Download the SDK](https://github.com/sae-ru/NEX/releases/tag/v1.3.0) · [Migration guide](compatibility.md#archived-source-and-the-physical-projection)
 
-The stable SDK 1.2.0 includes [streaming CSV, decimal parsing and complete file writes](stdlib.md#streaming-csv-and-file-io).
-SDK 1.2.0 includes [PostgreSQL pools and cursors](stdlib-application.md#sqlite-and-postgresql),
+The SDK includes [streaming CSV, decimal parsing and complete file writes](stdlib.md#streaming-csv-and-file-io).
+It includes [PostgreSQL pools and cursors](stdlib-application.md#sqlite-and-postgresql),
 [the Workboard service](../examples/workboard/README.md) and
 [HTTP/SQL latency diagnostics](server.md#sql-incident-traces-for-native-task-handlers).
 [PLAN.md](../PLAN.md) tracks future work.
@@ -28,7 +27,7 @@ The 1.x compatibility contract covers documented 0.30 source behavior, public
 standard-library declarations, specified CLI fields and project history. On each
 supported host, the build with skill 0.1.14 was compared with the previous stable SDK 1.2.0.
 The comparison records the archive hashes and results for each host.
-[Compatibility contract](compatibility.md#compatibility-target-for-10) · [Results by host](https://github.com/sae-ru/NEX/releases/download/sdk-1.2.0-build.e1bc8679/compatibility.json)
+[Compatibility contract](compatibility.md#compatibility-target-for-10) · [Results by host](https://github.com/sae-ru/NEX/releases/download/v1.3.0/compatibility.json)
 
 Language 0.30 supports typed cells, [structured reference tasks](reference-tasks.md),
 [persistent UI](persistent-ui.md), native libraries and
