@@ -23,8 +23,8 @@ codex plugin add nex-developer-tools@nex-plugins
 ```
 
 For DeepSeek Harness or Hermes, copy the installed `nex-programming` folder
-into the harness's skills directory. The optional ZIP distributions use the
-same skill files.
+into the harness's skills directory. The standalone 0.1.14 ZIP contains the
+same skill files. [Installation for Codex, Hermes and DeepSeek Harness](getting-started.en.md#use-an-llm) · [Published agent tools](https://github.com/sae-ru/NEX/releases/tag/codex-plugin-v0.1.14)
 
 On the Parcel Audit repair, version 0.1.14 used 136,510 tokens including
 cached input, down from 231,733 with 0.1.13. Both runs used SDK 1.2.0,
@@ -46,12 +46,11 @@ Use [Linux ARM64](../tools/sdk-build/linux-arm64.json), the
 The native examples take local paths to the compiler and dependency inputs.
 The Linux workflow prepares its pinned dependencies in Docker.
 
-For SDK 1.0.0, select the host before starting the build. The Linux
-instructions below cover x86-64 and ARM64. macOS uses a native ARM64 build.
-On Windows x64, apply the two files supplied with the release before running
-the native build and distribution commands. Each host has its own compiler,
-archive checksum and acceptance results. The release record identifies the
-source and packaging inputs used for each archive. [SDK 1.0.0 qualification](https://github.com/sae-ru/NEX/releases/download/v1.0.0/qualification.json)
+SDK 1.3.0 publishes separate archives for macOS ARM64, Windows x64, standard
+Linux x86-64 and ARM64, Astra Linux x86-64 and Debian 12 ARM64. Each release
+record ties the tested archive and its compiler to the source commit. The
+older-glibc builds were compiled on their native hosts and have their own
+installation results. [Standard archives](https://github.com/sae-ru/NEX/releases/download/v1.3.0/qualification.json) · [Older Linux archives](https://github.com/sae-ru/NEX/releases/download/v1.3.0/qualification-legacy-linux.json)
 
 For a stable release, use `tools/sdk_build.py release` with the same
 build options as `run` and these additional inputs.

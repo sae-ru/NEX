@@ -4,7 +4,7 @@
 
 **Язык и SDK для разработки с ИИ-агентом.** Новый агент получает незнакомый репозиторий, находит функцию по упавшему тесту и собирает проверенный бинарник. Рабочему приложению модель не нужна.
 
-[Скачать SDK 1.3.0](https://github.com/sae-ru/NEX/releases/tag/v1.3.0) · [Быстрый старт](#запустите-первую-программу) · [Codex и DeepSeek](#разработка-с-агентом) · [English](README.md)
+[Скачать SDK 1.3.0](https://github.com/sae-ru/NEX/releases/tag/v1.3.0) · [Быстрый старт](#запустите-первую-программу) · [Codex, Hermes и DeepSeek](#разработка-с-агентом) · [English](README.md)
 
 [![Core CI](https://github.com/sae-ru/NEX/actions/workflows/core.yml/badge.svg?branch=main)](https://github.com/sae-ru/NEX/actions/workflows/core.yml) · [MIT](LICENSE) · [Language 0.30](docs/language.md)
 
@@ -12,8 +12,9 @@
 
 **Скачайте SDK 1.3.0**, чтобы попробовать `nex prompt` и `nex sample`. [Windows x64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-windows-x86_64.tar.gz) · [macOS ARM64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-macos-arm64.tar.gz) · [Linux x86-64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-x86_64.tar.gz) · [Linux ARM64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-arm64.tar.gz)
 
-В стабильном SDK доступны `nex prompt`, `nex sample` и переносимый SDK.
-SDK 1.2.0 включает [пул PostgreSQL и потоковые курсоры](docs/stdlib-application.md#sqlite-and-postgresql)
+Есть отдельные архивы для Linux со старыми версиями glibc. [Astra Linux x86-64, glibc 2.28](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-x86_64-glibc2.28.tar.gz) · [Debian 12 ARM64, glibc 2.36](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-arm64-glibc2.36.tar.gz) · [Как выбрать архив](docs/getting-started.ru.md#установить-sdk-для-linux-или-windows-из-релиза)
+
+В SDK есть [пул PostgreSQL и потоковые курсоры](docs/stdlib-application.md#sqlite-and-postgresql)
 и [диагностика задержек HTTP и SQL](docs/server.md#sql-incident-traces-for-native-task-handlers).
 Будущие задачи перечислены в [PLAN.md](PLAN.md).
 
@@ -58,9 +59,9 @@ codex plugin add nex-developer-tools@nex-plugins
 
 [Скачать плагин Codex 0.1.14](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.14/nex-developer-tools-0.1.14-codex.zip)
 
-**DeepSeek Harness.** Распакуйте ZIP навыка в `~/.dsh/skills/` или `.agents/skills/` проекта. Вызовите `/nex-programming`. [Скачать навык](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.14/nex-programming-0.1.14.zip)
+**Hermes и DeepSeek Harness.** Распакуйте каталог `nex-programming` из ZIP в `~/.hermes/skills/` для Hermes или в `~/.dsh/skills/` либо `.agents/skills/` проекта для DeepSeek Harness. В агенте вызовите `/nex-programming`. [Скачать навык 0.1.14](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.14/nex-programming-0.1.14.zip)
 
-**SDK 1.2.** Команда `nex prompt` прикладывает к заданию выбранные сигнатуры, доступный исходник точки входа и команду для правки и проверки. Полученный текст можно передать в первое сообщение любого агента. [Пример вызова](docs/cli.md#prepare-a-coding-task-before-starting-the-agent) · [Инструкции для агентов](llms.txt) · [Установка из архива](docs/codex-plugin-install.md#установка)
+Команда `nex prompt` прикладывает к заданию выбранные сигнатуры, доступный исходник точки входа и команду для правки и проверки. Полученный текст можно передать в первое сообщение любого агента. [Пример вызова](docs/cli.md#prepare-a-coding-task-before-starting-the-agent) · [Инструкции для агентов](llms.txt) · [Установка из архива](docs/codex-plugin-install.md#установка)
 
 ## Что показали измерения
 
@@ -123,9 +124,9 @@ TypeScript / React / Vite клиентом. Устройства подключ�
 
 Совместимость 1.x охватывает документированное поведение исходников 0.30,
 публичные сигнатуры стандартной библиотеки, поля ответов CLI и восстановление
-истории проекта. На каждой платформе сборку с навыком 0.1.14 сравнили с прежним
-стабильным SDK 1.2.0. Для каждой пары архивов сохранены контрольные
-суммы и результаты. [Условия совместимости](docs/compatibility.ru.md) · [Результаты проверки](https://github.com/sae-ru/NEX/releases/download/v1.3.0/compatibility.json)
+истории проекта. Четыре стандартных архива SDK сравнили с предыдущим
+стабильным SDK 1.2.0. Два архива для старых glibc прошли отдельную проверку
+нативной установки и запуска. [Условия совместимости](docs/compatibility.ru.md) · [Результаты сравнения](https://github.com/sae-ru/NEX/releases/download/v1.3.0/compatibility.json) · [Проверки на Astra и Debian](https://github.com/sae-ru/NEX/releases/download/v1.3.0/qualification-legacy-linux.json)
 
 Язык 0.30 поддерживает типизированные ячейки, [ссылочные задачи](docs/reference-tasks.md),
 [постоянное состояние UI](docs/persistent-ui.md), нативные библиотеки и

@@ -4,13 +4,15 @@
 
 **A language and SDK for building software with a coding agent.** A fresh agent can open an unfamiliar repository, follow a failing test to a source function and build a checked native binary. The application runs independently of the model.
 
-[Download SDK 1.3.0](https://github.com/sae-ru/NEX/releases/tag/v1.3.0) · [Quickstart](#run-your-first-nex-program) · [Codex and DeepSeek](#develop-with-an-agent) · [Русский](README.ru.md)
+[Download SDK 1.3.0](https://github.com/sae-ru/NEX/releases/tag/v1.3.0) · [Quickstart](#run-your-first-nex-program) · [Codex, Hermes and DeepSeek](#develop-with-an-agent) · [Русский](README.ru.md)
 
 [![Core CI](https://github.com/sae-ru/NEX/actions/workflows/core.yml/badge.svg?branch=main)](https://github.com/sae-ru/NEX/actions/workflows/core.yml) · [MIT](LICENSE) · [Language 0.30](docs/language.md)
 
 ## Run your first NEX program
 
 **Download SDK 1.3.0** to try `nex find`, `nex prompt` and `nex sample`. [Windows x64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-windows-x86_64.tar.gz) · [macOS ARM64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-macos-arm64.tar.gz) · [Linux x86-64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-x86_64.tar.gz) · [Linux ARM64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-arm64.tar.gz)
+
+Linux also has archives tested on older glibc hosts. [Astra Linux x86-64, glibc 2.28](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-x86_64-glibc2.28.tar.gz) · [Debian 12 ARM64, glibc 2.36](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-arm64-glibc2.36.tar.gz) · [Choose a Linux archive](docs/getting-started.en.md#install-a-linux-or-windows-sdk-from-a-release)
 
 Verify the archive, extract it and add its `bin` directory to your PATH. Then run the commands below. [Checksums and host prerequisites](https://github.com/sae-ru/NEX/releases/tag/v1.3.0)
 
@@ -53,9 +55,9 @@ codex plugin add nex-developer-tools@nex-plugins
 
 [Download Codex plugin 0.1.14](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.14/nex-developer-tools-0.1.14-codex.zip)
 
-**DeepSeek Harness.** Extract the skill ZIP into `~/.dsh/skills/` or the project’s `.agents/skills/`, then invoke `/nex-programming`. [Download the skill](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.14/nex-programming-0.1.14.zip)
+**Hermes and DeepSeek Harness.** Extract `nex-programming` into `~/.hermes/skills/` for Hermes, or into `~/.dsh/skills/` or the project’s `.agents/skills/` for DeepSeek Harness. Invoke `/nex-programming` in the agent. [Download the skill 0.1.14](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.14/nex-programming-0.1.14.zip)
 
-**SDK 1.2.** `nex prompt` adds selected API signatures, available entry source and an edit-and-test command to an assignment. Pass the resulting text to any agent as its first message. [Example invocation](docs/cli.md#prepare-a-coding-task-before-starting-the-agent) · [Agent instructions](llms.txt) · [Offline installation](docs/codex-plugin-install.md#installation)
+`nex prompt` adds selected API signatures, available entry source and an edit-and-test command to an assignment. Pass the resulting text to any agent as its first message. [Example invocation](docs/cli.md#prepare-a-coding-task-before-starting-the-agent) · [Agent instructions](llms.txt) · [Offline installation](docs/codex-plugin-install.md#installation)
 
 ## What the measurements show
 
@@ -121,10 +123,10 @@ It includes [PostgreSQL pools and cursors](docs/stdlib-application.md#sqlite-and
 [PLAN.md](PLAN.md) tracks future work.
 
 The 1.x compatibility contract covers documented 0.30 source behavior, public
-standard-library declarations, specified CLI fields and project history. On each
-supported host, the build with skill 0.1.14 was compared with the previous stable SDK 1.2.0.
-The comparison records the archive hashes and results for each host.
-[Compatibility contract](docs/compatibility.md#compatibility-target-for-10) · [Results by host](https://github.com/sae-ru/NEX/releases/download/v1.3.0/compatibility.json)
+standard-library declarations, specified CLI fields and project history. The four
+standard SDK archives were compared with the previous stable SDK 1.2.0. The two
+older-glibc archives passed separate native installation and execution checks.
+[Compatibility contract](docs/compatibility.md#compatibility-target-for-10) · [Results by host](https://github.com/sae-ru/NEX/releases/download/v1.3.0/compatibility.json) · [Older Linux installation results](https://github.com/sae-ru/NEX/releases/download/v1.3.0/qualification-legacy-linux.json)
 
 Language 0.30 supports typed cells, [structured reference tasks](docs/reference-tasks.md),
 [persistent UI](docs/persistent-ui.md), native libraries and

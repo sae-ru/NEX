@@ -16,20 +16,17 @@ context, use its entry and edit/check template directly.
    selected language in existing projects.
 2. Use `nex context ENTRY --kind brief --symbol QUALIFIED_NAME --json` to inspect
    a function. For an unfamiliar feature, query `nex describe --field PATH --json`.
-3. For a failing test, use `nex test ENTRY --repair-context --json` when
-   `nex help test` lists the flag. With the SDK 1.0.0 release archive, place
-   the linked helper next to `nex.json` and run `python3 nex-repair-context.py`
-   (Windows: `py -3 nex-repair-context.py`). After editing, run the affected
-   `nex test ENTRY --json` and check the requested behavior.
+3. For a failing test, run `nex test ENTRY --repair-context --json` with the
+   current SDK. After editing, run `nex test ENTRY --json` and check the requested
+   behavior.
 
 - [SDK installation and first program](docs/getting-started.en.md)
 - [Русская инструкция](docs/getting-started.ru.md)
 - [Coding contract](llm/SYSTEM_PROMPT.md)
 - [Model-independent guide](llm/LEARNING.md)
 - [Repository instructions](AGENTS.md)
-- [Codex plugin and DeepSeek Harness skill](https://github.com/sae-ru/NEX/blob/main/plugins/nex/README.md)
-- [Standalone skill ZIP](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.14/nex-programming-0.1.14.zip)
-- [Repair helper for SDK 1.0.0](https://github.com/sae-ru/NEX/releases/download/v1.0.0/nex-repair-context.py)
+- [Codex plugin 0.1.14](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.14/nex-developer-tools-0.1.14-codex.zip)
+- [Standalone skill 0.1.14 for Hermes and DeepSeek Harness](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.14/nex-programming-0.1.14.zip)
 - [Small checked program](examples/learn/hello/main.nex)
 - [Workboard web and server example](examples/workboard/README.md)
 
@@ -40,11 +37,12 @@ context, use its entry and edit/check template directly.
 - [Capability and guide manifest](llm/language-pack.json)
 - [Labelled example corpus](llm/corpus.json)
 - [Current stable SDK downloads](https://github.com/sae-ru/NEX/releases/latest)
-- [Platform and device checks for each SDK archive](https://github.com/sae-ru/NEX/releases/download/v1.0.0/qualification.json)
+- [SDK 1.3.0 platform qualification](https://github.com/sae-ru/NEX/releases/download/v1.3.0/qualification.json)
+- [SDK 1.3.0 native installation on Astra Linux and Debian 12](https://github.com/sae-ru/NEX/releases/download/v1.3.0/qualification-legacy-linux.json)
 - [Language 0.30 source and project compatibility](docs/compatibility.md#compatibility-target-for-10)
 - [Public 1.x standard-library API](llm/stdlib-public-api-1.0.0.json)
 - [Stable CLI fields for project tools](docs/cli-consumer-contract.md)
-- [0.281.0 beta to SDK 1.0.0 compatibility results](https://github.com/sae-ru/NEX/releases/download/v1.0.0/compatibility.json)
+- [SDK 1.2.0 to SDK 1.3.0 compatibility results](https://github.com/sae-ru/NEX/releases/download/v1.3.0/compatibility.json)
 
 For native hosts or devices, query the corresponding compiler capabilities and
 consult the host ABI or release qualification record for the exact target.

@@ -24,10 +24,10 @@ It includes [PostgreSQL pools and cursors](stdlib-application.md#sqlite-and-post
 [PLAN.md](../PLAN.md) tracks future work.
 
 The 1.x compatibility contract covers documented 0.30 source behavior, public
-standard-library declarations, specified CLI fields and project history. On each
-supported host, the build with skill 0.1.14 was compared with the previous stable SDK 1.2.0.
-The comparison records the archive hashes and results for each host.
-[Compatibility contract](compatibility.md#compatibility-target-for-10) · [Results by host](https://github.com/sae-ru/NEX/releases/download/v1.3.0/compatibility.json)
+standard-library declarations, specified CLI fields and project history. The four
+standard SDK archives were compared with the previous stable SDK 1.2.0. The two
+older-glibc archives passed separate native installation and execution checks.
+[Compatibility contract](compatibility.md#compatibility-target-for-10) · [Results by host](https://github.com/sae-ru/NEX/releases/download/v1.3.0/compatibility.json) · [Older Linux installation results](https://github.com/sae-ru/NEX/releases/download/v1.3.0/qualification-legacy-linux.json)
 
 Language 0.30 supports typed cells, [structured reference tasks](reference-tasks.md),
 [persistent UI](persistent-ui.md), native libraries and

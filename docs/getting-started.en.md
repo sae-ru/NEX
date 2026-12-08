@@ -17,16 +17,21 @@ Open an empty directory where you want to keep the SDK. Copy the release tag
 and the **exact archive filename** from its Assets list when prompted. Keep the
 extracted directory together. These commands set PATH for this terminal session.
 
-**Linux (Bash).** Choose `nex-sdk-<version>-linux-x86_64.tar.gz` for
-`uname -m` = `x86_64`, or `nex-sdk-<version>-linux-arm64.tar.gz`
-for `aarch64`. Use the checksum for that archive from `SHA256SUMS`.
+**Linux (Bash).** Use `uname -m` to identify the architecture and
+`getconf GNU_LIBC_VERSION` to check the installed glibc. SDK 1.3.0 offers these
+Linux archives. For each one, use the matching entry in `SHA256SUMS`.
 
-Native builds require the GCC C/C++ development headers and startup objects for
-your architecture. Run `getconf GNU_LIBC_VERSION` to see the host's glibc. The
-release notes list the highest required glibc and libstdc++ symbol versions for
-each archive. The complete lists are in `share/nex/sdk-bundle.json` inside the
-SDK. A host with older libraries can use a source build or a matching Linux
-container.
+| Host | Archive |
+| --- | --- |
+| x86-64 with glibc 2.38 or later | [Standard x86-64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-x86_64.tar.gz) |
+| ARM64 with glibc 2.38 or later | [Standard ARM64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-arm64.tar.gz) |
+| Astra Linux x86-64, tested with glibc 2.28 | [Astra x86-64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-x86_64-glibc2.28.tar.gz) |
+| Debian 12 ARM64, tested with glibc 2.36 | [Debian ARM64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-arm64-glibc2.36.tar.gz) |
+
+The Astra archive includes the C/C++ development files for linking. The Debian
+and standard Linux archives use the host GCC development headers and startup
+objects. See the release notes and `share/nex/sdk-bundle.json` for the libraries
+required by each archive. SDK helpers require Python 3.10 or later. [Astra and Debian installation results](https://github.com/sae-ru/NEX/releases/download/v1.3.0/qualification-legacy-linux.json)
 
 ```bash
 read -r -p 'Release tag: ' tag
@@ -283,14 +288,20 @@ and the `nex` executable on PATH. Give the agent the resulting JSON. If the
 excerpt leaves a question open, use a command in `repair_context.inspect`
 to read the relevant callee. [Download the driver](https://github.com/sae-ru/NEX/releases/download/v1.0.0/nex-repair-context.py) · [SHA256SUMS](https://github.com/sae-ru/NEX/releases/download/v1.0.0/SHA256SUMS)
 
+### Hermes
+
+Extract the [standalone skill 0.1.14](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.14/nex-programming-0.1.14.zip) into `~/.hermes/skills/`. The file should be at `~/.hermes/skills/nex-programming/SKILL.md`. Invoke `/nex-programming` in Hermes. [Hermes skill documentation](https://hermesagent.com/docs/user-guide/features/skills)
+
 Start `hermes` in the application directory. In Hermes, `/context` shows which
 project instructions it loaded. If you use a project-specific `.hermes.md`,
 add the NEX instructions there. Ask Hermes to run `nex doctor --json` in its
 terminal and then `nex test --json`. For a Docker or SSH terminal, make the SDK
 available on the command path inside that environment.
 
-In Codex, open the same directory and use the same first task. The optional
-plugin adds a NEX programming skill. [Codex plugin](https://github.com/sae-ru/NEX/blob/main/plugins/nex/README.md)
+### Codex
+
+Install NEX Developer Tools 0.1.14 and open the project directory. In a new Codex
+chat, invoke `$nex-developer-tools:nex-programming`. [Download the Codex plugin](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.14/nex-developer-tools-0.1.14-codex.zip) · [Installation instructions](codex-plugin-install.md#installation)
 
 ### DeepSeek Harness
 
