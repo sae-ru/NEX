@@ -159,6 +159,12 @@ server fn handle(request: http::Request) -> http::Response !{fs,db} {
       let object: result<http::PublicObject> = http::public_by_id(tail(request.path, "/files/details/"));
       if is_ok(object) { return http::respond(200, encode_json(unwrap(object)), "application/json"); }
     }
+    if text::starts_with(request.path, "/files/thumbnail/") {
+      return http::public_thumbnail(tail(request.path, "/files/thumbnail/"));
+    }
+    if text::starts_with(request.path, "/files/play-public/") {
+      return http::play_public_media(tail(request.path, "/files/play-public/"));
+    }
     if text::starts_with(request.path, "/files/video/") {
       return http::prepare_public_video(tail(request.path, "/files/video/"));
     }

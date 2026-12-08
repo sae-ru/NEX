@@ -3923,6 +3923,16 @@ Read up to 100 public files ordered by ID. Pass the last ID for the next page or
 
 [Source `@std/http_files.nex:200`](../lib/http_files.nex#L200)
 
+### `std::http_files::public_thumbnail`
+
+```nex
+pub fn public_thumbnail(id: str) -> Response
+```
+
+Serve a public JPEG or GIF, or prepare a reusable JPEG thumbnail from an AVI, MKV or MP4 on GET.
+
+[Source `@std/http_files.nex:227`](../lib/http_files.nex#L227)
+
 ### `std::http_files::publish`
 
 ```nex

@@ -222,3 +222,8 @@ pub fn prepare_public_video(id: str) -> Response {
 pub fn respond_bytes(status: i64, body: bytes, content_type: str) -> Response {
   return Response(status, "", content_type, 22, "", "", [], body, "");
 }
+
+/// Serve a public JPEG or GIF, or prepare a reusable JPEG thumbnail from an AVI, MKV or MP4 on GET.
+pub fn public_thumbnail(id: str) -> Response {
+  return Response(200, "", "image/jpeg", 24, id, "", [], utf8_bytes(""), "");
+}

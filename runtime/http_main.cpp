@@ -736,23 +736,56 @@ nexrt::Value publicQuery(transfer::Store &store,int64_t operation,const std::str
   }
 }
 
-void publicVideo(transfer::Store &store,transfer::Media *media,const std::string &object,
-                 const httplib::Request &request,httplib::Response &response) {
-  auto video=media?media->publicVideo(object,request.method=="GET"):
-    transfer::Media::PublicVideo{store.openPublicVideo(object),{}};
-  if(video.file){
-    transfer::sendFile(request,response,std::move(*video.file),"video/mp4",true);
+void publicMedia(transfer::Store &store,transfer::Media *media,const std::string &object,
+                 transfer::PublicDerivative derivative,const httplib::Request &request,
+                 httplib::Response &response) {
+  using transfer::MediaFormat;
+  auto input=store.open(object,nullptr,true);
+  const auto format=transfer::probeMedia(input);
+  const bool thumbnail=derivative==transfer::PublicDerivative::Thumbnail;
+  const char *type=thumbnail?"image/jpeg":"video/mp4";
+  if(thumbnail&&(format==MediaFormat::Jpeg||format==MediaFormat::Gif)){
+    transfer::sendFile(request,response,std::move(input),format==MediaFormat::Gif?"image/gif":type,true);
+    return;
+  }
+  if(!thumbnail&&format==MediaFormat::Mp4){
+    transfer::sendFile(request,response,std::move(input),type,true);
+    return;
+  }
+  const char *demuxer=format==MediaFormat::Avi?"avi":format==MediaFormat::Matroska?"matroska":
+    thumbnail&&format==MediaFormat::Mp4?"mov":nullptr;
+  if(!demuxer)throw transfer::Failure{415,"UNSUPPORTED_MEDIA"};
+  auto prepared=media?media->preparePublic(object,std::move(input),demuxer,derivative,request.method=="GET"):
+    transfer::Media::PublicMedia{store.openPublicDerivative(object,derivative),{}};
+  if(prepared.file){
+    transfer::sendFile(request,response,std::move(*prepared.file),type,true);
     return;
   }
   if(!media)throw transfer::Failure{503,"MEDIA_UNAVAILABLE"};
   response.status=202;
   response.set_header("Retry-After","2");
-  response.set_content(video.job.empty()?"{}":"{\"id\":"+nexrt::quoted(video.job)+"}","application/json");
+  response.set_content(prepared.job.empty()?"{}":"{\"id\":"+nexrt::quoted(prepared.job)+"}","application/json");
 }
 
 bool playableMedia(const std::string &type) {
   return type=="video/mp4"||type=="video/webm"||type=="audio/mp4"||type=="audio/mpeg"||
     type=="audio/ogg"||type=="audio/wav"||type=="audio/webm"||type=="audio/flac";
+}
+
+std::string publicPlaybackType(const transfer::OpenFile &file,std::string declared) {
+  declared=declared.substr(0,declared.find(';'));
+  const auto first=declared.find_first_not_of(' ');
+  const auto last=declared.find_last_not_of(' ');
+  declared=first==std::string::npos?"":declared.substr(first,last-first+1);
+  std::ranges::transform(declared,declared.begin(),[](unsigned char ch){return char(std::tolower(ch));});
+  const bool probe=declared.empty()||declared=="application/octet-stream"||declared=="application/mp4"||
+    declared=="audio/mp3"||declared=="audio/mpeg"||declared=="audio/mp4"||declared=="video/mp4";
+  if(probe){
+    const auto format=transfer::probeMedia(file);
+    if(format==transfer::MediaFormat::Mp3)return "audio/mpeg";
+    if(format==transfer::MediaFormat::Mp4)return declared=="audio/mp4"?"audio/mp4":"video/mp4";
+  }else if(playableMedia(declared))return declared;
+  throw transfer::Failure{415,"UNSUPPORTED_PLAYBACK"};
 }
 
 void dispatchFiles(const Config &config,nexrt::TextFiles &files,transfer::Store &store,
@@ -923,7 +956,7 @@ void dispatchFiles(const Config &config,nexrt::TextFiles &files,transfer::Store 
        ((action==10||action==11)&&callback&&!job&&status==200&&body.size()<=realtime::Hub::maxPayload)||
        (action==12&&writing&&status==202&&realtime::topicName(object)&&
         realtime::topicName(jobKey)&&body.size()<=realtime::Hub::maxPayload)||
-       ((action==14||action==16||action==17||action==18||action==23)&&reading&&status==200)||
+       ((action==14||action==16||action==17||action==18||action==23||action==24)&&reading&&status==200)||
        (action==22&&(reading||writing))||
        (action==21&&request.method=="POST"&&status==204&&(body=="true"||body=="false"))))
     throw transfer::Failure{500,"E_RESPONSE"};
@@ -977,10 +1010,12 @@ void dispatchFiles(const Config &config,nexrt::TextFiles &files,transfer::Store 
   }else if(action==16||action==17||action==18){
     auto file=store.open(object,nullptr,action!=17,&type);
     const bool inlineMedia=action!=16;
+    if(action==18)type=publicPlaybackType(file,std::move(type));
     if(inlineMedia&&!playableMedia(type))throw transfer::Failure{415,"UNSUPPORTED_PLAYBACK"};
     transfer::sendFile(request,response,std::move(file),type,inlineMedia);
-  }else if(action==23){
-    publicVideo(store,media,object,request,response);
+  }else if(action==23||action==24){
+    const auto derivative=action==24?transfer::PublicDerivative::Thumbnail:transfer::PublicDerivative::BrowserVideo;
+    publicMedia(store,media,object,derivative,request,response);
   }else if(status!=204&&status!=304){
     response.set_content(action==22?std::move(binary):std::move(body),type);
   }

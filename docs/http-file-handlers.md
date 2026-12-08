@@ -219,23 +219,35 @@ finish a seekable output in the private staging directory before publication.
 
 Use `http::play_media(id)` with an application-authorized route or
 `http::play_public_media(id)` to require public visibility. These operations
-serve supported types inline, including `video/mp4` and `audio/mp4`, and
-support byte ranges for an HTML video or audio element.
+serve supported media inline with `HEAD` and single byte ranges.
+
+For public playback the SDK checks MP3 and MP4 headers on the opened file.
+Files stored with an empty MIME type or `application/octet-stream` can be
+served as `audio/mpeg` or `video/mp4` based on their contents. Existing
+records are checked at request time. Unsupported or unconfirmed formats
+return `415`.
 
 For an application-selected public video route, return
-`http::prepare_public_video(id)`. If the source is already MP4, the
-runtime serves it directly. For a public AVI or MKV it starts or reuses a
-browser video job through the configured FFmpeg. While pending, GET returns
-`202 Accepted`, `Retry-After: 2` and the shared job ID. HEAD checks readiness
-without starting a job. Poll the route before assigning the video URL to the
-player. When ready, the same URL serves `video/mp4` inline with `Range`
-support. A failed conversion returns `422` while the attempt remains in the
-bounded job history.
+`http::prepare_public_video(id)`. An MP4 with a recognized header plays
+directly. Public AVI and MKV sources use the browser-video FFmpeg profile
+and its cached `video/mp4` result.
 
-Completed conversions survive server restarts. Public visibility is checked
-when opening the output and when publishing a new conversion. Deleting the
-source removes the cached copy, and startup recovery finishes an interrupted
-deletion.
+Return `http::public_thumbnail(id)` from a public thumbnail route. The SDK
+checks JPEG and GIF headers and streams those images directly using
+`image/jpeg` and `image/gif`. AVI, MKV and MP4 use the JPEG thumbnail
+profile, with one queued job and cached result per source. The source
+can have both a thumbnail and a prepared video.
+
+While a conversion is pending, GET returns `202 Accepted`,
+`Retry-After: 2` and the shared job ID. HEAD checks readiness without
+starting a job. A failed conversion returns `422` while the attempt remains
+in the bounded job history. Poll the route before assigning the video URL
+to the player.
+
+Completed conversions survive server restarts. Opening the output and
+publishing a conversion both require the source to be public. A private or
+deleted source returns `404`. Deleting the source removes both cached
+variants, and startup recovery finishes an interrupted deletion.
 
 One worker runs at a time and up to eight jobs can
 wait. The supervisor limits elapsed time, CPU time and output size. Linux

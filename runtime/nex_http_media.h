@@ -1,5 +1,6 @@
 #pragma once
 
+#include "nex_http_media_probe.h"
 #include <condition_variable>
 #include <deque>
 #include <sys/resource.h>
@@ -17,6 +18,7 @@ enum class MediaKind { Thumbnail, Mp4, BrowserVideo, BrowserAudio };
 struct MediaJob {
   std::string id, owner, state, output, error;
   std::string publicSource{};
+  std::optional<PublicDerivative> derivative{};
 };
 
 class Media {
@@ -24,6 +26,7 @@ class Media {
     std::string id, owner, inputFormat, publicSource;
     OpenFile input;
     MediaKind kind;
+    std::optional<PublicDerivative> derivative;
   };
 
   Store &store;
@@ -175,9 +178,9 @@ class Media {
         if (name.size() > 230) name = "video";
         staging.part("", name + extension, thumbnail ? "image/jpeg" : audio ? "audio/mp4" : "video/mp4", true);
         run(*work, staging, stop);
-        staging.sealOutput(work->publicSource.empty());
-        if (!work->publicSource.empty()) {
-          staging.publishBrowserVideo(work->publicSource);
+        staging.sealOutput(!work->derivative);
+        if (work->derivative) {
+          staging.publishPublicDerivative(work->publicSource, *work->derivative);
         } else {
           output = staging.parts().front().id;
           staging.publish(work->owner);
@@ -193,7 +196,8 @@ class Media {
   }
 
   std::string enqueue(OpenFile input, std::string format, MediaKind kind,
-                      const std::string &owner, const std::string &publicSource = "") {
+                      const std::string &owner, const std::string &publicSource = "",
+                      std::optional<PublicDerivative> derivative = std::nullopt) {
     if (queue.size() >= 8) throw Failure{503, "MEDIA_QUEUE_FULL"};
     if (jobs.size() >= 64) {
       auto retired = std::find_if(jobs.begin(), jobs.end(), [](const auto &item) {
@@ -202,16 +206,16 @@ class Media {
       if (retired != jobs.end()) jobs.erase(retired);
     }
     auto id = randomId();
-    if (!jobs.emplace(id, MediaJob{id, owner, "queued", "", "", publicSource}).second)
+    if (!jobs.emplace(id, MediaJob{id, owner, "queued", "", "", publicSource, derivative}).second)
       throw Failure{503, "MEDIA_QUEUE_FULL"};
-    try { queue.push_back({id, owner, std::move(format), publicSource, std::move(input), kind}); }
+    try { queue.push_back({id, owner, std::move(format), publicSource, std::move(input), kind, derivative}); }
     catch (...) { jobs.erase(id); throw; }
     ready.notify_one();
     return id;
   }
 
 public:
-  struct PublicVideo {
+  struct PublicMedia {
     std::optional<OpenFile> file;
     std::string job;
   };
@@ -227,16 +231,12 @@ public:
     return enqueue(std::move(input), std::move(format), kind, owner);
   }
 
-  PublicVideo publicVideo(const std::string &source, bool start) {
+  PublicMedia preparePublic(const std::string &source, OpenFile input, const char *format,
+                            PublicDerivative derivative, bool start) {
     std::lock_guard lock(mutex);
-    if (auto file = store.openPublicVideo(source)) return {std::move(file), {}};
-    auto input = store.open(source, nullptr, true);
-    auto format = inputFormat(input.name, MediaKind::BrowserVideo);
-    auto extension = input.name.substr(input.name.rfind('.') + 1);
-    std::ranges::transform(extension, extension.begin(), [](unsigned char c) { return char(std::tolower(c)); });
-    if (extension != "avi" && extension != "mkv") throw Failure{415, "UNSUPPORTED_MEDIA"};
+    if (auto file = store.openPublicDerivative(source, derivative)) return {std::move(file), {}};
     for (const auto &[id, job] : jobs) {
-      if (job.publicSource != source) continue;
+      if (job.publicSource != source || job.derivative != derivative) continue;
       if (job.state == "queued" || job.state == "running") return {{}, id};
       // Retain a failed attempt while it is in the bounded job history.
       // A publication that raced with unlisting is safe to retry.
@@ -244,7 +244,8 @@ public:
         throw Failure{422, "MEDIA_FAILED"};
     }
     if (!start) return {};
-    return {{}, enqueue(std::move(input), std::move(format), MediaKind::BrowserVideo, "", source)};
+    const auto kind = derivative == PublicDerivative::Thumbnail ? MediaKind::Thumbnail : MediaKind::BrowserVideo;
+    return {{}, enqueue(std::move(input), format, kind, "", source, derivative)};
   }
 
   std::vector<MediaJob> list(const std::string &owner) {

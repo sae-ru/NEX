@@ -3430,7 +3430,8 @@
       "transcode_audio",
       "set_public",
       "respond_bytes",
-      "prepare_public_video"
+      "prepare_public_video",
+      "public_thumbnail"
     ],
     "catalog": "SQLite with SHA-256 and startup recovery",
     "public_catalog": {
@@ -3467,6 +3468,14 @@
       "cache": "per public source, survives restart",
       "retry_after_seconds": 2
     },
+    "public_thumbnail": {
+      "direct": ["JPEG", "GIF"],
+      "conversion_inputs": ["AVI", "MKV", "MP4"],
+      "type": "image/jpeg",
+      "cache": "per public source, survives restart",
+      "retry_after_seconds": 2
+    },
+    "public_media_probe": ["MP3", "MP4"],
     "binary_response_max_bytes": 1048576,
     "media_profiles": {
       "browser_video": {

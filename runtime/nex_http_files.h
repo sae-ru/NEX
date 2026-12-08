@@ -105,6 +105,8 @@ struct Part {
   std::string sha256;
 };
 
+enum class PublicDerivative { BrowserVideo, Thumbnail };
+
 struct OpenFile {
   Descriptor fd;
   size_t size;
@@ -168,7 +170,14 @@ class Store {
   static constexpr auto ready = ".ready";
 
   static std::string partName(size_t index) { return std::to_string(index) + ".data"; }
-  static std::string browserVideoFile(size_t index) { return std::to_string(index) + ".browser-h264.mp4"; }
+  static std::string derivativeFile(size_t index, PublicDerivative kind) {
+    return std::to_string(index) + (kind == PublicDerivative::Thumbnail ? ".preview.jpg" : ".browser-h264.mp4");
+  }
+
+  static void removeDerivatives(int directory, size_t index) {
+    for (const auto kind : {PublicDerivative::BrowserVideo, PublicDerivative::Thumbnail})
+      ::unlinkat(directory, derivativeFile(index, kind).c_str(), 0);
+  }
   static std::string nameFile(size_t index) { return std::to_string(index) + ".name"; }
   static bool batchKey(std::string_view key) {
     return key.size() == 32 && key.find_first_not_of("0123456789abcdef") == std::string_view::npos;
@@ -271,7 +280,7 @@ class Store {
           if (metadata) catalog->erase(id);
           ::unlinkat(batchDir.get(), partName(i).c_str(), 0);
           ::unlinkat(batchDir.get(), nameFile(i).c_str(), 0);
-          ::unlinkat(batchDir.get(), browserVideoFile(i).c_str(), 0);
+          removeDerivatives(batchDir.get(), i);
         }
       }
       if (!retained) {
@@ -338,7 +347,7 @@ public:
     return catalog->findPublic(key, byName);
   }
 
-  std::optional<OpenFile> openPublicVideo(const std::string &id) {
+  std::optional<OpenFile> openPublicDerivative(const std::string &id, PublicDerivative kind) {
     std::lock_guard lock(objects);
     const auto metadata = catalog->get(id);
     if (!metadata || !catalog->isPublic(id)) throw Failure{404, "NOT_FOUND"};
@@ -347,15 +356,14 @@ public:
     auto dir = objectDirectory(id, index, batch);
     auto source = openRegular(dir.get(), partName(index), size);
     if (int64_t(size) != metadata->size) throw Failure{404, "NOT_FOUND"};
-    if (metadata->mediaType == "video/mp4") return OpenFile{std::move(source), size, metadata->name};
 
-    Descriptor video;
-    try { video = openRegular(dir.get(), browserVideoFile(index), size); }
+    Descriptor output;
+    try { output = openRegular(dir.get(), derivativeFile(index, kind), size); }
     catch (const Failure &) { return std::nullopt; }
     if (!size) return std::nullopt;
     auto name = metadata->name.substr(0, metadata->name.rfind('.'));
-    if (name.size() > 230) name = "video";
-    return OpenFile{std::move(video), size, name + ".mp4"};
+    if (name.empty() || name.size() > 230) name = "preview";
+    return OpenFile{std::move(output), size, name + (kind == PublicDerivative::Thumbnail ? ".jpg" : ".mp4")};
   }
 
   void setPublic(const std::string &id, const std::string &owner, bool visible) {
@@ -480,7 +488,7 @@ public:
       seal();
     }
 
-    void publishBrowserVideo(const std::string &source) {
+    void publishPublicDerivative(const std::string &source, PublicDerivative kind) {
       std::lock_guard lock(store.objects);
       const auto metadata = store.catalog->get(source);
       if (!metadata || !store.catalog->isPublic(source)) throw Failure{404, "NOT_FOUND"};
@@ -490,7 +498,7 @@ public:
       auto original = openRegular(destination.get(), partName(index), size);
       if (int64_t(size) != metadata->size) throw Failure{404, "NOT_FOUND"};
       if (::renameat(directory.get(), outputName().c_str(),
-                     destination.get(), browserVideoFile(index).c_str()) ||
+                     destination.get(), derivativeFile(index, kind).c_str()) ||
           ::fsync(destination.get()) || ::fsync(directory.get()))
         throw Failure{500, "E_UPLOAD_WRITE"};
     }
@@ -562,7 +570,7 @@ public:
     for (const auto &item : selected) {
       ::unlinkat(item.directory.get(), partName(item.index).c_str(), 0);
       ::unlinkat(item.directory.get(), nameFile(item.index).c_str(), 0);
-      ::unlinkat(item.directory.get(), browserVideoFile(item.index).c_str(), 0);
+      removeDerivatives(item.directory.get(), item.index);
     }
     std::set<std::string> checked;
     for (const auto &item : selected) {

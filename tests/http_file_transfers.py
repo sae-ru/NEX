@@ -179,10 +179,11 @@ class Transfers(harness.ToolchainCase):
                 erased = self.exercise_guest_files(port, origin, upload[0]["id"])
                 self.exercise_visibility(port, token, upload[0]["id"])
                 self.exercise_collection(port, origin, upload[0]["id"])
+                direct = self.exercise_public_media(port, origin, upload[0]["id"])
                 videos = {}
                 if os.environ.get("NEX_TEST_FFMPEG"):
                     self.exercise_media(port, token)
-                    videos = self.exercise_public_video(port, origin, root)
+                    videos = self.exercise_public_video(port, token, root)
                 if os.environ.get("NEX_TEST_PLAYWRIGHT") and os.environ.get("NEX_TEST_FFMPEG"):
                     self.exercise_browser_media(port, token)
                 with self.request(port, "POST", "/files",
@@ -217,12 +218,19 @@ class Transfers(harness.ToolchainCase):
                 with self.request(port, "GET", "/files/public") as response:
                     live = {entry["id"] for entry in json.load(response)}
                     self.assertFalse(live.intersection(erased))
-                for source, (variant, expected) in videos.items():
-                    with self.request(port, "GET", "/files/video/" + source) as response:
-                        self.assertEqual((response.status, response.read()), (200, expected))
-                    self.assertEqual(variant.read_bytes(), expected)
-                if videos:
-                    self.remove_public_videos(port, origin, videos)
+                for url, media_type, data in direct:
+                    self.assert_media(port, url, media_type, data)
+                for source, derivatives in videos.items():
+                    for url, variant, expected, media_type in derivatives:
+                        self.assert_media(port, url, media_type, expected)
+                        self.assertEqual(variant.read_bytes(), expected)
+                    with self.request(port, "DELETE", "/files/id/" + source,
+                                      headers={"Authorization": "Bearer " + token}) as response:
+                        self.assertEqual(response.status, 204, response.read())
+                    for url, variant, _, _ in derivatives:
+                        self.assertFalse(variant.exists())
+                        with self.request(port, "GET", url) as response:
+                            self.assertEqual(response.status, 404)
         print("SQLite crash recovery: staged orphan removed, committed deletion reconciled, "
               "remaining object and legacy URL verified after restart")
         if apache_enabled and os.environ.get("NEX_TEST_FULL_UPLOAD_LIMIT"):
@@ -692,74 +700,144 @@ class Transfers(harness.ToolchainCase):
         self.assertEqual([row["name"] for row in self.public_entries(port)], ["after-confirmation.bin"])
         print("Typed public listing and lookup, binary GET/HEAD, shared guest upload and snapshot deletion")
 
-    def exercise_public_video(self, port, origin, root):
+    def assert_media(self, port, url, media_type, data):
+        with self.request(port, "HEAD", url) as response:
+            self.assertEqual((response.status, response.headers["Content-Type"],
+                              response.headers["Content-Length"], response.read()),
+                             (200, media_type, str(len(data)), b""))
+        with self.request(port, "GET", url, headers={"Range": "bytes=4-7"}) as response:
+            self.assertEqual((response.status, response.headers["Content-Type"], response.read()),
+                             (206, media_type, data[4:8]))
+        with self.request(port, "GET", url) as response:
+            self.assertEqual((response.status, response.headers["Content-Type"], response.read()),
+                             (200, media_type, data))
+
+    def exercise_public_media(self, port, origin, private_id):
+        jpeg = base64.b64decode(
+            "/9j/4AAQSkZJRgABAgAAAQABAAD//gAQTGF2YzYzLjI0LjEwMAD/2wBDAAgEBAQEBAUFBQUFBQYG"
+            "BgYGBgYGBgYGBgYHBwcICAgHBwcGBgcHCAgICAkJCQgICAgJCQoKCgwMCwsODg4RERT/xABdAAEB"
+            "AQAAAAAAAAAAAAAAAAACAQYBAQAAAAAAAAAAAAAAAAAAAAUQAAECAgsBAQAAAAAAAAAAAAMCAAQB"
+            "FBMyJDPRcrKTYUNUUREBAAAAAAAAAAAAAAAAAAAAAP/AABEIAAIAAgMBIgACEQADEQD/2gAMAwEA"
+            "AhEDEQA/AMuCEhKkd3DYT5o/JdN0OE+cHGjJ0GALQjbJtmH3/9k="
+        )
+        # Valid one-pixel GIF and two MPEG-1 Layer III silent frames.
+        gif = base64.b64decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
+        frame = b"\xff\xfb\x90\x00" + bytes(413)
+        id3 = b"ID3\x04\x00\x00\x00\x00\x28\x00" + bytes(5120)
+        fixtures = [("photo.bin", jpeg), ("animation.bin", gif), ("audio.bin", id3 + frame * 2),
+                    ("old.mp3", frame * 2), ("renamed.mp4", b"plain text")]
+        cookie, csrf, _ = self.collection_session(port)
+        self.upload_collection(port, origin, cookie, csrf, fixtures)
+        ids = {row["name"]: row["id"] for row in self.public_entries(port)}
+        direct = [
+            ("/files/thumbnail/" + ids["photo.bin"], "image/jpeg", jpeg),
+            ("/files/thumbnail/" + ids["animation.bin"], "image/gif", gif),
+            ("/files/play-public/" + ids["audio.bin"], "audio/mpeg", id3 + frame * 2),
+            ("/files/play-public/" + ids["old.mp3"], "audio/mpeg", frame * 2),
+        ]
+        for url, media_type, data in direct:
+            self.assert_media(port, url, media_type, data)
+        for prefix in ("/files/thumbnail/", "/files/video/", "/files/play-public/"):
+            with self.request(port, "GET", prefix + private_id) as response:
+                self.assertEqual(response.status, 404)
+            with self.request(port, "GET", prefix + ids["renamed.mp4"]) as response:
+                self.assertEqual(response.status, 415)
+        print("Public JPEG/GIF and MP3 from octet streams, HEAD/Range and type rejection")
+        return direct
+
+    def pending_media(self, port, url):
+        with self.request(port, "HEAD", url) as response:
+            self.assertEqual((response.status, response.headers["Retry-After"], response.read()),
+                             (202, "2", b""))
+        with self.request(port, "GET", url) as response:
+            self.assertEqual((response.status, response.headers["Retry-After"]), (202, "2"))
+            return json.load(response)["id"]
+
+    def wait_for_media(self, port, url, job, media_type):
+        def poll(_):
+            with self.request(port, "GET", url) as response:
+                if response.status == 202:
+                    self.assertEqual(json.load(response)["id"], job)
+                    return None
+                self.assertEqual((response.status, response.headers["Content-Type"]), (200, media_type))
+                self.assertTrue(response.headers["Content-Disposition"].startswith("inline;"))
+                return response.read()
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            results = list(pool.map(poll, range(4)))
+        result = next((value for value in results if value), None)
+        for _ in range(100):
+            if result:
+                return result
+            time.sleep(0.1)
+            result = poll(None)
+        self.assertIsNotNone(result, "public media job did not finish")
+        return result
+
+    def exercise_public_video(self, port, token, root):
         ffmpeg = Path(os.environ["NEX_TEST_FFMPEG"])
         ffprobe = Path(os.environ.get("NEX_TEST_FFPROBE", ffmpeg.with_name("ffprobe")))
-        cookie, csrf, _ = self.collection_session(port)
-        outputs = {}
+        auth = {"Authorization": "Bearer " + token}
+        derivatives = {}
         playback = []
-        for container in ("avi", "mkv"):
+        for container in ("avi", "mkv", "mp4"):
             fixture = self.root / ("public-source." + container)
             subprocess.run([ffmpeg, "-loglevel", "error", "-f", "lavfi", "-i",
                             "testsrc2=size=320x180:rate=24", "-f", "lavfi", "-i",
                             "sine=frequency=750:sample_rate=44100", "-t", "8",
-                            "-c:v", "mpeg4", "-c:a", "aac" if container == "mkv" else "pcm_s16le",
+                            "-c:v", "libx264" if container == "mp4" else "mpeg4",
+                            "-c:a", "pcm_s16le" if container == "avi" else "aac",
                             fixture], check=True, timeout=20)
-            self.upload_collection(port, origin, cookie, csrf, [(fixture.name, fixture.read_bytes())])
-            object_id = next(row["id"] for row in self.public_entries(port) if row["name"] == fixture.name)
-            url = "/files/video/" + object_id
-            with self.request(port, "HEAD", url) as response:
-                self.assertEqual((response.status, response.headers["Retry-After"], response.read()),
-                                 (202, "2", b""))
-            with self.request(port, "GET", url) as response:
-                self.assertEqual((response.status, response.headers["Retry-After"]), (202, "2"))
-                job = json.load(response)["id"]
+            original = fixture.read_bytes()
+            with self.request(port, "POST", "/files",
+                              headers={**auth, "Content-Type": f"multipart/form-data; boundary={BOUNDARY}"},
+                              body=multipart([(fixture.name, original)])) as response:
+                self.assertEqual(response.status, 201, response.peek(200))
+                source = json.load(response)[0]["id"]
 
-            def poll(_):
-                with self.request(port, "GET", url) as response:
-                    if response.status == 202:
-                        self.assertEqual(json.load(response)["id"], job)
-                        return None
-                    self.assertEqual((response.status, response.headers["Content-Type"]), (200, "video/mp4"))
-                    self.assertTrue(response.headers["Content-Disposition"].startswith("inline;"))
-                    return response.read()
+            def visibility(value):
+                with self.request(port, "POST", "/files/visibility",
+                                  headers={**auth, "Content-Type": "application/x-www-form-urlencoded"},
+                                  body=urlencode({"id": source, "visible": str(value).lower()})) as response:
+                    self.assertEqual(response.status, 204, response.read())
 
-            with ThreadPoolExecutor(max_workers=4) as pool:
-                results = list(pool.map(poll, range(4)))
-            result = next((value for value in results if value), None)
-            for _ in range(100):
-                if result:
-                    break
-                time.sleep(0.1)
-                result = poll(None)
-            self.assertIsNotNone(result, "public video did not finish")
-            self.assertLess(result.index(b"moov"), result.index(b"mdat"))
-            path = self.object_path(root, object_id).with_suffix(".browser-h264.mp4")
-            self.assertEqual(path.read_bytes(), result)
-            streams = json.loads(subprocess.check_output(
-                [ffprobe, "-v", "error", "-show_entries", "stream=codec_name,pix_fmt",
-                 "-of", "json", str(path)], timeout=15))["streams"]
-            self.assertCountEqual(streams, [{"codec_name": "h264", "pix_fmt": "yuv420p"}, {"codec_name": "aac"}])
-            with self.request(port, "GET", url, headers={"Range": "bytes=4-7"}) as response:
-                self.assertEqual((response.status, response.read()), (206, b"ftyp"))
-            outputs[object_id] = (path, result)
-            playback.append({"url": url, "kind": "video", "original": container})
+            visibility(True)
+            thumb_url = "/files/thumbnail/" + source
+            video_url = "/files/video/" + source
+            thumbnail_job = self.pending_media(port, thumb_url)
+            if container == "mp4":
+                self.assert_media(port, "/files/play-public/" + source, "video/mp4", original)
+                self.assert_media(port, video_url, "video/mp4", original)
+                derivative_files = []
+            else:
+                video_job = self.pending_media(port, video_url)
+                self.assertNotEqual(video_job, thumbnail_job)
+                result = self.wait_for_media(port, video_url, video_job, "video/mp4")
+                self.assertLess(result.index(b"moov"), result.index(b"mdat"))
+                path = self.object_path(root, source).with_suffix(".browser-h264.mp4")
+                self.assertEqual(path.read_bytes(), result)
+                streams = json.loads(subprocess.check_output(
+                    [ffprobe, "-v", "error", "-show_entries", "stream=codec_name,pix_fmt",
+                     "-of", "json", str(path)], timeout=15))["streams"]
+                self.assertCountEqual(streams, [{"codec_name": "h264", "pix_fmt": "yuv420p"}, {"codec_name": "aac"}])
+                self.assert_media(port, video_url, "video/mp4", result)
+                derivative_files = [(video_url, path, result, "video/mp4")]
+            thumb = self.wait_for_media(port, thumb_url, thumbnail_job, "image/jpeg")
+            self.assertTrue(thumb.startswith(b"\xff\xd8\xff") and thumb.endswith(b"\xff\xd9"))
+            path = self.object_path(root, source).with_suffix(".preview.jpg")
+            self.assertEqual(path.read_bytes(), thumb)
+            self.assert_media(port, thumb_url, "image/jpeg", thumb)
+            derivatives[source] = [*derivative_files, (thumb_url, path, thumb, "image/jpeg")]
+            visibility(False)
+            for url in (thumb_url, video_url):
+                with self.request(port, "HEAD", url) as response:
+                    self.assertEqual(response.status, 404)
+            visibility(True)
+            playback.append({"url": video_url, "kind": "video", "original": container})
         if os.environ.get("NEX_TEST_PLAYWRIGHT"):
             self.browser_tool(port, "playback", playback)
-        print("Public AVI and MKV: shared background jobs, H.264/AAC and byte-range playback")
-        return outputs
-
-    def remove_public_videos(self, port, origin, videos):
-        cookie, csrf, _ = self.collection_session(port)
-        with self.request(port, "POST", "/files/shared",
-                          headers={"Cookie": cookie, "Origin": origin,
-                                   "Content-Type": "application/x-www-form-urlencoded"},
-                          body=urlencode([("_csrf", csrf)] + [("id", key) for key in videos])) as response:
-            self.assertEqual(response.status, 303, response.read())
-        for source, (path, _) in videos.items():
-            self.assertFalse(path.exists())
-            with self.request(port, "GET", "/files/video/" + source) as response:
-                self.assertEqual(response.status, 404)
+        print("Public AVI, MKV and MP4: reusable JPEG previews and byte-range playback")
+        return derivatives
 
     def exercise_browser_media(self, port, token):
         ffmpeg = Path(os.environ["NEX_TEST_FFMPEG"])
