@@ -27,11 +27,10 @@ resolve syntax/semantic questions. [The workflow](WORKFLOW.md) explains guarded
 graph changes, export and recovery. `PLAN.md` contains intentions and historical
 notes; it is not a substitute for compiler discovery.
 
-Current development advertises project languages0.28/0.29/0.30; `nex init`
-selects0.30 and the unconfigured compiler fallback remains0.28. Read the
+Ordinary projects use 0.30, including when the project omits the language. Read the
 [reference guide](../docs/references030.md) and [cell example](../examples/references/README.md)
-for explicit mutation/identity. Retained SDKs and existing project histories
-keep their original versions; migration is explicit.
+for explicit mutation and identity. Retained 0.28 and 0.29 graph revisions
+keep their original language and can be inspected or explicitly migrated.
 
 ## Examples with explicit labels
 
@@ -48,7 +47,7 @@ intentionally rejected source with expected diagnostic codes. Start with:
 - [Structured tasks](../examples/learn/tasks/main.nex).
 - [Modules and checked imports](../examples/learn/modules/main.nex).
 
-The current0.28 labels are generated from [corpus-spec.json](corpus-spec.json)
+The 0.30 labels are generated from [corpus-spec.json](corpus-spec.json)
 by the [actual-compiler workflow](../docs/learning-corpus.md). Nine positive
 projects have reference/native Release/TypeScript main/test observations; six
 counterexamples have exact rejected diagnostics. The old0.27 record and inputs
@@ -57,7 +56,7 @@ advertised compiler feature. The old `features` summary is also explicitly
 partial: query the indexed sections and respect their scope/pending fields.
 
 
-Language 0.28 also supports pure `requires` / `ensures` and loop
+Language 0.30 supports pure `requires` / `ensures` and loop
 `invariant` / `decreases` clauses. Discover `source_contracts` and read the
 [contract guide](../docs/source-contracts.md). Checks are runtime assertions in
 release too; bounded Z3 proof is a separate explicit operation. Keep inline

@@ -485,7 +485,7 @@ llvm::json::Value editorAnalysis(const std::string &entry,const std::string &roo
       sources[path.str()]=text->str();
     }
   }
-  validateProjectMetadata(root,projectSourceLanguage(root));
+  validateProjectMetadata(root);
   auto program=loadProgram(entry,root,true,sources,references||details,details);
   return Index(program,references,details).run();
 }

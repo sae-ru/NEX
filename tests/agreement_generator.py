@@ -105,7 +105,7 @@ print(result['stdout'].encode('utf-8').hex())
             source=(REPO/'tests/agreement/cases/cell_alias_snapshot.nex').read_bytes()
             (corpus/'cells.nex').write_bytes(source)
             portable={'name':'new','kind':'valid','source':'cells.nex','expected_stdout':'41\n42\n42\n'}
-            pinned={'name':'legacy','kind':'rejected','source':'cells.nex','language':'0.28','expected_check_code':'E_TYPE'}
+            pinned={'name':'legacy','kind':'rejected','source':'cells.nex','language':'0.28','expected_check_code':'E_LANGUAGE_VERSION'}
             (corpus/'cases.json').write_text(json.dumps({'schema':'nex.agreement/1','language':'0.28',
                 'cases':[pinned],'additional_cases':{'0.30':[portable]}}))
             output=root/'run'
@@ -123,12 +123,13 @@ print(result['stdout'].encode('utf-8').hex())
             self.assertEqual(report['coverage'],{'check':2,'reference':1,'native-debug':1,'native-release':1,
                 'typescript':0,'typescript_executed':0,'typescript_strict':0,'executable_cases':1})
 
-            old=root/'legacy-run'
+            default=root/'default-run'
             result=run([sys.executable,'-I','-B',RUNNER,'--compiler',COMPILER,'--root',corpus,
-                '--output',old,'--no-typescript'])
+                '--output',default,'--no-typescript'])
             self.assertEqual(result.returncode,0,result.stdout+result.stderr)
-            report=json.loads((old/'report.json').read_text())
-            self.assertEqual([(r['name'],r['language']) for r in report['cases']],[('legacy','0.28')])
+            report=json.loads((default/'report.json').read_text())
+            self.assertIsNone(report['requested_language'])
+            self.assertEqual([(r['name'],r['language']) for r in report['cases']],[('legacy','0.28'),('new','0.30')])
             self.assertFalse(report['typescript_executed'])
 
 

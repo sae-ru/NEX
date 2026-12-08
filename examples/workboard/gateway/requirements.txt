@@ -1,0 +1,26 @@
+# Resolved from requirements.in with Python 3.12.
+Authlib==1.9.11
+Flask==3.1.2
+Jinja2==3.1.6
+MarkupSafe==3.0.4
+Werkzeug==3.1.9
+blinker==1.9.0
+boto3==1.44.19
+botocore==1.44.19
+certifi==2026.11.20
+cffi==2.1.1
+charset-normalizer==3.5.3
+click==8.5.1
+cryptography==51.0.1
+gunicorn==23.0.0
+idna==3.21
+itsdangerous==2.2.0
+jmespath==1.1.0
+joserfc==1.8.0
+packaging==26.4
+pycparser==3.12
+python-dateutil==2.9.0.post0
+requests==2.34.2
+s3transfer==0.19.3
+six==1.17.0
+urllib3==2.8.0

@@ -26,7 +26,7 @@ class Bench(unittest.TestCase):
     def test_runtime_samples_baseline_output_and_rejections(self):
         with tempfile.TemporaryDirectory(prefix='nex bench ') as temporary:
             root=Path(temporary)
-            (root/'nex.json').write_text(json.dumps({'schema':'nex.project/1','language':'0.28','entry':'main.nex'})+'\n')
+            (root/'nex.json').write_text(json.dumps({'schema':'nex.project/1','language':'0.30','entry':'main.nex'})+'\n')
             (root/'main.nex').write_text(SOURCE)
             result=run(['bench','--repetitions','2','--warmup','0','--json'],root)
             self.assertEqual(result.returncode,0,result.stdout+result.stderr)

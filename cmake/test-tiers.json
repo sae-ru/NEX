@@ -261,6 +261,7 @@
     "standard_library": ["extended", "browser", "platform", "sdk"],
     "stdlib_application": ["extended", "sdk"],
     "nexdoc": ["extended", "sdk"],
+    "api_find": ["extended", "sdk"],
     "stdlib_everyday": ["extended", "browser", "platform", "sdk"],
     "stdlib_csv_streams": ["extended", "platform", "sdk"],
     "stdlib_queue_stack": ["extended", "browser", "platform"],

@@ -42,6 +42,11 @@ editor integrations. [NEXDoc syntax and examples](nexdoc.md)
 
 ## Prepare a coding task before starting the agent
 
+`nex doctor --json` reports `project_language` from the enclosing project
+manifest. Its existing `language` field remains the compiler fallback.
+The VS Code client enables `initializationOptions.nexProjectLanguage`
+and displays the selected language below checked hover signatures.
+
 Run `nex prompt` in the project directory. It writes the assignment and a compact, local project card to stdout. Feed the result to a new Codex session on stdin, paste it into a desktop chat or pass it as the initial message to another harness. The generating command does not contact a model. Point both shells at the SDK used for the project.
 
 ```sh

@@ -104,7 +104,7 @@ report['compiler_build'] = capability['compiler_build']
 report['toolchain'] = capability['toolchain']
 
 source, counts = corpus()
-oracle = project('oracle028', source, '0.28')
+oracle = project('oracle030', source, '0.30')
 agreement(oracle, 'sequence-oracle-ok\n', ['debug', 'release'])
 report['oracle_scope'] = counts
 example = project('example030', (root / 'examples/sequence-containers/main.nex').read_text(), '0.30')
@@ -115,11 +115,10 @@ agreement(tasks, '42\n', ['debug', 'release'])
 assert cli('task-web-test', ['test', '--target', 'web'], tasks)['ok']
 assert cli('task-native-test', ['test', '--profile', 'release'], tasks)['ok']
 
-# The same ordinary library runs in retained029, without relabeling its graph.
+# An ordinary project explicitly selecting the retained language must migrate.
 retained = project('retained029', (root / 'examples/sequence-containers/main.nex').read_text(), '0.29')
-cli('check', ['check'], retained)
-assert cli('eval', ['eval'], retained)['stdout'] == 'sequence-containers-ok\n'
-report['retained029'] = True
+assert cli('legacy-rejected', ['check'], retained, expected=1)['code'] == 'E_LANGUAGE_VERSION'
+report['retained029_requires_migration'] = True
 
 # Pin enforcement rejects a changed dependency and leaves the accepted graph,
 # old revision and reviewed lock intact. Do not rewrite the lock on check.

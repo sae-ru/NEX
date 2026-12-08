@@ -65,13 +65,14 @@ content hashes and revisions have different meanings; use the advertised
 revision/source guards when applying graph operations.
 
 
-For a failing source test, check `nex help test` once per compiler. If it lists
-`--repair-context`, run `nex test ENTRY --repair-context --json` from the project
-root, using the entry from `nex.json`. If the SDK ships the separate
+For a failing source test, run `nex test ENTRY --repair-context --json` from the
+project root. Use the requested test entry or the entry from `nex.json`. If an
+older SDK rejects the flag and ships the separate
 [`nex-repair-context.py` helper](https://github.com/sae-ru/NEX/releases/download/v1.0.0/nex-repair-context.py),
 run it there with `python3` (Windows: `py -3`) when the flag is absent.
 Read the failed comparison and function excerpt. When the excerpt delegates the
-behavior, follow the corresponding named callee in `repair_context.inspect`.
+behavior, follow the corresponding named callee in `repair_context.inspect`
+before reading more modules.
 Recent SDKs follow calls inside lambdas to their source definitions. After the
 edit, replay the diagnostic's test entry and symbol against the physical source.
 

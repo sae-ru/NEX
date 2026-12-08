@@ -20,7 +20,7 @@ class IdentityRename(unittest.TestCase):
     def project(self,source):
         temporary=tempfile.TemporaryDirectory(prefix='nex identity rename ')
         root=Path(temporary.name)
-        (root/'nex.json').write_text(json.dumps({'schema':'nex.project/1','language':'0.28','entry':'main.nex'})+'\n')
+        (root/'nex.json').write_text(json.dumps({'schema':'nex.project/1','language':'0.30','entry':'main.nex'})+'\n')
         (root/'main.nex').write_text(source)
         return temporary,root
 
@@ -93,7 +93,7 @@ class RenameTool(unittest.TestCase):
     def test_failed_rename_restores_original_source(self):
         with tempfile.TemporaryDirectory(prefix='nex rename rollback ') as temporary:
             root=Path(temporary)
-            (root/'nex.json').write_text(json.dumps({'schema':'nex.project/1','language':'0.28','entry':'main.nex'})+chr(10))
+            (root/'nex.json').write_text(json.dumps({'schema':'nex.project/1','language':'0.30','entry':'main.nex'})+chr(10))
             original='''module app;
 fn old(x:i64)->i64{return x+1;}
 fn new(x:i64)->i64{return x+2;}
@@ -108,7 +108,7 @@ fn main()->unit !{io}{print(old(1)+new(2));}
     def test_rename_does_not_touch_same_name_in_another_module(self):
         with tempfile.TemporaryDirectory(prefix='nex rename modules ') as temporary:
             root=Path(temporary)
-            (root/'nex.json').write_text(json.dumps({'schema':'nex.project/1','language':'0.28','entry':'main.nex'})+chr(10))
+            (root/'nex.json').write_text(json.dumps({'schema':'nex.project/1','language':'0.30','entry':'main.nex'})+chr(10))
             (root/'left.nex').write_text('module left;'+chr(10)+'pub fn old(x:i64)->i64{return x+1;}'+chr(10))
             (root/'right.nex').write_text('module right;'+chr(10)+'pub fn old(x:i64)->i64{return x+2;}'+chr(10))
             (root/'main.nex').write_text('module app;'+chr(10)+'import "./left.nex" as left;'+chr(10)+'import "./right.nex" as right;'+chr(10)+'fn main()->unit !{io}{print(left::old(1)+right::old(2));}'+chr(10))

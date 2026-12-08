@@ -31,7 +31,7 @@ class WasmF64(unittest.TestCase):
         if not shutil.which(node) and not Path(node).is_file(): raise unittest.SkipTest('Node is not installed')
         with tempfile.TemporaryDirectory(prefix='nex wasm f64 ') as temporary:
             root=Path(temporary)
-            (root/'nex.json').write_text(json.dumps({'schema':'nex.project/1','language':'0.28','entry':'main.nex'})+'\n')
+            (root/'nex.json').write_text(json.dumps({'schema':'nex.project/1','language':'0.30','entry':'main.nex'})+'\n')
             (root/'main.nex').write_text(SOURCE)
             builds={}
             for entry in ('compute','less','bad'):

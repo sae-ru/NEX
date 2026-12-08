@@ -1768,7 +1768,8 @@ add_test(NAME linux_image_preparation COMMAND ${Python3_EXECUTABLE} -B
 set_tests_properties(linux_image_preparation PROPERTIES TIMEOUT 30)
 add_test(NAME sdk_build_workflow COMMAND ${Python3_EXECUTABLE} -B
   ${CMAKE_CURRENT_SOURCE_DIR}/tests/sdk_build_workflow.py)
-set_tests_properties(sdk_build_workflow PROPERTIES TIMEOUT 90)
+set_tests_properties(sdk_build_workflow PROPERTIES TIMEOUT 90
+  ENVIRONMENT "NEX_TEST_AGENT_INSTALL_BUILD=${CMAKE_BINARY_DIR};NEX_TEST_AGENT_INSTALL_CMAKE=${CMAKE_COMMAND}")
 add_test(NAME diagnostic_catalogue COMMAND ${Python3_EXECUTABLE} -B
   ${CMAKE_CURRENT_SOURCE_DIR}/tests/diagnostic_catalogue.py $<TARGET_FILE:nex>)
 set_tests_properties(diagnostic_catalogue PROPERTIES TIMEOUT 90)
@@ -1790,6 +1791,10 @@ set_tests_properties(stdlib_application PROPERTIES TIMEOUT 650)
 add_test(NAME nexdoc COMMAND ${Python3_EXECUTABLE} -B
   ${CMAKE_CURRENT_SOURCE_DIR}/tests/nexdoc.py $<TARGET_FILE:nex>)
 set_tests_properties(nexdoc PROPERTIES TIMEOUT 330)
+add_test(NAME api_find COMMAND ${Python3_EXECUTABLE} -B
+  ${CMAKE_CURRENT_SOURCE_DIR}/tests/api_find.py $<TARGET_FILE:nex>)
+set_tests_properties(api_find PROPERTIES TIMEOUT 180)
+
 
 
 

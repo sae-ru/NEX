@@ -107,7 +107,7 @@ std::set<std::string> types(const Program &p,const std::set<std::string> &functi
 uint64_t decimal(const JSON &v){auto s=v.getAsString();if(!s||s->empty()||s->size()>20||(s->size()>1&&(*s)[0]=='0'))invalid("budget must be a canonical unsigned decimal string");uint64_t n=0;for(char c:*s){if(c<'0'||c>'9'||n>(UINT64_MAX-unsigned(c-'0'))/10)invalid("budget exceeds uint64");n=n*10+unsigned(c-'0');}return n;}
 void validateShape(const JSON &task){
   const auto &t=object(task);fields(t,{"schema","language","id","title","goal","programs","requirements","checks"});
-  if(text(t,"schema")!="nex.task/1"||text(t,"language")!=languageVersion)invalid("unsupported task schema/language");identifier(t,"id");text(t,"title");text(t,"goal");
+  if(text(t,"schema")!="nex.task/1"||text(t,"language")!=taskCandidateLanguageVersion)invalid("unsupported task schema/language");identifier(t,"id");text(t,"title");text(t,"goal");
   std::set<std::string> programs,checks,requirements,projectPrograms;
   for(const auto &value:array(t,"programs",1,8)){const auto &p=object(value);fields(p,{"id","entry","baseline_revision","project"});auto id=identifier(p,"id");if(!programs.insert(id).second)invalid("duplicate program");pathName(text(p,"entry"));if(p.get("baseline_revision"))digest(p,"baseline_revision");
     if(auto value=p.get("project")){const auto &project=object(*value);fields(project,{"manifest","component","architecture_hash"});auto manifest=pathName(text(project,"manifest"));if(fs::path(manifest).filename()!=manifest)invalid("project task architecture must be beside nex.json");identifier(project,"component");digest(project,"architecture_hash");projectPrograms.insert(id);}
@@ -171,20 +171,16 @@ Prepared prepare(const JSON &task,const TaskOptions &options,const fs::path &fro
   validateShape(task);Prepared result;result.task=task;result.taskHash=hash(json(task,false));const auto &t=object(task);result.id=text(t,"id");
   if(!options.expectedHash.empty()&&options.expectedHash!=result.taskHash)throw Error("E_TASK_INTENT","task definition differs from --task-hash");
   if(!options.revision.empty()&&array(t,"programs").size()!=1)invalid("--revision requires a single program; use --candidates for multiple programs");
-  if(frozen.empty())for(const auto &value:array(t,"programs")){
-    auto id=text(object(value),"id"),selected=options.revision;if(options.candidates.contains(id))selected=options.candidates.at(id);
-    if(selected.empty()){validateProjectMetadata(options.root,projectSourceLanguage(options.root));break;}
-  }
   if(frozen.empty()){
     std::unique_ptr<Store> archived;
     for(const auto &value:array(t,"programs")){
       auto id=text(object(value),"id"),selected=options.revision;
       if(options.candidates.contains(id))selected=options.candidates.at(id);
-      if(selected.empty())continue;
+      if(selected.empty()){validateProjectMetadata(options.root);continue;}
       auto directory=fs::path(options.root)/".nex";
       if(!fs::exists(directory/"graph.db"))throw Error("E_REVISION","task candidate requires an existing archived revision");
       if(!archived)archived=std::make_unique<Store>(directory,StoreOpenMode::ReadOnly);
-      if(archived->revisionLanguage(selected)!=programLanguage(projectSourceLanguage(options.root)))throw Error("E_LANGUAGE_VERSION","task candidate requires an explicit language migration");
+      if(archived->revisionLanguage(selected)!=languageVersion)throw Error("E_LANGUAGE_VERSION","task candidate requires an explicit language migration");
     }
   }
   std::map<std::string,std::string> frozenLanguages;
@@ -203,13 +199,13 @@ Prepared prepare(const JSON &task,const TaskOptions &options,const fs::path &fro
       bundle=readJSON(frozen/("inputs/programs/"+id+".json"),16*1048576);
       if(!frozenLanguages.empty()&&!frozenLanguages.contains(id))invalid("program language index lacks task program: "+id);
       // Earlier matching-compiler receipts used the028 task/source default.
-      const auto language=frozenLanguages.empty()?std::string(languageVersion):frozenLanguages.at(id);
+      const auto language=frozenLanguages.empty()?std::string(taskCandidateLanguageVersion):frozenLanguages.at(id);
       program=loadVersionedBundle(bundle,options.root,language);
     }
     else if(!selected.empty()){
       auto chosen=selected=="HEAD"?store.headRevision():selected;
       auto language=store.revisionLanguage(chosen);
-      if(language!=programLanguage(projectSourceLanguage(options.root)))throw Error("E_LANGUAGE_VERSION","task candidate requires an explicit language migration");
+      if(language!=languageVersion)throw Error("E_LANGUAGE_VERSION","task candidate requires an explicit language migration");
       bundle=store.bundle(chosen);program=loadVersionedBundle(bundle,options.root,language);if(revision(program)!=chosen)throw Error("E_REVISION","candidate snapshot does not match its revision");
     }
     else {program=loadProgram(inside(options.root,entry).string(),options.root);bundle=sourceBundle(program);}
@@ -813,7 +809,7 @@ struct Runner {
   }
   void checkpoint(Store &store){auto output=directory/"receipt.json";atomic(output,report);store.recordTask(text(report,"run_id"),p.id,p.taskHash,text(report,"status"),output.string(),hash(readFile(output.string())));}
   JSON run(const std::string &replayOf=""){
-    Store store(fs::path(options.root)/".nex");auto inputs=readFile((directory/"inputs/manifest.json").string());report=Object{{"schema","nex.task-receipt/1"},{"run_id","run-"+nonce()},{"task",p.id},{"task_hash",p.taskHash},{"language",languageVersion},{"toolchain",NEX_VERSION},{"compiler_build",NEX_BUILD_ID},{"input_hash",hash(inputs)},{"status","running"},{"ok",false},{"checks",Array{}},{"bindings",Object(p.linkage)},{"programs",*object(summary(p)).get("programs")},{"replay_of",replayOf},{"toolchains",toolchainValues(p)},{"foreign_catalogue",foreignValues(p)},{"workloads",workloadValues(p)},{"hardware",Object{{"cpu",llvm::sys::getHostCPUName().str()},{"target",llvm::sys::getDefaultTargetTriple()}}}};
+    Store store(fs::path(options.root)/".nex");auto inputs=readFile((directory/"inputs/manifest.json").string());report=Object{{"schema","nex.task-receipt/1"},{"run_id","run-"+nonce()},{"task",p.id},{"task_hash",p.taskHash},{"language",taskCandidateLanguageVersion},{"toolchain",NEX_VERSION},{"compiler_build",NEX_BUILD_ID},{"input_hash",hash(inputs)},{"status","running"},{"ok",false},{"checks",Array{}},{"bindings",Object(p.linkage)},{"programs",*object(summary(p)).get("programs")},{"replay_of",replayOf},{"toolchains",toolchainValues(p)},{"foreign_catalogue",foreignValues(p)},{"workloads",workloadValues(p)},{"hardware",Object{{"cpu",llvm::sys::getHostCPUName().str()},{"target",llvm::sys::getDefaultTargetTriple()}}}};
     for(const auto &[id,candidate]:p.programs){
       if(auto project=p.projects.find(id);project!=p.projects.end()){projectRoots[id]=materializeProjectCapture(project->second,(directory/"workspaces"/id).string(),captureLanguage(project->second));verifyProject(id);}
       else writeFile((workspace(id)/"nex.json").string(),json(Object{{"schema","nex.project/1"},{"language",programLanguage(candidate.program)},{"entry",candidate.program.entryUnit}})+"\n");
@@ -888,7 +884,7 @@ JSON projectTaskTemplate(const std::string &directory,const std::string &manifes
     auto entry=text(description,"entry_function");add(Object{{"id","build-native"},{"kind","build"},{"target",kind=="server"?"server":"native"},{"mode",kind=="static_library"||kind=="shared_library"?"library":"application"},{"entry",entry}},{entry});
   }
   if(checks.empty())invalid("project task scaffold needs an artifact entry or owned tests");
-  JSON task=Object{{"schema","nex.task/1"},{"language",languageVersion},{"id","task-001"},{"title","Review and name this project task"},{"goal","Replace this scaffold with required behavior, edge cases and acceptance criteria"},
+  JSON task=Object{{"schema","nex.task/1"},{"language",taskCandidateLanguageVersion},{"id","task-001"},{"title","Review and name this project task"},{"goal","Replace this scaffold with required behavior, edge cases and acceptance criteria"},
     {"programs",Array{Object{{"id","app"},{"entry",program.entryUnit},{"baseline_revision",revision(program)},
       {"project",Object{{"manifest",fs::path(manifest).filename().string()},{"component",component},{"architecture_hash",text(object(capture),"architecture_hash")}}}}}},
     {"requirements",std::move(requirements)},{"checks",std::move(checks)}};
@@ -902,6 +898,6 @@ JSON taskTemplate(const Program &p,const std::string &entry){
   else if(server)add(Object{{"id","build-server"},{"kind","build"},{"target","server"},{"entry",server->name},{"profile","release"}},{server->name});
   else if(main)add(Object{{"id","build-native"},{"kind","build"},{"target","native"},{"entry",main->name},{"profile","release"}},{main->name});
   else for(const auto &f:p.functions)if(!f.test){add(Object{{"id","build-library"},{"kind","build"},{"target",f.realm=="client"?"web":"native"},{"entry",f.name},{"mode",f.realm=="client"?"module":"library"}},{f.name});break;}
-  if(checks.empty())invalid("a task scaffold needs at least one function/test");JSON task=Object{{"schema","nex.task/1"},{"language",languageVersion},{"id","task-001"},{"title","Review and name this task"},{"goal","Replace this scaffold with the required behavior, edge cases and acceptance criteria"},{"programs",Array{Object{{"id","app"},{"entry",pathName(entry)},{"baseline_revision",revision(p)}}}},{"requirements",std::move(requirements)},{"checks",std::move(checks)}};validateShape(task);return task;
+  if(checks.empty())invalid("a task scaffold needs at least one function/test");JSON task=Object{{"schema","nex.task/1"},{"language",taskCandidateLanguageVersion},{"id","task-001"},{"title","Review and name this task"},{"goal","Replace this scaffold with the required behavior, edge cases and acceptance criteria"},{"programs",Array{Object{{"id","app"},{"entry",pathName(entry)},{"baseline_revision",revision(p)}}}},{"requirements",std::move(requirements)},{"checks",std::move(checks)}};validateShape(task);return task;
 }
 }

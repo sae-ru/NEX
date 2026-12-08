@@ -1,6 +1,7 @@
 """Git/provenance and failure controls; not complete SDK qualification."""
 import importlib.util
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -8,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('nex_sdk_build', ROOT / 'tools/sdk_build.py')
@@ -17,6 +19,23 @@ mac = importlib.util.module_from_spec(spec); spec.loader.exec_module(mac)
 
 
 class Workflow(unittest.TestCase):
+    @unittest.skipUnless(os.environ.get('NEX_TEST_AGENT_INSTALL_BUILD'), 'requires a configured CMake build')
+    def test_sdk_installs_the_same_agent_tools_as_the_codex_distribution(self):
+        plugin = ROOT / 'plugins/nex/plugin.json'
+        version = json.loads(plugin.read_bytes())['version']
+        archive = ROOT / f'plugins/releases/nex-developer-tools-{version}-codex.zip'
+        with tempfile.TemporaryDirectory(prefix='nex agent tools ') as temporary, ZipFile(archive) as distribution:
+            prefix = Path(temporary)
+            subprocess.run([os.environ['NEX_TEST_AGENT_INSTALL_CMAKE'], '--install',
+                            os.environ['NEX_TEST_AGENT_INSTALL_BUILD'], '--prefix', str(prefix),
+                            '--component', 'AgentTools'], check=True, capture_output=True)
+            resources = prefix / 'share/nex'
+            installed = {path.relative_to(resources).as_posix() for path in resources.rglob('*') if path.is_file()}
+            expected = set(distribution.namelist()) - {'README.md'}
+            self.assertEqual(installed, expected)
+            for name in expected:
+                self.assertEqual((resources / name).read_bytes(), distribution.read(name), name)
+
     def fixture(self, root):
         source = root / 'source'; source.mkdir()
         def git(*args):

@@ -1,15 +1,15 @@
 # Start with NEX
 
-Download **SDK 1.1.0** for macOS ARM64, Windows x64, Linux x86-64 or Linux ARM64. New projects select language **0.30**.
-The compiler fallback is 0.28 and the task ABIs are 7/8.
+Download **SDK 1.3.0** for macOS ARM64, Windows x64, Linux x86-64 or Linux ARM64. New projects select language **0.30**.
+The SDK uses 0.30 for ordinary projects and keeps older versions for graph inspection and migration.
 Readable source, runtime contracts and explicit history-preserving migrations
 are available through the ordinary CLI.
 
 [Русский](getting-started.ru.md) · [Overview](overview.en.md)
 
 Choose a published tag that lists both the SDK archive for your OS and processor
-and its matching `.sha256` file under Assets. The release notes specify the host
-requirements. [GitHub Releases](https://github.com/sae-ru/NEX/releases/tag/v1.1.0)
+and a `SHA256SUMS` file under Assets. The release notes specify the host
+requirements. [Latest GitHub release](https://github.com/sae-ru/NEX/releases/latest)
 
 ## Install a Linux or Windows SDK from a release
 
@@ -17,23 +17,29 @@ Open an empty directory where you want to keep the SDK. Copy the release tag
 and the **exact archive filename** from its Assets list when prompted. Keep the
 extracted directory together. These commands set PATH for this terminal session.
 
-**Linux (Bash).** Choose `nex-sdk-<version>-linux-x86_64.tar.gz` for
-`uname -m` = `x86_64`, or `nex-sdk-<version>-linux-arm64.tar.gz`
-for `aarch64`. Select the accompanying `<archive>.sha256` from the same release.
+**Linux (Bash).** Use `uname -m` to identify the architecture and
+`getconf GNU_LIBC_VERSION` to check the installed glibc. SDK 1.3.0 offers these
+Linux archives. For each one, use the matching entry in `SHA256SUMS`.
 
-Native builds require the GCC C/C++ development headers and startup objects for
-your architecture. Run `getconf GNU_LIBC_VERSION` to see the host's glibc. The
-release notes list the highest required glibc and libstdc++ symbol versions for
-each archive. The complete lists are in `share/nex/sdk-bundle.json` inside the
-SDK. A host with older libraries can use a source build or a matching Linux
-container.
+| Host | Archive |
+| --- | --- |
+| x86-64 with glibc 2.38 or later | [Standard x86-64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-x86_64.tar.gz) |
+| ARM64 with glibc 2.38 or later | [Standard ARM64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-arm64.tar.gz) |
+| Astra Linux x86-64, tested with glibc 2.28 | [Astra x86-64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-x86_64-glibc2.28.tar.gz) |
+| Debian 12 ARM64, tested with glibc 2.36 | [Debian ARM64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-arm64-glibc2.36.tar.gz) |
+
+The Astra archive includes the C/C++ development files for linking. The Debian
+and standard Linux archives use the host GCC development headers and startup
+objects. See the release notes and `share/nex/sdk-bundle.json` for the libraries
+required by each archive. SDK helpers require Python 3.10 or later. [Astra and Debian installation results](https://github.com/sae-ru/NEX/releases/download/v1.3.0/qualification-legacy-linux.json)
 
 ```bash
 read -r -p 'Release tag: ' tag
 read -r -p 'Archive filename: ' archive
 url="https://github.com/sae-ru/NEX/releases/download/$tag"
 curl -fL "$url/$archive" -o "$archive" &&
-  curl -fL "$url/$archive.sha256" -o "$archive.sha256" &&
+  curl -fL "$url/SHA256SUMS" -o SHA256SUMS &&
+  awk -v name="$archive" '$2 == name {print; ++found} END {if (found != 1) exit 1}' SHA256SUMS > "$archive.sha256" &&
   sha256sum --check --strict "$archive.sha256" &&
   tar -xzf "$archive" &&
   sdk_bin="$(pwd -P)/${archive%.tar.gz}/bin" &&
@@ -43,7 +49,7 @@ curl -fL "$url/$archive" -o "$archive" &&
 ```
 
 **Windows x64 (PowerShell).** Select `nex-sdk-<version>-windows-x86_64.tar.gz`
-and its `.tar.gz.sha256` file from the same release. Windows `tar.exe` extracts this archive.
+and use the checksum for it from `SHA256SUMS`. Windows `tar.exe` extracts this archive.
 
 Run these commands in native PowerShell. Install native Python 3.10+ for SDK
 scripts. Browser projects also need Node.js 22.18+ and npm. Install native LLDB
@@ -54,10 +60,15 @@ $tag = Read-Host 'Release tag'
 $archive = Read-Host 'Archive filename'
 $url = "https://github.com/sae-ru/NEX/releases/download/$tag"
 Invoke-WebRequest -UseBasicParsing -ErrorAction Stop -Uri "$url/$archive" -OutFile $archive
-Invoke-WebRequest -UseBasicParsing -ErrorAction Stop -Uri "$url/$archive.sha256" -OutFile "$archive.sha256"
-$sum = (Get-Content -LiteralPath "$archive.sha256" -Raw -ErrorAction Stop).Trim() -split '\s+', 2
-if ($sum.Count -ne 2 -or $sum[1] -cne $archive -or $sum[0] -notmatch '^[0-9a-fA-F]{64}$' -or
-    (Get-FileHash -Algorithm SHA256 -LiteralPath $archive -ErrorAction Stop).Hash -ine $sum[0]) {
+Invoke-WebRequest -UseBasicParsing -ErrorAction Stop -Uri "$url/SHA256SUMS" -OutFile SHA256SUMS
+$entries = @(Get-Content -LiteralPath SHA256SUMS -ErrorAction Stop | Where-Object {
+    $fields = $_.Trim() -split '\s+', 2
+    $fields.Count -eq 2 -and $fields[1] -ceq $archive
+})
+if ($entries.Count -ne 1) { throw 'Expected exactly one checksum for the archive' }
+$sum = ($entries[0].Trim() -split '\s+', 2)[0]
+if ($sum -notmatch '^[0-9a-fA-F]{64}$' -or
+    (Get-FileHash -Algorithm SHA256 -LiteralPath $archive -ErrorAction Stop).Hash -ine $sum) {
     throw 'Archive checksum or filename mismatch'
 }
 tar.exe -xzf $archive
@@ -74,24 +85,25 @@ your host, use the [source build](#build-the-current-version).
 
 ## Install the macOS ARM64 SDK
 
-[SDK 1.1.0](https://github.com/sae-ru/NEX/releases/tag/v1.1.0) requires macOS 27.0+ on ARM64, Apple command-line
+[SDK 1.3.0](https://github.com/sae-ru/NEX/releases/tag/v1.3.0) requires macOS 27.0+ on ARM64, Apple command-line
 tools with a macOS SDK and Python 3.10+. Web builds also require Node.js 22.18+
 and npm. This portable development archive includes its selected compiler and
 library dependencies. Keep its entire directory together.
 
-In an empty directory, enter the release tag (for example, `v1.1.0`).
+In an empty directory, enter the release tag (for example, `v1.3.0`).
 The archive stays in this directory. The extracted SDK goes under `~/.local/nex`.
 Each version gets its own directory.
 
 ```sh
-printf 'Release tag (e.g. v1.1.0): '
+printf 'Release tag (e.g. v1.3.0): '
 IFS= read -r tag
-printf 'Archive filename (e.g. nex-sdk-1.1.0-macos-arm64.tar.gz): '
+printf 'Archive filename (e.g. nex-sdk-1.3.0-macos-arm64.tar.gz): '
 IFS= read -r archive
 url="https://github.com/sae-ru/NEX/releases/download/$tag"
 sdk_dir="$HOME/.local/nex"
 curl -fL "$url/$archive" -o "$archive" &&
-  curl -fL "$url/$archive.sha256" -o "$archive.sha256" &&
+  curl -fL "$url/SHA256SUMS" -o SHA256SUMS &&
+  awk -v name="$archive" '$2 == name {print; ++found} END {if (found != 1) exit 1}' SHA256SUMS > "$archive.sha256" &&
   shasum -a 256 -c "$archive.sha256" &&
   mkdir -p "$sdk_dir" &&
   tar -xzf "$archive" -C "$sdk_dir" &&
@@ -102,10 +114,9 @@ curl -fL "$url/$archive" -o "$archive" &&
   nex describe --kind index --json
 ```
 
-The [release receipts](https://github.com/sae-ru/NEX/releases/download/v1.1.0/qualification.json) identify the
+The [release receipts](https://github.com/sae-ru/NEX/releases/download/v1.3.0/qualification.json) identify the
 exact source, archive and moved/restored acceptance. Signatures are ad-hoc;
-Live LLDB/DAP is qualified for this archive; Developer ID signing/notarization
-remain separate work.
+Developer ID signing and notarization remain separate work.
 
 ## Build the current version
 
@@ -277,18 +288,24 @@ and the `nex` executable on PATH. Give the agent the resulting JSON. If the
 excerpt leaves a question open, use a command in `repair_context.inspect`
 to read the relevant callee. [Download the driver](https://github.com/sae-ru/NEX/releases/download/v1.0.0/nex-repair-context.py) · [SHA256SUMS](https://github.com/sae-ru/NEX/releases/download/v1.0.0/SHA256SUMS)
 
+### Hermes
+
+Extract the [standalone skill 0.1.14](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.14/nex-programming-0.1.14.zip) into `~/.hermes/skills/`. The file should be at `~/.hermes/skills/nex-programming/SKILL.md`. Invoke `/nex-programming` in Hermes. [Hermes skill documentation](https://hermesagent.com/docs/user-guide/features/skills)
+
 Start `hermes` in the application directory. In Hermes, `/context` shows which
 project instructions it loaded. If you use a project-specific `.hermes.md`,
 add the NEX instructions there. Ask Hermes to run `nex doctor --json` in its
 terminal and then `nex test --json`. For a Docker or SSH terminal, make the SDK
 available on the command path inside that environment.
 
-In Codex, open the same directory and use the same first task. The optional
-plugin adds a NEX programming skill. [Codex plugin](https://github.com/sae-ru/NEX/blob/main/plugins/nex/README.md)
+### Codex
+
+Install NEX Developer Tools 0.1.14 and open the project directory. In a new Codex
+chat, invoke `$nex-developer-tools:nex-programming`. [Download the Codex plugin](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.14/nex-developer-tools-0.1.14-codex.zip) · [Installation instructions](codex-plugin-install.md#installation)
 
 ### DeepSeek Harness
 
-Download [nex-programming-0.1.10.zip](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.10/nex-programming-0.1.10.zip) and extract it into `.agents/skills/` at the root of the application. Harness discovers `.agents/skills/nex-programming/SKILL.md` and loads its instructions on demand.
+Download [nex-programming-0.1.14.zip](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.14/nex-programming-0.1.14.zip) and extract it into `.agents/skills/` at the root of the application. Harness discovers `.agents/skills/nex-programming/SKILL.md` and loads its instructions on demand.
 
 To get the skill from the current `main`, use Git in Bash or PowerShell.
 

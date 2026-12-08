@@ -1,0 +1,98 @@
+{
+  "schema": "nex.agent-benchmark-comparison/1",
+  "sdk_version": "1.2.0",
+  "source_commit": "62f13c360fb714a5f3c03bf7af73459681c99b09",
+  "model_argument": "gpt-6.2-sol",
+  "reasoning_effort_argument": "low",
+  "fixture": "Parcel Audit",
+  "fixture_sha256": "6e05c060b83c89127e15a494c6013f5dca9d30dbe163e0f8b3511b66d6ee9c7a",
+  "acceptance_script_sha256": "54c261eecf350321d0d6912d67be852e9fb4082fad82482c3dad480f7f8c56a5",
+  "baseline": {
+    "input_tokens": 230712,
+    "cached_input_tokens": 212992,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 1021,
+    "reasoning_output_tokens": 0,
+    "total_including_cached": 231733,
+    "total_excluding_cached": 18741,
+    "command_count": 9,
+    "nonzero_exit_count": 2,
+    "output_chars": 35530,
+    "largest_output_chars": 27535,
+    "build_guide_calls": 1,
+    "build_help_calls": 1,
+    "skill_version": "0.1.13",
+    "attempts": 1,
+    "elapsed_seconds": 43,
+    "build_guide_chars": 25126
+  },
+  "candidate": {
+    "input_tokens": 135688,
+    "output_tokens": 822,
+    "cached_input_tokens": 121472,
+    "cache_write_input_tokens": 0,
+    "reasoning_output_tokens": 0,
+    "total_including_cached": 136510,
+    "total_excluding_cached": 15038,
+    "command_count": 6,
+    "nonzero_exit_count": 1,
+    "output_chars": 7489,
+    "largest_output_chars": 1935,
+    "build_guide_calls": 0,
+    "build_help_calls": 0,
+    "attempts": 1,
+    "skill_version": "0.1.14",
+    "elapsed_seconds": 38,
+    "runs": [
+      {
+        "name": "attempt-01",
+        "elapsed_seconds": 38,
+        "exit_code": 0,
+        "log_sha256": "b1893b30d97f4f3e7fc8e7bcb7959bbd5244a3f03db45ebde796dfefcfa504db",
+        "turn_usage": [
+          {
+            "input_tokens": 135688,
+            "cached_input_tokens": 121472,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 822,
+            "reasoning_output_tokens": 0
+          }
+        ]
+      }
+    ],
+    "acceptance": {
+      "ok": true,
+      "revision": "d18803fe5b1fabd5f3d4e49537c8e6af690899272f5346775c6702eb06b53a3e",
+      "binary_sha256": "63a115c364dc8933054bfd55bfb45ecc7bb6280e6a9867cc38c96115c4ce33ed",
+      "test_count": 2,
+      "binary_case_count": 6,
+      "revision_rebuild_case_count": 6,
+      "source_build_key": "8e41ff91ff9f31d02985c03ce0b4343e2adf84eeee6185084550a5eef0eec0fb",
+      "revision_build_key": "8e41ff91ff9f31d02985c03ce0b4343e2adf84eeee6185084550a5eef0eec0fb",
+      "rebuilt_binary_sha256": "e334f4882a82c01f91e5348d1e774f52b5cd37da2e2ddbd18e5f9712094a4a1e",
+      "byte_identical_revision_rebuild": false
+    }
+  },
+  "saved": {
+    "total_including_cached": {
+      "absolute": 95223,
+      "percent": 41.09
+    },
+    "total_excluding_cached": {
+      "absolute": 3703,
+      "percent": 19.76
+    },
+    "cached_input_tokens": {
+      "absolute": 91520,
+      "percent": 42.97
+    },
+    "command_count": {
+      "absolute": 3,
+      "percent": 33.33
+    },
+    "output_chars": {
+      "absolute": 28041,
+      "percent": 78.92
+    }
+  }
+}

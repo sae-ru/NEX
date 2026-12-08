@@ -12,7 +12,7 @@ def check_installed_typed_source(cli, run, root, resources, compiler):
     root,resources,compiler=Path(root),Path(resources),Path(compiler)
     sha=lambda path:hashlib.sha256(Path(path).read_bytes()).hexdigest()
     descriptor=cli('describe','--field','source_exceptions')
-    language=descriptor.get('language');require(language in ('0.27','0.28'),'SDK needs a known typed source language')
+    language=descriptor.get('language');require(language in ('0.27','0.28','0.30'),'SDK needs a known typed source language')
     require(descriptor.get('language')==language and descriptor['value'].get('typed_payloads') is True
             and descriptor['value'].get('finally') is True,'SDK lacks public027 typed source errors')
     destination=root/'typed-source-errors';destination.mkdir()

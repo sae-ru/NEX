@@ -1,0 +1,18 @@
+module workboard::postgres_worker;
+import "./model.nex" as model;
+import "workboard_jobs/queue.nex" as jobs;
+
+server fn process_one() -> result<bool> !{task,db} {
+  let claim: jobs::Claim = jobs::claim(15000, 2000)?;
+  match claim {
+    jobs::Claim::Empty() => { return ok(false); },
+    jobs::Claim::Job(lease) => {
+      let snapshot: model::Snapshot = decode_json<model::Snapshot>(lease.payload)?;
+      return jobs::finish(lease, encode_json(model::summarize(snapshot.items)), 2000);
+    }
+  }
+}
+
+server fn main() -> unit !{task,db,throw} {
+  assert(is_ok(process_one()));
+}

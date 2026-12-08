@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 
 
 # Reviewed entry points from the published examples. Named checks belong to the
@@ -42,6 +43,27 @@ WORKBOARD = {
     "server.nex": ("native", ("workboard::server_app::principal_export_names",)),
     "model.nex": ("native", ("workboard::model::snapshot_contract", "workboard::model::Unicode_summary")),
 }
+TEST_PROJECTS = {
+    "workboard": WORKBOARD,
+    "web-bindings": {"main.nex": ("web", ("web_bindings::binding_event_changes_state",))},
+}
+SERVER_PROJECTS = {"http-files": "main.nex"}
+SOURCE_PROJECTS = dict.fromkeys((
+    "bytes-construction", "bytes-construction/effects", "bytes-construction/tasks",
+    "containers", "exception-filters", "exceptions", "finally", "gpu-scalar", "java-int",
+    "learn/contracts", "learn/cpu-map", "learn/hello", "learn/modules", "learn/tasks",
+    "learn/text-bytes", "learn/traits", "learn/typed-errors", "learn/values",
+    "list-construction", "list-construction/effects", "list-construction/tasks", "models",
+    "operation-patches", "ordered-containers", "runtime-contracts", "runtime-generic-contracts",
+    "runtime-loop-contracts", "runtime-value-contracts", "source-contracts", "stdlib",
+    "task-streams", "tasks", "text-construction", "text-construction/effects",
+    "text-construction/tasks", "traits", "type-patches", "verification", "windows-host",
+), "main.nex") | {
+    "ffi/project": "app/main.nex", "llm-quick": "src/main.nex", "native-libraries": "app/main.nex",
+    "project-build": "app/main.nex", "project-tasks": "app/main.nex", "server-debug": "service/main.nex",
+    "server-workload": "api/main.nex", "task-write-providers": "app/main.nex",
+    "tic-tac-toe": "src/main.nex", "traits/api": "service.nex",
+}
 
 
 PUBLISHED_02801 = (set(PROGRAMS) - {"java-circular-fifo", "insertion-ordered-map"}) | {"workboard"}
@@ -53,9 +75,11 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def invoke(nex, project, *args, expected_error=None):
+def invoke(nex, project, *args, expected_error=None, runtime_cache=None):
     env = os.environ.copy()
     env.pop("NEX_RESOURCE_DIR", None)
+    if runtime_cache is not None:
+        env["NEX_RUNTIME_CACHE_DIR"] = str(runtime_cache)
     proc = subprocess.run([str(nex), *args, "--json"], cwd=project, env=env,
                           capture_output=True, timeout=300)
     if proc.returncode and expected_error is None:
@@ -105,11 +129,12 @@ def check_lock(nex, project, entry, sha, scratch):
     return {**result, "stale_lock_error": error["code"], "stale_lock_sha256": digest(body)}
 
 
-def named_tests(nex, project, entry, backend, names, build_dir):
+def named_tests(nex, project, entry, backend, names, build_dir, runtime_cache):
     records = []
     for name in names:
         options = ["--target", "web"] if backend == "web" else []
-        result = invoke(nex, project, "test", entry, "--symbol", name, "--build-directory", str(build_dir), *options)
+        result = invoke(nex, project, "test", entry, "--symbol", name, "--build-directory",
+                        str(build_dir), *options, runtime_cache=runtime_cache)
         rows = result["tests"]
         if (len(rows) != 1 or rows[0].get("name") != name or rows[0].get("ok") is not True
                 or rows[0].get("native") is not (backend == "native")
@@ -126,17 +151,45 @@ def check_entry(nex, project, entry):
     return revision
 
 
-def observe(nex, project, name, build_dir):
+def observe(nex, project, name, build_dir, runtime_cache, examples):
     entries = []
-    if name == "workboard":
-        for entry, (backend, tests) in WORKBOARD.items():
+    if name in TEST_PROJECTS:
+        for entry, (backend, tests) in TEST_PROJECTS[name].items():
             entries.append({"entry": entry, "revision": check_entry(nex, project, entry),
-                            "tests": named_tests(nex, project, entry, backend, tests, build_dir)})
+                            "tests": named_tests(nex, project, entry, backend, tests, build_dir, runtime_cache)})
+    elif name in SERVER_PROJECTS:
+        entry = SERVER_PROJECTS[name]
+        revision = check_entry(nex, project, entry)
+        build = ("build", entry, "--target", "server", "--profile", "release", "--build-directory", str(build_dir))
+        if sys.platform == "win32" and name == "http-files":
+            error = invoke(nex, project, *build, expected_error="E_TARGET", runtime_cache=runtime_cache)
+            if error.get("message") != "native HTTP file handlers currently require Linux or macOS":
+                raise ValueError(f"{name}/{entry}: unexpected native server target diagnostic")
+            entries.append({"entry": entry, "revision": revision, "native_server_build_error": error["code"]})
+        else:
+            built = invoke(nex, project, *build, runtime_cache=runtime_cache)
+            executable = built.get("executable")
+            if (built.get("revision") != revision or not isinstance(executable, str)
+                    or not Path(executable).is_file()):
+                raise ValueError(f"{name}/{entry}: missing native server artifact for the checked revision")
+            entries.append({"entry": entry, "revision": revision, "native_server_build": True})
+    elif name in SOURCE_PROJECTS:
+        entry = SOURCE_PROJECTS[name]
+        if name == "ffi/project":
+            (project / "core").mkdir(exist_ok=True)
+            (project / "core/main.nex").write_bytes((examples / "ffi/source.nex.in").read_bytes()
+                                                    .replace(b"@MANIFEST_SHA256@", b"0" * 64))
+            shutil.copyfile(project / "app/main.nex.in", project / entry)
+        if name == "tic-tac-toe":
+            (project / "src/gui.nex").write_bytes((project / "src/gui.nex.in").read_bytes()
+                                                   .replace(b"@PIN@", b"0" * 64))
+        entries.append({"entry": entry, "revision": check_entry(nex, project, entry), "source_checked": True})
     else:
         for entry, (expected, tests) in PROGRAMS[name].items():
             revision = check_entry(nex, project, entry)
             reference = invoke(nex, project, "eval", entry)
-            native = invoke(nex, project, "run", entry, "--profile", "release", "--build-directory", str(build_dir))
+            native = invoke(nex, project, "run", entry, "--profile", "release", "--build-directory",
+                            str(build_dir), runtime_cache=runtime_cache)
             if (reference.get("stdout") != native.get("stdout") or native.get("exit_code") != 0
                     or native.get("stderr") != "" or "value" not in reference or reference["value"] is not None
                     or not isinstance(reference.get("stdout"), str)
@@ -144,7 +197,7 @@ def observe(nex, project, name, build_dir):
                 raise ValueError(f"{name}/{entry}: wrong reference or native result")
             entries.append({"entry": entry, "revision": revision, "stdout": native["stdout"],
                             "reference_value": reference["value"], "native_exit": native["exit_code"],
-                            "tests": named_tests(nex, project, entry, "native", tests, build_dir)})
+                            "tests": named_tests(nex, project, entry, "native", tests, build_dir, runtime_cache)})
     return entries
 
 
@@ -169,10 +222,14 @@ def check_examples(baseline_nex: Path, candidate_nex: Path, examples: Path, root
         data = {"name": name, "manifest_entry": spec["entry"], "manifest_sha256": digest(manifest.read_bytes())}
         projects.append(data)
         inputs = {p.relative_to(src).as_posix(): digest(p.read_bytes()) for p in sorted(src.rglob("*"))
-                  if p.is_file() and p.suffix in (".json", ".nex") and ".nex" not in p.relative_to(src).parts}
+                  if p.is_file() and (p.suffix in (".json", ".nex") or p.name.endswith(".nex.in"))
+                  and ".nex" not in p.relative_to(src).parts}
+        if name == "ffi/project":
+            inputs["../source.nex.in"] = digest((examples / "ffi/source.nex.in").read_bytes())
         data["inputs_sha256"] = inputs
-        entries = WORKBOARD if name == "workboard" else PROGRAMS.get(name, {})
-        if spec["entry"] not in entries:
+        entries = TEST_PROJECTS.get(name, PROGRAMS.get(name, ()))
+        if (spec["entry"] not in entries and SERVER_PROJECTS.get(name) != spec["entry"]
+                and SOURCE_PROJECTS.get(name) != spec["entry"]):
             data.update(ok=False, reason="published 0.30 project has no reviewed executable entry plan")
             continue
         lock_sha = inputs.get("nex.lock.json")
@@ -180,11 +237,14 @@ def check_examples(baseline_nex: Path, candidate_nex: Path, examples: Path, root
             data.update(ok=False, reason="published example is missing its dependency lock")
             continue
         observed, errors, locks = {}, {}, {}
+        build_dirs = {}
         for role, nex in roles.items():
+            build_dirs[role] = root / "build" / role / name
+            runtime_cache = root / "build" / "runtime-cache" / role
             work = root / role / name
             shutil.copytree(src, work, ignore=shutil.ignore_patterns(".nex", "node_modules", ".build"))
             try:
-                observed[role] = observe(nex, work, name, root / "build" / role)
+                observed[role] = observe(nex, work, name, build_dirs[role], runtime_cache, examples)
                 if lock_sha is not None:
                     locks[role] = check_lock(nex, work, spec["entry"], lock_sha,
                                              root / "dependency-locks" / role / name)
@@ -202,12 +262,17 @@ def check_examples(baseline_nex: Path, candidate_nex: Path, examples: Path, root
         def behavior(rows):
             return [{k: v for k, v in row.items() if k != "revision"} for row in rows]
         data.update(observed=observed, ok=behavior(observed["candidate"]) == behavior(observed["baseline"]))
+        if data["ok"]:
+            for build_dir in build_dirs.values():
+                if build_dir.is_dir():
+                    shutil.rmtree(build_dir)
     missing = sorted(PUBLISHED_02801 - {p["name"] for p in projects})
     return {"schema": "nex.sdk-compat-examples/1", "ok": not missing and all(p["ok"] for p in projects),
             "language": "0.30", "projects": projects, "other_manifest_counts": other_languages,
             "missing_published_02801_projects": missing,
-            "scope": "Published projects explicitly selecting 0.30: source checks, reference/native Release mains, "
-                     "named reference/native tests and the Workboard reference/generated TypeScript client test.",
+            "scope": "Published projects explicitly selecting 0.30: source checks including generated FFI declarations, reference/native Release mains, "
+                     "named reference/native tests, native HTTP file server assembly on Linux and macOS, the "
+                     "unsupported target diagnostic on Windows and generated TypeScript client tests.",
             "outside_scope": ["Examples without an explicit 0.30 manifest", "Browser interaction and deployed HTTP traffic",
                               "External C++ hosts, separate library linkage, debugger and profiler sessions",
                               "Device and mobile execution"]}

@@ -8,7 +8,7 @@ import sys
 import unittest
 import support as h
 
-PUBLIC=set('analyze api apply build changes check context contract core cost debug declarations describe diagnose doctor emit eval explain export ffi fmt foreign graph guide help fix bench history identities import init inspect lock lsp migrate operations package profile project prompt recover restore run sample search snapshot subgraph task test token toolchain verify web completion'.split())
+PUBLIC=set('analyze api apply build changes check context contract core cost debug declarations dep describe diagnose doc doctor emit eval explain export ffi find fmt foreign graph guide help fix bench history identities import init inspect lock lsp migrate operations package profile project prompt recover restore run sample search snapshot subgraph task test token toolchain verify web completion'.split())
 
 
 class CLI(h.ToolchainCase):
@@ -157,9 +157,13 @@ class CLI(h.ToolchainCase):
         self.assertTrue((created/'nex.json').is_file())
         self.assertEqual(json.loads((created/'nex.json').read_text())['language'],'0.30')
         self.assertEqual(self.cli('init',created,'--quiet',ok=False)['code'],'E_EXISTS')
-        selected=self.root/'init-029'
-        self.assertEqual(self.raw('init',selected,'--quiet','--language-version','0.29').returncode,0)
-        self.assertEqual(json.loads((selected/'nex.json').read_text())['language'],'0.29')
+        for old in ('0.28','0.29'):
+            retired=self.root/f'init-{old}'
+            self.assertEqual(self.cli('init',retired,'--language-version',old,ok=False)['code'],'E_OPTION')
+            self.assertFalse(retired.exists())
+        selected=self.root/'init-030'
+        self.assertEqual(self.raw('init',selected,'--quiet','--language-version','0.30').returncode,0)
+        self.assertEqual(json.loads((selected/'nex.json').read_text())['language'],'0.30')
         self.assertEqual(self.cli('check',cwd=selected)['ok'],True)
         self.assertTrue((selected/'nex.build.json').is_file())
         self.assertEqual(self.cli('project','--kind','plan',cwd=selected)['ok'],True)

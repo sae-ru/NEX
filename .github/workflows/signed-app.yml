@@ -1,0 +1,95 @@
+name: Signed NEX application
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        type: choice
+        options: [macos, ios, android]
+        required: true
+      entry:
+        type: string
+        description: NEX web entry in this checkout
+        default: examples/tic-tac-toe/src/main.nex
+        required: true
+      app_id:
+        type: string
+        description: Bundle identifier configured for signing
+        required: true
+      app_name:
+        type: string
+        description: Display name
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  sign:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ${{ fromJSON(inputs.platform == 'android' && '["self-hosted","nex-android-signing"]' || '["self-hosted","macOS","nex-apple-signing"]') }}
+    environment: nex-${{ inputs.platform }}-signing
+    timeout-minutes: 90
+    env:
+      PLATFORM: ${{ inputs.platform }}
+      ENTRY: ${{ inputs.entry }}
+      APP_ID: ${{ inputs.app_id }}
+      APP_NAME: ${{ inputs.app_name }}
+      NEX_SDK_ROOT: ${{ vars.NEX_SDK_ROOT }}
+      NEX_MOBILE_CACHE: ${{ vars.NEX_MOBILE_CACHE }}
+      NEX_MACOS_IDENTITY: ${{ vars.NEX_MACOS_IDENTITY }}
+      NEX_MACOS_NOTARY_PROFILE: ${{ vars.NEX_MACOS_NOTARY_PROFILE }}
+      NEX_IOS_TEAM: ${{ vars.NEX_IOS_TEAM }}
+      NEX_IOS_EXPORT_OPTIONS: ${{ vars.NEX_IOS_EXPORT_OPTIONS }}
+      NEX_ANDROID_KEYSTORE: ${{ vars.NEX_ANDROID_KEYSTORE }}
+      NEX_ANDROID_ALIAS: ${{ vars.NEX_ANDROID_ALIAS }}
+      NEX_ANDROID_CERT_SHA256: ${{ vars.NEX_ANDROID_CERT_SHA256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build and verify the signed application
+        id: delivery
+        env:
+          NEX_ANDROID_STORE_PASSWORD: ${{ secrets.NEX_ANDROID_STORE_PASSWORD }}
+          NEX_ANDROID_KEY_PASSWORD: ${{ secrets.NEX_ANDROID_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${NEX_SDK_ROOT:?Set NEX_SDK_ROOT on the signing environment}"
+          project="$(mktemp -d "$RUNNER_TEMP/nex-signing.XXXXXX")"
+          entry="$(python3 - "$ENTRY" <<'PY'
+          import pathlib, sys
+          candidate = pathlib.Path(sys.argv[1]).resolve(strict=True)
+          if not candidate.is_relative_to(pathlib.Path.cwd()) or candidate.suffix != ".nex":
+              raise SystemExit("entry must be a NEX source inside this checkout")
+          print(candidate)
+          PY
+          )"
+          case "$PLATFORM" in
+            macos)
+              "$GITHUB_WORKSPACE/experiments/desktop-macos/build.sh"                 "$NEX_SDK_ROOT/bin/nex" "$entry" "$project/native"
+              app="$(find "$project/native" -maxdepth 1 -type d -name '*.app' -print)"
+              test -d "$app"
+              python3 -B tools/nex_signed_delivery.py macos --app "$app"                 --identity "$NEX_MACOS_IDENTITY" --notary-profile "$NEX_MACOS_NOTARY_PROFILE"                 --output "$project/delivery"
+              ;;
+            ios|android)
+              python3 -B tools/mobile_project.py "$entry" --nex "$NEX_SDK_ROOT/bin/nex"                 --directory "$project/native" --platform "$PLATFORM" --profile release                 --app-id "$APP_ID" --name "$APP_NAME" --artifact-cache "$NEX_MOBILE_CACHE"
+              if [[ "$PLATFORM" == ios ]]; then
+                python3 -B tools/nex_signed_delivery.py ios                   --project "$project/native/ios/App/App.xcodeproj"                   --team "$NEX_IOS_TEAM" --export-options "$NEX_IOS_EXPORT_OPTIONS" --output "$project/delivery"
+              else
+                python3 -B tools/nex_signed_delivery.py android --project "$project/native/android"                   --keystore "$NEX_ANDROID_KEYSTORE" --alias "$NEX_ANDROID_ALIAS"                   --fingerprint "$NEX_ANDROID_CERT_SHA256" --output "$project/delivery"
+              fi
+              ;;
+          esac
+          file="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["file"])' "$project/delivery/verification.json")"
+          echo "artifact=$project/delivery/$file" >> "$GITHUB_OUTPUT"
+          echo "receipt=$project/delivery/verification.json" >> "$GITHUB_OUTPUT"
+      - name: Upload the signed artifact and verification receipt
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: nex-signed-${{ inputs.platform }}-${{ github.sha }}
+          path: |
+            ${{ steps.delivery.outputs.artifact }}
+            ${{ steps.delivery.outputs.receipt }}
+          if-no-files-found: error

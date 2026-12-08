@@ -1,0 +1,6343 @@
+{
+  "modules": {
+    "std/archive.nex": {
+      "functions": {
+        "gunzip": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "bytes",
+            "i64"
+          ],
+          "realm": "server",
+          "result": "result<bytes>"
+        },
+        "gzip": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "bytes",
+            "i64"
+          ],
+          "realm": "server",
+          "result": "result<bytes>"
+        },
+        "pack": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "str",
+            "list<std::archive::File>",
+            "i64"
+          ],
+          "realm": "server",
+          "result": "result<bytes>"
+        },
+        "unpack": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "str",
+            "bytes",
+            "i64"
+          ],
+          "realm": "server",
+          "result": "result<list<std::archive::File>>"
+        }
+      },
+      "module": "std::archive",
+      "types": {
+        "File": {
+          "fields": [
+            [
+              "path",
+              "str"
+            ],
+            [
+              "content",
+              "bytes"
+            ]
+          ],
+          "generics": []
+        }
+      }
+    },
+    "std/async_io.nex": {
+      "functions": {
+        "close_http": {
+          "effects": [
+            "ffi",
+            "task"
+          ],
+          "generics": [],
+          "parameters": [
+            "std::async_io::HttpReader"
+          ],
+          "realm": "server",
+          "result": "bool"
+        },
+        "open_http": {
+          "effects": [
+            "ffi",
+            "task"
+          ],
+          "generics": [],
+          "parameters": [
+            "std::http_stream::Client",
+            "std::http_stream::Request"
+          ],
+          "realm": "server",
+          "result": "result<std::async_io::HttpReader>"
+        },
+        "query": {
+          "effects": [
+            "db",
+            "task"
+          ],
+          "generics": [],
+          "parameters": [
+            "std::async_io::Database",
+            "str",
+            "list<std::sql::Value>",
+            "i64"
+          ],
+          "realm": "server",
+          "result": "result<list<list<std::sql::Column>>>"
+        },
+        "read_file": {
+          "effects": [
+            "fs",
+            "task"
+          ],
+          "generics": [],
+          "parameters": [
+            "file",
+            "i64"
+          ],
+          "realm": "server",
+          "result": "result<std::async_io::Chunk>"
+        },
+        "read_http": {
+          "effects": [
+            "ffi",
+            "task"
+          ],
+          "generics": [],
+          "parameters": [
+            "std::async_io::HttpReader",
+            "i64"
+          ],
+          "realm": "server",
+          "result": "result<std::async_io::Chunk>"
+        },
+        "row_at": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "list<$0>",
+            "i64"
+          ],
+          "realm": "shared",
+          "result": "result<std::option::Option<$0>>"
+        },
+        "write_file": {
+          "effects": [
+            "fs",
+            "task"
+          ],
+          "generics": [],
+          "parameters": [
+            "file",
+            "bytes"
+          ],
+          "realm": "server",
+          "result": "result<i64>"
+        }
+      },
+      "module": "std::async_io",
+      "types": {
+        "Chunk": {
+          "fields": [
+            [
+              "data",
+              "bytes"
+            ],
+            [
+              "done",
+              "bool"
+            ]
+          ],
+          "generics": []
+        },
+        "Database": {
+          "generics": [],
+          "variants": [
+            [
+              "SQLite",
+              []
+            ],
+            [
+              "PostgreSQL",
+              []
+            ]
+          ]
+        },
+        "HttpReader": {
+          "fields": [
+            [
+              "provider",
+              "std::http_stream::Client"
+            ],
+            [
+              "response",
+              "std::http_stream::Response"
+            ]
+          ],
+          "generics": []
+        }
+      }
+    },
+    "std/bigint.nex": {
+      "functions": {
+        "add": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::bigint::Int",
+            "std::bigint::Int"
+          ],
+          "realm": "shared",
+          "result": "result<std::bigint::Int>"
+        },
+        "compare": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::bigint::Int",
+            "std::bigint::Int"
+          ],
+          "realm": "shared",
+          "result": "result<i64>"
+        },
+        "divide": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::bigint::Int",
+            "std::bigint::Int"
+          ],
+          "realm": "shared",
+          "result": "result<std::bigint::Division>"
+        },
+        "format": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::bigint::Int"
+          ],
+          "realm": "shared",
+          "result": "result<str>"
+        },
+        "multiply": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::bigint::Int",
+            "std::bigint::Int"
+          ],
+          "realm": "shared",
+          "result": "result<std::bigint::Int>"
+        },
+        "parse": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "str"
+          ],
+          "realm": "shared",
+          "result": "result<std::bigint::Int>"
+        },
+        "subtract": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::bigint::Int",
+            "std::bigint::Int"
+          ],
+          "realm": "shared",
+          "result": "result<std::bigint::Int>"
+        },
+        "zero": {
+          "effects": [],
+          "generics": [],
+          "parameters": [],
+          "realm": "shared",
+          "result": "std::bigint::Int"
+        }
+      },
+      "module": "std::bigint",
+      "types": {
+        "Division": {
+          "fields": [
+            [
+              "quotient",
+              "std::bigint::Int"
+            ],
+            [
+              "remainder",
+              "std::bigint::Int"
+            ]
+          ],
+          "generics": []
+        },
+        "Int": {
+          "fields": [
+            [
+              "negative",
+              "bool"
+            ],
+            [
+              "limbs",
+              "list<i64>"
+            ]
+          ],
+          "generics": []
+        }
+      }
+    },
+    "std/buffer.nex": {
+      "functions": {
+        "allocate": {
+          "effects": [
+            "state"
+          ],
+          "generics": [],
+          "parameters": [
+            "i64"
+          ],
+          "realm": "shared",
+          "result": "result<std::buffer::Buffer>"
+        },
+        "at": {
+          "effects": [
+            "state"
+          ],
+          "generics": [],
+          "parameters": [
+            "std::buffer::Buffer",
+            "i64"
+          ],
+          "realm": "shared",
+          "result": "result<i64>"
+        },
+        "close": {
+          "effects": [
+            "state"
+          ],
+          "generics": [],
+          "parameters": [
+            "std::buffer::Buffer"
+          ],
+          "realm": "shared",
+          "result": "result<bool>"
+        },
+        "freeze": {
+          "effects": [
+            "state"
+          ],
+          "generics": [],
+          "parameters": [
+            "std::buffer::Buffer"
+          ],
+          "realm": "shared",
+          "result": "result<bytes>"
+        },
+        "put": {
+          "effects": [
+            "state"
+          ],
+          "generics": [],
+          "parameters": [
+            "std::buffer::Buffer",
+            "i64",
+            "i64"
+          ],
+          "realm": "shared",
+          "result": "result<bool>"
+        }
+      },
+      "module": "std::buffer",
+      "types": {
+        "Buffer": {
+          "fields": [
+            [
+              "owner",
+              "cell<i64>"
+            ]
+          ],
+          "generics": []
+        }
+      }
+    },
+    "std/cli.nex": {
+      "functions": {
+        "args": {
+          "effects": [
+            "io"
+          ],
+          "generics": [],
+          "parameters": [],
+          "realm": "server",
+          "result": "result<list<str>>"
+        },
+        "parse": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "list<str>",
+            "list<std::cli::Flag>"
+          ],
+          "realm": "shared",
+          "result": "result<std::cli::Parsed>"
+        },
+        "read_stdin": {
+          "effects": [
+            "io"
+          ],
+          "generics": [],
+          "parameters": [
+            "i64"
+          ],
+          "realm": "server",
+          "result": "result<bytes>"
+        },
+        "write_stderr": {
+          "effects": [
+            "io"
+          ],
+          "generics": [],
+          "parameters": [
+            "bytes"
+          ],
+          "realm": "server",
+          "result": "result<i64>"
+        },
+        "write_stdout": {
+          "effects": [
+            "io"
+          ],
+          "generics": [],
+          "parameters": [
+            "bytes"
+          ],
+          "realm": "server",
+          "result": "result<i64>"
+        }
+      },
+      "module": "std::cli",
+      "types": {
+        "Argument": {
+          "fields": [
+            [
+              "name",
+              "str"
+            ],
+            [
+              "value",
+              "str"
+            ]
+          ],
+          "generics": []
+        },
+        "Flag": {
+          "fields": [
+            [
+              "name",
+              "str"
+            ],
+            [
+              "mode",
+              "std::cli::Mode"
+            ]
+          ],
+          "generics": []
+        },
+        "Mode": {
+          "generics": [],
+          "variants": [
+            [
+              "Switch",
+              []
+            ],
+            [
+              "Value",
+              []
+            ]
+          ]
+        },
+        "Parsed": {
+          "fields": [
+            [
+              "options",
+              "list<std::cli::Argument>"
+            ],
+            [
+              "positional",
+              "list<str>"
+            ]
+          ],
+          "generics": []
+        }
+      }
+    },
+    "std/csv.nex": {
+      "functions": {
+        "close": {
+          "effects": [
+            "fs"
+          ],
+          "generics": [],
+          "parameters": [
+            "std::csv::Reader"
+          ],
+          "realm": "server",
+          "result": "bool"
+        },
+        "next_row": {
+          "effects": [
+            "fs",
+            "state"
+          ],
+          "generics": [],
+          "parameters": [
+            "std::csv::Reader"
+          ],
+          "realm": "server",
+          "result": "result<list<str>>"
+        },
+        "open": {
+          "effects": [
+            "fs",
+            "state"
+          ],
+          "generics": [],
+          "parameters": [
+            "str"
+          ],
+          "realm": "server",
+          "result": "result<std::csv::Reader>"
+        },
+        "write_row": {
+          "effects": [
+            "fs"
+          ],
+          "generics": [],
+          "parameters": [
+            "file",
+            "list<str>"
+          ],
+          "realm": "server",
+          "result": "result<i64>"
+        }
+      },
+      "module": "std::csv",
+      "types": {
+        "Cursor": {
+          "fields": [
+            [
+              "block",
+              "bytes"
+            ],
+            [
+              "offset",
+              "i64"
+            ],
+            [
+              "skip_lf",
+              "bool"
+            ],
+            [
+              "eof",
+              "bool"
+            ]
+          ],
+          "generics": []
+        },
+        "Reader": {
+          "fields": [
+            [
+              "input",
+              "file"
+            ],
+            [
+              "cursor",
+              "cell<std::csv::Cursor>"
+            ]
+          ],
+          "generics": []
+        }
+      }
+    },
+    "std/decimal.nex": {
+      "functions": {
+        "parse_i64": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "str"
+          ],
+          "realm": "shared",
+          "result": "result<i64>"
+        }
+      },
+      "module": "std::decimal",
+      "types": {}
+    },
+    "std/deque.nex": {
+      "functions": {
+        "empty": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [],
+          "realm": "shared",
+          "result": "std::deque::Deque<$0>"
+        },
+        "is_empty": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::deque::Deque<$0>"
+          ],
+          "realm": "shared",
+          "result": "bool"
+        },
+        "peek_back": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::deque::Deque<$0>"
+          ],
+          "realm": "shared",
+          "result": "result<$0>"
+        },
+        "peek_front": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::deque::Deque<$0>"
+          ],
+          "realm": "shared",
+          "result": "result<$0>"
+        },
+        "pop_back": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::deque::Deque<$0>"
+          ],
+          "realm": "shared",
+          "result": "result<std::deque::Popped<$0>>"
+        },
+        "pop_front": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::deque::Deque<$0>"
+          ],
+          "realm": "shared",
+          "result": "result<std::deque::Popped<$0>>"
+        },
+        "push_back": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::deque::Deque<$0>",
+            "$0"
+          ],
+          "realm": "shared",
+          "result": "std::deque::Deque<$0>"
+        },
+        "push_front": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::deque::Deque<$0>",
+            "$0"
+          ],
+          "realm": "shared",
+          "result": "std::deque::Deque<$0>"
+        },
+        "size": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::deque::Deque<$0>"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        }
+      },
+      "module": "std::deque",
+      "types": {
+        "Deque": {
+          "fields": [
+            [
+              "items",
+              "list<$0>"
+            ]
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ]
+        },
+        "Popped": {
+          "fields": [
+            [
+              "deque",
+              "std::deque::Deque<$0>"
+            ],
+            [
+              "value",
+              "$0"
+            ]
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ]
+        }
+      }
+    },
+    "std/fifo.nex": {
+      "functions": {
+        "dequeue": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::fifo::Queue<$0>"
+          ],
+          "realm": "shared",
+          "result": "result<std::fifo::Popped<$0>>"
+        },
+        "empty": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [],
+          "realm": "shared",
+          "result": "std::fifo::Queue<$0>"
+        },
+        "enqueue": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::fifo::Queue<$0>",
+            "$0"
+          ],
+          "realm": "shared",
+          "result": "std::fifo::Queue<$0>"
+        },
+        "height": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::fifo::Queue<$0>"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        },
+        "is_empty": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::fifo::Queue<$0>"
+          ],
+          "realm": "shared",
+          "result": "bool"
+        },
+        "items": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::fifo::Queue<$0>"
+          ],
+          "realm": "shared",
+          "result": "list<$0>"
+        },
+        "peek": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::fifo::Queue<$0>"
+          ],
+          "realm": "shared",
+          "result": "result<$0>"
+        },
+        "size": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::fifo::Queue<$0>"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        },
+        "validate": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::fifo::Queue<$0>"
+          ],
+          "realm": "shared",
+          "result": "bool"
+        }
+      },
+      "module": "std::fifo",
+      "types": {
+        "Popped": {
+          "fields": [
+            [
+              "queue",
+              "std::fifo::Queue<$0>"
+            ],
+            [
+              "value",
+              "$0"
+            ]
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ]
+        },
+        "Queue": {
+          "fields": [
+            [
+              "sequence",
+              "std::sequence::Sequence<$0>"
+            ]
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ]
+        }
+      }
+    },
+    "std/file_io.nex": {
+      "functions": {
+        "write_all": {
+          "effects": [
+            "fs"
+          ],
+          "generics": [],
+          "parameters": [
+            "file",
+            "bytes"
+          ],
+          "realm": "server",
+          "result": "result<i64>"
+        }
+      },
+      "module": "std::file_io",
+      "types": {}
+    },
+    "std/fixed_decimal.nex": {
+      "functions": {
+        "add": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::fixed_decimal::Decimal",
+            "std::fixed_decimal::Decimal"
+          ],
+          "realm": "shared",
+          "result": "result<std::fixed_decimal::Decimal>"
+        },
+        "compare": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::fixed_decimal::Decimal",
+            "std::fixed_decimal::Decimal"
+          ],
+          "realm": "shared",
+          "result": "result<i64>"
+        },
+        "divide": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::fixed_decimal::Decimal",
+            "std::fixed_decimal::Decimal",
+            "i64",
+            "std::fixed_decimal::Rounding"
+          ],
+          "realm": "shared",
+          "result": "result<std::fixed_decimal::Decimal>"
+        },
+        "format": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::fixed_decimal::Decimal"
+          ],
+          "realm": "shared",
+          "result": "result<str>"
+        },
+        "multiply": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::fixed_decimal::Decimal",
+            "std::fixed_decimal::Decimal"
+          ],
+          "realm": "shared",
+          "result": "result<std::fixed_decimal::Decimal>"
+        },
+        "parse": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "str"
+          ],
+          "realm": "shared",
+          "result": "result<std::fixed_decimal::Decimal>"
+        },
+        "subtract": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::fixed_decimal::Decimal",
+            "std::fixed_decimal::Decimal"
+          ],
+          "realm": "shared",
+          "result": "result<std::fixed_decimal::Decimal>"
+        }
+      },
+      "module": "std::fixed_decimal",
+      "types": {
+        "Decimal": {
+          "fields": [
+            [
+              "coefficient",
+              "std::bigint::Int"
+            ],
+            [
+              "scale",
+              "i64"
+            ]
+          ],
+          "generics": []
+        },
+        "Rounding": {
+          "generics": [],
+          "variants": [
+            [
+              "TowardZero",
+              []
+            ],
+            [
+              "HalfEven",
+              []
+            ],
+            [
+              "HalfAway",
+              []
+            ]
+          ]
+        }
+      }
+    },
+    "std/float32.nex": {
+      "functions": {
+        "add": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::float32::F32",
+            "std::float32::F32"
+          ],
+          "realm": "shared",
+          "result": "result<std::float32::F32>"
+        },
+        "divide": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::float32::F32",
+            "std::float32::F32"
+          ],
+          "realm": "shared",
+          "result": "result<std::float32::F32>"
+        },
+        "from_f64": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "f64"
+          ],
+          "realm": "shared",
+          "result": "result<std::float32::F32>"
+        },
+        "multiply": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::float32::F32",
+            "std::float32::F32"
+          ],
+          "realm": "shared",
+          "result": "result<std::float32::F32>"
+        },
+        "subtract": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::float32::F32",
+            "std::float32::F32"
+          ],
+          "realm": "shared",
+          "result": "result<std::float32::F32>"
+        },
+        "to_f64": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::float32::F32"
+          ],
+          "realm": "shared",
+          "result": "result<f64>"
+        }
+      },
+      "module": "std::float32",
+      "types": {
+        "F32": {
+          "fields": [
+            [
+              "value",
+              "f64"
+            ]
+          ],
+          "generics": []
+        }
+      }
+    },
+    "std/float_math.nex": {
+      "functions": {
+        "cos": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "f64"
+          ],
+          "realm": "shared",
+          "result": "result<f64>"
+        },
+        "exp": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "f64"
+          ],
+          "realm": "shared",
+          "result": "result<f64>"
+        },
+        "log": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "f64"
+          ],
+          "realm": "shared",
+          "result": "result<f64>"
+        },
+        "round_f32": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "f64"
+          ],
+          "realm": "shared",
+          "result": "result<f64>"
+        },
+        "sin": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "f64"
+          ],
+          "realm": "shared",
+          "result": "result<f64>"
+        },
+        "sqrt": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "f64"
+          ],
+          "realm": "shared",
+          "result": "result<f64>"
+        }
+      },
+      "module": "std::float_math",
+      "types": {}
+    },
+    "std/fs.nex": {
+      "functions": {
+        "glob": {
+          "effects": [
+            "fs"
+          ],
+          "generics": [],
+          "parameters": [
+            "str",
+            "i64",
+            "i64"
+          ],
+          "realm": "server",
+          "result": "result<list<std::fs::Entry>>"
+        },
+        "list_dir": {
+          "effects": [
+            "fs"
+          ],
+          "generics": [],
+          "parameters": [
+            "str",
+            "i64"
+          ],
+          "realm": "server",
+          "result": "result<list<std::fs::Entry>>"
+        },
+        "mkdir": {
+          "effects": [
+            "fs"
+          ],
+          "generics": [],
+          "parameters": [
+            "str"
+          ],
+          "realm": "server",
+          "result": "result<bool>"
+        },
+        "remove_dir": {
+          "effects": [
+            "fs"
+          ],
+          "generics": [],
+          "parameters": [
+            "str"
+          ],
+          "realm": "server",
+          "result": "result<bool>"
+        },
+        "remove_file": {
+          "effects": [
+            "fs"
+          ],
+          "generics": [],
+          "parameters": [
+            "str"
+          ],
+          "realm": "server",
+          "result": "result<bool>"
+        },
+        "rename": {
+          "effects": [
+            "fs"
+          ],
+          "generics": [],
+          "parameters": [
+            "str",
+            "str"
+          ],
+          "realm": "server",
+          "result": "result<bool>"
+        },
+        "stat": {
+          "effects": [
+            "fs"
+          ],
+          "generics": [],
+          "parameters": [
+            "str"
+          ],
+          "realm": "server",
+          "result": "result<std::fs::Entry>"
+        },
+        "temp_file": {
+          "effects": [
+            "fs"
+          ],
+          "generics": [],
+          "parameters": [
+            "str"
+          ],
+          "realm": "server",
+          "result": "result<str>"
+        },
+        "walk": {
+          "effects": [
+            "fs"
+          ],
+          "generics": [],
+          "parameters": [
+            "str",
+            "i64",
+            "i64"
+          ],
+          "realm": "server",
+          "result": "result<list<std::fs::Entry>>"
+        }
+      },
+      "module": "std::fs",
+      "types": {
+        "Entry": {
+          "fields": [
+            [
+              "path",
+              "str"
+            ],
+            [
+              "kind",
+              "str"
+            ],
+            [
+              "size",
+              "i64"
+            ],
+            [
+              "modified_unix_seconds",
+              "i64"
+            ]
+          ],
+          "generics": []
+        }
+      }
+    },
+    "std/glob.nex": {
+      "functions": {
+        "matches": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "str",
+            "str"
+          ],
+          "realm": "shared",
+          "result": "result<bool>"
+        }
+      },
+      "module": "std::glob",
+      "types": {}
+    },
+    "std/hash.nex": {
+      "functions": {
+        "binary": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "bytes"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        },
+        "boolean": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "bool"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        },
+        "equal": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "$0",
+            "$0"
+          ],
+          "realm": "shared",
+          "result": "bool"
+        },
+        "integer": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "i64"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        },
+        "text": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "str"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        }
+      },
+      "module": "std::hash",
+      "types": {}
+    },
+    "std/hash_map.nex": {
+      "functions": {
+        "empty": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "fn($0)->i64",
+            "fn($0,$0)->bool"
+          ],
+          "realm": "shared",
+          "result": "std::hash_map::Map<$0,$1>"
+        },
+        "entries": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::hash_map::Map<$0,$1>"
+          ],
+          "realm": "shared",
+          "result": "list<std::hash_map::Entry<$0,$1>>"
+        },
+        "get": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::hash_map::Map<$0,$1>",
+            "$0"
+          ],
+          "realm": "shared",
+          "result": "result<$1>"
+        },
+        "has": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::hash_map::Map<$0,$1>",
+            "$0"
+          ],
+          "realm": "shared",
+          "result": "bool"
+        },
+        "height": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::hash_map::Map<$0,$1>"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        },
+        "is_empty": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::hash_map::Map<$0,$1>"
+          ],
+          "realm": "shared",
+          "result": "bool"
+        },
+        "keys": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::hash_map::Map<$0,$1>"
+          ],
+          "realm": "shared",
+          "result": "list<$0>"
+        },
+        "put": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::hash_map::Map<$0,$1>",
+            "$0",
+            "$1"
+          ],
+          "realm": "shared",
+          "result": "std::hash_map::Map<$0,$1>"
+        },
+        "remove": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::hash_map::Map<$0,$1>",
+            "$0"
+          ],
+          "realm": "shared",
+          "result": "std::hash_map::Map<$0,$1>"
+        },
+        "size": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::hash_map::Map<$0,$1>"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        },
+        "validate": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::hash_map::Map<$0,$1>"
+          ],
+          "realm": "shared",
+          "result": "bool"
+        },
+        "values": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::hash_map::Map<$0,$1>"
+          ],
+          "realm": "shared",
+          "result": "list<$1>"
+        }
+      },
+      "module": "std::hash_map",
+      "types": {
+        "Entry": {
+          "fields": [
+            [
+              "key",
+              "$0"
+            ],
+            [
+              "value",
+              "$1"
+            ]
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ]
+        },
+        "Item": {
+          "fields": [
+            [
+              "hash",
+              "i64"
+            ],
+            [
+              "key",
+              "$0"
+            ],
+            [
+              "value",
+              "$1"
+            ]
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ]
+        },
+        "Map": {
+          "fields": [
+            [
+              "root",
+              "list<std::hash_map::Node<$0,$1>>"
+            ],
+            [
+              "hash",
+              "fn($0)->i64"
+            ],
+            [
+              "equal",
+              "fn($0,$0)->bool"
+            ]
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ]
+        },
+        "Node": {
+          "fields": [
+            [
+              "items",
+              "list<std::hash_map::Item<$0,$1>>"
+            ],
+            [
+              "slots",
+              "list<i64>"
+            ],
+            [
+              "children",
+              "list<std::hash_map::Node<$0,$1>>"
+            ],
+            [
+              "count",
+              "i64"
+            ]
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ]
+        }
+      }
+    },
+    "std/hash_set.nex": {
+      "functions": {
+        "add": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::hash_set::Set<$0>",
+            "$0"
+          ],
+          "realm": "shared",
+          "result": "std::hash_set::Set<$0>"
+        },
+        "difference": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::hash_set::Set<$0>",
+            "std::hash_set::Set<$0>"
+          ],
+          "realm": "shared",
+          "result": "std::hash_set::Set<$0>"
+        },
+        "empty": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "fn($0)->i64",
+            "fn($0,$0)->bool"
+          ],
+          "realm": "shared",
+          "result": "std::hash_set::Set<$0>"
+        },
+        "has": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::hash_set::Set<$0>",
+            "$0"
+          ],
+          "realm": "shared",
+          "result": "bool"
+        },
+        "height": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::hash_set::Set<$0>"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        },
+        "intersection": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::hash_set::Set<$0>",
+            "std::hash_set::Set<$0>"
+          ],
+          "realm": "shared",
+          "result": "std::hash_set::Set<$0>"
+        },
+        "is_empty": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::hash_set::Set<$0>"
+          ],
+          "realm": "shared",
+          "result": "bool"
+        },
+        "items": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::hash_set::Set<$0>"
+          ],
+          "realm": "shared",
+          "result": "list<$0>"
+        },
+        "remove": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::hash_set::Set<$0>",
+            "$0"
+          ],
+          "realm": "shared",
+          "result": "std::hash_set::Set<$0>"
+        },
+        "size": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::hash_set::Set<$0>"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        },
+        "union": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::hash_set::Set<$0>",
+            "std::hash_set::Set<$0>"
+          ],
+          "realm": "shared",
+          "result": "std::hash_set::Set<$0>"
+        },
+        "validate": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::hash_set::Set<$0>"
+          ],
+          "realm": "shared",
+          "result": "bool"
+        }
+      },
+      "module": "std::hash_set",
+      "types": {
+        "Set": {
+          "fields": [
+            [
+              "table",
+              "std::hash_map::Map<$0,bool>"
+            ]
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ]
+        }
+      }
+    },
+    "std/heap.nex": {
+      "functions": {
+        "ascending": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": [
+                "ordered"
+              ]
+            }
+          ],
+          "parameters": [],
+          "realm": "shared",
+          "result": "std::heap::Heap<$0>"
+        },
+        "descending": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": [
+                "ordered"
+              ]
+            }
+          ],
+          "parameters": [],
+          "realm": "shared",
+          "result": "std::heap::Heap<$0>"
+        },
+        "empty": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "fn($0,$0)->i64"
+          ],
+          "realm": "shared",
+          "result": "std::heap::Heap<$0>"
+        },
+        "is_empty": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::heap::Heap<$0>"
+          ],
+          "realm": "shared",
+          "result": "bool"
+        },
+        "items": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::heap::Heap<$0>"
+          ],
+          "realm": "shared",
+          "result": "list<$0>"
+        },
+        "merge": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::heap::Heap<$0>",
+            "std::heap::Heap<$0>"
+          ],
+          "realm": "shared",
+          "result": "std::heap::Heap<$0>"
+        },
+        "peek": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::heap::Heap<$0>"
+          ],
+          "realm": "shared",
+          "result": "result<$0>"
+        },
+        "pop": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::heap::Heap<$0>"
+          ],
+          "realm": "shared",
+          "result": "result<std::heap::Popped<$0>>"
+        },
+        "push_value": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::heap::Heap<$0>",
+            "$0"
+          ],
+          "realm": "shared",
+          "result": "std::heap::Heap<$0>"
+        },
+        "rank": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::heap::Heap<$0>"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        },
+        "size": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::heap::Heap<$0>"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        },
+        "sorted": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::heap::Heap<$0>"
+          ],
+          "realm": "shared",
+          "result": "list<$0>"
+        },
+        "validate": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::heap::Heap<$0>"
+          ],
+          "realm": "shared",
+          "result": "bool"
+        }
+      },
+      "module": "std::heap",
+      "types": {
+        "Heap": {
+          "fields": [
+            [
+              "root",
+              "list<std::heap::Node<$0>>"
+            ],
+            [
+              "compare",
+              "fn($0,$0)->i64"
+            ]
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ]
+        },
+        "Node": {
+          "fields": [
+            [
+              "value",
+              "$0"
+            ],
+            [
+              "left",
+              "list<std::heap::Node<$0>>"
+            ],
+            [
+              "right",
+              "list<std::heap::Node<$0>>"
+            ],
+            [
+              "rank",
+              "i64"
+            ],
+            [
+              "count",
+              "i64"
+            ]
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ]
+        },
+        "Popped": {
+          "fields": [
+            [
+              "heap",
+              "std::heap::Heap<$0>"
+            ],
+            [
+              "value",
+              "$0"
+            ]
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ]
+        }
+      }
+    },
+    "std/insertion_ordered_map.nex": {
+      "functions": {
+        "empty": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "fn($0)->i64",
+            "fn($0,$0)->bool"
+          ],
+          "realm": "shared",
+          "result": "std::insertion_ordered_map::Map<$0,$1>"
+        },
+        "entries": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::insertion_ordered_map::Map<$0,$1>"
+          ],
+          "realm": "shared",
+          "result": "list<std::insertion_ordered_map::Entry<$0,$1>>"
+        },
+        "get": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::insertion_ordered_map::Map<$0,$1>",
+            "$0"
+          ],
+          "realm": "shared",
+          "result": "result<$1>"
+        },
+        "has": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::insertion_ordered_map::Map<$0,$1>",
+            "$0"
+          ],
+          "realm": "shared",
+          "result": "bool"
+        },
+        "is_empty": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::insertion_ordered_map::Map<$0,$1>"
+          ],
+          "realm": "shared",
+          "result": "bool"
+        },
+        "keys": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::insertion_ordered_map::Map<$0,$1>"
+          ],
+          "realm": "shared",
+          "result": "list<$0>"
+        },
+        "put": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::insertion_ordered_map::Map<$0,$1>",
+            "$0",
+            "$1"
+          ],
+          "realm": "shared",
+          "result": "std::insertion_ordered_map::Map<$0,$1>"
+        },
+        "remove": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::insertion_ordered_map::Map<$0,$1>",
+            "$0"
+          ],
+          "realm": "shared",
+          "result": "std::insertion_ordered_map::Map<$0,$1>"
+        },
+        "size": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::insertion_ordered_map::Map<$0,$1>"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        },
+        "values": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::insertion_ordered_map::Map<$0,$1>"
+          ],
+          "realm": "shared",
+          "result": "list<$1>"
+        }
+      },
+      "module": "std::insertion_ordered_map",
+      "types": {
+        "Binding": {
+          "fields": [
+            [
+              "position",
+              "i64"
+            ],
+            [
+              "entry",
+              "std::insertion_ordered_map::Entry<$0,$1>"
+            ]
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ]
+        },
+        "Entry": {
+          "fields": [
+            [
+              "key",
+              "$0"
+            ],
+            [
+              "value",
+              "$1"
+            ]
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ]
+        },
+        "Map": {
+          "fields": [
+            [
+              "by_key",
+              "std::hash_map::Map<$0,std::insertion_ordered_map::Binding<$0,$1>>"
+            ],
+            [
+              "by_position",
+              "std::ordered_map::Map<i64,std::insertion_ordered_map::Entry<$0,$1>>"
+            ],
+            [
+              "next_position",
+              "i64"
+            ]
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ]
+        }
+      }
+    },
+    "std/integers.nex": {
+      "functions": {
+        "add": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::integers::Width",
+            "i64",
+            "i64"
+          ],
+          "realm": "shared",
+          "result": "result<i64>"
+        },
+        "add_u64": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::integers::U64",
+            "std::integers::U64"
+          ],
+          "realm": "shared",
+          "result": "result<std::integers::U64>"
+        },
+        "divide": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::integers::Width",
+            "i64",
+            "i64"
+          ],
+          "realm": "shared",
+          "result": "result<i64>"
+        },
+        "format_u64": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::integers::U64"
+          ],
+          "realm": "shared",
+          "result": "result<str>"
+        },
+        "multiply": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::integers::Width",
+            "i64",
+            "i64"
+          ],
+          "realm": "shared",
+          "result": "result<i64>"
+        },
+        "narrow": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::integers::Width",
+            "i64"
+          ],
+          "realm": "shared",
+          "result": "result<i64>"
+        },
+        "parse_u64": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "str"
+          ],
+          "realm": "shared",
+          "result": "result<std::integers::U64>"
+        },
+        "subtract": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::integers::Width",
+            "i64",
+            "i64"
+          ],
+          "realm": "shared",
+          "result": "result<i64>"
+        },
+        "subtract_u64": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::integers::U64",
+            "std::integers::U64"
+          ],
+          "realm": "shared",
+          "result": "result<std::integers::U64>"
+        },
+        "u64": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "i64",
+            "i64"
+          ],
+          "realm": "shared",
+          "result": "result<std::integers::U64>"
+        }
+      },
+      "module": "std::integers",
+      "types": {
+        "U64": {
+          "fields": [
+            [
+              "high",
+              "i64"
+            ],
+            [
+              "low",
+              "i64"
+            ]
+          ],
+          "generics": []
+        },
+        "Width": {
+          "generics": [],
+          "variants": [
+            [
+              "I8",
+              []
+            ],
+            [
+              "I16",
+              []
+            ],
+            [
+              "I32",
+              []
+            ],
+            [
+              "U8",
+              []
+            ],
+            [
+              "U16",
+              []
+            ],
+            [
+              "U32",
+              []
+            ]
+          ]
+        }
+      }
+    },
+    "std/java_int.nex": {
+      "functions": {
+        "add": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::java_int::Int32",
+            "std::java_int::Int32"
+          ],
+          "realm": "shared",
+          "result": "std::java_int::Int32"
+        },
+        "bit_and": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::java_int::Int32",
+            "std::java_int::Int32"
+          ],
+          "realm": "shared",
+          "result": "std::java_int::Int32"
+        },
+        "bit_not": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::java_int::Int32"
+          ],
+          "realm": "shared",
+          "result": "std::java_int::Int32"
+        },
+        "bit_or": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::java_int::Int32",
+            "std::java_int::Int32"
+          ],
+          "realm": "shared",
+          "result": "std::java_int::Int32"
+        },
+        "bit_xor": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::java_int::Int32",
+            "std::java_int::Int32"
+          ],
+          "realm": "shared",
+          "result": "std::java_int::Int32"
+        },
+        "divide": {
+          "effects": [
+            "throw"
+          ],
+          "generics": [],
+          "parameters": [
+            "std::java_int::Int32",
+            "std::java_int::Int32"
+          ],
+          "realm": "shared",
+          "result": "std::java_int::Int32"
+        },
+        "from_i64": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "i64"
+          ],
+          "realm": "shared",
+          "result": "std::java_int::Int32"
+        },
+        "multiply": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::java_int::Int32",
+            "std::java_int::Int32"
+          ],
+          "realm": "shared",
+          "result": "std::java_int::Int32"
+        },
+        "narrow_byte": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::java_int::Int32"
+          ],
+          "realm": "shared",
+          "result": "std::java_int::Int32"
+        },
+        "narrow_char": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::java_int::Int32"
+          ],
+          "realm": "shared",
+          "result": "std::java_int::Int32"
+        },
+        "narrow_short": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::java_int::Int32"
+          ],
+          "realm": "shared",
+          "result": "std::java_int::Int32"
+        },
+        "negate": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::java_int::Int32"
+          ],
+          "realm": "shared",
+          "result": "std::java_int::Int32"
+        },
+        "remainder": {
+          "effects": [
+            "throw"
+          ],
+          "generics": [],
+          "parameters": [
+            "std::java_int::Int32",
+            "std::java_int::Int32"
+          ],
+          "realm": "shared",
+          "result": "std::java_int::Int32"
+        },
+        "shift_left": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::java_int::Int32",
+            "i64"
+          ],
+          "realm": "shared",
+          "result": "std::java_int::Int32"
+        },
+        "shift_right": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::java_int::Int32",
+            "i64"
+          ],
+          "realm": "shared",
+          "result": "std::java_int::Int32"
+        },
+        "subtract": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::java_int::Int32",
+            "std::java_int::Int32"
+          ],
+          "realm": "shared",
+          "result": "std::java_int::Int32"
+        },
+        "to_i64": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::java_int::Int32"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        },
+        "unsigned_shift_right": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::java_int::Int32",
+            "i64"
+          ],
+          "realm": "shared",
+          "result": "std::java_int::Int32"
+        }
+      },
+      "module": "std::java_int",
+      "types": {
+        "ArithmeticError": {
+          "fields": [
+            [
+              "operation",
+              "str"
+            ]
+          ],
+          "generics": []
+        },
+        "Int32": {
+          "fields": [
+            [
+              "value",
+              "i64"
+            ]
+          ],
+          "generics": []
+        }
+      }
+    },
+    "std/java_long.nex": {
+      "functions": {
+        "add": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::java_long::Int64",
+            "std::java_long::Int64"
+          ],
+          "realm": "shared",
+          "result": "std::java_long::Int64"
+        },
+        "bit_and": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::java_long::Int64",
+            "std::java_long::Int64"
+          ],
+          "realm": "shared",
+          "result": "std::java_long::Int64"
+        },
+        "bit_not": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::java_long::Int64"
+          ],
+          "realm": "shared",
+          "result": "std::java_long::Int64"
+        },
+        "bit_or": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::java_long::Int64",
+            "std::java_long::Int64"
+          ],
+          "realm": "shared",
+          "result": "std::java_long::Int64"
+        },
+        "bit_xor": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::java_long::Int64",
+            "std::java_long::Int64"
+          ],
+          "realm": "shared",
+          "result": "std::java_long::Int64"
+        },
+        "compare": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::java_long::Int64",
+            "std::java_long::Int64"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        },
+        "divide": {
+          "effects": [
+            "throw"
+          ],
+          "generics": [],
+          "parameters": [
+            "std::java_long::Int64",
+            "std::java_long::Int64"
+          ],
+          "realm": "shared",
+          "result": "std::java_long::Int64"
+        },
+        "from_i64": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "i64"
+          ],
+          "realm": "shared",
+          "result": "std::java_long::Int64"
+        },
+        "from_int": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::java_int::Int32"
+          ],
+          "realm": "shared",
+          "result": "std::java_long::Int64"
+        },
+        "multiply": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::java_long::Int64",
+            "std::java_long::Int64"
+          ],
+          "realm": "shared",
+          "result": "std::java_long::Int64"
+        },
+        "narrow_byte": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::java_long::Int64"
+          ],
+          "realm": "shared",
+          "result": "std::java_int::Int32"
+        },
+        "narrow_char": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::java_long::Int64"
+          ],
+          "realm": "shared",
+          "result": "std::java_int::Int32"
+        },
+        "narrow_int": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::java_long::Int64"
+          ],
+          "realm": "shared",
+          "result": "std::java_int::Int32"
+        },
+        "narrow_short": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::java_long::Int64"
+          ],
+          "realm": "shared",
+          "result": "std::java_int::Int32"
+        },
+        "negate": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::java_long::Int64"
+          ],
+          "realm": "shared",
+          "result": "std::java_long::Int64"
+        },
+        "remainder": {
+          "effects": [
+            "throw"
+          ],
+          "generics": [],
+          "parameters": [
+            "std::java_long::Int64",
+            "std::java_long::Int64"
+          ],
+          "realm": "shared",
+          "result": "std::java_long::Int64"
+        },
+        "shift_left": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::java_long::Int64",
+            "i64"
+          ],
+          "realm": "shared",
+          "result": "std::java_long::Int64"
+        },
+        "shift_right": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::java_long::Int64",
+            "i64"
+          ],
+          "realm": "shared",
+          "result": "std::java_long::Int64"
+        },
+        "subtract": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::java_long::Int64",
+            "std::java_long::Int64"
+          ],
+          "realm": "shared",
+          "result": "std::java_long::Int64"
+        },
+        "to_i64": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::java_long::Int64"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        },
+        "unsigned_shift_right": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::java_long::Int64",
+            "i64"
+          ],
+          "realm": "shared",
+          "result": "std::java_long::Int64"
+        }
+      },
+      "module": "std::java_long",
+      "types": {
+        "ArithmeticError": {
+          "fields": [
+            [
+              "operation",
+              "str"
+            ]
+          ],
+          "generics": []
+        },
+        "Int64": {
+          "fields": [
+            [
+              "value",
+              "i64"
+            ]
+          ],
+          "generics": []
+        }
+      }
+    },
+    "std/lifo.nex": {
+      "functions": {
+        "empty": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [],
+          "realm": "shared",
+          "result": "std::lifo::Stack<$0>"
+        },
+        "is_empty": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::lifo::Stack<$0>"
+          ],
+          "realm": "shared",
+          "result": "bool"
+        },
+        "items": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::lifo::Stack<$0>"
+          ],
+          "realm": "shared",
+          "result": "list<$0>"
+        },
+        "peek": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::lifo::Stack<$0>"
+          ],
+          "realm": "shared",
+          "result": "result<$0>"
+        },
+        "pop": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::lifo::Stack<$0>"
+          ],
+          "realm": "shared",
+          "result": "result<std::lifo::Popped<$0>>"
+        },
+        "push_value": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::lifo::Stack<$0>",
+            "$0"
+          ],
+          "realm": "shared",
+          "result": "std::lifo::Stack<$0>"
+        },
+        "size": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::lifo::Stack<$0>"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        },
+        "validate": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::lifo::Stack<$0>"
+          ],
+          "realm": "shared",
+          "result": "bool"
+        }
+      },
+      "module": "std::lifo",
+      "types": {
+        "Node": {
+          "fields": [
+            [
+              "value",
+              "$0"
+            ],
+            [
+              "next",
+              "list<std::lifo::Node<$0>>"
+            ],
+            [
+              "count",
+              "i64"
+            ]
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ]
+        },
+        "Popped": {
+          "fields": [
+            [
+              "stack",
+              "std::lifo::Stack<$0>"
+            ],
+            [
+              "value",
+              "$0"
+            ]
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ]
+        },
+        "Stack": {
+          "fields": [
+            [
+              "root",
+              "list<std::lifo::Node<$0>>"
+            ]
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ]
+        }
+      }
+    },
+    "std/list.nex": {
+      "functions": {
+        "all": {
+          "effects": [
+            "?0"
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "list<$0>",
+            "fn($0)->bool!{?0}"
+          ],
+          "realm": "shared",
+          "result": "bool"
+        },
+        "any": {
+          "effects": [
+            "?0"
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "list<$0>",
+            "fn($0)->bool!{?0}"
+          ],
+          "realm": "shared",
+          "result": "bool"
+        },
+        "filter": {
+          "effects": [
+            "?0"
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "list<$0>",
+            "fn($0)->bool!{?0}"
+          ],
+          "realm": "shared",
+          "result": "list<$0>"
+        },
+        "find_index": {
+          "effects": [
+            "?0"
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "list<$0>",
+            "fn($0)->bool!{?0}"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        },
+        "fold": {
+          "effects": [
+            "?0"
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "list<$0>",
+            "$1",
+            "fn($1,$0)->$1!{?0}"
+          ],
+          "realm": "shared",
+          "result": "$1"
+        },
+        "generate": {
+          "effects": [
+            "?0"
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "i64",
+            "fn(i64)->$0!{?0}"
+          ],
+          "realm": "shared",
+          "result": "list<$0>"
+        },
+        "map": {
+          "effects": [
+            "?0"
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "list<$0>",
+            "fn($0)->$1!{?0}"
+          ],
+          "realm": "shared",
+          "result": "list<$1>"
+        },
+        "reverse": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "list<$0>"
+          ],
+          "realm": "shared",
+          "result": "list<$0>"
+        },
+        "sort": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": [
+                "ordered"
+              ]
+            }
+          ],
+          "parameters": [
+            "list<$0>"
+          ],
+          "realm": "shared",
+          "result": "list<$0>"
+        },
+        "sort_by": {
+          "effects": [
+            "?0"
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "list<$0>",
+            "fn($0,$0)->bool!{?0}"
+          ],
+          "realm": "shared",
+          "result": "list<$0>"
+        }
+      },
+      "module": "std::lists",
+      "types": {}
+    },
+    "std/log.nex": {
+      "functions": {
+        "event": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::time::Instant",
+            "std::log::Level",
+            "str",
+            "list<std::log::Field>"
+          ],
+          "realm": "shared",
+          "result": "result<std::log::Event>"
+        },
+        "json": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::log::Event"
+          ],
+          "realm": "shared",
+          "result": "str"
+        },
+        "write": {
+          "effects": [
+            "io"
+          ],
+          "generics": [],
+          "parameters": [
+            "std::log::Level",
+            "str",
+            "list<std::log::Field>"
+          ],
+          "realm": "shared",
+          "result": "result<bool>"
+        }
+      },
+      "module": "std::log",
+      "types": {
+        "Event": {
+          "fields": [
+            [
+              "timestamp",
+              "str"
+            ],
+            [
+              "level",
+              "str"
+            ],
+            [
+              "message",
+              "str"
+            ],
+            [
+              "fields",
+              "list<std::log::Field>"
+            ]
+          ],
+          "generics": []
+        },
+        "Field": {
+          "fields": [
+            [
+              "name",
+              "str"
+            ],
+            [
+              "value",
+              "str"
+            ]
+          ],
+          "generics": []
+        },
+        "Level": {
+          "generics": [],
+          "variants": [
+            [
+              "Debug",
+              []
+            ],
+            [
+              "Info",
+              []
+            ],
+            [
+              "Warning",
+              []
+            ],
+            [
+              "Error",
+              []
+            ]
+          ]
+        }
+      }
+    },
+    "std/map.nex": {
+      "functions": {
+        "empty": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [],
+          "realm": "shared",
+          "result": "std::map::Map<$0,$1>"
+        },
+        "get": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::map::Map<$0,$1>",
+            "$0"
+          ],
+          "realm": "shared",
+          "result": "result<$1>"
+        },
+        "has": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::map::Map<$0,$1>",
+            "$0"
+          ],
+          "realm": "shared",
+          "result": "bool"
+        },
+        "keys": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::map::Map<$0,$1>"
+          ],
+          "realm": "shared",
+          "result": "list<$0>"
+        },
+        "put": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::map::Map<$0,$1>",
+            "$0",
+            "$1"
+          ],
+          "realm": "shared",
+          "result": "std::map::Map<$0,$1>"
+        },
+        "remove": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::map::Map<$0,$1>",
+            "$0"
+          ],
+          "realm": "shared",
+          "result": "std::map::Map<$0,$1>"
+        },
+        "size": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::map::Map<$0,$1>"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        },
+        "values": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::map::Map<$0,$1>"
+          ],
+          "realm": "shared",
+          "result": "list<$1>"
+        }
+      },
+      "module": "std::map",
+      "types": {
+        "Entry": {
+          "fields": [
+            [
+              "key",
+              "$0"
+            ],
+            [
+              "value",
+              "$1"
+            ]
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ]
+        },
+        "Map": {
+          "fields": [
+            [
+              "entries",
+              "list<std::map::Entry<$0,$1>>"
+            ]
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ]
+        }
+      }
+    },
+    "std/math.nex": {
+      "functions": {
+        "abs": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "i64"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        },
+        "ceil_div": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "i64",
+            "i64"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        },
+        "clamp": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "i64",
+            "i64",
+            "i64"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        },
+        "floor_div": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "i64",
+            "i64"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        },
+        "gcd": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "i64",
+            "i64"
+          ],
+          "realm": "shared",
+          "result": "result<i64>"
+        },
+        "lcm": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "i64",
+            "i64"
+          ],
+          "realm": "shared",
+          "result": "result<i64>"
+        },
+        "max": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "i64",
+            "i64"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        },
+        "min": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "i64",
+            "i64"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        },
+        "pow_i64": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "i64",
+            "i64"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        },
+        "sign": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "i64"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        }
+      },
+      "module": "std::math",
+      "types": {}
+    },
+    "std/option.nex": {
+      "functions": {
+        "and_then": {
+          "effects": [
+            "?0"
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::option::Option<$0>",
+            "fn($0)->std::option::Option<$1>!{?0}"
+          ],
+          "realm": "shared",
+          "result": "std::option::Option<$1>"
+        },
+        "is_some": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::option::Option<$0>"
+          ],
+          "realm": "shared",
+          "result": "bool"
+        },
+        "map": {
+          "effects": [
+            "?0"
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::option::Option<$0>",
+            "fn($0)->$1!{?0}"
+          ],
+          "realm": "shared",
+          "result": "std::option::Option<$1>"
+        },
+        "to_result": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::option::Option<$0>",
+            "str",
+            "str"
+          ],
+          "realm": "shared",
+          "result": "result<$0>"
+        },
+        "value_or": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::option::Option<$0>",
+            "$0"
+          ],
+          "realm": "shared",
+          "result": "$0"
+        }
+      },
+      "module": "std::option",
+      "types": {
+        "Option": {
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "variants": [
+            [
+              "None",
+              []
+            ],
+            [
+              "Some",
+              [
+                [
+                  "value",
+                  "$0"
+                ]
+              ]
+            ]
+          ]
+        }
+      }
+    },
+    "std/ordered_map.nex": {
+      "functions": {
+        "empty": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "fn($0,$0)->i64"
+          ],
+          "realm": "shared",
+          "result": "std::ordered_map::Map<$0,$1>"
+        },
+        "entries": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::ordered_map::Map<$0,$1>"
+          ],
+          "realm": "shared",
+          "result": "list<std::ordered_map::Entry<$0,$1>>"
+        },
+        "get": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::ordered_map::Map<$0,$1>",
+            "$0"
+          ],
+          "realm": "shared",
+          "result": "result<$1>"
+        },
+        "has": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::ordered_map::Map<$0,$1>",
+            "$0"
+          ],
+          "realm": "shared",
+          "result": "bool"
+        },
+        "height": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::ordered_map::Map<$0,$1>"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        },
+        "is_empty": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::ordered_map::Map<$0,$1>"
+          ],
+          "realm": "shared",
+          "result": "bool"
+        },
+        "keys": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::ordered_map::Map<$0,$1>"
+          ],
+          "realm": "shared",
+          "result": "list<$0>"
+        },
+        "put": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::ordered_map::Map<$0,$1>",
+            "$0",
+            "$1"
+          ],
+          "realm": "shared",
+          "result": "std::ordered_map::Map<$0,$1>"
+        },
+        "remove": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::ordered_map::Map<$0,$1>",
+            "$0"
+          ],
+          "realm": "shared",
+          "result": "std::ordered_map::Map<$0,$1>"
+        },
+        "size": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::ordered_map::Map<$0,$1>"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        },
+        "validate": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::ordered_map::Map<$0,$1>"
+          ],
+          "realm": "shared",
+          "result": "bool"
+        },
+        "values": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::ordered_map::Map<$0,$1>"
+          ],
+          "realm": "shared",
+          "result": "list<$1>"
+        }
+      },
+      "module": "std::ordered_map",
+      "types": {
+        "Entry": {
+          "fields": [
+            [
+              "key",
+              "$0"
+            ],
+            [
+              "value",
+              "$1"
+            ]
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ]
+        },
+        "Map": {
+          "fields": [
+            [
+              "root",
+              "list<std::ordered_map::Node<$0,$1>>"
+            ],
+            [
+              "compare",
+              "fn($0,$0)->i64"
+            ]
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ]
+        },
+        "Node": {
+          "fields": [
+            [
+              "key",
+              "$0"
+            ],
+            [
+              "value",
+              "$1"
+            ],
+            [
+              "left",
+              "list<std::ordered_map::Node<$0,$1>>"
+            ],
+            [
+              "right",
+              "list<std::ordered_map::Node<$0,$1>>"
+            ],
+            [
+              "height",
+              "i64"
+            ],
+            [
+              "count",
+              "i64"
+            ]
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            },
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ]
+        }
+      }
+    },
+    "std/ordered_set.nex": {
+      "functions": {
+        "add": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::ordered_set::Set<$0>",
+            "$0"
+          ],
+          "realm": "shared",
+          "result": "std::ordered_set::Set<$0>"
+        },
+        "difference": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::ordered_set::Set<$0>",
+            "std::ordered_set::Set<$0>"
+          ],
+          "realm": "shared",
+          "result": "std::ordered_set::Set<$0>"
+        },
+        "empty": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "fn($0,$0)->i64"
+          ],
+          "realm": "shared",
+          "result": "std::ordered_set::Set<$0>"
+        },
+        "has": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::ordered_set::Set<$0>",
+            "$0"
+          ],
+          "realm": "shared",
+          "result": "bool"
+        },
+        "height": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::ordered_set::Set<$0>"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        },
+        "intersection": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::ordered_set::Set<$0>",
+            "std::ordered_set::Set<$0>"
+          ],
+          "realm": "shared",
+          "result": "std::ordered_set::Set<$0>"
+        },
+        "is_empty": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::ordered_set::Set<$0>"
+          ],
+          "realm": "shared",
+          "result": "bool"
+        },
+        "items": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::ordered_set::Set<$0>"
+          ],
+          "realm": "shared",
+          "result": "list<$0>"
+        },
+        "remove": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::ordered_set::Set<$0>",
+            "$0"
+          ],
+          "realm": "shared",
+          "result": "std::ordered_set::Set<$0>"
+        },
+        "size": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::ordered_set::Set<$0>"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        },
+        "union": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::ordered_set::Set<$0>",
+            "std::ordered_set::Set<$0>"
+          ],
+          "realm": "shared",
+          "result": "std::ordered_set::Set<$0>"
+        },
+        "validate": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::ordered_set::Set<$0>"
+          ],
+          "realm": "shared",
+          "result": "bool"
+        }
+      },
+      "module": "std::ordered_set",
+      "types": {
+        "Set": {
+          "fields": [
+            [
+              "tree",
+              "std::ordered_map::Map<$0,bool>"
+            ]
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ]
+        }
+      }
+    },
+    "std/path.nex": {
+      "functions": {
+        "basename": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "str"
+          ],
+          "realm": "shared",
+          "result": "result<str>"
+        },
+        "dirname": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "str"
+          ],
+          "realm": "shared",
+          "result": "result<str>"
+        },
+        "extension": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "str"
+          ],
+          "realm": "shared",
+          "result": "result<str>"
+        },
+        "is_absolute": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "str"
+          ],
+          "realm": "shared",
+          "result": "bool"
+        },
+        "join": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "str",
+            "str"
+          ],
+          "realm": "shared",
+          "result": "result<str>"
+        },
+        "normalize": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "str"
+          ],
+          "realm": "shared",
+          "result": "result<str>"
+        }
+      },
+      "module": "std::path",
+      "types": {}
+    },
+    "std/priority_queue.nex": {
+      "functions": {
+        "empty": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": [
+                "ordered"
+              ]
+            }
+          ],
+          "parameters": [],
+          "realm": "shared",
+          "result": "std::priority_queue::PriorityQueue<$0>"
+        },
+        "is_empty": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": [
+                "ordered"
+              ]
+            }
+          ],
+          "parameters": [
+            "std::priority_queue::PriorityQueue<$0>"
+          ],
+          "realm": "shared",
+          "result": "bool"
+        },
+        "peek": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": [
+                "ordered"
+              ]
+            }
+          ],
+          "parameters": [
+            "std::priority_queue::PriorityQueue<$0>"
+          ],
+          "realm": "shared",
+          "result": "result<$0>"
+        },
+        "pop": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": [
+                "ordered"
+              ]
+            }
+          ],
+          "parameters": [
+            "std::priority_queue::PriorityQueue<$0>"
+          ],
+          "realm": "shared",
+          "result": "result<std::priority_queue::Popped<$0>>"
+        },
+        "push_value": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": [
+                "ordered"
+              ]
+            }
+          ],
+          "parameters": [
+            "std::priority_queue::PriorityQueue<$0>",
+            "$0"
+          ],
+          "realm": "shared",
+          "result": "std::priority_queue::PriorityQueue<$0>"
+        },
+        "size": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": [
+                "ordered"
+              ]
+            }
+          ],
+          "parameters": [
+            "std::priority_queue::PriorityQueue<$0>"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        }
+      },
+      "module": "std::priority_queue",
+      "types": {
+        "Popped": {
+          "fields": [
+            [
+              "queue",
+              "std::priority_queue::PriorityQueue<$0>"
+            ],
+            [
+              "value",
+              "$0"
+            ]
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ]
+        },
+        "PriorityQueue": {
+          "fields": [
+            [
+              "items",
+              "list<$0>"
+            ]
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ]
+        }
+      }
+    },
+    "std/process.nex": {
+      "functions": {
+        "run": {
+          "effects": [
+            "io"
+          ],
+          "generics": [],
+          "parameters": [
+            "str",
+            "list<str>",
+            "i64",
+            "i64"
+          ],
+          "realm": "server",
+          "result": "result<std::process::Output>"
+        }
+      },
+      "module": "std::process",
+      "types": {
+        "Output": {
+          "fields": [
+            [
+              "exit_code",
+              "i64"
+            ],
+            [
+              "stdout",
+              "bytes"
+            ],
+            [
+              "stderr",
+              "bytes"
+            ]
+          ],
+          "generics": []
+        }
+      }
+    },
+    "std/queue.nex": {
+      "functions": {
+        "dequeue": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::queue::Queue<$0>"
+          ],
+          "realm": "shared",
+          "result": "result<std::queue::Popped<$0>>"
+        },
+        "empty": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [],
+          "realm": "shared",
+          "result": "std::queue::Queue<$0>"
+        },
+        "enqueue": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::queue::Queue<$0>",
+            "$0"
+          ],
+          "realm": "shared",
+          "result": "std::queue::Queue<$0>"
+        },
+        "is_empty": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::queue::Queue<$0>"
+          ],
+          "realm": "shared",
+          "result": "bool"
+        },
+        "peek": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::queue::Queue<$0>"
+          ],
+          "realm": "shared",
+          "result": "result<$0>"
+        },
+        "size": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::queue::Queue<$0>"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        }
+      },
+      "module": "std::queue",
+      "types": {
+        "Popped": {
+          "fields": [
+            [
+              "queue",
+              "std::queue::Queue<$0>"
+            ],
+            [
+              "value",
+              "$0"
+            ]
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ]
+        },
+        "Queue": {
+          "fields": [
+            [
+              "items",
+              "list<$0>"
+            ]
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ]
+        }
+      }
+    },
+    "std/random.nex": {
+      "functions": {
+        "below": {
+          "effects": [
+            "io"
+          ],
+          "generics": [],
+          "parameters": [
+            "i64"
+          ],
+          "realm": "server",
+          "result": "result<i64>"
+        },
+        "system_bytes": {
+          "effects": [
+            "io"
+          ],
+          "generics": [],
+          "parameters": [
+            "i64"
+          ],
+          "realm": "server",
+          "result": "result<bytes>"
+        }
+      },
+      "module": "std::random",
+      "types": {}
+    },
+    "std/regex.nex": {
+      "functions": {
+        "fullmatch": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "str",
+            "str"
+          ],
+          "realm": "server",
+          "result": "result<bool>"
+        },
+        "search": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "str",
+            "str"
+          ],
+          "realm": "server",
+          "result": "result<list<std::regex::Span>>"
+        }
+      },
+      "module": "std::regex",
+      "types": {
+        "Span": {
+          "fields": [
+            [
+              "start",
+              "i64"
+            ],
+            [
+              "end",
+              "i64"
+            ]
+          ],
+          "generics": []
+        }
+      }
+    },
+    "std/sequence.nex": {
+      "functions": {
+        "empty": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [],
+          "realm": "shared",
+          "result": "std::sequence::Sequence<$0>"
+        },
+        "get": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::sequence::Sequence<$0>",
+            "i64"
+          ],
+          "realm": "shared",
+          "result": "result<$0>"
+        },
+        "height": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::sequence::Sequence<$0>"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        },
+        "is_empty": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::sequence::Sequence<$0>"
+          ],
+          "realm": "shared",
+          "result": "bool"
+        },
+        "items": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::sequence::Sequence<$0>"
+          ],
+          "realm": "shared",
+          "result": "list<$0>"
+        },
+        "peek_back": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::sequence::Sequence<$0>"
+          ],
+          "realm": "shared",
+          "result": "result<$0>"
+        },
+        "peek_front": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::sequence::Sequence<$0>"
+          ],
+          "realm": "shared",
+          "result": "result<$0>"
+        },
+        "pop_back": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::sequence::Sequence<$0>"
+          ],
+          "realm": "shared",
+          "result": "result<std::sequence::Popped<$0>>"
+        },
+        "pop_front": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::sequence::Sequence<$0>"
+          ],
+          "realm": "shared",
+          "result": "result<std::sequence::Popped<$0>>"
+        },
+        "push_back": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::sequence::Sequence<$0>",
+            "$0"
+          ],
+          "realm": "shared",
+          "result": "std::sequence::Sequence<$0>"
+        },
+        "push_front": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::sequence::Sequence<$0>",
+            "$0"
+          ],
+          "realm": "shared",
+          "result": "std::sequence::Sequence<$0>"
+        },
+        "replace": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::sequence::Sequence<$0>",
+            "i64",
+            "$0"
+          ],
+          "realm": "shared",
+          "result": "result<std::sequence::Sequence<$0>>"
+        },
+        "size": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::sequence::Sequence<$0>"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        },
+        "validate": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::sequence::Sequence<$0>"
+          ],
+          "realm": "shared",
+          "result": "bool"
+        }
+      },
+      "module": "std::sequence",
+      "types": {
+        "Node": {
+          "fields": [
+            [
+              "value",
+              "$0"
+            ],
+            [
+              "left",
+              "list<std::sequence::Node<$0>>"
+            ],
+            [
+              "right",
+              "list<std::sequence::Node<$0>>"
+            ],
+            [
+              "height",
+              "i64"
+            ],
+            [
+              "count",
+              "i64"
+            ]
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ]
+        },
+        "Popped": {
+          "fields": [
+            [
+              "sequence",
+              "std::sequence::Sequence<$0>"
+            ],
+            [
+              "value",
+              "$0"
+            ]
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ]
+        },
+        "Sequence": {
+          "fields": [
+            [
+              "root",
+              "list<std::sequence::Node<$0>>"
+            ]
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ]
+        }
+      }
+    },
+    "std/set.nex": {
+      "functions": {
+        "add": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::set::Set<$0>",
+            "$0"
+          ],
+          "realm": "shared",
+          "result": "std::set::Set<$0>"
+        },
+        "difference": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::set::Set<$0>",
+            "std::set::Set<$0>"
+          ],
+          "realm": "shared",
+          "result": "std::set::Set<$0>"
+        },
+        "empty": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [],
+          "realm": "shared",
+          "result": "std::set::Set<$0>"
+        },
+        "has": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::set::Set<$0>",
+            "$0"
+          ],
+          "realm": "shared",
+          "result": "bool"
+        },
+        "intersection": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::set::Set<$0>",
+            "std::set::Set<$0>"
+          ],
+          "realm": "shared",
+          "result": "std::set::Set<$0>"
+        },
+        "items": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::set::Set<$0>"
+          ],
+          "realm": "shared",
+          "result": "list<$0>"
+        },
+        "remove": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::set::Set<$0>",
+            "$0"
+          ],
+          "realm": "shared",
+          "result": "std::set::Set<$0>"
+        },
+        "size": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::set::Set<$0>"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        },
+        "union": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::set::Set<$0>",
+            "std::set::Set<$0>"
+          ],
+          "realm": "shared",
+          "result": "std::set::Set<$0>"
+        }
+      },
+      "module": "std::set",
+      "types": {
+        "Set": {
+          "fields": [
+            [
+              "items",
+              "list<$0>"
+            ]
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ]
+        }
+      }
+    },
+    "std/sql.nex": {
+      "functions": {
+        "begin": {
+          "effects": [
+            "db",
+            "task"
+          ],
+          "generics": [],
+          "parameters": [
+            "std::sql::Database",
+            "i64"
+          ],
+          "realm": "server",
+          "result": "result<std::sql::Transaction>"
+        },
+        "blob": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "list<std::sql::Column>",
+            "str"
+          ],
+          "realm": "shared",
+          "result": "result<bytes>"
+        },
+        "boolean": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "list<std::sql::Column>",
+            "str"
+          ],
+          "realm": "shared",
+          "result": "result<bool>"
+        },
+        "close_cursor": {
+          "effects": [
+            "db",
+            "task"
+          ],
+          "generics": [],
+          "parameters": [
+            "std::sql::Cursor",
+            "i64"
+          ],
+          "realm": "server",
+          "result": "result<bool>"
+        },
+        "column": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "list<std::sql::Column>",
+            "str"
+          ],
+          "realm": "shared",
+          "result": "result<std::sql::Value>"
+        },
+        "commit": {
+          "effects": [
+            "db",
+            "task"
+          ],
+          "generics": [],
+          "parameters": [
+            "std::sql::Transaction",
+            "i64"
+          ],
+          "realm": "server",
+          "result": "result<bool>"
+        },
+        "cursor_next": {
+          "effects": [
+            "db",
+            "task"
+          ],
+          "generics": [],
+          "parameters": [
+            "std::sql::Cursor",
+            "i64",
+            "i64"
+          ],
+          "realm": "server",
+          "result": "result<list<list<std::sql::Column>>>"
+        },
+        "decode_rows": {
+          "effects": [
+            "?0"
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "list<list<std::sql::Column>>",
+            "fn(list<std::sql::Column>)->result<$0>!{?0}"
+          ],
+          "realm": "shared",
+          "result": "result<list<$0>>"
+        },
+        "integer": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "list<std::sql::Column>",
+            "str"
+          ],
+          "realm": "shared",
+          "result": "result<i64>"
+        },
+        "is_null": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "list<std::sql::Column>",
+            "str"
+          ],
+          "realm": "shared",
+          "result": "result<bool>"
+        },
+        "open_cursor": {
+          "effects": [
+            "db",
+            "task"
+          ],
+          "generics": [],
+          "parameters": [
+            "std::sql::Database",
+            "str",
+            "list<std::sql::Value>",
+            "i64"
+          ],
+          "realm": "server",
+          "result": "result<std::sql::Cursor>"
+        },
+        "postgres_execute": {
+          "effects": [
+            "db"
+          ],
+          "generics": [],
+          "parameters": [
+            "str",
+            "list<std::sql::Value>"
+          ],
+          "realm": "server",
+          "result": "result<i64>"
+        },
+        "postgres_execute_async": {
+          "effects": [
+            "db",
+            "task"
+          ],
+          "generics": [],
+          "parameters": [
+            "str",
+            "list<std::sql::Value>",
+            "i64"
+          ],
+          "realm": "server",
+          "result": "result<i64>"
+        },
+        "postgres_migrate": {
+          "effects": [
+            "db"
+          ],
+          "generics": [],
+          "parameters": [
+            "i64",
+            "list<str>"
+          ],
+          "realm": "server",
+          "result": "result<bool>"
+        },
+        "postgres_migrate_async": {
+          "effects": [
+            "db",
+            "task"
+          ],
+          "generics": [],
+          "parameters": [
+            "i64",
+            "list<str>",
+            "i64"
+          ],
+          "realm": "server",
+          "result": "result<bool>"
+        },
+        "postgres_query": {
+          "effects": [
+            "db"
+          ],
+          "generics": [],
+          "parameters": [
+            "str",
+            "list<std::sql::Value>"
+          ],
+          "realm": "server",
+          "result": "result<list<list<std::sql::Column>>>"
+        },
+        "postgres_query_async": {
+          "effects": [
+            "db",
+            "task"
+          ],
+          "generics": [],
+          "parameters": [
+            "str",
+            "list<std::sql::Value>",
+            "i64"
+          ],
+          "realm": "server",
+          "result": "result<list<list<std::sql::Column>>>"
+        },
+        "real": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "list<std::sql::Column>",
+            "str"
+          ],
+          "realm": "shared",
+          "result": "result<f64>"
+        },
+        "rollback": {
+          "effects": [
+            "db",
+            "task"
+          ],
+          "generics": [],
+          "parameters": [
+            "std::sql::Transaction",
+            "i64"
+          ],
+          "realm": "server",
+          "result": "result<bool>"
+        },
+        "sqlite_execute": {
+          "effects": [
+            "db"
+          ],
+          "generics": [],
+          "parameters": [
+            "str",
+            "list<std::sql::Value>"
+          ],
+          "realm": "server",
+          "result": "result<i64>"
+        },
+        "sqlite_execute_async": {
+          "effects": [
+            "db",
+            "task"
+          ],
+          "generics": [],
+          "parameters": [
+            "str",
+            "list<std::sql::Value>",
+            "i64"
+          ],
+          "realm": "server",
+          "result": "result<i64>"
+        },
+        "sqlite_migrate": {
+          "effects": [
+            "db"
+          ],
+          "generics": [],
+          "parameters": [
+            "i64",
+            "list<str>"
+          ],
+          "realm": "server",
+          "result": "result<bool>"
+        },
+        "sqlite_migrate_async": {
+          "effects": [
+            "db",
+            "task"
+          ],
+          "generics": [],
+          "parameters": [
+            "i64",
+            "list<str>",
+            "i64"
+          ],
+          "realm": "server",
+          "result": "result<bool>"
+        },
+        "sqlite_query": {
+          "effects": [
+            "db"
+          ],
+          "generics": [],
+          "parameters": [
+            "str",
+            "list<std::sql::Value>"
+          ],
+          "realm": "server",
+          "result": "result<list<list<std::sql::Column>>>"
+        },
+        "sqlite_query_async": {
+          "effects": [
+            "db",
+            "task"
+          ],
+          "generics": [],
+          "parameters": [
+            "str",
+            "list<std::sql::Value>",
+            "i64"
+          ],
+          "realm": "server",
+          "result": "result<list<list<std::sql::Column>>>"
+        },
+        "text": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "list<std::sql::Column>",
+            "str"
+          ],
+          "realm": "shared",
+          "result": "result<str>"
+        },
+        "tx_execute": {
+          "effects": [
+            "db",
+            "task"
+          ],
+          "generics": [],
+          "parameters": [
+            "std::sql::Transaction",
+            "str",
+            "list<std::sql::Value>",
+            "i64"
+          ],
+          "realm": "server",
+          "result": "result<i64>"
+        },
+        "tx_query": {
+          "effects": [
+            "db",
+            "task"
+          ],
+          "generics": [],
+          "parameters": [
+            "std::sql::Transaction",
+            "str",
+            "list<std::sql::Value>",
+            "i64"
+          ],
+          "realm": "server",
+          "result": "result<list<list<std::sql::Column>>>"
+        }
+      },
+      "module": "std::sql",
+      "types": {
+        "Column": {
+          "fields": [
+            [
+              "name",
+              "str"
+            ],
+            [
+              "value",
+              "std::sql::Value"
+            ]
+          ],
+          "generics": []
+        },
+        "Cursor": {
+          "generics": [],
+          "resource": true
+        },
+        "Database": {
+          "generics": [],
+          "variants": [
+            [
+              "SQLite",
+              []
+            ],
+            [
+              "PostgreSQL",
+              []
+            ]
+          ]
+        },
+        "Transaction": {
+          "generics": [],
+          "resource": true
+        },
+        "Value": {
+          "generics": [],
+          "variants": [
+            [
+              "Null",
+              []
+            ],
+            [
+              "Boolean",
+              [
+                [
+                  "value",
+                  "bool"
+                ]
+              ]
+            ],
+            [
+              "Integer",
+              [
+                [
+                  "value",
+                  "i64"
+                ]
+              ]
+            ],
+            [
+              "Real",
+              [
+                [
+                  "value",
+                  "f64"
+                ]
+              ]
+            ],
+            [
+              "Text",
+              [
+                [
+                  "value",
+                  "str"
+                ]
+              ]
+            ],
+            [
+              "Blob",
+              [
+                [
+                  "value",
+                  "bytes"
+                ]
+              ]
+            ]
+          ]
+        }
+      }
+    },
+    "std/stack.nex": {
+      "functions": {
+        "empty": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [],
+          "realm": "shared",
+          "result": "std::stack::Stack<$0>"
+        },
+        "is_empty": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::stack::Stack<$0>"
+          ],
+          "realm": "shared",
+          "result": "bool"
+        },
+        "peek": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::stack::Stack<$0>"
+          ],
+          "realm": "shared",
+          "result": "result<$0>"
+        },
+        "pop": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::stack::Stack<$0>"
+          ],
+          "realm": "shared",
+          "result": "result<std::stack::Popped<$0>>"
+        },
+        "push_value": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::stack::Stack<$0>",
+            "$0"
+          ],
+          "realm": "shared",
+          "result": "std::stack::Stack<$0>"
+        },
+        "size": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ],
+          "parameters": [
+            "std::stack::Stack<$0>"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        }
+      },
+      "module": "std::stack",
+      "types": {
+        "Popped": {
+          "fields": [
+            [
+              "stack",
+              "std::stack::Stack<$0>"
+            ],
+            [
+              "value",
+              "$0"
+            ]
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ]
+        },
+        "Stack": {
+          "fields": [
+            [
+              "items",
+              "list<$0>"
+            ]
+          ],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": []
+            }
+          ]
+        }
+      }
+    },
+    "std/text.nex": {
+      "functions": {
+        "ends_with": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "str",
+            "str"
+          ],
+          "realm": "shared",
+          "result": "bool"
+        },
+        "find": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "str",
+            "str"
+          ],
+          "realm": "shared",
+          "result": "i64"
+        },
+        "join": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "list<str>",
+            "str"
+          ],
+          "realm": "shared",
+          "result": "str"
+        },
+        "replace": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "str",
+            "str",
+            "str"
+          ],
+          "realm": "shared",
+          "result": "str"
+        },
+        "split": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "str",
+            "str"
+          ],
+          "realm": "shared",
+          "result": "list<str>"
+        },
+        "starts_with": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "str",
+            "str"
+          ],
+          "realm": "shared",
+          "result": "bool"
+        },
+        "trim": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "str"
+          ],
+          "realm": "shared",
+          "result": "str"
+        }
+      },
+      "module": "std::text",
+      "types": {}
+    },
+    "std/time.nex": {
+      "functions": {
+        "at_offset": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::time::Instant",
+            "i64"
+          ],
+          "realm": "shared",
+          "result": "result<std::time::Civil>"
+        },
+        "date_from_unix_days": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "i64"
+          ],
+          "realm": "shared",
+          "result": "result<std::time::Date>"
+        },
+        "elapsed": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::time::Tick",
+            "std::time::Tick"
+          ],
+          "realm": "shared",
+          "result": "result<i64>"
+        },
+        "format_date": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::time::Date"
+          ],
+          "realm": "shared",
+          "result": "result<str>"
+        },
+        "format_iso8601": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::time::Instant",
+            "i64"
+          ],
+          "realm": "shared",
+          "result": "result<str>"
+        },
+        "format_utc": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::time::Instant"
+          ],
+          "realm": "shared",
+          "result": "result<str>"
+        },
+        "from_offset": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::time::Civil",
+            "i64"
+          ],
+          "realm": "shared",
+          "result": "result<std::time::Instant>"
+        },
+        "monotonic": {
+          "effects": [
+            "io"
+          ],
+          "generics": [],
+          "parameters": [],
+          "realm": "shared",
+          "result": "std::time::Tick"
+        },
+        "now_utc": {
+          "effects": [
+            "io"
+          ],
+          "generics": [],
+          "parameters": [],
+          "realm": "shared",
+          "result": "std::time::Instant"
+        },
+        "parse_date": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "str"
+          ],
+          "realm": "shared",
+          "result": "result<std::time::Date>"
+        },
+        "parse_iso8601": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "str"
+          ],
+          "realm": "shared",
+          "result": "result<std::time::Instant>"
+        },
+        "unix_days": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::time::Date"
+          ],
+          "realm": "shared",
+          "result": "result<i64>"
+        }
+      },
+      "module": "std::time",
+      "types": {
+        "Civil": {
+          "fields": [
+            [
+              "date",
+              "std::time::Date"
+            ],
+            [
+              "hour",
+              "i64"
+            ],
+            [
+              "minute",
+              "i64"
+            ],
+            [
+              "second",
+              "i64"
+            ],
+            [
+              "nanoseconds",
+              "i64"
+            ]
+          ],
+          "generics": []
+        },
+        "Date": {
+          "fields": [
+            [
+              "year",
+              "i64"
+            ],
+            [
+              "month",
+              "i64"
+            ],
+            [
+              "day",
+              "i64"
+            ]
+          ],
+          "generics": []
+        },
+        "Instant": {
+          "fields": [
+            [
+              "seconds",
+              "i64"
+            ],
+            [
+              "nanoseconds",
+              "i64"
+            ]
+          ],
+          "generics": []
+        },
+        "Tick": {
+          "fields": [
+            [
+              "nanoseconds",
+              "i64"
+            ]
+          ],
+          "generics": []
+        }
+      }
+    },
+    "std/time_format.nex": {
+      "functions": {
+        "normalize_iso8601_utc": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "str"
+          ],
+          "realm": "shared",
+          "result": "result<str>"
+        }
+      },
+      "module": "std::time_format",
+      "types": {}
+    },
+    "std/time_zone.nex": {
+      "functions": {
+        "fixed_offset": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "str",
+            "i64"
+          ],
+          "realm": "shared",
+          "result": "result<std::time_zone::Zone>"
+        },
+        "format_iana": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "str",
+            "std::time::Instant"
+          ],
+          "realm": "server",
+          "result": "result<str>"
+        },
+        "format_iso8601": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::time_zone::Zone",
+            "std::time::Instant"
+          ],
+          "realm": "shared",
+          "result": "result<str>"
+        },
+        "iana_local": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "str",
+            "std::time::Instant"
+          ],
+          "realm": "server",
+          "result": "result<std::time::Civil>"
+        },
+        "iana_offset": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "str",
+            "std::time::Instant"
+          ],
+          "realm": "server",
+          "result": "result<i64>"
+        },
+        "load_tzif": {
+          "effects": [
+            "fs"
+          ],
+          "generics": [],
+          "parameters": [
+            "str",
+            "str"
+          ],
+          "realm": "server",
+          "result": "result<std::time_zone::Zone>"
+        },
+        "local_time": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::time_zone::Zone",
+            "std::time::Instant"
+          ],
+          "realm": "shared",
+          "result": "result<std::time::Civil>"
+        },
+        "offset_at": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "std::time_zone::Zone",
+            "std::time::Instant"
+          ],
+          "realm": "shared",
+          "result": "result<i64>"
+        },
+        "parse_tzif": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "str",
+            "bytes"
+          ],
+          "realm": "shared",
+          "result": "result<std::time_zone::Zone>"
+        },
+        "utc": {
+          "effects": [],
+          "generics": [],
+          "parameters": [],
+          "realm": "shared",
+          "result": "std::time_zone::Zone"
+        }
+      },
+      "module": "std::time_zone",
+      "types": {
+        "Transition": {
+          "fields": [
+            [
+              "second",
+              "i64"
+            ],
+            [
+              "offset",
+              "i64"
+            ]
+          ],
+          "generics": []
+        },
+        "Zone": {
+          "fields": [
+            [
+              "name",
+              "str"
+            ],
+            [
+              "initial_offset",
+              "i64"
+            ],
+            [
+              "transitions",
+              "list<std::time_zone::Transition>"
+            ],
+            [
+              "fixed_future",
+              "bool"
+            ]
+          ],
+          "generics": []
+        }
+      }
+    },
+    "std/toml.nex": {
+      "functions": {
+        "decode": {
+          "effects": [],
+          "generics": [
+            {
+              "arity": 0,
+              "bounds": [
+                "wire"
+              ]
+            }
+          ],
+          "parameters": [
+            "str"
+          ],
+          "realm": "server",
+          "result": "result<$0>"
+        },
+        "to_json": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "str"
+          ],
+          "realm": "server",
+          "result": "result<str>"
+        }
+      },
+      "module": "std::toml",
+      "types": {}
+    },
+    "std/unicode.nex": {
+      "functions": {
+        "compare": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "str",
+            "str",
+            "str"
+          ],
+          "realm": "server",
+          "result": "result<i64>"
+        },
+        "normalize": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "str",
+            "str"
+          ],
+          "realm": "server",
+          "result": "result<str>"
+        }
+      },
+      "module": "std::unicode",
+      "types": {}
+    },
+    "std/uuid.nex": {
+      "functions": {
+        "v4": {
+          "effects": [
+            "io"
+          ],
+          "generics": [],
+          "parameters": [],
+          "realm": "server",
+          "result": "result<str>"
+        },
+        "v4_from_bytes": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "bytes"
+          ],
+          "realm": "shared",
+          "result": "result<str>"
+        }
+      },
+      "module": "std::uuid",
+      "types": {}
+    },
+    "std/xml.nex": {
+      "functions": {
+        "parse": {
+          "effects": [],
+          "generics": [],
+          "parameters": [
+            "str",
+            "i64"
+          ],
+          "realm": "server",
+          "result": "result<list<std::xml::Event>>"
+        }
+      },
+      "module": "std::xml",
+      "types": {
+        "Event": {
+          "fields": [
+            [
+              "kind",
+              "str"
+            ],
+            [
+              "name",
+              "str"
+            ],
+            [
+              "value",
+              "str"
+            ]
+          ],
+          "generics": []
+        }
+      }
+    }
+  },
+  "project_language": "0.30",
+  "schema": "nex.stdlib-public-api/1"
+}

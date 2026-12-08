@@ -1,15 +1,15 @@
 # Начать работу с NEX
 
-**SDK 1.1.0** доступен для macOS ARM64, Windows x64, Linux x86-64 и Linux ARM64. Новые проекты используют язык **0.30**.
-Если версия языка не указана, компилятор использует 0.28. Версии ABI задач — 7/8.
+**SDK 1.3.0** доступен для macOS ARM64, Windows x64, Linux x86-64 и Linux ARM64. Новые проекты используют язык **0.30**.
+SDK использует 0.30 для обычной разработки. Старые графы можно просматривать и мигрировать.
 Обычный CLI поддерживает читаемый исходный код, runtime-контракты и явную
 миграцию старых графов с сохранением истории.
 
 [English](getting-started.en.md) · [Описание](overview.ru.md)
 
 Выберите опубликованный тег, у которого в разделе Assets есть архив для вашей ОС
-и процессора и соответствующий файл `.sha256`. Системные требования указаны
-в описании релиза. [Релизы GitHub](https://github.com/sae-ru/NEX/releases/tag/v1.1.0)
+и процессора, а также файл `SHA256SUMS`. Системные требования указаны
+в описании релиза. [Свежий релиз на GitHub](https://github.com/sae-ru/NEX/releases/latest)
 
 ## Установить SDK для Linux или Windows из релиза
 
@@ -17,24 +17,29 @@
 введите тег релиза и **точное имя архива** из списка Assets. Храните весь
 распакованный каталог вместе. PATH изменяется только в текущем терминале.
 
-**Linux (Bash).** Для `uname -m` = `x86_64` выберите
-`nex-sdk-<версия>-linux-x86_64.tar.gz`, для `aarch64` —
-`nex-sdk-<версия>-linux-arm64.tar.gz`. В том же релизе должен быть файл `<архив>.sha256`.
+**Linux (Bash).** Команда `uname -m` показывает архитектуру, а
+`getconf GNU_LIBC_VERSION` — системную версию glibc. Для SDK 1.3.0 выберите один
+из архивов ниже. Контрольная сумма каждого есть в `SHA256SUMS`.
 
-Для нативной сборки нужны заголовочные файлы C/C++ и стартовые объектные файлы
-GCC для вашей архитектуры. Команда `getconf GNU_LIBC_VERSION` покажет версию
-glibc в системе. В описании релиза указаны старшие требуемые версии символов
-glibc и libstdc++ для каждого архива. Полные списки находятся в
-`share/nex/sdk-bundle.json` внутри SDK. Если в системных библиотеках нет нужных
-версий символов, используйте сборку из исходников или Linux-контейнер с
-подходящими библиотеками.
+| Система | Архив |
+| --- | --- |
+| x86-64 с glibc 2.38 или новее | [Стандартный x86-64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-x86_64.tar.gz) |
+| ARM64 с glibc 2.38 или новее | [Стандартный ARM64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-arm64.tar.gz) |
+| Astra Linux x86-64, проверено на glibc 2.28 | [Astra x86-64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-x86_64-glibc2.28.tar.gz) |
+| Debian 12 ARM64, проверено на glibc 2.36 | [Debian ARM64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-arm64-glibc2.36.tar.gz) |
+
+Архив Astra содержит файлы C/C++ для линковки. Debian и стандартные архивы
+используют заголовки и стартовые объектные файлы GCC из системы. Требования к
+библиотекам каждого архива указаны в релизе и в `share/nex/sdk-bundle.json`.
+Для скриптов SDK нужен Python 3.10 или новее. [Проверки установки на Astra и Debian](https://github.com/sae-ru/NEX/releases/download/v1.3.0/qualification-legacy-linux.json)
 
 ```bash
 read -r -p 'Release tag: ' tag
 read -r -p 'Archive filename: ' archive
 url="https://github.com/sae-ru/NEX/releases/download/$tag"
 curl -fL "$url/$archive" -o "$archive" &&
-  curl -fL "$url/$archive.sha256" -o "$archive.sha256" &&
+  curl -fL "$url/SHA256SUMS" -o SHA256SUMS &&
+  awk -v name="$archive" '$2 == name {print; ++found} END {if (found != 1) exit 1}' SHA256SUMS > "$archive.sha256" &&
   sha256sum --check --strict "$archive.sha256" &&
   tar -xzf "$archive" &&
   sdk_bin="$(pwd -P)/${archive%.tar.gz}/bin" &&
@@ -44,7 +49,7 @@ curl -fL "$url/$archive" -o "$archive" &&
 ```
 
 **Windows x64 (PowerShell).** Выберите `nex-sdk-<версия>-windows-x86_64.tar.gz`
-и файл `.tar.gz.sha256` из того же релиза. Для распаковки используется системная команда `tar.exe`.
+и сверьте его контрольную сумму по файлу `SHA256SUMS`. Для распаковки используется системная команда `tar.exe`.
 
 Выполните команды в обычном PowerShell. Для скриптов SDK установите Python
 3.10+ для Windows. Для веб-проектов также нужны Node.js 22.18+ и npm. Для живой
@@ -55,10 +60,15 @@ $tag = Read-Host 'Release tag'
 $archive = Read-Host 'Archive filename'
 $url = "https://github.com/sae-ru/NEX/releases/download/$tag"
 Invoke-WebRequest -UseBasicParsing -ErrorAction Stop -Uri "$url/$archive" -OutFile $archive
-Invoke-WebRequest -UseBasicParsing -ErrorAction Stop -Uri "$url/$archive.sha256" -OutFile "$archive.sha256"
-$sum = (Get-Content -LiteralPath "$archive.sha256" -Raw -ErrorAction Stop).Trim() -split '\s+', 2
-if ($sum.Count -ne 2 -or $sum[1] -cne $archive -or $sum[0] -notmatch '^[0-9a-fA-F]{64}$' -or
-    (Get-FileHash -Algorithm SHA256 -LiteralPath $archive -ErrorAction Stop).Hash -ine $sum[0]) {
+Invoke-WebRequest -UseBasicParsing -ErrorAction Stop -Uri "$url/SHA256SUMS" -OutFile SHA256SUMS
+$entries = @(Get-Content -LiteralPath SHA256SUMS -ErrorAction Stop | Where-Object {
+    $fields = $_.Trim() -split '\s+', 2
+    $fields.Count -eq 2 -and $fields[1] -ceq $archive
+})
+if ($entries.Count -ne 1) { throw 'Expected exactly one checksum for the archive' }
+$sum = ($entries[0].Trim() -split '\s+', 2)[0]
+if ($sum -notmatch '^[0-9a-fA-F]{64}$' -or
+    (Get-FileHash -Algorithm SHA256 -LiteralPath $archive -ErrorAction Stop).Hash -ine $sum) {
     throw 'Archive checksum or filename mismatch'
 }
 tar.exe -xzf $archive
@@ -75,23 +85,24 @@ nex.exe doctor --json
 
 ## Установить SDK для macOS ARM64
 
-[SDK 1.1.0](https://github.com/sae-ru/NEX/releases/tag/v1.1.0) требует macOS 27.0+ на ARM64, Apple command-line
+[SDK 1.3.0](https://github.com/sae-ru/NEX/releases/tag/v1.3.0) требует macOS 27.0+ на ARM64, Apple command-line
 tools с macOS SDK и Python 3.10+. Для веб-сборок нужны также Node.js 22.18+ и npm.
 Переносимый архив для разработки включает выбранный компилятор и зависимости
 библиотек. Храните весь распакованный каталог вместе.
 
-В пустом каталоге введите тег релиза (например, `v1.1.0`). Архив останется
+В пустом каталоге введите тег релиза (например, `v1.3.0`). Архив останется
 в этом каталоге. Каждая версия SDK распакуется в свой каталог под `~/.local/nex`.
 
 ```sh
-printf 'Release tag (e.g. v1.1.0): '
+printf 'Release tag (e.g. v1.3.0): '
 IFS= read -r tag
-printf 'Archive filename (e.g. nex-sdk-1.1.0-macos-arm64.tar.gz): '
+printf 'Archive filename (e.g. nex-sdk-1.3.0-macos-arm64.tar.gz): '
 IFS= read -r archive
 url="https://github.com/sae-ru/NEX/releases/download/$tag"
 sdk_dir="$HOME/.local/nex"
 curl -fL "$url/$archive" -o "$archive" &&
-  curl -fL "$url/$archive.sha256" -o "$archive.sha256" &&
+  curl -fL "$url/SHA256SUMS" -o SHA256SUMS &&
+  awk -v name="$archive" '$2 == name {print; ++found} END {if (found != 1) exit 1}' SHA256SUMS > "$archive.sha256" &&
   shasum -a 256 -c "$archive.sha256" &&
   mkdir -p "$sdk_dir" &&
   tar -xzf "$archive" -C "$sdk_dir" &&
@@ -102,10 +113,9 @@ curl -fL "$url/$archive" -o "$archive" &&
   nex describe --kind index --json
 ```
 
-[Результаты приёмки](https://github.com/sae-ru/NEX/releases/download/v1.1.0/qualification.json) закрепляют
+[Результаты приёмки](https://github.com/sae-ru/NEX/releases/download/v1.3.0/qualification.json) закрепляют
 исходный коммит, архив и проверки перенесённой/восстановленной установок.
-Живые LLDB/DAP прошли приёмку этого архива. Подписи ad-hoc; Developer ID
-и notarization остаются отдельными этапами.
+Подписи ad-hoc. Developer ID и notarization остаются отдельными этапами.
 
 ## Собрать актуальную версию
 
@@ -281,18 +291,24 @@ nex snapshot --directory ../my-app-snapshot --json
 код вызываемой функции, выберите её команду из `repair_context.inspect`.
 [Скачать скрипт](https://github.com/sae-ru/NEX/releases/download/v1.0.0/nex-repair-context.py) · [Контрольные суммы](https://github.com/sae-ru/NEX/releases/download/v1.0.0/SHA256SUMS)
 
+### Hermes
+
+Распакуйте [отдельный навык 0.1.14](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.14/nex-programming-0.1.14.zip) в `~/.hermes/skills/`. Файл должен оказаться в `~/.hermes/skills/nex-programming/SKILL.md`. В Hermes вызовите `/nex-programming`. [Руководство по навыкам Hermes](https://hermesagent.com/docs/user-guide/features/skills)
+
 Запустите `hermes` из каталога приложения. Команда `/context` в Hermes показывает,
 какие инструкции проекта он загрузил. Если в проекте есть собственный `.hermes.md`,
 добавьте инструкции NEX в него. Попросите агента выполнить в своём терминале
 `nex doctor --json`, затем `nex test --json`. Для терминала Docker или SSH команда
 `nex` должна быть доступна внутри соответствующего окружения.
 
-В Codex откройте тот же каталог и дайте то же первое задание. По желанию можно
-подключить навык программирования на NEX. [Плагин Codex](https://github.com/sae-ru/NEX/blob/main/plugins/nex/README.ru.md)
+### Codex
+
+Установите NEX Developer Tools 0.1.14 и откройте каталог проекта. В новом чате
+Codex вызовите `$nex-developer-tools:nex-programming`. [Скачать плагин Codex](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.14/nex-developer-tools-0.1.14-codex.zip) · [Инструкция установки](codex-plugin-install.md#установка)
 
 ### DeepSeek Harness
 
-Скачайте [nex-programming-0.1.10.zip](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.10/nex-programming-0.1.10.zip) и распакуйте в `.agents/skills/` в корне приложения. Harness найдёт файл `.agents/skills/nex-programming/SKILL.md` и загрузит инструкции по запросу.
+Скачайте [nex-programming-0.1.14.zip](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.14/nex-programming-0.1.14.zip) и распакуйте в `.agents/skills/` в корне приложения. Harness найдёт файл `.agents/skills/nex-programming/SKILL.md` и загрузит инструкции по запросу.
 
 Чтобы получить навык из текущей ветки `main`, выполните команды Git в Bash или PowerShell.
 

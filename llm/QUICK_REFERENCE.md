@@ -1,9 +1,8 @@
-# NEX 0.28: bounded source reference
+# NEX 0.30: bounded source reference
 
-Query `nex describe --kind index --json`. Preserve the project's language and
-graph history. This sheet describes the0.28 baseline, also valid in0.30, which
-new projects select. Query `project_languages`; use the `references` guide for
-cell/state syntax. Existing versions require explicit guarded migration.
+Query `nex describe --kind index --json`. This sheet describes ordinary 0.30
+projects. Use the `references` guide for cell/state syntax. Inspect retained
+older graphs and review `nex migrate --kind plan --json` before migrating them.
 Read this sheet once; retrieve feature guides for concrete uncertainties.
 Use each rejection's code, message and byte location; `nex explain CODE --json`
 gives bounded builtin advice. The selected compiler/specification decide support.
@@ -99,7 +98,7 @@ yielding child. From that directory use `nex check`, `nex test`, `nex eval` and
 `nex run --profile release`. Reference/native/TypeScript observations and source
 rejections must be checked separately; producing code is not acceptance.
 
-For0.28 source clauses query `source_contracts` and its guide before using
+Query `source_contracts` and its guide before using
 requires/ensures/invariant/decreases. Runtime checks are distinct from bounded
 proof. Keep unknown integrations pending. LLM token savings remain unproved.
 

@@ -16,7 +16,7 @@ install(FILES tests/sqlite_fixture.py tests/host_fixture.py tests/host_test.h te
 install(FILES tests/fixtures/java-int32/Oracle.java tests/fixtures/java-int32/oracle.json DESTINATION share/nex/tests/fixtures/java-int32)
 install(FILES tests/fixtures/java-long/Oracle.java tests/fixtures/java-long/oracle.json DESTINATION share/nex/tests/fixtures/java-long)
 install(FILES tests/java_long.py tests/java_long_cases.py tests/support.py tests/standard_library.py
-  tests/stdlib_csv_streams.py tests/stdlib_everyday.py tests/stdlib_application.py tests/nexdoc.py DESTINATION share/nex/tests)
+  tests/stdlib_csv_streams.py tests/stdlib_everyday.py tests/stdlib_application.py tests/nexdoc.py tests/api_find.py DESTINATION share/nex/tests)
 install(FILES tests/ieee_numeric.cpp tests/ieee_numeric.py tests/ieee_numeric_cases.py tests/ieee_numeric_build.py DESTINATION share/nex/tests)
 install(DIRECTORY tests/fixtures/java-ieee DESTINATION share/nex/tests/fixtures PATTERN __pycache__ EXCLUDE)
 install(FILES tests/cells.cpp tests/managed_cell_resources.cpp tests/managed_references.cpp DESTINATION share/nex/tests)
@@ -33,6 +33,7 @@ install(FILES tests/managed_reference_typescript.cpp tests/managed_reference_typ
 install(FILES tests/managed_reference_modules.cpp tests/managed_reference_module_cases.py DESTINATION share/nex/tests)
 install(FILES tests/references030.cpp tests/references030.py DESTINATION share/nex/tests)
 install(FILES tests/references030_cli.py DESTINATION share/nex/tests)
+install(DIRECTORY tests/fixtures/language-030-migration DESTINATION share/nex/tests/fixtures)
 install(FILES tests/reference_tasks.cpp tests/reference_tasks_boundaries.py tests/host_file_observers.h DESTINATION share/nex/tests)
 install(FILES tests/reference_tasks_cli.py DESTINATION share/nex/tests)
 install(FILES tests/reference_task_providers.py DESTINATION share/nex/tests)
@@ -60,9 +61,12 @@ install(DIRECTORY tools/macos DESTINATION share/nex/tools PATTERN __pycache__ EX
 install(FILES tools/sdk_acceptance.py tools/sdk_host.py tools/sdk_stdlib.py tools/sdk_references.py tools/sdk_workboard.py tools/sdk_source_contracts.py tools/sdk_typed_source.py tools/sdk_task_limits.py tools/sdk_source_exceptions.py tools/sdk_source_handlers.py tools/server_workload.py tools/provider_sdk.py DESTINATION share/nex/tools)
 install(FILES tools/compiler_cohort.py DESTINATION share/nex/tools)
 install(FILES tools/nex_rename.py DESTINATION share/nex/tools)
-install(FILES plugins/nex/skills/nex-programming/scripts/api.py plugins/nex/skills/nex-programming/scripts/prompt.py
-  DESTINATION share/nex/plugins/nex/skills/nex-programming/scripts)
-install(FILES tools/nex_sample.py tools/nex_dep.py DESTINATION share/nex/tools)
+install(DIRECTORY plugins/nex DESTINATION share/nex/plugins COMPONENT AgentTools
+  PATTERN __pycache__ EXCLUDE)
+install(FILES .agents/plugins/marketplace.json
+  DESTINATION share/nex/.agents/plugins COMPONENT AgentTools)
+install(FILES tools/nex_sample.py tools/nex_dep.py tools/nex_registry.py tools/nex_incident.py tools/nex_find.py DESTINATION share/nex/tools)
+install(DIRECTORY registry DESTINATION share/nex FILES_MATCHING PATTERN "*.json")
 install(FILES tools/ctest_report.py DESTINATION share/nex/tools)
 install(DIRECTORY tools/llm/ DESTINATION share/nex/tools/llm PATTERN __pycache__ EXCLUDE)
 install(FILES tests/task_http_server.py tests/http_file_transfers.py tests/http_realtime.py
@@ -127,7 +131,7 @@ install(FILES tools/mobile_project.py DESTINATION share/nex/tools)
 install(FILES tools/core_capsule.py DESTINATION share/nex/tools)
 install(FILES tools/sdk_bundle.py tools/windows_pe.py tools/windows_files.py DESTINATION share/nex/tools)
 install(FILES tools/sdk_archive.py DESTINATION share/nex/tools)
-install(FILES tools/sdk_compatibility.py tools/sdk_compat_cli.py tools/sdk_compat_stdlib.py
+install(FILES tools/sdk_compatibility.py tools/sdk_compat_cli.py tools/sdk_compat_stdlib.py tools/sdk_compat_project.py
   tools/sdk_compat_examples.py tools/sdk_compat_snapshot.py DESTINATION share/nex/tools)
 install(FILES tools/app_bundle.py DESTINATION share/nex/tools)
 install(FILES tools/foreign_bundle.py DESTINATION share/nex/tools)

@@ -126,7 +126,7 @@ class LanguageClient extends EventEmitter {
 
   async start(rootUri) {
     const initialized = await this.request('initialize', {
-      processId: process.pid, rootUri,
+      processId: process.pid, rootUri, initializationOptions: {nexProjectLanguage: true},
       capabilities: {general: {positionEncodings: ['utf-16']}, textDocument: {publishDiagnostics: {versionSupport: true}, references: {dynamicRegistration: false}}}
     });
     const caps = initialized?.capabilities;

@@ -32,7 +32,7 @@ def digest(path):return hashlib.sha256(path.read_bytes()).hexdigest()
 
 class Fixes(unittest.TestCase):
     def project(self,root,source):
-        (root/'nex.json').write_text(json.dumps({'schema':'nex.project/1','language':'0.28','entry':'main.nex'})+'\n')
+        (root/'nex.json').write_text(json.dumps({'schema':'nex.project/1','language':'0.30','entry':'main.nex'})+'\n')
         (root/'main.nex').write_text(source)
 
     def test_name_and_field_fixes_preview_apply_and_descriptor(self):

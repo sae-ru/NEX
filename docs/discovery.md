@@ -70,3 +70,35 @@ python3 tools/llm/language_pack.py --compiler /absolute/path/to/nex \
 
 The tools are installed under share/nex/tools/llm. Matching installed delivery
 and current platform checks remain separate from source implementation.
+
+
+## Find an API by task
+
+From a 0.30 project, or outside a project, use the following commands.
+
+```sh
+nex find "convert an ISO 8601 timestamp to UTC" --limit 1
+nex find "прочитать CSV и разобрать целое число" --json
+nex find "persistent background job queue" --limit 1
+```
+
+`nex find` searches checked names and comments and scores maintained task
+phrases in English and Russian. It runs offline using the selected SDK.
+It can also search public functions in the current project's checked imports.
+If that project fails checking, the SDK results remain available. The
+`project_api` JSON field records whether project discovery succeeded. For
+a project pinned to an older language, use `--language-version 0.30` to
+look at the current SDK separately from that project's checked APIs.
+
+Each result has import paths and checked signatures. Common tasks include a
+complete `demo.nex` with a test. Run it in a language 0.30 project, using
+the stated fixtures and environment. In an environment value,
+`{project}` means the absolute path to that project. PostgreSQL examples
+need a separate test database and libpq. A signature-only match explicitly
+has no maintained example. The JSON result uses schema `nex.find/1`.
+
+The SDK ships examples for its two Workboard packages. Search checks those
+signatures from the bundled versions and provides the exact installation
+command. It leaves package installation to the user or agent. Search uses
+the installed catalogue and project imports; it does not crawl public
+repositories.
