@@ -253,6 +253,7 @@ class Interpreter {
         }
         return nexrt::sdk_icu::call(static_cast<nexrt::sdk_icu::Operation>(icu),strings[0],strings[1],strings[2],number);
       }
+      if(e->text=="$http_public_query")return nexrt::httpPublicQuery(args[0].scalar,args[1].object->text);
       if(e->text=="$scan_files")return nexrt::fileScan(args[0].object->text,args[1].scalar,args[2].scalar,true,[&]{step(e->span);});
       if(e->text=="file_read_text")return nexrt::fileReadText(args[0].object->text,true,[&]{step(e->span);});
       if(e->text=="file_write_text")return nexrt::fileWriteText(args[0].object->text,args[1].object->text,true,[&]{step(e->span);});

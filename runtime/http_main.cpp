@@ -303,7 +303,7 @@ struct Config {
   int port=8080,workers=8,queue=64;uint64_t budget=1000000,timeout=5000;
 #ifdef NEX_HTTP_FILE_HANDLER
   std::string fileHttpPrefix,fileHttpOrigin;
-  std::string fileGuestRoute,fileManageRoute,fileLinkDigestPath;
+  std::string fileGuestRoute,fileManageRoute,fileCollectionRoute,fileLinkDigestPath;
   std::array<unsigned char,32> fileLinkDigest{};
   std::string fileHttpFfmpeg;
   size_t fileHttpLimit=350485760;
@@ -352,8 +352,10 @@ Config config(int argc,char **argv){
         throw std::runtime_error("--http-files-origin requires one exact HTTP(S) origin");
       c.fileHttpOrigin=value;continue;
     }
-    if(option=="--http-files-guest-upload"||option=="--http-files-manage"){
-      auto &route=option=="--http-files-manage"?c.fileManageRoute:c.fileGuestRoute;
+    if(option=="--http-files-guest-upload"||option=="--http-files-manage"||
+       option=="--http-files-guest-collection"){
+      auto &route=option=="--http-files-manage"?c.fileManageRoute:
+        option=="--http-files-guest-collection"?c.fileCollectionRoute:c.fileGuestRoute;
       static const std::regex exact(R"(/([a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+)");
       if(!route.empty()||value.size()>150||!std::regex_match(value,exact))
         throw std::runtime_error("guest file operations require an exact route");
@@ -447,11 +449,11 @@ Config config(int argc,char **argv){
   const auto fileRoot=fs::weakly_canonical(c.filesRoot);
   if(c.fileManageRoute.empty()!=c.fileLinkDigestPath.empty())
     throw std::runtime_error("--http-files-manage and --http-files-link-digest must be used together");
-  for(const auto &route:{c.fileGuestRoute,c.fileManageRoute})
-    if(!route.empty()&&(c.fileHttpOrigin.empty()||!route.starts_with(c.fileHttpPrefix+"/")))
+  std::set<std::string> guestRoutes;
+  for(const auto &route:{c.fileGuestRoute,c.fileManageRoute,c.fileCollectionRoute})
+    if(!route.empty()&&(c.fileHttpOrigin.empty()||!route.starts_with(c.fileHttpPrefix+"/")||
+       !guestRoutes.insert(route).second))
       throw std::runtime_error("guest file routes require an external origin and distinct routes below --http-files-prefix");
-  if(!c.fileManageRoute.empty()&&c.fileManageRoute==c.fileGuestRoute)
-    throw std::runtime_error("guest upload and management require separate routes");
   if(!c.fileLinkDigestPath.empty()){
     if(!fs::is_regular_file(c.fileLinkDigestPath)||fs::file_size(c.fileLinkDigestPath)>66)
       throw std::runtime_error("invalid file management link digest file");
@@ -661,10 +663,10 @@ struct Subscription {
 };
 
 struct FileSessions {
-  transfer::Sessions accounts, guests, managers;
+  transfer::Sessions accounts, guests, managers, collections;
 };
 
-enum class FileAccess { Account, GuestUpload, Manage };
+enum class FileAccess { Account, GuestUpload, Manage, GuestCollection };
 
 void setFileSession(httplib::Response &response, const char *name,
                     const transfer::Session &session, const std::string &path, bool secure) {
@@ -690,14 +692,62 @@ std::set<std::string> removalIds(const std::string &body) {
   return ids;
 }
 
+std::string publicEntry(const transfer::PublicObject &file) {
+  return "{\"id\":"+nexrt::quoted(file.id)+",\"name\":"+nexrt::quoted(file.name)+
+    ",\"size\":"+std::to_string(file.size)+",\"content_type\":"+nexrt::quoted(file.mediaType)+"}";
+}
+
 std::string publicListing(transfer::Store &store,const std::string &after) {
   std::string body="[";
   for(const auto &file:store.listPublic(after)){
     if(body.size()!=1)body+=",";
-    body+="{\"id\":"+nexrt::quoted(file.id)+",\"name\":"+nexrt::quoted(file.name)+
-      ",\"size\":"+std::to_string(file.size)+",\"content_type\":"+nexrt::quoted(file.mediaType)+"}";
+    body+=publicEntry(file);
   }
   return body+"]";
+}
+
+nexrt::Value publicRecord(const transfer::PublicObject &entry) {
+  auto record=nexrt::Data::make(nexrt::Data::Record);
+  record->text="std::http_files::PublicObject";
+  record->names={"id","name","content_type","size"};
+  record->values={nexrt::Value(nexrt::string(entry.id)),nexrt::Value(nexrt::string(entry.name)),
+                  nexrt::Value(nexrt::string(entry.mediaType)),nexrt::Value(entry.size)};
+  return nexrt::Value(std::move(record));
+}
+
+nexrt::Value publicQuery(transfer::Store &store,int64_t operation,const std::string &key) {
+  try {
+    auto list=nexrt::Data::make(nexrt::Data::List);
+    if(operation==0){
+      if(key.size()>35||key.find('\0')!=std::string::npos)
+        return nexrt::failure("INVALID_CURSOR","invalid public catalog cursor");
+      for(const auto &entry:store.listPublic(key))list->values.push_back(publicRecord(entry));
+    }else{
+      if(operation!=1&&operation!=2)return nexrt::failure("VALIDATION","invalid public catalog operation");
+      const bool byName=operation==2;
+      const bool valid=byName?transfer::safeName(key):key.size()<=35&&key.find('\0')==std::string::npos;
+      const auto entry=valid?store.findPublic(key,byName):std::nullopt;
+      if(!entry)return nexrt::failure("NOT_FOUND","public file not found");
+      list->values.push_back(publicRecord(*entry));
+    }
+    return nexrt::success(nexrt::Value(std::move(list)));
+  }catch(const nexrt::DataError &failure){
+    return nexrt::failure(failure.code,"public file catalog query failed");
+  }
+}
+
+void publicVideo(transfer::Store &store,transfer::Media *media,const std::string &object,
+                 const httplib::Request &request,httplib::Response &response) {
+  auto video=media?media->publicVideo(object,request.method=="GET"):
+    transfer::Media::PublicVideo{store.openPublicVideo(object),{}};
+  if(video.file){
+    transfer::sendFile(request,response,std::move(*video.file),"video/mp4",true);
+    return;
+  }
+  if(!media)throw transfer::Failure{503,"MEDIA_UNAVAILABLE"};
+  response.status=202;
+  response.set_header("Retry-After","2");
+  response.set_content(video.job.empty()?"{}":"{\"id\":"+nexrt::quoted(video.job)+"}","application/json");
 }
 
 bool playableMedia(const std::string &type) {
@@ -719,15 +769,18 @@ void dispatchFiles(const Config &config,nexrt::TextFiles &files,transfer::Store 
   const auto challenge=config.fileHttpOrigin.empty()?"Bearer":"Basic realm=\"NEX files\", charset=\"UTF-8\"";
   const auto access=callback?FileAccess::Account:
     request.path==config.fileGuestRoute?FileAccess::GuestUpload:
-    request.path==config.fileManageRoute?FileAccess::Manage:FileAccess::Account;
+    request.path==config.fileManageRoute?FileAccess::Manage:
+    request.path==config.fileCollectionRoute?FileAccess::GuestCollection:FileAccess::Account;
   const bool anonymous=access!=FileAccess::Account;
   const bool manage=access==FileAccess::Manage;
-  const char *sessionName=anonymous?(manage?transfer::manageCookie:transfer::guestCookie):transfer::sessionCookie;
-  auto &sessionPool=anonymous?(manage?sessions.managers:sessions.guests):sessions.accounts;
+  const bool collection=access==FileAccess::GuestCollection;
+  const char *sessionName=manage?transfer::manageCookie:collection?transfer::collectionCookie:
+    anonymous?transfer::guestCookie:transfer::sessionCookie;
+  auto &sessionPool=manage?sessions.managers:collection?sessions.collections:
+    anonymous?sessions.guests:sessions.accounts;
   auto cookies=transfer::cookies(request);
   auto session=sessionPool.get(transfer::singleValue(cookies,sessionName));
-  std::erase_if(cookies,[](const auto &item){return item.first==transfer::sessionCookie||
-    item.first==transfer::guestCookie||item.first==transfer::manageCookie;});
+  std::erase_if(cookies,[](const auto &item){return transfer::reservedCookie(item.first);});
   if(anonymous){
     response.set_header("Referrer-Policy","same-origin");
     if(subscription||(!reading&&request.method!="POST"))throw transfer::Failure{405,"METHOD_NOT_ALLOWED"};
@@ -822,8 +875,15 @@ void dispatchFiles(const Config &config,nexrt::TextFiles &files,transfer::Store 
   ordinary.kind=subscription?"subscribe":"http";
   auto argument=nexrt::makeHandle(fileRequest(request,user,id,batch.parts(),cookies,fields,
                                           session?session->csrf:"",objects,jobs,callback?*callback:ordinary));
-  auto returned=nex_server_dispatch(argument);
+  auto returned=[&]{
+    nexrt::HttpCatalogScope catalog([&](int64_t operation,const std::string &key){
+      return publicQuery(store,operation,key);
+    });
+    return nex_server_dispatch(argument);
+  }();
   auto result=nexrt::readHandle(returned).object;
+  nex_release(returned);
+  nex_release(argument);
   if(result->kind!=nexrt::Data::Record||result->text!="std::http_files::Response"||
      result->values.size()!=9)throw transfer::Failure{500,"E_RESPONSE"};
   const auto status=result->values[0].scalar,action=result->values[3].scalar;
@@ -833,8 +893,10 @@ void dispatchFiles(const Config &config,nexrt::TextFiles &files,transfer::Store 
   const auto bytes=nexrt::byteBuffer(result->values[7].object).view();
   const auto jobKey=result->values[8].object->text;
   std::string binary;
-  if(action==11){
-    if(bytes.size()>realtime::Hub::maxPayload)throw transfer::Failure{500,"E_RESPONSE"};
+  if(action==11||action==22){
+    constexpr size_t maxBinaryResponse=1024*1024;
+    if(bytes.size()>(action==11?realtime::Hub::maxPayload:maxBinaryResponse))
+      throw transfer::Failure{500,"E_RESPONSE"};
     if(!bytes.empty())binary.assign(reinterpret_cast<const char *>(bytes.data()),bytes.size());
   }
   transfer::Pairs outgoingCookies;
@@ -842,13 +904,10 @@ void dispatchFiles(const Config &config,nexrt::TextFiles &files,transfer::Store 
   for(const auto &value:responseCookies){
     const auto &cookie=value.object->values;
     const auto &name=cookie[0].object->text,&text=cookie[1].object->text;
-    if(name==transfer::sessionCookie||name==transfer::guestCookie||name==transfer::manageCookie||
-       !transfer::cookieName(name)||!transfer::cookieValue(text))
+    if(transfer::reservedCookie(name)||!transfer::cookieName(name)||!transfer::cookieValue(text))
       throw transfer::Failure{500,"E_RESPONSE"};
     outgoingCookies.emplace_back(name,text);
   }
-  nex_release(returned);
-  nex_release(argument);
   if(status<200||status>599||body.size()>1024*1024||type.empty()||type.size()>256||
      !std::all_of(type.begin(),type.end(),[](unsigned char c){return c>=32&&c<127;}))
     throw transfer::Failure{500,"E_RESPONSE"};
@@ -864,14 +923,17 @@ void dispatchFiles(const Config &config,nexrt::TextFiles &files,transfer::Store 
        ((action==10||action==11)&&callback&&!job&&status==200&&body.size()<=realtime::Hub::maxPayload)||
        (action==12&&writing&&status==202&&realtime::topicName(object)&&
         realtime::topicName(jobKey)&&body.size()<=realtime::Hub::maxPayload)||
-       ((action==14||action==16||action==17||action==18)&&reading&&status==200)||
+       ((action==14||action==16||action==17||action==18||action==23)&&reading&&status==200)||
+       (action==22&&(reading||writing))||
        (action==21&&request.method=="POST"&&status==204&&(body=="true"||body=="false"))))
     throw transfer::Failure{500,"E_RESPONSE"};
   if(callback&&action!=0&&action!=9&&action!=10&&action!=11)
     throw transfer::Failure{500,"E_RESPONSE"};
-  if(anonymous&&action!=0&&
-     !(writing&&(manage?(action==4||action==13):(action==1||action==15))))
-    throw transfer::Failure{403,"FILE_ACTION_NOT_ALLOWED"};
+  if(anonymous&&action!=0&&action!=22){
+    const bool publish=!manage&&(action==1||action==15);
+    const bool remove=(manage||collection)&&(action==4||action==13);
+    if(!writing||(!publish&&!remove))throw transfer::Failure{403,"FILE_ACTION_NOT_ALLOWED"};
+  }
   if(action==5&&user.empty()){
     response.set_header("WWW-Authenticate",challenge);
     error(response,401,"UNAUTHORIZED",id);
@@ -917,7 +979,11 @@ void dispatchFiles(const Config &config,nexrt::TextFiles &files,transfer::Store 
     const bool inlineMedia=action!=16;
     if(inlineMedia&&!playableMedia(type))throw transfer::Failure{415,"UNSUPPORTED_PLAYBACK"};
     transfer::sendFile(request,response,std::move(file),type,inlineMedia);
-  }else if(status!=204&&status!=304)response.set_content(std::move(body),type);
+  }else if(action==23){
+    publicVideo(store,media,object,request,response);
+  }else if(status!=204&&status!=304){
+    response.set_content(action==22?std::move(binary):std::move(body),type);
+  }
   if(!location.empty())response.set_header("Location",location);
   for(const auto &[name,value]:outgoingCookies)
     response.set_header("Set-Cookie",transfer::sessionHeader(name,value,config.fileHttpPrefix,secure));

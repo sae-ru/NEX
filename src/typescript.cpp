@@ -211,6 +211,7 @@ class Generator {
         if(utility<firstFloatUtility)throw Error("E_REALM","native SDK operation cannot run in the browser",e->span);
         return "nex.floatMath("+std::to_string(utility-firstFloatUtility)+", "+expr(e->args[0])+")";
       }
+      if(e->text=="$http_public_query")throw Error("E_REALM","native HTTP catalog cannot run in the browser",e->span);
       if(e->text=="$scan_files")throw Error("E_REALM","native filesystem scan cannot run in the browser",e->span);
       if(e->text=="$read_utc_millis")return "nex.utcMilliseconds()";
       if(e->text=="$read_monotonic_nanos")return "nex.monotonicNanoseconds()";

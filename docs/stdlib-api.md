@@ -3569,6 +3569,48 @@ size: i64
 
 [Source `@std/http_files.nex:9`](../lib/http_files.nex#L9)
 
+### `std::http_files::PublicObject`
+
+```nex
+pub struct PublicObject
+```
+
+Public file metadata with no ownership, digest or storage path.
+
+[Source `@std/http_files.nex:192`](../lib/http_files.nex#L192)
+
+#### `std::http_files::PublicObject::id`
+
+```nex
+id: str
+```
+
+[Source `@std/http_files.nex:193`](../lib/http_files.nex#L193)
+
+#### `std::http_files::PublicObject::name`
+
+```nex
+name: str
+```
+
+[Source `@std/http_files.nex:194`](../lib/http_files.nex#L194)
+
+#### `std::http_files::PublicObject::content_type`
+
+```nex
+content_type: str
+```
+
+[Source `@std/http_files.nex:195`](../lib/http_files.nex#L195)
+
+#### `std::http_files::PublicObject::size`
+
+```nex
+size: i64
+```
+
+[Source `@std/http_files.nex:196`](../lib/http_files.nex#L196)
+
 ### `std::http_files::Request`
 
 ```nex
@@ -3833,6 +3875,36 @@ pub fn play_public_media(id: str) -> Response
 
 [Source `@std/http_files.nex:170`](../lib/http_files.nex#L170)
 
+### `std::http_files::prepare_public_video`
+
+```nex
+pub fn prepare_public_video(id: str) -> Response
+```
+
+Stream a public MP4 or prepare a reusable browser MP4 from an AVI or MKV on GET.
+
+[Source `@std/http_files.nex:217`](../lib/http_files.nex#L217)
+
+### `std::http_files::public_by_id`
+
+```nex
+pub server fn public_by_id(id: str) -> result<PublicObject> !{db}
+```
+
+Look up public metadata by ID. Private and missing files both return NOT_FOUND.
+
+[Source `@std/http_files.nex:205`](../lib/http_files.nex#L205)
+
+### `std::http_files::public_by_name`
+
+```nex
+pub server fn public_by_name(name: str) -> result<PublicObject> !{db}
+```
+
+Match the exact public display name. For duplicates, return the entry with the smallest ID.
+
+[Source `@std/http_files.nex:211`](../lib/http_files.nex#L211)
+
 ### `std::http_files::public_catalog`
 
 ```nex
@@ -3840,6 +3912,16 @@ pub fn public_catalog() -> Response
 ```
 
 [Source `@std/http_files.nex:150`](../lib/http_files.nex#L150)
+
+### `std::http_files::public_objects`
+
+```nex
+pub server fn public_objects(after: str) -> result<list<PublicObject>> !{db}
+```
+
+Read up to 100 public files ordered by ID. Pass the last ID for the next page or "" for the first page.
+
+[Source `@std/http_files.nex:200`](../lib/http_files.nex#L200)
 
 ### `std::http_files::publish`
 
@@ -3920,6 +4002,16 @@ pub fn respond(status: i64, body: str, content_type: str) -> Response
 ```
 
 [Source `@std/http_files.nex:78`](../lib/http_files.nex#L78)
+
+### `std::http_files::respond_bytes`
+
+```nex
+pub fn respond_bytes(status: i64, body: bytes, content_type: str) -> Response
+```
+
+Return an ordinary HTTP body of up to 1 MiB with the supplied MIME type.
+
+[Source `@std/http_files.nex:222`](../lib/http_files.nex#L222)
 
 ### `std::http_files::send_bytes`
 

@@ -1,10 +1,10 @@
 #include "nex_io.h"
 #include "nex_sqlite.h"
-#include <functional>
 
 namespace nexrt {
 namespace {
 thread_local Database *currentDatabase=nullptr;
+thread_local const HttpCatalogScope::Query *currentHttpCatalog=nullptr;
 using namespace sqlite;
 bool validKey(const std::string &key,bool prefix=false){return (prefix||!key.empty())&&key.size()<=1024&&key.find('\0')==std::string::npos;}
 Value operation(const std::function<Value(Database&)> &call,bool writable){
@@ -86,6 +86,13 @@ Value Database::keys(const std::string &prefix){
 }
 StorageScope::StorageScope(Database &database):previous(currentDatabase){currentDatabase=&database;}
 StorageScope::~StorageScope(){currentDatabase=previous;}
+HttpCatalogScope::HttpCatalogScope(Query query)
+    :query(std::move(query)),previous(currentHttpCatalog){currentHttpCatalog=&this->query;}
+HttpCatalogScope::~HttpCatalogScope(){currentHttpCatalog=previous;}
+Value httpPublicQuery(int64_t operation,const std::string &key){
+  if(!currentHttpCatalog)return failure("CAPABILITY","HTTP file catalog is unavailable");
+  return (*currentHttpCatalog)(operation,key);
+}
 Value storageGet(const std::string &key){return operation([&](Database &db){return db.get(key);},false);}
 Value storagePut(const std::string &key,const std::string &value){return operation([&](Database &db){return db.put(key,value);},true);}
 Value storageRemove(const std::string &key){return operation([&](Database &db){return db.remove(key);},true);}

@@ -6,19 +6,19 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
 
 async function forms(browser, secret) {
   const uploader = await browser.newPage();
-  await uploader.goto(origin + '/u/upload');
+  await uploader.goto(origin + '/files/upload');
   await uploader.getByLabel('Files').setInputFiles({
     name: 'chrome-upload.txt', mimeType: 'text/plain', buffer: Buffer.from('Chrome form'),
   });
   const upload = uploader.waitForResponse(result =>
-    result.request().method() === 'POST' && result.url() === origin + '/u/upload');
+    result.request().method() === 'POST' && result.url() === origin + '/files/upload');
   await uploader.getByRole('button', {name: 'Upload', exact: true}).click();
   const sent = await upload;
   if (sent.status() !== 303) assert.fail('Upload ' + sent.status() + ' ' + await sent.text());
   await uploader.close();
 
   const manager = await browser.newPage();
-  await manager.goto(origin + '/u/manage#' + secret);
+  await manager.goto(origin + '/files/manage#' + secret);
   await manager.getByRole('heading', {name: 'Manage shared uploads'}).waitFor();
   await manager.getByText('chrome-upload.txt', {exact: true}).waitFor();
   assert.equal(new URL(manager.url()).hash, '');
@@ -29,7 +29,7 @@ async function forms(browser, secret) {
 
 async function playback(browser, fixtures) {
   const page = await browser.newPage();
-  await page.goto(origin + '/u');
+  await page.goto(origin + '/files');
   for (const fixture of fixtures) {
     const measurement = await page.evaluate(async ({kind, url}) => {
       const media = document.createElement(kind);

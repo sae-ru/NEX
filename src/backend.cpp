@@ -101,6 +101,9 @@ void validateNativeHttpHandler(const Program &p,const std::string &entry,bool ta
     layout(module+"Field",{{"name",Type::Str},{"value",Type::Str}});
     layout(module+"Object",{{"id",Type::Str},{"name",Type::Str},{"content_type",Type::Str},
                             {"sha256",Type::Str},{"size",Type::I64}});
+    const auto publicObject=module+"PublicObject";
+    if(std::ranges::any_of(p.structures,[&](const auto &record){return record.name==publicObject;}))
+      layout(publicObject,{{"id",Type::Str},{"name",Type::Str},{"content_type",Type::Str},{"size",Type::I64}});
     layout(module+"Job",{{"id",Type::Str},{"state",Type::Str},{"output",Type::Str},{"error",Type::Str}});
     layout(module+"Event",{{"kind",Type::Str},{"peer",Type::Str},{"topic",Type::Str},
                            {"text",Type::Str},{"data",Type::Bytes},{"binary",Type::Bool},
@@ -835,6 +838,7 @@ class Emitter {
         for(size_t i=0;i<args.size();++i)operands[icuIntrinsics[icu].operands[i]=='s'?i+1:4]=args[i];
         result=call("nex_sdk_icu",operands,e->type,e->span);
       }
+      else if(e->text=="$http_public_query")result=call("nex_http_public_query",{args[0],args[1],c(e->span.line)},e->type,e->span);
       else if(e->text=="$scan_files")result=call("nex_scan_files",{args[0],args[1],args[2],c(e->span.line)},e->type,e->span);
       else if(e->text=="file_read_text"||e->text=="file_write_text"||e->text=="file_read_bytes"||e->text=="file_write_bytes"||streamFileBuiltins().contains(e->text)){
         auto operands=args;operands.push_back(c(e->span.line));bool scalar=e->type==Type::Bool;
@@ -1284,6 +1288,7 @@ public:
     declaration("nex_sdk_sql","i64, !llvm.ptr, !llvm.ptr, i64, i64","!llvm.ptr");
     declaration("nex_sdk_float","i64, f64, i64","!llvm.ptr");
     declaration("nex_fs_mutate","i64, !llvm.ptr, !llvm.ptr, i64","!llvm.ptr");
+    declaration("nex_http_public_query","i64, !llvm.ptr, i64","!llvm.ptr");
     declaration("nex_scan_files","!llvm.ptr, i64, i64, i64","!llvm.ptr");
     declaration("nex_file_read_text","!llvm.ptr, i64","!llvm.ptr");declaration("nex_file_write_text","!llvm.ptr, !llvm.ptr, i64","!llvm.ptr");
     declaration("nex_file_read_bytes","!llvm.ptr, i64","!llvm.ptr");declaration("nex_file_write_bytes","!llvm.ptr, !llvm.ptr, i64","!llvm.ptr");
@@ -2531,7 +2536,7 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
       }
       if(e->text=="$os_random_bytes"||e->text=="$run_process")sdkSystemRuntime=true;
       if(e->text=="encode_json"||e->text=="decode_json")wire=true;
-      if(e->text.starts_with("store_"))storage=true;
+      if(e->text.starts_with("store_")||e->text=="$http_public_query")storage=true;
       if(e->text=="$scan_files"||e->text=="file_read_text"||e->text=="file_write_text"||
          e->text=="file_read_bytes"||e->text=="file_write_bytes"||streamFileBuiltins().contains(e->text))files=true;
     }

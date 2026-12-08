@@ -2,6 +2,17 @@
 #include "nex_io.h"
 using nexrt::Handle;
 extern "C" {
+static Handle * impl_nex_http_public_query(int64_t operation,Handle *key,nexrt::SourceLocation line){
+  return nexrt::hostOperation(line,[&]{
+    return nexrt::hostValue(line,[&]{return nexrt::httpPublicQuery(operation,nexrt::readHandle(key).object->text);});
+  });
+}
+Handle * nex_http_public_query(int64_t operation,Handle *key,int64_t line){
+  return impl_nex_http_public_query(operation,key,line);
+}
+Handle * nex_http_public_query_at(int64_t operation,Handle *key,int64_t line,const nexrt::NativeSite *site){
+  return impl_nex_http_public_query(operation,key,nexrt::SourceLocation{line,site});
+}
 static Handle * impl_nex_store_get(Handle *key,nexrt::SourceLocation line){
   return nexrt::hostOperation(line,[&]() -> Handle * {return nexrt::hostValue(line,[&]{return nexrt::storageGet(nexrt::readHandle(key).object->text);});});
 }

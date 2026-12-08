@@ -3428,7 +3428,9 @@
       "play_public_media",
       "transcode_video",
       "transcode_audio",
-      "set_public"
+      "set_public",
+      "respond_bytes",
+      "prepare_public_video"
     ],
     "catalog": "SQLite with SHA-256 and startup recovery",
     "public_catalog": {
@@ -3439,6 +3441,11 @@
         "name",
         "size",
         "content_type"
+      ],
+      "functions": [
+        "public_objects",
+        "public_by_id",
+        "public_by_name"
       ]
     },
     "batch_remove": {
@@ -3451,9 +3458,16 @@
       "upload_route": "--http-files-guest-upload",
       "manage_route": "--http-files-manage",
       "link_digest": "--http-files-link-digest",
+      "collection_route": "--http-files-guest-collection",
       "management_scope": "shared guest uploads"
     },
     "media_jobs": "optional configured FFmpeg, one supervised background worker",
+    "public_video": {
+      "conversion_inputs": ["AVI", "MKV"],
+      "cache": "per public source, survives restart",
+      "retry_after_seconds": 2
+    },
+    "binary_response_max_bytes": 1048576,
     "media_profiles": {
       "browser_video": {
         "video": "H.264",

@@ -16,11 +16,12 @@ enum class MediaKind { Thumbnail, Mp4, BrowserVideo, BrowserAudio };
 
 struct MediaJob {
   std::string id, owner, state, output, error;
+  std::string publicSource{};
 };
 
 class Media {
   struct Work {
-    std::string id, owner, inputFormat;
+    std::string id, owner, inputFormat, publicSource;
     OpenFile input;
     MediaKind kind;
   };
@@ -174,9 +175,13 @@ class Media {
         if (name.size() > 230) name = "video";
         staging.part("", name + extension, thumbnail ? "image/jpeg" : audio ? "audio/mp4" : "video/mp4", true);
         run(*work, staging, stop);
-        staging.sealOutput();
-        output = staging.parts().front().id;
-        staging.publish(work->owner);
+        staging.sealOutput(work->publicSource.empty());
+        if (!work->publicSource.empty()) {
+          staging.publishBrowserVideo(work->publicSource);
+        } else {
+          output = staging.parts().front().id;
+          staging.publish(work->owner);
+        }
       } catch (const Failure &failure) { code = failure.code; }
       catch (const std::exception &) { code = "MEDIA_FAILED"; }
       std::lock_guard lock(mutex);
@@ -187,15 +192,8 @@ class Media {
     }
   }
 
-public:
-  Media(Store &store, std::string executable, unsigned timeout)
-      : store(store), executable(std::move(executable)), timeout(timeout),
-        worker([this](std::stop_token stop) { loop(stop); }) {}
-
-  std::string submit(const std::string &object, const std::string &owner, MediaKind kind) {
-    auto input = store.open(object, &owner);
-    auto format = inputFormat(input.name, kind);
-    std::lock_guard lock(mutex);
+  std::string enqueue(OpenFile input, std::string format, MediaKind kind,
+                      const std::string &owner, const std::string &publicSource = "") {
     if (queue.size() >= 8) throw Failure{503, "MEDIA_QUEUE_FULL"};
     if (jobs.size() >= 64) {
       auto retired = std::find_if(jobs.begin(), jobs.end(), [](const auto &item) {
@@ -204,18 +202,55 @@ public:
       if (retired != jobs.end()) jobs.erase(retired);
     }
     auto id = randomId();
-    if (!jobs.emplace(id, MediaJob{id, owner, "queued", "", ""}).second)
+    if (!jobs.emplace(id, MediaJob{id, owner, "queued", "", "", publicSource}).second)
       throw Failure{503, "MEDIA_QUEUE_FULL"};
-    try { queue.push_back({id, owner, std::move(format), std::move(input), kind}); }
+    try { queue.push_back({id, owner, std::move(format), publicSource, std::move(input), kind}); }
     catch (...) { jobs.erase(id); throw; }
     ready.notify_one();
     return id;
   }
 
+public:
+  struct PublicVideo {
+    std::optional<OpenFile> file;
+    std::string job;
+  };
+
+  Media(Store &store, std::string executable, unsigned timeout)
+      : store(store), executable(std::move(executable)), timeout(timeout),
+        worker([this](std::stop_token stop) { loop(stop); }) {}
+
+  std::string submit(const std::string &object, const std::string &owner, MediaKind kind) {
+    auto input = store.open(object, &owner);
+    auto format = inputFormat(input.name, kind);
+    std::lock_guard lock(mutex);
+    return enqueue(std::move(input), std::move(format), kind, owner);
+  }
+
+  PublicVideo publicVideo(const std::string &source, bool start) {
+    std::lock_guard lock(mutex);
+    if (auto file = store.openPublicVideo(source)) return {std::move(file), {}};
+    auto input = store.open(source, nullptr, true);
+    auto format = inputFormat(input.name, MediaKind::BrowserVideo);
+    auto extension = input.name.substr(input.name.rfind('.') + 1);
+    std::ranges::transform(extension, extension.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+    if (extension != "avi" && extension != "mkv") throw Failure{415, "UNSUPPORTED_MEDIA"};
+    for (const auto &[id, job] : jobs) {
+      if (job.publicSource != source) continue;
+      if (job.state == "queued" || job.state == "running") return {{}, id};
+      // Retain a failed attempt while it is in the bounded job history.
+      // A publication that raced with unlisting is safe to retry.
+      if (job.state == "failed" && job.error != "NOT_FOUND")
+        throw Failure{422, "MEDIA_FAILED"};
+    }
+    if (!start) return {};
+    return {{}, enqueue(std::move(input), std::move(format), MediaKind::BrowserVideo, "", source)};
+  }
+
   std::vector<MediaJob> list(const std::string &owner) {
     std::lock_guard lock(mutex);
     std::vector<MediaJob> result;
-    for (const auto &[id, job] : jobs) if (job.owner == owner) result.push_back(job);
+    for (const auto &[id, job] : jobs) if (job.publicSource.empty() && job.owner == owner) result.push_back(job);
     return result;
   }
 };

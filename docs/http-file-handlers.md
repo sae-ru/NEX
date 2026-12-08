@@ -13,8 +13,9 @@ cd examples/http-files
 nex build --target server --profile release -o ./file-server
 ./file-server --host 127.0.0.1 --port 8080 \
   --auth /srv/app/auth.json --database /srv/app/state.sqlite \
-  --files-root /srv/app/downloads --http-files-prefix /u \
+  --files-root /srv/app/downloads --http-files-prefix /files \
   --http-files-limit 350485760 --http-files-origin https://example.org \
+  --http-files-guest-collection /files/shared \
   --http-files-ffmpeg /usr/bin/ffmpeg
 ```
 
@@ -96,15 +97,34 @@ the files and their public listing. An authenticated owner can call
 `http::download_public(id)` applies the same visibility policy to downloads.
 Objects published through `http::publish` start private.
 
+A handler that renders HTML or its own API response can query the same catalog
+inside a server function with the `db` effect. Each `PublicObject` has
+`id`, `name`, `content_type` and `size` (an `i64` byte count).
+
+- `http::public_objects("")` reads the first page. Pass the last entry's
+  ID to fetch up to 100 entries after it, in ascending ID order.
+- `http::public_by_id(id)` returns the metadata for one public file.
+- `http::public_by_name(name)` matches the exact display name, including
+  case and Unicode. Duplicate names return the public entry with the
+  smallest ID. Resolve the name through the catalog and pass the returned
+  ID to `http::download_public` so visibility is checked when opening.
+  Both lookup functions return `NOT_FOUND` for missing or private files.
+
+Use `http::respond_bytes(status, body, content_type)` for an ordinary HTTP
+response containing up to 1 MiB of bytes, such as a generated icon or
+thumbnail. HEAD sends the metadata without a body. Use the streaming
+download helpers for stored files and `http::send_bytes` for WebSocket
+replies.
+
 ## Forms and Apache
 
 Point Apache at the native listener and match its body limit to NEX.
 
 ```apache
 ProxyRequests Off
-ProxyPass /u http://127.0.0.1:8080/u nocanon
-ProxyPassReverse /u http://127.0.0.1:8080/u
-<Location /u>
+ProxyPass /files http://127.0.0.1:8080/files nocanon
+ProxyPassReverse /files http://127.0.0.1:8080/files
+<Location /files>
     LimitRequestBody 350485760
 </Location>
 ```
@@ -127,6 +147,21 @@ to set an application cookie. Redirect helpers issue status 303 and a
 validated Location under the configured prefix.
 
 ## Passwordless file forms
+
+To allow one exact route to list, upload and delete shared guest files,
+set `--http-files-guest-collection /files/shared` and the exact external
+`--http-files-origin`. Any visitor who can reach that route can start a
+guest session. GET exposes the guest page through `request.objects`
+(`?after=` works for subsequent pages) and provides `request.csrf` for
+the forms. POST requires the route's session cookie, the configured
+Origin and the CSRF token. It can publish uploads or remove selected
+guest IDs. Account-owned files are outside that collection.
+
+For a bulk confirmation, include the IDs actually shown in the form and
+pass those submitted IDs to `http::remove_many` or
+`http::remove_many_and_redirect`. The runtime validates all IDs against
+the collection before deleting the selection atomically. Files uploaded
+after the confirmation page was generated are outside that selection.
 
 Set `--http-files-guest-upload` to one exact route beneath the file prefix.
 GET issues a route-scoped guest session. POST requires that session,
@@ -187,6 +222,21 @@ Use `http::play_media(id)` with an application-authorized route or
 serve supported types inline, including `video/mp4` and `audio/mp4`, and
 support byte ranges for an HTML video or audio element.
 
+For an application-selected public video route, return
+`http::prepare_public_video(id)`. If the source is already MP4, the
+runtime serves it directly. For a public AVI or MKV it starts or reuses a
+browser video job through the configured FFmpeg. While pending, GET returns
+`202 Accepted`, `Retry-After: 2` and the shared job ID. HEAD checks readiness
+without starting a job. Poll the route before assigning the video URL to the
+player. When ready, the same URL serves `video/mp4` inline with `Range`
+support. A failed conversion returns `422` while the attempt remains in the
+bounded job history.
+
+Completed conversions survive server restarts. Public visibility is checked
+when opening the output and when publishing a new conversion. Deleting the
+source removes the cached copy, and startup recovery finishes an interrupted
+deletion.
+
 One worker runs at a time and up to eight jobs can
 wait. The supervisor limits elapsed time, CPU time and output size. Linux
 caps address space at 512 MiB. On macOS it samples resident memory and
@@ -198,7 +248,10 @@ with `--http-files-media-timeout`.
 The test can launch a temporary Apache proxy, verify a 435 MiB legacy file,
 exercise browser-form HTTP requests and restart after interrupted upload and
 deletion. With Playwright and FFmpeg, it also checks the guest forms in Chrome,
-converts AVI, MKV and WAV, and verifies playback and seeking.
+converts AVI, MKV and WAV, and verifies playback and seeking. The suite also
+checks filtering and pagination in the typed public catalog, binary GET and
+HEAD responses, guest selection deletion, and reuse of converted public
+videos after restart.
 Set `NEX_TEST_APACHE_MODULES` if Apache's modules are in a different directory
 and `NEX_TEST_FFPROBE` if ffprobe is separate from FFmpeg.
 

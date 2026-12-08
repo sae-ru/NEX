@@ -168,6 +168,7 @@ class Store {
   static constexpr auto ready = ".ready";
 
   static std::string partName(size_t index) { return std::to_string(index) + ".data"; }
+  static std::string browserVideoFile(size_t index) { return std::to_string(index) + ".browser-h264.mp4"; }
   static std::string nameFile(size_t index) { return std::to_string(index) + ".name"; }
   static bool batchKey(std::string_view key) {
     return key.size() == 32 && key.find_first_not_of("0123456789abcdef") == std::string_view::npos;
@@ -270,6 +271,7 @@ class Store {
           if (metadata) catalog->erase(id);
           ::unlinkat(batchDir.get(), partName(i).c_str(), 0);
           ::unlinkat(batchDir.get(), nameFile(i).c_str(), 0);
+          ::unlinkat(batchDir.get(), browserVideoFile(i).c_str(), 0);
         }
       }
       if (!retained) {
@@ -329,6 +331,31 @@ public:
   std::vector<PublicObject> listPublic(const std::string &after) {
     std::lock_guard lock(objects);
     return catalog->listPublic(after);
+  }
+
+  std::optional<PublicObject> findPublic(const std::string &key, bool byName) {
+    std::lock_guard lock(objects);
+    return catalog->findPublic(key, byName);
+  }
+
+  std::optional<OpenFile> openPublicVideo(const std::string &id) {
+    std::lock_guard lock(objects);
+    const auto metadata = catalog->get(id);
+    if (!metadata || !catalog->isPublic(id)) throw Failure{404, "NOT_FOUND"};
+    std::string batch;
+    size_t index = 0, size = 0;
+    auto dir = objectDirectory(id, index, batch);
+    auto source = openRegular(dir.get(), partName(index), size);
+    if (int64_t(size) != metadata->size) throw Failure{404, "NOT_FOUND"};
+    if (metadata->mediaType == "video/mp4") return OpenFile{std::move(source), size, metadata->name};
+
+    Descriptor video;
+    try { video = openRegular(dir.get(), browserVideoFile(index), size); }
+    catch (const Failure &) { return std::nullopt; }
+    if (!size) return std::nullopt;
+    auto name = metadata->name.substr(0, metadata->name.rfind('.'));
+    if (name.size() > 230) name = "video";
+    return OpenFile{std::move(video), size, name + ".mp4"};
   }
 
   void setPublic(const std::string &id, const std::string &owner, bool visible) {
@@ -444,13 +471,28 @@ public:
     int outputDescriptor() const { return writer.get(); }
     int outputDirectory() const { return directory.get(); }
     std::string outputName() const { return partName(entries.size() - 1); }
-    void sealOutput() {
+    void sealOutput(bool hash = true) {
       auto &part = entries.back();
       auto input = openRegular(directory.get(), partName(entries.size() - 1), part.size);
       if (!part.size) throw Failure{422, "EMPTY_MEDIA_OUTPUT"};
       digest.reset();
-      part.sha256 = fileDigest(input.get(), part.size);
+      if (hash) part.sha256 = fileDigest(input.get(), part.size);
       seal();
+    }
+
+    void publishBrowserVideo(const std::string &source) {
+      std::lock_guard lock(store.objects);
+      const auto metadata = store.catalog->get(source);
+      if (!metadata || !store.catalog->isPublic(source)) throw Failure{404, "NOT_FOUND"};
+      std::string batch;
+      size_t index = 0, size = 0;
+      auto destination = store.objectDirectory(source, index, batch);
+      auto original = openRegular(destination.get(), partName(index), size);
+      if (int64_t(size) != metadata->size) throw Failure{404, "NOT_FOUND"};
+      if (::renameat(directory.get(), outputName().c_str(),
+                     destination.get(), browserVideoFile(index).c_str()) ||
+          ::fsync(destination.get()) || ::fsync(directory.get()))
+        throw Failure{500, "E_UPLOAD_WRITE"};
     }
 
     void publish(const std::string &owner, bool visible = false) {
@@ -520,6 +562,7 @@ public:
     for (const auto &item : selected) {
       ::unlinkat(item.directory.get(), partName(item.index).c_str(), 0);
       ::unlinkat(item.directory.get(), nameFile(item.index).c_str(), 0);
+      ::unlinkat(item.directory.get(), browserVideoFile(item.index).c_str(), 0);
     }
     std::set<std::string> checked;
     for (const auto &item : selected) {

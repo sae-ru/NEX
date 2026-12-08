@@ -64,7 +64,7 @@ std::string typeName(Type t) {
 const std::set<std::string> &builtinNames(bool tasks,bool resources){
   static const std::set<std::string> names=[] {
     std::set<std::string> result={"as_f64","as_i64","print","assert","len","str","push","set","slice","contains","ok","err","is_ok","unwrap","error_code","error_message","encode_json","decode_json","read_env","store_get","store_put","store_remove","store_keys","file_read_text","file_write_text","bytes","utf8_bytes","decode_utf8","encode_base64","decode_base64","file_read_bytes","file_write_bytes","file"};
-    result.insert("parallel_map");result.insert({"list","$list_start","$list_append","$list_finish","$text_join","$bytes_finish","$read_utc_millis","$read_monotonic_nanos","$scan_files","$os_random_bytes","$run_process"});result.insert(streamFileBuiltins().begin(),streamFileBuiltins().end());
+    result.insert("parallel_map");result.insert({"list","$list_start","$list_append","$list_finish","$text_join","$bytes_finish","$read_utc_millis","$read_monotonic_nanos","$scan_files","$http_public_query","$os_random_bytes","$run_process"});result.insert(streamFileBuiltins().begin(),streamFileBuiltins().end());
     for(const auto &builtin:icuIntrinsics)result.insert("$"+std::string(builtin.name));
     for(const auto &builtin:dataIntrinsics)result.insert("$"+std::string(builtin.name));
     for(const auto &builtin:bufferIntrinsics)result.insert("$"+std::string(builtin.name));
@@ -1479,6 +1479,18 @@ class Checker {
         if(!e->text.starts_with('$'))e->text="$"+e->text;
         break;
       }
+      if(f->unit=="@std/http_files.nex" && f->owner=="std::http_files" && (e->text=="http_public_query"||e->text=="$http_public_query")){
+        arity(2);
+        if(!e->typeArguments.empty()||!e->effectArguments.empty())
+          throw Error("E_GENERIC_ARITY","HTTP catalog query takes no generic arguments",e->span);
+        if(f->realm!="server")throw Error("E_REALM","HTTP catalog query requires a server function",e->span);
+        if(!allowsEffect("db"))throw Error("E_EFFECT","HTTP catalog query requires declared effect db",e->span);
+        same(expr(e->args[0],Type::I64),Type::I64,e->args[0]->span);
+        same(expr(e->args[1],Type::Str),Type::Str,e->args[1]->span);
+        e->text="$http_public_query";
+        e->type=Type::result(Type::list(Type::record("std::http_files::PublicObject")));
+        break;
+      }
       if(f->unit=="@std/fs.nex" && f->owner=="std::fs" && (e->text=="scan_files"||e->text=="$scan_files")){
         arity(3);
         if(!e->typeArguments.empty()||!e->effectArguments.empty())throw Error("E_GENERIC_ARITY","filesystem scan takes no generic arguments",e->span);
@@ -2277,16 +2289,21 @@ llvm::json::Value describe() {
         "remove_and_redirect","sign_in","redirect","with_cookie","thumbnail","transcode",
         "subscribe","broadcast","send_text","send_bytes","enqueue","remove_many","remove_many_and_redirect",
         "public_catalog","publish_public","publish_public_and_redirect","download_public","play_media",
-        "play_public_media","transcode_video","transcode_audio","set_public"}},
+        "play_public_media","transcode_video","transcode_audio","set_public","respond_bytes","prepare_public_video"}},
       {"catalog","SQLite with SHA-256 and startup recovery"},
       {"public_catalog",llvm::json::Object{{"default","private"},{"page_limit",100},
-        {"fields",llvm::json::Array{"id","name","size","content_type"}}}},
+        {"fields",llvm::json::Array{"id","name","size","content_type"}},
+        {"functions",llvm::json::Array{"public_objects","public_by_id","public_by_name"}}}},
       {"batch_remove",llvm::json::Object{{"max_ids",100},{"atomic_catalog",true},{"recovery","startup"}}},
       {"browser_forms","scoped session cookies, exact Origin and CSRF token checks"},
       {"guest_forms",llvm::json::Object{{"upload_route","--http-files-guest-upload"},
         {"manage_route","--http-files-manage"},{"link_digest","--http-files-link-digest"},
+        {"collection_route","--http-files-guest-collection"},
         {"management_scope","shared guest uploads"}}},
       {"media_jobs","optional configured FFmpeg, one supervised background worker"},
+      {"public_video",llvm::json::Object{{"conversion_inputs",llvm::json::Array{"AVI","MKV"}},
+        {"cache","per public source, survives restart"},{"retry_after_seconds",2}}},
+      {"binary_response_max_bytes",1048576},
       {"media_profiles",llvm::json::Object{
         {"browser_video",llvm::json::Object{{"video","H.264"},{"audio","AAC if present"},{"pixel_format","yuv420p"},{"faststart",true},{"type","video/mp4"}}},
         {"browser_audio",llvm::json::Object{{"audio","AAC"},{"faststart",true},{"type","audio/mp4"}}}}},

@@ -19,6 +19,10 @@ class Catalog {
   sqlite::Connection connection;
   std::string root;
 
+  static PublicObject publicEntry(sqlite::Statement &query) {
+    return {query.value(0), query.value(1), query.value(2), query.integer(3)};
+  }
+
   Object peek(sqlite::Statement &query) const {
     return {query.value(0), query.value(1), query.value(2), query.value(3),
             query.value(4), query.integer(5)};
@@ -35,6 +39,7 @@ public:
       "sha256 TEXT NOT NULL,owner TEXT NOT NULL,size INTEGER NOT NULL CHECK(size>=0),"
       "PRIMARY KEY(root,id));"
       "CREATE INDEX IF NOT EXISTS nex_http_object_owners ON nex_http_objects(root,owner,id);"
+      "CREATE INDEX IF NOT EXISTS nex_http_object_names ON nex_http_objects(root,name,id);"
       "CREATE TABLE IF NOT EXISTS nex_http_public("
       "root TEXT NOT NULL,id TEXT NOT NULL,PRIMARY KEY(root,id),"
       "FOREIGN KEY(root,id) REFERENCES nex_http_objects(root,id) ON DELETE CASCADE);");
@@ -104,9 +109,22 @@ public:
     query.text(1, root);
     query.text(2, after);
     std::vector<PublicObject> entries;
-    while (query.row())
-      entries.push_back({query.value(0), query.value(1), query.value(2), query.integer(3)});
+    while (query.row()) entries.push_back(publicEntry(query));
     return entries;
+  }
+
+  std::optional<PublicObject> findPublic(const std::string &key, bool byName) const {
+    sqlite::Statement query(connection.db, byName ?
+      "SELECT o.id,o.name,o.media_type,o.size FROM nex_http_objects o"
+      " JOIN nex_http_public p ON p.root=o.root AND p.id=o.id"
+      " WHERE o.root=? AND o.name=? COLLATE BINARY ORDER BY o.id LIMIT 1" :
+      "SELECT o.id,o.name,o.media_type,o.size FROM nex_http_objects o"
+      " JOIN nex_http_public p ON p.root=o.root AND p.id=o.id"
+      " WHERE o.root=? AND o.id=?");
+    query.text(1, root);
+    query.text(2, key);
+    if (!query.row()) return std::nullopt;
+    return publicEntry(query);
   }
 
   std::optional<Object> get(const std::string &id) const {

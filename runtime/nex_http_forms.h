@@ -6,6 +6,11 @@ using Pairs = std::vector<std::pair<std::string, std::string>>;
 inline constexpr auto sessionCookie = "nex_file_session";
 inline constexpr auto guestCookie = "nex_file_guest";
 inline constexpr auto manageCookie = "nex_file_manage";
+inline constexpr auto collectionCookie = "nex_file_collection";
+
+inline bool reservedCookie(std::string_view name) {
+  return name == sessionCookie || name == guestCookie || name == manageCookie || name == collectionCookie;
+}
 inline constexpr auto linkHeader = "X-NEX-File-Link";
 inline constexpr auto csrfField = "_csrf";
 inline constexpr int sessionSeconds = 3600;

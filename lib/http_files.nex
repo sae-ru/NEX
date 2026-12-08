@@ -187,3 +187,38 @@ pub fn with_cookie(response: Response, name: str, value: str) -> Response {
   return Response(response.status, response.body, response.content_type,
     response.action, response.object, response.location, push(response.cookies, Field(name, value)), response.data, response.job_key);
 }
+
+/// Public file metadata with no ownership, digest or storage path.
+pub struct PublicObject {
+  id: str;
+  name: str;
+  content_type: str;
+  size: i64;
+}
+
+/// Read up to 100 public files ordered by ID. Pass the last ID for the next page or "" for the first page.
+pub server fn public_objects(after: str) -> result<list<PublicObject>> !{db} {
+  return http_public_query(0, after);
+}
+
+/// Look up public metadata by ID. Private and missing files both return NOT_FOUND.
+pub server fn public_by_id(id: str) -> result<PublicObject> !{db} {
+  let entries: list<PublicObject> = http_public_query(1, id)?;
+  return ok(entries[0]);
+}
+
+/// Match the exact public display name. For duplicates, return the entry with the smallest ID.
+pub server fn public_by_name(name: str) -> result<PublicObject> !{db} {
+  let entries: list<PublicObject> = http_public_query(2, name)?;
+  return ok(entries[0]);
+}
+
+/// Stream a public MP4 or prepare a reusable browser MP4 from an AVI or MKV on GET.
+pub fn prepare_public_video(id: str) -> Response {
+  return Response(200, "", "video/mp4", 23, id, "", [], utf8_bytes(""), "");
+}
+
+/// Return an ordinary HTTP body of up to 1 MiB with the supplied MIME type.
+pub fn respond_bytes(status: i64, body: bytes, content_type: str) -> Response {
+  return Response(status, "", content_type, 22, "", "", [], body, "");
+}

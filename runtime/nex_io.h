@@ -2,6 +2,7 @@
 #include "nex_value.h"
 #include "nex_platform.h"
 #include <cstdlib>
+#include <functional>
 
 namespace nexrt {
 inline Value readEnvironment(const std::string &name){
@@ -36,6 +37,18 @@ public:
   StorageScope(const StorageScope&)=delete;
   StorageScope &operator=(const StorageScope&)=delete;
 };
+class HttpCatalogScope {
+public:
+  using Query = std::function<Value(int64_t, const std::string &)>;
+  explicit HttpCatalogScope(Query query);
+  ~HttpCatalogScope();
+  HttpCatalogScope(const HttpCatalogScope &) = delete;
+  HttpCatalogScope &operator=(const HttpCatalogScope &) = delete;
+private:
+  Query query;
+  const Query *previous;
+};
+Value httpPublicQuery(int64_t operation, const std::string &key);
 Value storageGet(const std::string &key);
 Value storagePut(const std::string &key,const std::string &value);
 Value storageRemove(const std::string &key);
