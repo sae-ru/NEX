@@ -22,7 +22,7 @@ class OpenCLDispatch(unittest.TestCase):
     def project(self):
         temporary=tempfile.TemporaryDirectory(prefix='nex opencl dispatch ')
         root=Path(temporary.name)
-        (root/'nex.json').write_text(json.dumps({'schema':'nex.project/1','language':'0.28','entry':'main.nex'})+'\n')
+        (root/'nex.json').write_text(json.dumps({'schema':'nex.project/1','language':'0.30','entry':'main.nex'})+'\n')
         (root/'main.nex').write_text(SOURCE)
         return temporary,root
 

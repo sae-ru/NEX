@@ -84,10 +84,12 @@ def main():
         assert not invoke(nex, root, "find", "zxqv nonexistent")["results"]
         assert not invoke(nex, root, "find", "UTC", "--limit", "5", success=False)["ok"]
         manifest(root, "0.28")
+        assert invoke(nex, root, "find", "UTC", success=False)["code"] == "E_LANGUAGE_VERSION"
+        manifest(root, "0.30")
         (root / "demo.nex").write_text("module demo; pub fn crate_tariff() -> i64 { return 42; }", encoding="utf8")
         local = invoke(nex, root, "find", "crate tariff")["results"]
         assert local[0]["scope"] == "project" and "crate_tariff" in local[0]["declarations"][0]["signature"], local
-        assert not invoke(nex, root, "find", "UTC")["results"]
+        assert invoke(nex, root, "find", "UTC")["results"]
         assert invoke(nex, root, "find", "UTC", "--language-version", "0.30")["results"]
         vendor = root / "vendor" / "sample"
         vendor.mkdir(parents=True)

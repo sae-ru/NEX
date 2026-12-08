@@ -1,7 +1,8 @@
 # Start with NEX
 
 Download **SDK 1.2.0** for macOS ARM64, Windows x64, Linux x86-64 or Linux ARM64. New projects select language **0.30**.
-The compiler fallback is 0.28 and the task ABIs are 7/8.
+Published SDK 1.2.0 uses a 0.28 fallback. The compiler in `main` uses 0.30 for
+all ordinary projects and keeps older versions for graph inspection and migration.
 Readable source, runtime contracts and explicit history-preserving migrations
 are available through the ordinary CLI.
 
@@ -9,7 +10,7 @@ are available through the ordinary CLI.
 
 Choose a published tag that lists both the SDK archive for your OS and processor
 and its matching `.sha256` file under Assets. The release notes specify the host
-requirements. [GitHub Releases](https://github.com/sae-ru/NEX/releases/tag/v1.2.0)
+requirements. [Latest GitHub release](https://github.com/sae-ru/NEX/releases/latest)
 
 ## Install a Linux or Windows SDK from a release
 

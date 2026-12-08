@@ -33,6 +33,7 @@ install(FILES tests/managed_reference_typescript.cpp tests/managed_reference_typ
 install(FILES tests/managed_reference_modules.cpp tests/managed_reference_module_cases.py DESTINATION share/nex/tests)
 install(FILES tests/references030.cpp tests/references030.py DESTINATION share/nex/tests)
 install(FILES tests/references030_cli.py DESTINATION share/nex/tests)
+install(DIRECTORY tests/fixtures/language-030-migration DESTINATION share/nex/tests/fixtures)
 install(FILES tests/reference_tasks.cpp tests/reference_tasks_boundaries.py tests/host_file_observers.h DESTINATION share/nex/tests)
 install(FILES tests/reference_tasks_cli.py DESTINATION share/nex/tests)
 install(FILES tests/reference_task_providers.py DESTINATION share/nex/tests)

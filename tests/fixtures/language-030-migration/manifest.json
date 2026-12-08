@@ -1,0 +1,35 @@
+{
+  "toolchain": "1.2.0",
+  "producer_tag": "sdk-1.2.0-build.e1bc8679",
+  "producer_host": "macos-arm64",
+  "compiler_sha256": "b1319f0915ead2bd2ae6fa601ab099f061ea1dc48b818732e97f4667766dcb1c",
+  "cases": {
+    "0.28": {
+      "language": "0.28",
+      "revisions": [
+        "daf5eda2500c49e93a834ebe778eb7897f1f7caf4b544ec8ed2f2e83ef78f1b0",
+        "cb6aa686f47014ee95f42c08fd4842cb7808a3fd7f1e4ca8fc56d9d15d7a5db3"
+      ],
+      "sql_sha256": "bcb38c05e6957dcbc8d127f01f5b0acd22fcbaf6cf888d8aca2f8e06f2d61f2d"
+    },
+    "0.29": {
+      "language": "0.29",
+      "revisions": [
+        "9b00133dad1d7bc2e7cfb6d72cd28cf279f5c4d7a205093c0016a41a39285671",
+        "3291607e95083dfe0e7c3899e9ce4c21555b116e211a797c4f0b7f2ec895da2a"
+      ],
+      "sql_sha256": "2e609d7a61f8b5d2e089dc0b7b8b6a75a09ef1a6ab49ba2accb8c8e3c8ac9921"
+    },
+    "0.29-collision": {
+      "language": "0.29",
+      "revisions": [
+        "8521f61580206443672735722f03edb933ab1860547e13300eb42d2e676e3957",
+        "4cb7813730191776cebd1e4420e878a17532f1e4080a148ad5fdd9f74fd5f140"
+      ],
+      "sql_sha256": "aa872ff341eb9406f22a60e7b3718a44f521abb47f7794802f6315a94ffb66f2"
+    }
+  },
+  "normalized_columns": [
+    "revisions.path"
+  ]
+}

@@ -109,12 +109,11 @@ platform acceptance.
 
 ## Development status
 
-**SDK 1.2.0** creates projects in language **0.30**. Download the archive for
-macOS ARM64, Windows x64, Linux x86-64 or Linux ARM64. The compiler reports
-**toolchain 1.2.0 / language 0.28 / task ABIs 7/8**. Here 0.28 is the fallback
-for projects without a language selection. Projects can select 0.28, 0.29 or
-0.30 in `nex.json`. Changing the language of a stored graph requires an explicit
-migration. [Download the SDK](https://github.com/sae-ru/NEX/releases/tag/sdk-1.2.0-build.e1bc8679) · [Host prerequisites](https://github.com/sae-ru/NEX/releases/tag/sdk-1.2.0-build.e1bc8679)
+The compiler in `main` reports **toolchain 1.3.0 / language 0.30 / task ABIs 7/8**.
+All ordinary projects use 0.30. Retained 0.28 and 0.29 graphs can be inspected
+and explicitly migrated. The published **SDK 1.2.0** still creates projects in
+0.30 and accepts the older development modes. Download it for macOS ARM64,
+Windows x64, Linux x86-64 or Linux ARM64. [Download the SDK](https://github.com/sae-ru/NEX/releases/tag/sdk-1.2.0-build.e1bc8679) · [Migration guide](docs/compatibility.md#archived-source-and-the-physical-projection)
 
 The stable SDK 1.2.0 includes [streaming CSV, decimal parsing and complete file writes](docs/stdlib.md#streaming-csv-and-file-io).
 SDK 1.2.0 includes [PostgreSQL pools and cursors](docs/stdlib-application.md#sqlite-and-postgresql),

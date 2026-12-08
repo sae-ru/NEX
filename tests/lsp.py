@@ -864,7 +864,7 @@ class LanguageServer(harness.ToolchainCase):
         self.assertEqual(local[0]['range']['start'],{'line':1,'character':26})
         hover=client.request('textDocument/hover',query)
         self.assertEqual(hover['contents']['value'],'x: i64')
-        self.assertEqual(hover['nexLanguage'],'0.28')
+        self.assertEqual(hover['nexLanguage'],'0.30')
         self.assertFalse((self.root/'.nex').exists())
 
     def test_imported_document_unsaved_and_old_versions_are_ignored(self):

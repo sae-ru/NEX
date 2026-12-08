@@ -28,9 +28,9 @@ void rejects(const std::string &text,const char *code){rejected(code,[&]{(void)s
 }
 int main(){try{
   static_assert(int(Stmt::Try)==8&&int(Stmt::Throw)==9&&int(Stmt::Finally)==10&&int(Stmt::TypedThrow)==11&&int(SourceLanguage::ExceptionHandlers026)==9);
-  require(currentSourceLanguage==SourceLanguage::Contracts028&&std::string(languageVersion)=="0.28","public028 selection differs from the advertised language");
-  {auto p=parse("module ordinary;fn main()->i64{try{throw(42);}catch(error:i64){return error;}}","ordinary.nex");check(p);require(p.sourceLanguage==SourceLanguage::Contracts028&&evaluate(p,"main").value.getAsInteger()==42,"ordinary028 parser did not retain checked typed handlers");++cases;}
-  {auto p=parse("module ordinary_contract;fn guarded(x:i64)->i64 requires(x==42) ensures(result=>result==x){try{throw(x);}catch(error:i64){return error;}}fn main()->i64{return guarded(42);}","ordinary-contract.nex");check(p);require(p.sourceLanguage==SourceLanguage::Contracts028&&evaluate(p,"main").value.getAsInteger()==42,"ordinary028 source clauses and typed handlers did not compose");++cases;}
+  require(currentSourceLanguage==SourceLanguage::References030&&std::string(languageVersion)=="0.30","ordinary selection differs from the advertised language");
+  {auto p=parse("module ordinary;fn main()->i64{try{throw(42);}catch(error:i64){return error;}}","ordinary.nex");check(p);require(p.sourceLanguage==currentSourceLanguage&&evaluate(p,"main").value.getAsInteger()==42,"ordinary parser did not retain checked typed handlers");++cases;}
+  {auto p=parse("module ordinary_contract;fn guarded(x:i64)->i64 requires(x==42) ensures(result=>result==x){try{throw(x);}catch(error:i64){return error;}}fn main()->i64{return guarded(42);}","ordinary-contract.nex");check(p);require(p.sourceLanguage==currentSourceLanguage&&evaluate(p,"main").value.getAsInteger()==42,"ordinary source clauses and typed handlers did not compose");++cases;}
   rejected("E_PARSE",[&]{(void)source("fn main()->i64 ensures(result=>result==42){return 42;}",SourceLanguage::TypedErrors027);});
   rejected("E_PARSE",[&]{(void)source("fn main()->unit !{throw}{throw(42);}",SourceLanguage::ExceptionHandlers026);});
   value(R"(fn main()->i64{try{throw(42);}catch(error:i64){return error;}})");

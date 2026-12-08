@@ -9,10 +9,9 @@ owner: repository
 Source0.30 now has a distinct checked semantic identity, canonical program
 format `nex.program/18`, ordinary `nex.sources/1` archives and an explicit
 history-preserving migration target. It composes the reference foundation with
-the0.29 parser, kinds, contracts, errors and task syntax. Toolchain0.265 makes
-this an ordinary project source version. `nex init` selects0.30; explicit0.28
-and0.29 projects retain their original semantics. The compiler's unconfigured
-fallback remains0.28, independently of the new-project choice.
+the 0.29 parser, kinds, contracts, errors and task syntax. The compiler in
+`main` uses 0.30 for ordinary projects, including when `nex.json` omits the
+language. The compiler uses the archived version when reading old graphs.
 
 ## Select and recheck
 

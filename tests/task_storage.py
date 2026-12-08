@@ -74,14 +74,13 @@ class Storage(harness.ToolchainCase):
         self.program(SOURCE.replace('main()->unit!{db,task,throw,io}','main()->unit!{task,throw,io}'))
         self.assertEqual(self.cli('check',ok=False)['code'],'E_EFFECT')
 
-    def test_retained029_callbacks_do_not_gain_storage(self):
+    def test_retained029_callbacks_require_migration(self):
         self.program(SOURCE,language='0.29')
-        self.assertEqual(self.cli('check',ok=False)['code'],'E_EFFECT')
+        self.assertEqual(self.cli('check',ok=False)['code'],'E_LANGUAGE_VERSION')
 
-    def test_retained029_native_task_entry_still_rejects_db(self):
+    def test_retained029_native_task_entry_requires_migration(self):
         self.program('module old;server fn main()->unit!{db,task}{task_yield();let value:result<str>=store_get("value");}',language='0.29')
-        self.cli('check')
-        self.assertEqual(self.cli('build',ok=False)['code'],'E_TASK_UNIMPLEMENTED')
+        self.assertEqual(self.cli('build',ok=False)['code'],'E_LANGUAGE_VERSION')
 
     def test_HTTP_child_storage_keeps_transaction_on_success_error_and_control_exit(self):
         self.program(HTTP)

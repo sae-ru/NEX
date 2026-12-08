@@ -144,23 +144,25 @@ llvm::json::Value graphSources(const llvm::json::Object &object){
 ChangeInfo changeInfo(const Options &o,const std::string &action,const std::string &request=""){return {action,o.command,o.get("--actor"),o.get("--note"),request};}
 Program load(const Options &o,const fs::path &root,Store &store,bool saved=false) {
   auto rev=o.get("--revision",saved?"HEAD":"");
-  const auto selectedLanguage=projectSourceLanguage(root.string());
   if(rev.empty()){
     const auto previous=store.headRevision();
-    if(!previous.empty()&&store.revisionLanguage(previous)!=programLanguage(selectedLanguage))
+    if(!previous.empty()&&store.revisionLanguage(previous)!=languageVersion)
       throw Error("E_LANGUAGE_VERSION","graph HEAD uses another language version; run nex migrate explicitly");
     auto path=fs::absolute(o.positional.empty()?defaultSource(root):o.positional[0]).string();
     auto p=loadProgram(path,root.string(),o.command!="lock");store.save(p,"",true,changeInfo(o,"synchronize"));return p;
   }
   auto selected=rev=="HEAD"?store.headRevision():rev;
-  if(store.revisionLanguage(selected)!=programLanguage(selectedLanguage))throw Error("E_LANGUAGE_VERSION","stored revision uses another language version; run nex migrate or export its source and check it");
-  auto p=loadVersionedBundle(store.bundle(selected),root.string(),store.revisionLanguage(selected));
+  const auto archivedLanguage=store.revisionLanguage(selected);
+  if(archivedLanguage!=languageVersion&&(!saved||(archivedLanguage!="0.28"&&archivedLanguage!="0.29")))
+    throw Error("E_LANGUAGE_VERSION","stored revision uses another language version; run nex migrate and use the migrated revision");
+  auto p=loadVersionedBundle(store.bundle(selected),root.string(),archivedLanguage);
   if(revision(p)!=selected)throw Error("E_REVISION","stored source does not match its semantic revision");return p;
 }
 void migrate(const Options &o,const fs::path &root){
   const auto kind=o.get("--kind","apply");if(kind!="apply"&&kind!="plan")throw Error("E_OPTION","migration kind must be apply or plan");
-  const auto requested=o.get("--language-version");SourceLanguage target=currentSourceLanguage;
-  if(!requested.empty()){if(requested=="0.28")target=SourceLanguage::Contracts028;else if(requested=="0.29")target=SourceLanguage::Contracts029;else if(requested=="0.30")target=SourceLanguage::References030;else throw Error("E_OPTION","migration language-version must be 0.28, 0.29 or 0.30");}
+  const auto requested=o.get("--language-version",languageVersion);
+  if(requested!=languageVersion)throw Error("E_OPTION","migration target must be language 0.30");
+  constexpr auto target=currentSourceLanguage;
   const auto targetLanguage=programLanguage(target);
   std::unique_ptr<Store> archive;
   if(fs::exists(root/".nex/graph.db"))archive=std::make_unique<Store>(root/".nex",StoreOpenMode::ReadOnly);
@@ -183,10 +185,8 @@ void migrate(const Options &o,const fs::path &root){
     if(archive&&archive->containsRevision(original)){
       if(archive->revisionLanguage(original)!=originLanguage)throw Error("E_REVISION","graph origin language differs from the retained revision");
       const auto retained=archive->bundle(original);
-      if(target==SourceLanguage::References030&&retained!=bundle)
+      if(retained!=bundle)
         throw Error("E_REVISION","exported graph source differs from the retained revision; use a reviewed migration candidate to change source");
-      // Legacy targets also accept a repaired graph as the new source. The
-      // origin is still verified from its independently retained snapshot.
       verified=verifyMigrationOrigin(retained,root,originLanguage,original,target);
     }else verified=verifyMigrationOrigin(bundle,root,originLanguage,original,target);
   }
@@ -352,19 +352,21 @@ int run(const Options &o) {
         files.push_back(entry.path());
       }
       std::sort(files.begin(),files.end());
+      std::set<fs::path> roots{projectRoot(target)};
+      for(const auto &file:files)roots.insert(projectRoot(file.parent_path()));
+      for(const auto &root:roots)validateProjectMetadata(root.string());
       llvm::json::Array rows;bool anyChanged=false;size_t written=0;
       for(const auto &path:files){
         auto file=path.lexically_normal().string();
         auto original=readBoundedText(file,4*1024*1024,"format source","E_LIMIT",false);
         total+=original.size();if(total>64*1024*1024)throw Error("E_LIMIT","directory format exceeds64MiB of source");
-        auto language=projectSourceLanguage(projectRoot(path.parent_path()).string());
-        auto formatted=wrapFormatted(formatSource(original,file,language),width);const bool changed=original!=formatted;anyChanged|=changed;
+        auto formatted=wrapFormatted(formatSource(original,file),width);const bool changed=original!=formatted;anyChanged|=changed;
         if(o.has("--write")&&changed){replaceFormattedSource(file,original,formatted);++written;}
-        rows.push_back(llvm::json::Object{{"file",file},{"language",programLanguage(language)},{"changed",changed},{"written",o.has("--write")&&changed},
+        rows.push_back(llvm::json::Object{{"file",file},{"language",languageVersion},{"changed",changed},{"written",o.has("--write")&&changed},
           {"source_hash",hash(original)},{"formatted_hash",hash(formatted)}});
       }
       if(o.has("--json"))print(llvm::json::Object{{"schema","nex.format-directory/1"},{"ok",!o.has("--check")||!anyChanged},
-        {"directory",target.string()},{"language",programLanguage(projectSourceLanguage(projectRoot(target).string()))},{"style","nex/1"},
+        {"directory",target.string()},{"language",languageVersion},{"style","nex/1"},
         {"mode",o.has("--write")?"write":"check"},{"width",width},{"files",std::move(rows)},{"file_count",int64_t(files.size())},
         {"changed",anyChanged},{"written_files",int64_t(written)},
         {"compiler",llvm::json::Object{{"version",NEX_VERSION},{"build",NEX_BUILD_ID}}}});
@@ -375,7 +377,8 @@ int run(const Options &o) {
     if(!fs::is_regular_file(target))throw Error("E_OPTION","fmt requires a regular source file or directory");
     auto file=target.string();
     auto original=readBoundedText(file,4*1024*1024,"format source","E_LIMIT",false);
-    auto language=projectSourceLanguage(projectRoot(target.parent_path()).string());
+    validateProjectMetadata(projectRoot(target.parent_path()).string());
+    constexpr auto language=currentSourceLanguage;
     auto formatted=wrapFormatted(formatSource(original,file,language),width);const bool changed=original!=formatted;
     const bool writing=o.has("--write"),checking=o.has("--check");
     if(writing)replaceFormattedSource(file,original,formatted);
@@ -406,14 +409,13 @@ int run(const Options &o) {
       throw Error("E_OPTION","find requires one quoted task description");
     const auto root=projectRoot(fs::current_path());
     const bool project=fs::is_regular_file(root/"nex.json");
-    const std::string detected=project?programLanguage(projectSourceLanguage(root.string())):developmentLanguageVersion;
-    const auto language=o.get("--language-version",detected);
-    if(language!="0.28"&&language!="0.29"&&language!="0.30")
-      throw Error("E_OPTION","find language-version must be 0.28, 0.29 or 0.30");
+    if(project)validateProjectMetadata(root.string());
+    const auto language=o.get("--language-version",languageVersion);
+    if(language!=languageVersion)throw Error("E_OPTION","find language-version must be 0.30");
     std::vector<std::string> args{pythonProgram(),"-I","-B","-X","utf8",resourceFile("tools/nex_find.py"),
       "--nex",o.compiler,"--language",language,"--catalogue",resourceFile("llm/api-recipes.json"),
       "--limit="+o.get("--limit","2"),"--task="+o.positional.front()};
-    if(project&&language==detected)args.insert(args.end(),{"--project",root.string()});
+    if(project)args.insert(args.end(),{"--project",root.string()});
     if(o.has("--json"))args.push_back("--json");
     return execute(args);
   }
@@ -435,6 +437,7 @@ int run(const Options &o) {
        o.values.size()!=(files?2u:0u)||
        std::any_of(o.flags.begin(),o.flags.end(),[](const auto &f){return f!="--json";}))
       throw Error("E_OPTION","prompt accepts [TASK] [--input PATH --output PATH] [-- SDK_SELECTORS...]");
+    validateProjectMetadata(projectRoot(fs::current_path()).string());
     std::vector<std::string> args{pythonProgram(),"-I","-B","-X","utf8",
       resourceFile("plugins/nex/skills/nex-programming/scripts/prompt.py"),o.compiler,
       o.has("--json")?"json":"text",o.positional.empty()?"":o.positional.front(),o.get("--input"),o.get("--output")};
@@ -452,6 +455,7 @@ int run(const Options &o) {
          return item.second.empty()||(item.first!="--kind"&&item.first!="--registry"&&item.first!="--directory");
        }))
       throw Error("E_OPTION","dep requires add NAME@VERSION, restore or verify");
+    validateProjectMetadata(fs::absolute(o.get("--directory",".")).string());
     std::vector<std::string> args{pythonProgram(),"-I","-B","-X","utf8",resourceFile("tools/nex_dep.py"),"--kind",mode};
     if(o.has("--json"))args.push_back("--json");
     for(const auto &name:{"--directory","--registry"})
@@ -513,6 +517,7 @@ int run(const Options &o) {
     if(!o.extra.empty()&&kind!="run"&&kind!="profile"&&kind!="debug")throw Error("E_OPTION","application arguments require project run/profile/debug");
     auto selected=fs::absolute(o.positional.empty()?projectRoot(fs::current_path())/"nex.build.json":fs::path(o.positional[0]));
     if(fs::is_directory(selected))selected/="nex.build.json";
+    validateProjectMetadata(selected.parent_path().string());
     auto source=readBoundedText(selected.string(),262144,"project build manifest","E_PROJECT_LIMIT");
     try{nexrt::validateJSONText(source);}catch(const nexrt::DataError &e){throw Error("E_PROJECT_BUILD",e.message);}
     ProjectBuildOptions project{o.get("--kind","plan"),o.get("--component"),o.get("--configuration"),o.get("--build-directory"),NEX_VERSION,NEX_BUILD_ID};
@@ -742,6 +747,7 @@ int run(const Options &o) {
     if(o.values.contains("--foreign")&&(options.foreign.empty()||(kind!="check"&&kind!="run"&&kind!="replay")))throw Error("E_OPTION","task --foreign requires a nonempty catalogue for check/run/replay");
     if(kind=="notices"){print(describeTaskPackageNotices(captureTaskPackageNotices(path.string(),root.string())));return 0;}
     if(kind=="init"){
+      validateProjectMetadata(root.string());
       if(!o.get("--component").empty()){
         auto task=projectTaskTemplate(root.string(),path.string(),o.get("--component"),o.get("--configuration"));auto output=o.get("--output");
         if(output.empty())print(std::move(task));else{if(fs::exists(output))throw Error("E_EXISTS","task init requires a new output file");writeFile(output,json(task)+"\n");print(llvm::json::Object{{"ok",true},{"output",fs::absolute(output).string()},{"task_hash",hash(json(task,false))}});}return 0;
@@ -793,15 +799,15 @@ int run(const Options &o) {
   if(o.command=="doctor") {
     BuildOptions nativeOptions;nativeOptions.toolchain=o.get("--toolchain");
     auto runtime=resourceFile("runtime/runtime.cpp");auto native=configureNative(nativeOptions);
-    auto selected=programLanguage(projectSourceLanguage(projectRoot(fs::current_path()).string()));
+    auto selected=programLanguage(projectBuildLanguage(projectRoot(fs::current_path()).string()));
     print(llvm::json::Object{{"schema","nex.doctor/1"},{"version",NEX_VERSION},{"language",languageVersion},{"project_language",selected},{"llvm",LLVM_VERSION_STRING},{"host",llvm::sys::getDefaultTargetTriple()},{"cpu",llvm::sys::getHostCPUName().str()},{"native_compiler",native.compiler},{"wasm_linker",native.wasmLinker},{"wasm_compiler",configureWasm().compiler},{"native_archiver",native.archiver},{"native_debug_packager",native.debugPackager},{"native_linker",native.linker},{"native_sysroot",native.sysroot},{"native_windows_runtime",native.windowsRuntime},{"native_windows_notices",native.windowsNotices},{"sdk_manifest",native.sdkManifest},{"native_sqlite_include",native.sqliteInclude},{"native_sqlite_library",native.sqliteLibrary},{"native_openssl_include",native.opensslInclude},{"native_openssl_ssl",native.opensslSSL},{"native_openssl_crypto",native.opensslCrypto},{"runtime",runtime},{"runtime_available",fs::exists(runtime)},{"verifier","Z3"},{"verifier_version",verifierVersion()}});return 0;
   }
   if(o.command=="init") {
     fs::path root=fs::absolute(o.positional.empty()?".":o.positional[0]);
     constexpr char entry[]="src/main.nex";
     if(fs::exists(root/"nex.json")||fs::exists(root/entry))throw Error("E_EXISTS","project already exists; refusing to overwrite");
-    auto requested=o.get("--language-version");if(requested.empty())requested=developmentLanguageVersion;
-    if(requested!="0.28"&&requested!="0.29"&&requested!="0.30")throw Error("E_OPTION","init language-version must be 0.28, 0.29 or 0.30");
+    auto requested=o.get("--language-version",languageVersion);
+    if(requested!=languageVersion)throw Error("E_OPTION","init language-version must be 0.30");
     writeFile((root/"nex.json").string(),json(llvm::json::Object{{"schema","nex.project/1"},{"language",requested},{"entry",entry}})+"\n");
     writeFile((root/"nex.build.json").string(),json(llvm::json::Object{
       {"schema","nex.project-build/1"},{"default_configuration","debug"},
@@ -826,7 +832,7 @@ int run(const Options &o) {
       if(sdk)return documentSdkApi(symbol);
       const auto root=projectRoot(o.positional.empty()?fs::current_path():fs::absolute(o.positional.front()).parent_path());
       if(requested.empty()){
-        validateProjectMetadata(root.string(),projectSourceLanguage(root.string()));
+        validateProjectMetadata(root.string());
         const auto entry=fs::absolute(o.positional.empty()?defaultSource(root):o.positional.front());
         return documentApi(loadProgram(entry.string(),root.string(),true),false,symbol,packages);
       }
@@ -859,7 +865,7 @@ int run(const Options &o) {
     const bool physical=!o.positional.empty();
     auto selected=[&]()->Program{
       if(physical){
-        validateProjectMetadata(root.string(),projectSourceLanguage(root.string()));
+        validateProjectMetadata(root.string());
         return loadProgram(fs::absolute(o.positional[0]).string(),root.string(),true);
       }
       const auto missing="no retained graph; run nex check or supply a physical entry file to nex context --kind brief";
@@ -873,11 +879,13 @@ int run(const Options &o) {
   }
   bool physical=sourceCommands.contains(o.command)&&o.get("--revision").empty()&&
     ((o.command!="declarations"&&o.command!="identities")||!o.positional.empty());
-  if(physical)validateProjectMetadata(root.string(),projectSourceLanguage(root.string()));
+  const bool mutatesGraph=o.command=="restore"||o.command=="apply"||o.command=="import"||
+    (o.command=="identities"&&(o.get("--kind")=="reconcile"||o.get("--kind")=="rename"));
+  if(physical||mutatesGraph)validateProjectMetadata(root.string());
   if(o.command=="migrate"){migrate(o,root);return 0;}
   if(physical&&fs::is_regular_file(root/".nex/graph.db")){
     Store retained(root/".nex",StoreOpenMode::ReadOnly);const auto previous=retained.headRevision();
-    if(!previous.empty()&&retained.revisionLanguage(previous)!=programLanguage(projectSourceLanguage(root.string())))
+    if(!previous.empty()&&retained.revisionLanguage(previous)!=languageVersion)
       throw Error("E_LANGUAGE_VERSION","graph HEAD uses another language version; run nex migrate explicitly");
   }
   if(o.command=="fix"){return fixSource(o,root);}
@@ -891,7 +899,7 @@ int run(const Options &o) {
   if(o.command=="restore"){
     auto target=o.get("--revision"),expected=o.get("--expected-revision"),previous=store.headRevision();
     if(previous!=(expected=="EMPTY"?"":expected))throw Error("E_CONFLICT","graph HEAD changed; read context and retry");
-    const auto selectedLanguage=programLanguage(projectSourceLanguage(root.string()));
+    const std::string selectedLanguage=languageVersion;
     if(store.revisionLanguage(target)!=selectedLanguage)throw Error("E_LANGUAGE_VERSION","restore requires the project's selected language; migrate older source explicitly");
     auto archived=store.bundle(target);auto candidate=loadVersionedBundle(archived,root.string(),selectedLanguage);if(revision(candidate)!=target)throw Error("E_REVISION","stored source does not match the selected restore revision");
     auto request=llvm::json::Object{{"revision",target},{"expected_revision",expected}};
@@ -917,7 +925,7 @@ int run(const Options &o) {
     if(o.positional.empty())throw Error("E_OPTION","import requires a graph JSON file");
     auto value=parseJSON(readFile(o.positional[0]));auto obj=value.getAsObject();
     if(!obj||(required(*obj,"schema")!="nex.graph/1"&&required(*obj,"schema")!="nex.graph/2"))throw Error("E_SCHEMA","expected an exported NEX graph");
-    const auto selectedLanguage=programLanguage(projectSourceLanguage(root.string()));
+    const std::string selectedLanguage=languageVersion;
     if(required(*obj,"language")!=selectedLanguage)throw Error("E_LANGUAGE_VERSION","graph uses another language version; use nex migrate GRAPH.json to recheck its source");
     if(required(*obj,"schema")!="nex.graph/2"||!obj->get("bundle"))throw Error("E_SCHEMA","current graphs require nex.graph/2 and a source bundle");
     auto p=loadVersionedBundle(*obj->get("bundle"),root.string(),selectedLanguage);
@@ -937,7 +945,7 @@ int run(const Options &o) {
 
     auto selected=store.headRevision();
     if(selected!=expected)throw Error("E_CONFLICT","graph HEAD changed; read context and retry");
-    const auto selectedLanguage=programLanguage(projectSourceLanguage(root.string()));
+    const std::string selectedLanguage=languageVersion;
     if(store.revisionLanguage(selected)!=selectedLanguage)throw Error("E_LANGUAGE_VERSION","run nex migrate before applying patches to a different-language graph");
     auto p=loadVersionedBundle(store.bundle(selected),root.string(),selectedLanguage);
     if(revision(p)!=selected)throw Error("E_REVISION","stored source snapshot is corrupt");
@@ -1015,6 +1023,8 @@ int run(const Options &o) {
     print(llvm::json::Object{{"schema","nex.patch-result/1"},{"ok",true},{"revision",rev},{"materialized",false},{"next","build --revision HEAD; export to materialize the source snapshot"}});return 0;
   }
   bool saved=graphQuery||o.command=="graph"||o.command=="context"||o.command=="operations"||((o.command=="declarations"||o.command=="identities")&&o.positional.empty());auto p=load(o,root,store,saved);
+  if(mutatesGraph&&p.sourceLanguage!=currentSourceLanguage)
+    throw Error("E_LANGUAGE_VERSION","run nex migrate before changing a retained graph");
   if(graphQuery){
     auto result=o.command=="search"?store.search(p,queryOptions):store.subgraph(p,queryOptions);auto output=o.get("--output");
     if(output.empty())print(std::move(result));else{auto object=result.getAsObject();auto selected=object->getString("revision")->str(),queryHash=object->getString("query_hash")->str();writeFile(output,json(result)+"\n");print(llvm::json::Object{{"ok",true},{"output",fs::absolute(output).string()},{"revision",selected},{"query_hash",queryHash}});}return 0;

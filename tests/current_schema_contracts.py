@@ -29,7 +29,7 @@ def main():
     parser.add_argument('compiler', type=Path)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--schema-root', type=Path, default=REPO/'llm')
-    parser.add_argument('--language', default='0.28')
+    parser.add_argument('--language', default='0.30')
     parser.add_argument('--source-language', help='Explicit project source version; compiler default remains separately checked')
     parser.add_argument('--source-file', type=Path, help='Optional single-unit source fixture after init')
     args = parser.parse_args()

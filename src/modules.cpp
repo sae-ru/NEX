@@ -33,7 +33,7 @@ void projectVersion(const llvm::json::Object &object,const std::string &file,Sou
     if(!language||language->empty()||language->size()>32||language->find('\0')!=llvm::StringRef::npos)
       throw Error("E_MANIFEST","project language must be a nonempty version of at most 32 UTF-8 bytes without NUL",span);
     if(*language!=programLanguage(version))
-      throw Error("E_LANGUAGE_VERSION","project declares language "+language->str()+"; use its matching SDK to archive source, then nex migrate and export a current-language project",span);
+      throw Error("E_LANGUAGE_VERSION","project declares language "+language->str()+"; run nex migrate --kind plan on its archived graph, or use the matching SDK to archive the source first",span);
   }
   if(auto value=object.get("libraries")){
     auto libraries=value->getAsObject();if(!libraries)throw Error("E_MANIFEST","libraries must map package names to local directories",span);
@@ -273,17 +273,6 @@ std::string materialized(const std::string &key,const std::string &prefix){
   return key;
 }
 }
-SourceLanguage manifestSourceLanguage(const std::string &root){
-  auto path=fs::path(root)/"nex.json";
-  if(!fs::is_regular_file(path))return currentSourceLanguage;
-  auto value=decoded(readFile(path.string()));auto object=value.getAsObject();
-  if(!object)return currentSourceLanguage;
-  auto language=object->getString("language");
-  if(language&&*language=="0.30")return SourceLanguage::References030;
-  if(language&&*language=="0.29")return SourceLanguage::Contracts029;
-  if(language&&*language=="0.28")return SourceLanguage::Contracts028;
-  return currentSourceLanguage;
-}
 SourceLanguage buildSourceLanguage(const std::string &root){
   auto path=fs::path(root)/"nex.json";
   if(!fs::is_regular_file(path))return currentSourceLanguage;
@@ -308,7 +297,6 @@ SourceLanguage buildSourceLanguage(const std::string &root){
   }
   return currentSourceLanguage;
 }
-SourceLanguage projectSourceLanguage(const std::string &root){return manifestSourceLanguage(root);}
 SourceLanguage projectBuildLanguage(const std::string &root){return buildSourceLanguage(root);}
 void validateProjectMetadata(const std::string &root,SourceLanguage language){
   auto path=fs::path(root)/"nex.json";if(!fs::is_regular_file(path))return;
@@ -316,7 +304,7 @@ void validateProjectMetadata(const std::string &root,SourceLanguage language){
   if(!object)throw Error("E_MANIFEST","nex.json must be an object",Span{1,1,0,0,"nex.json"});projectVersion(*object,"nex.json",language);
 }
 Program loadProgram(const std::string &entry,const std::string &root,bool enforceLock,const std::map<std::string,std::string> &overlays,bool editorNames,bool editorDetails){
-  return loadVersionedProgram(entry,root,projectSourceLanguage(root),enforceLock,overlays,editorNames,editorDetails);
+  return loadVersionedProgram(entry,root,currentSourceLanguage,enforceLock,overlays,editorNames,editorDetails);
 }
 Program loadVersionedProgram(const std::string &entry,const std::string &root,SourceLanguage language,bool enforceLock,const std::map<std::string,std::string> &overlays,bool editorNames,bool editorDetails){
   if(language==SourceLanguage::ManagedReferencesPrototype)throw Error("E_LANGUAGE_VERSION","private references require their transient bundle loader");

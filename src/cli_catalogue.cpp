@@ -331,7 +331,7 @@ const std::vector<CliCommand> &cliCommands(){
       if(c.name=="debug")c.choices["--kind"]={"lldb","dap","nex-dap"};
       if(c.name=="project")c.choices["--kind"]={"plan","build","package","run","test","build-test","debug","profile"};
       if(c.name=="migrate")c.choices["--kind"]={"plan","apply"};
-      if(c.name=="init"||c.name=="migrate"||c.name=="find")c.choices["--language-version"]={"0.28","0.29","0.30"};
+      if(c.name=="init"||c.name=="migrate"||c.name=="find")c.choices["--language-version"]={"0.30"};
       if(c.name=="contract")c.choices["--kind"]={"runtime","intent"};
       if(c.name=="task")c.choices["--kind"]={"init","notices","check","run","history","replay"};
       if(c.name=="inspect"||c.name=="inspect-private-task")c.choices["--kind"]={"plan","demand","value"};

@@ -1,4 +1,4 @@
-(* NEX language0.28. ASCII identifiers, decimal numbers, strict UTF-8 source.
+(* Shared NEX grammar. ASCII identifiers, decimal numbers, strict UTF-8 source.
    Toolchain0.280.1 control-outcome correction adds no source production.
    Toolchain0.280 blocking owner-thread storage adds no source production.
    Toolchain0.279 reference task profiling adds no source production.
@@ -8,8 +8,8 @@
    Toolchain0.275 reference task providers are a build contract; no new production.
    Toolchain0.272 persistent030 UI is an adapter; it adds no production.
    Toolchain0.267's internal IEEE kernel adds no source type or production.
-   Project language0.30 additions are in references030.ebnf. Toolchain0.265
-   selects030 for new projects; explicit028/029 retain this baseline/029 rules.
+   Language 0.30 is the ordinary project grammar. See references030.ebnf for
+   its additions and the inherited 0.29 forms. Older graphs retain their grammar.
    Toolchain0.261 private TypeScript value exports add no source production.
    This is the current source grammar. Retained027 parsing/AST identities stay
    separate without source contracts; retained026 keeps its legacy handlers.
