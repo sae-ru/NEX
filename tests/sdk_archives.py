@@ -355,9 +355,12 @@ class SourceCompatibilityHost(unittest.TestCase):
             record = {'schema': 'nex.multi-platform-release/1', 'ok': True, 'tag': 'v0.281.0',
                       'source_commit': 'b'*40, 'version': '0.281.0', 'targets': targets}
             self.assertEqual(self.compat.select_archive(record, path), ('0.281.0', 'macos-arm64', mac))
+            promoted = {**record, 'tag': 'sdk-0.281.0-build.bbbbbbbb'}
+            self.assertEqual(self.compat.select_archive(promoted, path), ('0.281.0', 'macos-arm64', mac))
             legacy = {'schema': 'nex.delivery-record/1', 'toolchain': '0.280.1', 'archive': mac['archive']}
             self.assertEqual(self.compat.select_archive(legacy, path), ('0.280.1', None, legacy))
-            for changes in ({'ok': False}, {'tag': 'v1.0.0'}, {'source_commit': 'f'*40},
+            for changes in ({'ok': False}, {'tag': 'v1.0.0'}, {'tag': 'sdk-0.281.0-build.ffffffff'},
+                            {'source_commit': 'f'*40},
                             {'targets': {'linux-arm64': mac}},
                             {'targets': {**targets, 'duplicate': mac}}, {'schema': 'unrecognized'}):
                 with self.subTest(changes=changes), self.assertRaises(ValueError):

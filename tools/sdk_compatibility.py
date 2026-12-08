@@ -56,8 +56,10 @@ def select_archive(record, archive):
         rows = [(None, record)]
     elif schema == 'nex.multi-platform-release/1':
         version = record['version']
-        if (record.get('ok') is not True or record.get('tag') != 'v' + version
-                or not re.fullmatch(r'[a-f0-9]{40}', record.get('source_commit', ''))):
+        commit = record.get('source_commit', '')
+        if (record.get('ok') is not True or not isinstance(commit, str)
+                or not re.fullmatch(r'[a-f0-9]{40}', commit)
+                or record.get('tag') not in ('v' + version, f'sdk-{version}-build.{commit[:8]}')):
             raise ValueError('invalid multi-platform release identity or qualification')
         rows = record['targets'].items()
     else:
@@ -331,10 +333,10 @@ def main():
                  (old, new, candidate_sdk/'share'/'nex', root, environment, False))):
             print(name, flush=True)
             data = check(*params)
-            if data.get('ok') is not True:
-                raise ValueError(name + ' returned an incomplete result')
             result['checks'][name] = data
             save(report, result)
+            if data.get('ok') is not True:
+                raise ValueError(name + ' returned an incomplete result; see ' + str(report))
         if proposal:
             print('backend_agreement', flush=True)
             result['checks']['backend_agreement'] = check_release_agreement(

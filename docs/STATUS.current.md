@@ -17,7 +17,7 @@ macOS ARM64, Windows x64, Linux x86-64 or Linux ARM64. The compiler reports
 **toolchain 1.2.0 / language 0.28 / task ABIs 7/8**. Here 0.28 is the fallback
 for projects without a language selection. Projects can select 0.28, 0.29 or
 0.30 in `nex.json`. Changing the language of a stored graph requires an explicit
-migration. [Download the SDK](https://github.com/sae-ru/NEX/releases/tag/v1.2.0) · [Host prerequisites](https://github.com/sae-ru/NEX/releases/tag/v1.2.0)
+migration. [Download the SDK](https://github.com/sae-ru/NEX/releases/tag/sdk-1.2.0-build.e1bc8679) · [Host prerequisites](https://github.com/sae-ru/NEX/releases/tag/sdk-1.2.0-build.e1bc8679)
 
 The stable SDK 1.2.0 includes [streaming CSV, decimal parsing and complete file writes](stdlib.md#streaming-csv-and-file-io).
 SDK 1.2.0 includes [PostgreSQL pools and cursors](stdlib-application.md#sqlite-and-postgresql),
@@ -27,9 +27,9 @@ SDK 1.2.0 includes [PostgreSQL pools and cursors](stdlib-application.md#sqlite-a
 
 The 1.x compatibility contract covers documented 0.30 source behavior, public
 standard-library declarations, specified CLI fields and project history. On each
-supported host, SDK 1.1.0 was tested with projects from SDK 1.0.0.
+supported host, the build with skill 0.1.14 was compared with the previous stable SDK 1.2.0.
 The comparison records the archive hashes and results for each host.
-[Compatibility contract](compatibility.md#compatibility-target-for-10) · [Results by host](https://github.com/sae-ru/NEX/releases/download/v1.1.0/compatibility.json)
+[Compatibility contract](compatibility.md#compatibility-target-for-10) · [Results by host](https://github.com/sae-ru/NEX/releases/download/sdk-1.2.0-build.e1bc8679/compatibility.json)
 
 Language 0.30 supports typed cells, [structured reference tasks](reference-tasks.md),
 [persistent UI](persistent-ui.md), native libraries and

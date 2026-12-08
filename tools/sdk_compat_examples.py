@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 
 
 # Reviewed entry points from the published examples. Named checks belong to the
@@ -42,6 +43,11 @@ WORKBOARD = {
     "server.nex": ("native", ("workboard::server_app::principal_export_names",)),
     "model.nex": ("native", ("workboard::model::snapshot_contract", "workboard::model::Unicode_summary")),
 }
+TEST_PROJECTS = {
+    "workboard": WORKBOARD,
+    "web-bindings": {"main.nex": ("web", ("web_bindings::binding_event_changes_state",))},
+}
+SERVER_PROJECTS = {"http-files": "main.nex"}
 
 
 PUBLISHED_02801 = (set(PROGRAMS) - {"java-circular-fifo", "insertion-ordered-map"}) | {"workboard"}
@@ -131,10 +137,26 @@ def check_entry(nex, project, entry):
 
 def observe(nex, project, name, build_dir, runtime_cache):
     entries = []
-    if name == "workboard":
-        for entry, (backend, tests) in WORKBOARD.items():
+    if name in TEST_PROJECTS:
+        for entry, (backend, tests) in TEST_PROJECTS[name].items():
             entries.append({"entry": entry, "revision": check_entry(nex, project, entry),
                             "tests": named_tests(nex, project, entry, backend, tests, build_dir, runtime_cache)})
+    elif name in SERVER_PROJECTS:
+        entry = SERVER_PROJECTS[name]
+        revision = check_entry(nex, project, entry)
+        build = ("build", entry, "--target", "server", "--profile", "release", "--build-directory", str(build_dir))
+        if sys.platform == "win32" and name == "http-files":
+            error = invoke(nex, project, *build, expected_error="E_TARGET", runtime_cache=runtime_cache)
+            if error.get("message") != "native HTTP file handlers currently require Linux or macOS":
+                raise ValueError(f"{name}/{entry}: unexpected native server target diagnostic")
+            entries.append({"entry": entry, "revision": revision, "native_server_build_error": error["code"]})
+        else:
+            built = invoke(nex, project, *build, runtime_cache=runtime_cache)
+            executable = built.get("executable")
+            if (built.get("revision") != revision or not isinstance(executable, str)
+                    or not Path(executable).is_file()):
+                raise ValueError(f"{name}/{entry}: missing native server artifact for the checked revision")
+            entries.append({"entry": entry, "revision": revision, "native_server_build": True})
     else:
         for entry, (expected, tests) in PROGRAMS[name].items():
             revision = check_entry(nex, project, entry)
@@ -175,8 +197,8 @@ def check_examples(baseline_nex: Path, candidate_nex: Path, examples: Path, root
         inputs = {p.relative_to(src).as_posix(): digest(p.read_bytes()) for p in sorted(src.rglob("*"))
                   if p.is_file() and p.suffix in (".json", ".nex") and ".nex" not in p.relative_to(src).parts}
         data["inputs_sha256"] = inputs
-        entries = WORKBOARD if name == "workboard" else PROGRAMS.get(name, {})
-        if spec["entry"] not in entries:
+        entries = TEST_PROJECTS.get(name, PROGRAMS.get(name, ()))
+        if spec["entry"] not in entries and SERVER_PROJECTS.get(name) != spec["entry"]:
             data.update(ok=False, reason="published 0.30 project has no reviewed executable entry plan")
             continue
         lock_sha = inputs.get("nex.lock.json")
@@ -218,7 +240,8 @@ def check_examples(baseline_nex: Path, candidate_nex: Path, examples: Path, root
             "language": "0.30", "projects": projects, "other_manifest_counts": other_languages,
             "missing_published_02801_projects": missing,
             "scope": "Published projects explicitly selecting 0.30: source checks, reference/native Release mains, "
-                     "named reference/native tests and the Workboard reference/generated TypeScript client test.",
+                     "named reference/native tests, native HTTP file server assembly on Linux and macOS, the "
+                     "unsupported target diagnostic on Windows and generated TypeScript client tests.",
             "outside_scope": ["Examples without an explicit 0.30 manifest", "Browser interaction and deployed HTTP traffic",
                               "External C++ hosts, separate library linkage, debugger and profiler sessions",
                               "Device and mobile execution"]}
