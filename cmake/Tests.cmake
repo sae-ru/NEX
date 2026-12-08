@@ -1768,7 +1768,8 @@ add_test(NAME linux_image_preparation COMMAND ${Python3_EXECUTABLE} -B
 set_tests_properties(linux_image_preparation PROPERTIES TIMEOUT 30)
 add_test(NAME sdk_build_workflow COMMAND ${Python3_EXECUTABLE} -B
   ${CMAKE_CURRENT_SOURCE_DIR}/tests/sdk_build_workflow.py)
-set_tests_properties(sdk_build_workflow PROPERTIES TIMEOUT 90)
+set_tests_properties(sdk_build_workflow PROPERTIES TIMEOUT 90
+  ENVIRONMENT "NEX_TEST_AGENT_INSTALL_BUILD=${CMAKE_BINARY_DIR};NEX_TEST_AGENT_INSTALL_CMAKE=${CMAKE_COMMAND}")
 add_test(NAME diagnostic_catalogue COMMAND ${Python3_EXECUTABLE} -B
   ${CMAKE_CURRENT_SOURCE_DIR}/tests/diagnostic_catalogue.py $<TARGET_FILE:nex>)
 set_tests_properties(diagnostic_catalogue PROPERTIES TIMEOUT 90)

@@ -9,6 +9,29 @@ Codex marketplace ZIP and standalone `nex-programming` skill from the same
 commit. The output contains the SDK in `distribution/`, the ZIPs and their
 checksums in `plugins/`, and both sets of hashes in `report.json`.
 
+## Agent tools in the installed SDK
+
+The SDK built from this checkout includes the Codex marketplace in
+`share/nex` and the standalone skill in
+`share/nex/plugins/nex/skills/nex-programming`. Use the installed files with
+the SDK on PATH. For Codex, register the SDK's marketplace directory and
+install the plugin.
+
+```sh
+codex plugin marketplace add /path/to/sdk/share/nex
+codex plugin add nex-developer-tools@nex-plugins
+```
+
+For DeepSeek Harness or Hermes, copy the installed `nex-programming` folder
+into the harness's skills directory. The optional ZIP distributions use the
+same skill files.
+
+On the Parcel Audit repair, version 0.1.14 used 136,510 tokens including
+cached input, down from 231,733 with 0.1.13. Both runs used SDK 1.2.0,
+one fresh Codex session and the same acceptance tests. The new binary and
+the binary rebuilt from its saved revision both passed six independent
+scenarios. [Measurement](evidence/codex-parcel-repair-skill-0.1.14.json)
+
 From a clean checkout, select the configuration for the intended host and use
 a fresh path for each build. For example, on Linux x86-64:
 

@@ -60,8 +60,10 @@ install(DIRECTORY tools/macos DESTINATION share/nex/tools PATTERN __pycache__ EX
 install(FILES tools/sdk_acceptance.py tools/sdk_host.py tools/sdk_stdlib.py tools/sdk_references.py tools/sdk_workboard.py tools/sdk_source_contracts.py tools/sdk_typed_source.py tools/sdk_task_limits.py tools/sdk_source_exceptions.py tools/sdk_source_handlers.py tools/server_workload.py tools/provider_sdk.py DESTINATION share/nex/tools)
 install(FILES tools/compiler_cohort.py DESTINATION share/nex/tools)
 install(FILES tools/nex_rename.py DESTINATION share/nex/tools)
-install(FILES plugins/nex/skills/nex-programming/scripts/api.py plugins/nex/skills/nex-programming/scripts/prompt.py
-  DESTINATION share/nex/plugins/nex/skills/nex-programming/scripts)
+install(DIRECTORY plugins/nex DESTINATION share/nex/plugins COMPONENT AgentTools
+  PATTERN __pycache__ EXCLUDE)
+install(FILES .agents/plugins/marketplace.json
+  DESTINATION share/nex/.agents/plugins COMPONENT AgentTools)
 install(FILES tools/nex_sample.py tools/nex_dep.py tools/nex_registry.py tools/nex_incident.py tools/nex_find.py DESTINATION share/nex/tools)
 install(DIRECTORY registry DESTINATION share/nex FILES_MATCHING PATTERN "*.json")
 install(FILES tools/ctest_report.py DESTINATION share/nex/tools)

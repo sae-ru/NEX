@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "nex-developer-tools",
-  "version": "0.1.13",
+  "version": "0.1.14",
   "description": "Write and maintain NEX applications using the installed compiler's task-based API search, bounded symbol context and diagnostics.",
   "author": {
     "name": "sae-ru",
@@ -36,7 +36,7 @@
         "logoDark": "./assets/icon-dark.svg"
       },
       "publication": {
-        "release_notes": "Use the project card from nex prompt to edit and check the application in the first tool call."
+        "release_notes": "Follow a failed test to the relevant source function and use a short native release build command."
       }
     }
   }
