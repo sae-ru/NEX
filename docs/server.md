@@ -162,11 +162,90 @@ no mutation is retried automatically and the one-second SQLite timeout is unchan
 
 ## Native runtime archives
 
+### SQL incident traces for native task handlers
+
+Set `NEX_INCIDENT_TRACE=1` on the server. The handler accepts the W3C version 00
+`traceparent` or generates a trace ID and returns it as `X-Trace-Id`. If a
+structured SQL operation fails, the server writes a `nex.incident/1` JSON line
+to stderr with the release build key and revision, request and task IDs,
+elapsed time, operation site and up to eight compiled caller sites. The record
+includes no SQL parameters, request body or account data. Set `NEX_HTTP_METRICS=1`
+to expose an authenticated `/metrics` endpoint with counts by HTTP status class.
+
+Keep the native build report, graph snapshot and release manifest. Export one
+incident line into `incident.json`. Use the published manifest from that runtime:
+
+```sh
+nex build server.nex --target server --profile release --json > build.json
+python3 tools/nex_incident.py record --build-report build.json --output release.json
+nex prompt --from-trace incident.json --manifest release.json --json
+```
+
+For a packaged server, also give `record` its `application.json` through
+`--application`. The recorded SHA-256 then belongs to the installed binary.
+The prompt resolves the operation in the archived graph after matching the
+release identity. For a standard-library operation it uses the first observed
+caller in application sources. It includes a direct test when the graph knows
+one. Use a fixture to reproduce the failure and test the patch.
+
+For lookup by Trace ID, set `NEX_TRACE_STORE` to the exported incident
+directory. Put each record at `TRACE_ID.json` and its release manifest at
+`manifests/BUILD_KEY.json`. Then use `nex prompt --from-trace TRACE_ID --json`.
+The lookup reads local files from the configured export.
+
+With `NEX_INCIDENT_TRACE=1`, set `NEX_HTTP_SLOW_MS` to a positive threshold
+between 1 and 300000. The server logs a `state: "slow"` record for a completed
+authenticated request over that threshold, including successful requests.
+With the operator bearer token, request `GET /metrics/trace/TRACE_ID` while a
+request is running to export a `state: "active"` record. Use the trace ID from
+the incoming `traceparent`, or save the response header after completion.
+A duplicate active ID returns 409. An ID that has finished or never entered
+the handler returns 404. The lookup uses the server's HTTP workers, so an
+operator needs an available worker for the live request.
+
+`timings_us` reports `http.queue`, `http.handler`, `sql.queue`, `sql.pool`
+and `sql.execute`. HTTP queue time measures a connection's wait for the
+worker and is charged once. Handler wall time includes its SQL waits.
+SQL timings sum structured operations, including concurrent ones, and
+can exceed handler wall time. A completed record names the largest measured phase. Its handler-only
+estimate subtracts summed SQL timings and floors the result at zero.
+SQL execution includes preparation of the connection and transaction cleanup. An async SQL operation still returns
+`E_SQL_BUSY` when the PostgreSQL pool is full. The associated contention
+counter and stage identify that case even when the measured wait is tiny.
+`NEX_HTTP_METRICS=1` exposes cumulative Prometheus histogram buckets and
+the PostgreSQL pool contention count through `/metrics`.
+
+Export the active or slow record as `TRACE_ID.json` and use the same release
+manifest and archived graph as for failed SQL. If the record has a compiled
+SQL site, the prompt locates its application caller and related test where
+available. A request without a SQL site falls back to the recorded server
+entry. These timings cover the standalone native HTTP adapter used by
+Workboard PostgreSQL.
+
+`tools/nex_release_server.py` runs the native build, package assembly and an
+authenticated HTTP probe after unpacking `application.tar.gz` in a fresh
+directory. The Linux server release workflow attaches the archive, build
+identity and verification report to its CI run. The report includes the
+graph hash. To retain the snapshot and debug map in controlled storage,
+run the release helper with `--retain-investigation` and save the separate
+`investigation.tar.gz`.
+
 `nex build FILE --library --entry NAME` creates a native static archive containing the selected function's reachable closure and only the runtime components it needs. No C main wrapper is generated. A trusted C++ host can use the matching installed `runtime/nex_host.h`, the symbol reported by `nex context`, and request scopes to contain traps. Heap arguments/results use opaque handle pointers; immutable values may be read by trusted host helpers. Release owned handles or let their request scope reclaim them. This is an internal/version-matched host ABI, not source-level unsafe FFI syntax or a stable ABI promise across versions. Storage consumers additionally link the configured SQLite library. Target selection and target-specific dependencies use `--target TRIPLE` or `--toolchain FILE` from the native build guide; the host embedding the archive must match its architecture/runtime ABI.
 
 Native builds cache runtime component objects by captured source/header contents, compiler/profile/target and relevant native dependencies, checking object integrity. Exact runtime input projections accompany compilation, so edits to live runtime sources do not alter a build already in progress. NEX function compilation remains whole-program for the selected closure; separate NEX compilation is still pending.
 
 Build JSON reports `kind` (`executable`, `static_library` or `http_server`), `metadata` and `notices`. Metadata records selected runtime components and their captured input directory. Native outputs that embed nlohmann/json or cpp-httplib include the full matching MIT license texts in `THIRD_PARTY_NOTICES.txt`; `-o PATH` copies these to `PATH.THIRD_PARTY_NOTICES.txt`. Distribute the companion notices with those outputs. Pure programs omit them. This does not package external SQLite/OpenSSL libraries or their distribution requirements; portable SDK/runtime dependency bundles remain pending.
+
+## Gateway identities on a loopback backend
+
+An API server can use `--api-proxy-key /absolute/path/to/key` behind a
+same-host gateway that authenticates users. The file contains 64 lowercase hex
+digits generated by `openssl rand -hex 32`. In this mode the server binds to
+IPv4 loopback and its `/api/` routes require one `X-NEX-Proxy-Key` and one
+`X-NEX-Principal`. The principal is `oidc-` followed by 64 lowercase hex
+digits. The gateway sets both headers from its trusted session and key.
+The server continues to use `--auth` for its operator metrics endpoint.
+[Workboard gateway](../examples/workboard/gateway/README.md)
 
 ## Exact cross-origin API configuration
 

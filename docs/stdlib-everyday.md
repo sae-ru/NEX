@@ -31,7 +31,9 @@ server fn example() -> unit !{io} {
   parsing accepts the extended Internet profile with seconds, an explicit `Z`
   or `±HH:MM` offset and an optional 1–9 digit fraction. Leap seconds,
   offsetless timestamps, week dates and ordinal dates are outside this API.
-  `format_utc` normalizes timestamps to `Z`.
+  `format_utc` emits canonical UTC, with trailing fractional zeros removed.
+  Use `time_format::normalize_iso8601_utc` from `std/time_format.nex` when
+  the output must preserve the original fractional width, such as `.1200`.
 - `iana_offset`, `iana_local` and `format_iana` use the host's ICU time zone
   data, including IANA daylight-saving rules. Unknown zone IDs return a result
   error. For a fixed offset or explicitly supplied zone data, use

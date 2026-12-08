@@ -58,6 +58,7 @@ Generated from checked SDK sources with `nex doc --kind stdlib`. See [NEXDoc](ne
 - [`std::tcp`](#stdtcp)
 - [`std::text`](#stdtext)
 - [`std::time`](#stdtime)
+- [`std::time_format`](#stdtime_format)
 - [`std::time_zone`](#stdtime_zone)
 - [`std::toml`](#stdtoml)
 - [`std::unicode`](#stdunicode)
@@ -8271,6 +8272,28 @@ pub fn unix_days(value: Date) -> result<i64>
 Count calendar days from 1970-01-01. Pre-epoch dates return negative values.
 
 [Source `@std/time.nex:32`](../lib/time.nex#L32)
+
+## `std::time_format`
+
+Timestamp conversions that preserve the number of written fractional digits.
+
+Import from `std/time_format.nex`.
+
+### `std::time_format::normalize_iso8601_utc`
+
+```nex
+pub fn normalize_iso8601_utc(value: str) -> result<str>
+```
+
+Convert an ISO 8601 timestamp to UTC, keeping all written fractional digits.
+
+**Parameter `value`** A timestamp with seconds, Z or ±HH:MM, and an optional 1–9 digit fraction.
+
+**Returns** The UTC timestamp with a trailing Z. A fraction such as .1200 retains all four digits.
+
+**Error `E_ISO8601`** The input is outside the ISO 8601 profile accepted by time::parse_iso8601.
+
+[Source `@std/time_format.nex:11`](../lib/time_format.nex#L11)
 
 ## `std::time_zone`
 

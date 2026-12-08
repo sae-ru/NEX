@@ -156,6 +156,7 @@ struct TaskGroup::Impl {
   std::vector<std::unique_ptr<Region>> regions;
   std::vector<uint64_t> graphSeen;std::vector<size_t> graphWork;uint64_t graphEpoch=0;
   std::shared_ptr<TaskAccess::Control> control;
+  const std::shared_ptr<const IncidentContext> incident=currentIncident;
   std::optional<TaskOwnerExecution> ownerExecution;
   TaskAccess::Owner ownerRequest;
   bool ownerCollectionPending=false;
@@ -848,6 +849,7 @@ struct TaskGroup::Impl {
       activeTaskState=this;activeTaskIndex=index;
       std::exception_ptr failure;
       try{
+        IncidentBinding trace(incident);
 #ifdef NEX_TASK_DEBUG_ENABLED
         TaskDebugTurn debug(runningJob->debugTask);
 #endif
@@ -1024,6 +1026,7 @@ TaskGroup::TaskGroup(TaskOwnerExecution owner,size_t maximumTasks,TaskExternalLi
   return std::make_shared<Impl>(1,maximumTasks,externalLimits,sourceFileReadFailures,sourceExceptionPrototype,owner);
 });}
 bool TaskGroup::ownerThreadExecution()const{return impl->ownerExecution.has_value();}
+size_t TaskGroup::currentIncidentTask()const noexcept{return activeTaskState==impl.get()?activeTaskIndex+1:0;}
 void TaskGroup::validateCell(const Value &value)const{
   impl->requireContext();
   if(!impl->ownerExecution||!impl->ownerExecution->validateCell)throw DataError("E_TASK_VALUE","managed cells require an owner-thread task context");

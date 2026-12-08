@@ -1,6 +1,6 @@
 ---
 status: current
-applies_to: "language 0.28; toolchain 1.1.0"
+applies_to: "language 0.30; toolchain 1.3.0"
 owner: repository
 generated_from: README.md#development-status
 ---
@@ -12,20 +12,22 @@ It reports recorded evidence, not a live observation of devices or remote jobs.
 For syntax and capabilities, query the selected compiler. For detailed history,
 use [STATUS](../STATUS.md); for next work, use [development priorities](development-priorities.md).
 
-**SDK 1.1.0** creates projects in language **0.30**. Download the archive for
-macOS ARM64, Windows x64, Linux x86-64 or Linux ARM64. The compiler reports
-**toolchain 1.1.0 / language 0.28 / task ABIs 7/8**. Here 0.28 is the fallback
-for projects without a language selection. Projects can select 0.28, 0.29 or
-0.30 in `nex.json`. Changing the language of a stored graph requires an explicit
-migration. [Download the SDK](https://github.com/sae-ru/NEX/releases/tag/v1.1.0) · [Host prerequisites](https://github.com/sae-ru/NEX/releases/tag/v1.1.0)
+The compiler in `main` reports **toolchain 1.3.0 / language 0.30 / task ABIs 7/8**.
+All ordinary projects use 0.30. Retained 0.28 and 0.29 graphs can be inspected
+and explicitly migrated. **SDK 1.3.0** is available for macOS ARM64, Windows x64,
+Linux x86-64 and Linux ARM64. [Download the SDK](https://github.com/sae-ru/NEX/releases/tag/v1.3.0) · [Migration guide](compatibility.md#archived-source-and-the-physical-projection)
 
-SDK 1.1 adds [streaming CSV, decimal parsing and complete file writes](stdlib.md#streaming-csv-and-file-io).
+The SDK includes [streaming CSV, decimal parsing and complete file writes](stdlib.md#streaming-csv-and-file-io).
+It includes [PostgreSQL pools and cursors](stdlib-application.md#sqlite-and-postgresql),
+[the Workboard service](../examples/workboard/README.md) and
+[HTTP/SQL latency diagnostics](server.md#sql-incident-traces-for-native-task-handlers).
+[PLAN.md](../PLAN.md) tracks future work.
 
 The 1.x compatibility contract covers documented 0.30 source behavior, public
-standard-library declarations, specified CLI fields and project history. On each
-supported host, SDK 1.1.0 was tested with projects from SDK 1.0.0.
-The comparison records the archive hashes and results for each host.
-[Compatibility contract](compatibility.md#compatibility-target-for-10) · [Results by host](https://github.com/sae-ru/NEX/releases/download/v1.1.0/compatibility.json)
+standard-library declarations, specified CLI fields and project history. The four
+standard SDK archives were compared with the previous stable SDK 1.2.0. The two
+older-glibc archives passed separate native installation and execution checks.
+[Compatibility contract](compatibility.md#compatibility-target-for-10) · [Results by host](https://github.com/sae-ru/NEX/releases/download/v1.3.0/compatibility.json) · [Older Linux installation results](https://github.com/sae-ru/NEX/releases/download/v1.3.0/qualification-legacy-linux.json)
 
 Language 0.30 supports typed cells, [structured reference tasks](reference-tasks.md),
 [persistent UI](persistent-ui.md), native libraries and

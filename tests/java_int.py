@@ -119,7 +119,7 @@ class JavaInt(h.ToolchainCase):
 
     def test_latest_language_backend_agreement_and_checked_arithmetic(self):
         fixture=json.loads((FIXTURE/'oracle.json').read_text())
-        (self.root/'nex.json').write_text('{"schema":"nex.project/1","language":"0.29","entry":"main.nex"}\n')
+        (self.root/'nex.json').write_text('{"schema":"nex.project/1","language":"0.30","entry":"main.nex"}\n')
         compiler_pin=hashlib.sha256(Path(h.NEX).read_bytes()).hexdigest()
         self.source(source(fixture['outputs']));checked=self.cli('check')
         reference=self.cli('eval','--steps','10000000',timeout=180)

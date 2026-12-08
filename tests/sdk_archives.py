@@ -355,9 +355,12 @@ class SourceCompatibilityHost(unittest.TestCase):
             record = {'schema': 'nex.multi-platform-release/1', 'ok': True, 'tag': 'v0.281.0',
                       'source_commit': 'b'*40, 'version': '0.281.0', 'targets': targets}
             self.assertEqual(self.compat.select_archive(record, path), ('0.281.0', 'macos-arm64', mac))
+            promoted = {**record, 'tag': 'sdk-0.281.0-build.bbbbbbbb'}
+            self.assertEqual(self.compat.select_archive(promoted, path), ('0.281.0', 'macos-arm64', mac))
             legacy = {'schema': 'nex.delivery-record/1', 'toolchain': '0.280.1', 'archive': mac['archive']}
             self.assertEqual(self.compat.select_archive(legacy, path), ('0.280.1', None, legacy))
-            for changes in ({'ok': False}, {'tag': 'v1.0.0'}, {'source_commit': 'f'*40},
+            for changes in ({'ok': False}, {'tag': 'v1.0.0'}, {'tag': 'sdk-0.281.0-build.ffffffff'},
+                            {'source_commit': 'f'*40},
                             {'targets': {'linux-arm64': mac}},
                             {'targets': {**targets, 'duplicate': mac}}, {'schema': 'unrecognized'}):
                 with self.subTest(changes=changes), self.assertRaises(ValueError):
@@ -389,6 +392,24 @@ class SourceCompatibilityHost(unittest.TestCase):
                     self.assertEqual(result.returncode, 2, result.stderr)
                     self.assertIn(message, result.stderr)
                     self.assertFalse(output.exists())
+
+    def test_prepared_archive_rejects_a_different_bundle_manifest(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            bundle = root/'bundle'
+            unpacked = root/'restored'
+            archive = root/'candidate.tar.gz'
+            archive.write_bytes(b'candidate bytes')
+            for folder, marker in ((bundle, 'planned'), (unpacked, 'different')):
+                manifest = folder/self.compat.sdk_archive.MANIFEST
+                manifest.parent.mkdir(parents=True)
+                manifest.write_text(json.dumps({'schema': 'nex.sdk-bundle/1', 'ok': True,
+                                                'toolchain': '1.1.0', 'marker': marker}))
+            prepared = self.compat.prepared_archive(bundle, archive)
+            self.assertEqual(prepared.provenance['archive_sha256'], hashlib.sha256(archive.read_bytes()).hexdigest())
+            with mock.patch.object(self.compat.sdk_archive, 'restore', return_value=unpacked):
+                with self.assertRaisesRegex(ValueError, 'manifest differs from the prepared bundle'):
+                    self.compat.open_archive(prepared, root/'install', {})
 
     def test_agreement_input_identity_includes_the_source_for_every_selected_case(self):
         with tempfile.TemporaryDirectory() as directory:

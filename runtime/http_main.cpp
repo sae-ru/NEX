@@ -13,6 +13,7 @@
 #include "nex_io.h"
 #include "nex_json.h"
 #include "nex_auth.h"
+#include "nex_incident.h"
 #ifdef _WIN32
 #include "nex_host_windows.h"
 #endif
@@ -37,6 +38,7 @@
 #endif
 #include <openssl/crypto.h>
 #include <openssl/evp.h>
+#include <openssl/rand.h>
 #include <array>
 #include <csignal>
 #include <filesystem>
@@ -44,6 +46,7 @@
 #include <iostream>
 #include <optional>
 #include <regex>
+
 
 #ifdef NEX_ASYNC_TASKS
 extern "C" nexrt::Handle *nex_server_task_dispatch(nexrt::Handle *request,unsigned workers);
@@ -62,6 +65,171 @@ namespace fs=std::filesystem;
 std::atomic<bool> interrupted{false};
 static_assert(std::atomic<bool>::is_always_lock_free);
 void signal(int){interrupted=1;}
+#ifndef NEX_HTTP_FILE_HANDLER
+bool telemetryEnabled(const char *key){
+  auto value=std::getenv(key);
+  return value&&std::string_view(value)=="1";
+}
+
+uint64_t slowRequestMicros(){
+  const auto raw=std::getenv("NEX_HTTP_SLOW_MS");
+  if(!raw)return 0;
+  std::string_view value(raw);
+  unsigned milliseconds=0;
+  const auto parsed=std::from_chars(value.data(),value.data()+value.size(),milliseconds);
+  if(parsed.ec!=std::errc{}||parsed.ptr!=value.data()+value.size()||milliseconds>300000)
+    throw std::runtime_error("NEX_HTTP_SLOW_MS must be in 0..300000");
+  return uint64_t(milliseconds)*1000;
+}
+
+thread_local uint64_t connectionQueueMicros=0;
+class TimedConnectionQueue final:public httplib::TaskQueue {
+  httplib::ThreadPool workers;
+public:
+  TimedConnectionQueue(size_t count,size_t limit):workers(count,count,limit){}
+  bool enqueue(std::function<void()> run) override {
+    const auto queued=nexrt::IncidentClock::now();
+    return workers.enqueue([queued,run=std::move(run)]{
+      connectionQueueMicros=nexrt::incidentMicros(nexrt::IncidentClock::now()-queued);
+      run();
+      connectionQueueMicros=0;
+    });
+  }
+  void shutdown() override {workers.shutdown();}
+};
+
+struct HttpLatency {
+  static constexpr std::array<uint64_t,10> bounds{1000,5000,10000,25000,50000,100000,250000,500000,1000000,5000000};
+  std::array<uint64_t,bounds.size()+1> buckets{};
+  uint64_t count=0,sum=0;
+  void observe(uint64_t micros){
+    ++count;sum+=micros;
+    ++buckets[size_t(std::lower_bound(bounds.begin(),bounds.end(),micros)-bounds.begin())];
+  }
+  void append(std::string &body,std::string_view phase) const {
+    const auto label=std::string("{phase=\"")+std::string(phase)+"\"";
+    uint64_t cumulative=0;
+    for(size_t i=0;i<buckets.size();++i){
+      cumulative+=buckets[i];
+      const auto bound=i==bounds.size()?std::string("+Inf"):std::to_string(bounds[i]/1000000.0);
+      body+="nex_request_duration_seconds_bucket"+label+",le=\""+bound+"\"} "+std::to_string(cumulative)+"\n";
+    }
+    body+="nex_request_duration_seconds_sum"+label+"} "+std::to_string(sum/1000000.0)+"\n";
+    body+="nex_request_duration_seconds_count"+label+"} "+std::to_string(count)+"\n";
+  }
+};
+
+struct HttpDiagnostics {
+  using Context=std::shared_ptr<const nexrt::IncidentContext>;
+  const bool metrics,traces;
+  const uint64_t slow;
+  std::mutex mutex;
+  std::multimap<std::string,Context> active;
+  std::array<HttpLatency,5> latency;
+  uint64_t poolContentions=0;
+
+  HttpDiagnostics():metrics(telemetryEnabled("NEX_HTTP_METRICS")),
+    traces(telemetryEnabled("NEX_INCIDENT_TRACE")&&nex_application_identity()),slow(slowRequestMicros()){}
+  bool enabled() const {return metrics||traces;}
+  void append(std::string &body){
+    static constexpr std::array<std::string_view,5> phases{"http.queue","http.handler","sql.queue","sql.pool","sql.execute"};
+    std::lock_guard lock(mutex);
+    body+="# TYPE nex_request_duration_seconds histogram\n";
+    for(size_t i=0;i<phases.size();++i)latency[i].append(body,phases[i]);
+    body+="# TYPE nex_sql_pool_contentions_total counter\nnex_sql_pool_contentions_total "+std::to_string(poolContentions)+"\n";
+  }
+  static std::string record(const nexrt::IncidentContext &request,const nexrt::IncidentSnapshot &timing,
+                            uint64_t elapsed,std::string_view state){
+    const auto *identity=nex_application_identity();
+    if(!identity)return {};
+    const auto &observed=timing.observed;
+    auto stage="http.handler";
+    if(state=="active"){
+      if(timing.operation&&observed.phase!=nexrt::SqlPhase::Finished){
+        if(observed.phase==nexrt::SqlPhase::Pool)stage="sql.pool";
+        else if(observed.phase==nexrt::SqlPhase::Execute)stage="sql.execute";
+        else stage="sql.queue";
+      }
+    }else{
+      const uint64_t sql=timing.sqlQueued+timing.pool+timing.execution;
+      const uint64_t other=elapsed-std::min(elapsed,sql);
+      const std::array stages{request.httpQueue,other,timing.sqlQueued,timing.pool,timing.execution};
+      static constexpr std::array names{"http.queue","http.handler","sql.queue","sql.pool","sql.execute"};
+      stage=names[size_t(std::max_element(stages.begin(),stages.end())-stages.begin())];
+    }
+    std::string text="{\"schema\":\"nex.incident/1\",\"trace_id\":"+nexrt::quoted(request.trace)+
+      ",\"request_id\":"+nexrt::quoted(request.request)+",\"application\":"+identity+
+      ",\"state\":"+nexrt::quoted(std::string(state))+",\"stage\":"+nexrt::quoted(stage)+
+      ",\"duration_ms\":"+std::to_string((request.httpQueue+elapsed)/1000)+
+      ",\"timings_us\":{\"http.queue\":"+std::to_string(request.httpQueue)+
+      ",\"http.handler\":"+std::to_string(elapsed)+",\"sql.queue\":"+std::to_string(timing.sqlQueued)+
+      ",\"sql.pool\":"+std::to_string(timing.pool)+",\"sql.execute\":"+std::to_string(timing.execution)+
+      "},\"pool_contentions\":"+std::to_string(timing.poolContentions);
+    if(timing.operation&&timing.operation->site&&timing.operation->site->site){
+      text+=",\"task_id\":"+std::to_string(timing.operation->task)+
+        ",\"operation_site\":"+nexrt::quoted(timing.operation->site->site)+",\"caller_sites\":[";
+      bool first=true;
+      for(const auto *caller:timing.operation->callers){
+        if(!caller||!caller->site)continue;
+        if(!first)text+=',';
+        first=false;text+=nexrt::quoted(caller->site);
+      }
+      text+=']';
+    }
+    return text+'}';
+  }
+
+  class Request {
+    HttpDiagnostics &diagnostics;
+  public:
+    Context context;
+    Request(HttpDiagnostics &diagnostics,Context selected):diagnostics(diagnostics),context(std::move(selected)){
+      if(!context||context->trace.empty())return;
+      std::lock_guard lock(diagnostics.mutex);
+      diagnostics.active.emplace(context->trace,context);
+    }
+    ~Request() noexcept {
+      if(!context)return;
+      const auto elapsed=nexrt::incidentMicros(nexrt::IncidentClock::now()-context->started);
+      try{
+        {
+          std::lock_guard lock(diagnostics.mutex);
+          auto [first,last]=diagnostics.active.equal_range(context->trace);
+          for(auto item=first;item!=last;++item)
+            if(item->second==context){diagnostics.active.erase(item);break;}
+        }
+        const auto timing=context->sample();
+        if(diagnostics.metrics){
+          std::lock_guard lock(diagnostics.mutex);
+          const std::array durations{context->httpQueue,elapsed,timing.sqlQueued,timing.pool,timing.execution};
+          for(size_t i=0;i<durations.size();++i)diagnostics.latency[i].observe(durations[i]);
+          diagnostics.poolContentions+=timing.poolContentions;
+        }
+        if(diagnostics.slow&&elapsed+context->httpQueue>=diagnostics.slow&&!context->trace.empty()){
+          const auto line=record(*context,timing,elapsed,"slow")+'\n';
+          std::fwrite(line.data(),1,line.size(),stderr);
+        }
+      }catch(...){/* Telemetry cannot affect the response. */}
+    }
+    Request(const Request &)=delete;
+  };
+};
+
+std::string incidentTraceId(std::string_view parent){
+  auto hex=[](char c){return (c>='0'&&c<='9')||(c>='a'&&c<='f');};
+  if(parent.size()==55&&parent.starts_with("00-")&&parent[35]=='-'&&parent[52]=='-'){
+    auto trace=parent.substr(3,32),span=parent.substr(36,16),flags=parent.substr(53,2);
+    if(std::all_of(trace.begin(),trace.end(),hex)&&std::all_of(span.begin(),span.end(),hex)&&
+       std::all_of(flags.begin(),flags.end(),hex)&&trace.find_first_not_of('0')!=std::string_view::npos&&
+       span.find_first_not_of('0')!=std::string_view::npos)return std::string(trace);
+  }
+  std::array<unsigned char,16> random{};
+  if(RAND_bytes(random.data(),int(random.size()))!=1)return {};
+  const char digits[]="0123456789abcdef";std::string trace;
+  for(auto value:random){trace+=digits[value>>4];trace+=digits[value&15];}
+  return trace;
+}
+#endif
 std::string read(const std::string &path){std::ifstream file(path,std::ios::binary);if(!file)throw std::runtime_error("cannot read configured file");return {std::istreambuf_iterator<char>(file),{}};}
 std::array<unsigned char,32> digest(const std::string &token){
   std::array<unsigned char,32> out{};unsigned size=0;
@@ -129,6 +297,8 @@ bool corsHeaders(const httplib::Request &request){
 struct Config {
   std::string host="127.0.0.1",auth,database,assets,cert,key,foreign,filesRoot;
   bool filesWritable=false,filesWriteSpecified=false;
+  std::string apiProxyKeyFile;
+  std::optional<std::array<unsigned char,32>> apiProxyKey;
   std::set<std::string> cors;
   int port=8080,workers=8,queue=64;uint64_t budget=1000000,timeout=5000;
 #ifdef NEX_HTTP_FILE_HANDLER
@@ -222,7 +392,11 @@ Config config(int argc,char **argv){
       continue;
     }
 #endif
-    if(option=="--files-root"){
+    if(option=="--api-proxy-key"){
+      if(!c.apiProxyKeyFile.empty()||!fs::path(value).is_absolute())
+        throw std::runtime_error("--api-proxy-key requires one absolute key file");
+      c.apiProxyKeyFile=fs::canonical(value).string();
+    }else if(option=="--files-root"){
       if(!c.filesRoot.empty()||value.empty()||!fs::path(value).is_absolute())throw std::runtime_error("--files-root requires one absolute directory");
       c.filesRoot=value;
     }else if(option=="--files-write"){
@@ -250,6 +424,21 @@ Config config(int argc,char **argv){
 #endif
   if(c.auth.empty()||c.database.empty())throw std::runtime_error("server requires --auth FILE and --database FILE");
   if(c.cert.empty()!=c.key.empty())throw std::runtime_error("TLS requires both --cert FILE and --key FILE");
+  if(!c.apiProxyKeyFile.empty()){
+#ifdef NEX_HTTP_FILE_HANDLER
+    throw std::runtime_error("--api-proxy-key applies to the native API handler");
+#endif
+    if(c.host!="127.0.0.1"||!c.cors.empty())
+      throw std::runtime_error("--api-proxy-key requires an IPv4 loopback listener with no CORS rules");
+    if(!fs::is_regular_file(c.apiProxyKeyFile)||fs::file_size(c.apiProxyKeyFile)>65)
+      throw std::runtime_error("invalid API proxy key file");
+    auto key=read(c.apiProxyKeyFile);
+    if(key.ends_with("\n"))key.pop_back();
+    if(key.size()!=64||!std::all_of(key.begin(),key.end(),[](char c){
+      return (c>='0'&&c<='9')||(c>='a'&&c<='f');
+    }))throw std::runtime_error("API proxy key must contain 64 lowercase hex digits");
+    c.apiProxyKey=digest(key);
+  }
 #ifdef NEX_HTTP_FILE_HANDLER
   if(c.fileHttpPrefix.empty()||c.filesRoot.empty()||!c.cors.empty())
     throw std::runtime_error("HTTP file handler requires --http-files-prefix and --files-root, with no API CORS options");
@@ -292,10 +481,26 @@ Config config(int argc,char **argv){
 #endif
   if(!c.assets.empty()){
     auto root=fs::weakly_canonical(c.assets);if(!fs::is_regular_file(root/"index.html"))throw std::runtime_error("static root must contain built index.html");
-    for(const auto &privateFile:{c.auth,c.database,c.cert,c.key})if(!privateFile.empty()&&inside(fs::weakly_canonical(privateFile),root))throw std::runtime_error("server credentials and database must be outside the static root");
+    for(const auto &privateFile:{c.auth,c.database,c.cert,c.key,c.apiProxyKeyFile})if(!privateFile.empty()&&inside(fs::weakly_canonical(privateFile),root))throw std::runtime_error("server credentials and database must be outside the static root");
     c.assets=root.string();
   }
   return c;
+}
+std::optional<std::string> authenticateApi(const httplib::Request &request,
+    const std::vector<Credential> &entries,const Config &config){
+  if(!config.apiProxyKey)return authenticate(request,entries);
+  if(request.remote_addr!="127.0.0.1"||request.get_header_value_count("X-NEX-Proxy-Key")!=1||
+     request.get_header_value_count("X-NEX-Principal")!=1)return {};
+  auto key=request.get_header_value("X-NEX-Proxy-Key");
+  if(key.size()!=64)return {};
+  const auto hash=digest(key);
+  if(CRYPTO_memcmp(hash.data(),config.apiProxyKey->data(),hash.size())!=0)return {};
+  auto principal=request.get_header_value("X-NEX-Principal");
+  if(!principal.starts_with("oidc-")||principal.size()!=69||
+     !std::all_of(principal.begin()+5,principal.end(),[](char c){
+       return (c>='0'&&c<='9')||(c>='a'&&c<='f');
+     }))return {};
+  return principal;
 }
 std::string mime(const fs::path &path){
   static const std::map<std::string,std::string> types={{".html","text/html; charset=utf-8"},{".css","text/css; charset=utf-8"},{".js","text/javascript; charset=utf-8"},{".json","application/json"},{".map","application/json"},{".txt","text/plain; charset=utf-8"},{".svg","image/svg+xml"},{".png","image/png"},{".jpg","image/jpeg"},{".webp","image/webp"},{".woff2","font/woff2"}};
@@ -756,7 +961,15 @@ int main(int argc,char **argv){
     std::unique_ptr<httplib::Server> server;
     if(c.cert.empty())server=std::make_unique<httplib::Server>();else server=std::make_unique<httplib::SSLServer>(c.cert.c_str(),c.key.c_str());
     if(!server->is_valid())throw std::runtime_error("HTTP/TLS server configuration is invalid");
-    server->new_task_queue=[&]{return new httplib::ThreadPool(c.workers,c.workers,c.queue);};
+#ifndef NEX_HTTP_FILE_HANDLER
+    HttpDiagnostics diagnostics;
+#endif
+    server->new_task_queue=[&]() -> httplib::TaskQueue* {
+#ifndef NEX_HTTP_FILE_HANDLER
+      if(diagnostics.enabled())return new TimedConnectionQueue(c.workers,c.queue);
+#endif
+      return new httplib::ThreadPool(c.workers,c.workers,c.queue);
+    };
     server->set_payload_max_length(1024*1024);server->set_read_timeout(5);server->set_write_timeout(5);server->set_keep_alive_timeout(2);server->set_keep_alive_max_count(100);
     server->set_default_headers({{"X-Content-Type-Options","nosniff"}});
     server->Get("/health",[](const auto &,auto &response){response.set_content("{\"ok\":true}","application/json");response.set_header("Cache-Control","no-store");});
@@ -931,7 +1144,7 @@ int main(int argc,char **argv){
           return httplib::Server::HandlerResponse::Handled;
         }
       }
-      if(request.path.starts_with("/api/")&&!authenticate(request,auth)){error(response,401,"UNAUTHORIZED");response.set_header("WWW-Authenticate","Bearer");response.set_header("Connection","close");return httplib::Server::HandlerResponse::Handled;}
+      if(request.path.starts_with("/api/")&&!authenticateApi(request,auth,c)){error(response,401,"UNAUTHORIZED");response.set_header("WWW-Authenticate","Bearer");response.set_header("Connection","close");return httplib::Server::HandlerResponse::Handled;}
       if(request.path.starts_with("/api/")&&request.has_header("Content-Length")){
         auto text=request.get_header_value("Content-Length");uint64_t size=0;auto parsed=std::from_chars(text.data(),text.data()+text.size(),size);
         if(parsed.ec!=std::errc()||parsed.ptr!=text.data()+text.size()||size>1024*1024){error(response,size>1024*1024?413:400,"INVALID_BODY_LENGTH");response.set_header("Connection","close");return httplib::Server::HandlerResponse::Handled;}
@@ -939,10 +1152,51 @@ int main(int argc,char **argv){
       return httplib::Server::HandlerResponse::Unhandled;
     });
     std::atomic<uint64_t> sequence{0};
+    std::array<std::atomic<uint64_t>,6> responses{};
+    if(diagnostics.metrics){
+      server->set_logger([&](const httplib::Request &request,const httplib::Response &response){
+        if(request.path.starts_with("/api/")&&response.status>=100&&response.status<600)
+          responses[size_t(response.status/100)].fetch_add(1,std::memory_order_relaxed);
+      });
+      server->Get("/metrics",[&](const httplib::Request &request,httplib::Response &response){
+        if(!authenticate(request,auth)){error(response,401,"UNAUTHORIZED");return;}
+        std::string body="# TYPE nex_http_responses_total counter\n";
+        for(size_t family=1;family<responses.size();++family)
+          body+="nex_http_responses_total{status_class=\""+std::to_string(family)+"xx\"} "+
+            std::to_string(responses[family].load(std::memory_order_relaxed))+"\n";
+        diagnostics.append(body);
+        response.set_content(std::move(body),"text/plain; version=0.0.4; charset=utf-8");
+      });
+    }
+    if(diagnostics.traces)server->Get(R"(/metrics/trace/([0-9a-f]{32}))",
+      [&](const httplib::Request &request,httplib::Response &response){
+        if(!authenticate(request,auth)){error(response,401,"UNAUTHORIZED");return;}
+        response.set_header("Cache-Control","no-store");
+        HttpDiagnostics::Context active;
+        {
+          std::lock_guard lock(diagnostics.mutex);
+          auto [first,last]=diagnostics.active.equal_range(request.matches[1].str());
+          if(first==last){error(response,404,"TRACE_NOT_ACTIVE");return;}
+          if(std::next(first)!=last){error(response,409,"TRACE_AMBIGUOUS");return;}
+          active=first->second;
+        }
+        const auto elapsed=nexrt::incidentMicros(nexrt::IncidentClock::now()-active->started);
+        response.set_content(HttpDiagnostics::record(*active,active->sample(true),elapsed,"active"),"application/json");
+      });
     auto dispatch=[&](const httplib::Request &request,httplib::Response &response){
       auto id=std::to_string(++sequence);response.set_header("X-Request-Id",id);response.set_header("Cache-Control","no-store");
-      auto user=authenticate(request,auth);if(!user){error(response,401,"UNAUTHORIZED",id);return;}
+      auto user=authenticateApi(request,auth,c);if(!user){error(response,401,"UNAUTHORIZED",id);return;}
       try{
+        HttpDiagnostics::Context incident;
+        if(diagnostics.enabled()){
+          const auto parent=request.get_header_value_count("traceparent")==1?request.get_header_value("traceparent"):std::string{};
+          auto trace=diagnostics.traces?incidentTraceId(parent):std::string{};
+          if(!trace.empty())response.set_header("X-Trace-Id",trace);
+          // A keep-alive connection entered the worker queue once.
+          incident=std::make_shared<const nexrt::IncidentContext>(std::move(trace),id,std::exchange(connectionQueueMicros,0));
+        }
+        HttpDiagnostics::Request observation(diagnostics,std::move(incident));
+        nexrt::IncidentBinding trace(observation.context);
         nexrt::RequestScope scope(c.budget,c.timeout);scope.setCancellation([&]{return interrupted||request.is_connection_closed();});scope.poll();
 #ifdef NEX_HTTP_FILES_ENABLED
         std::unique_ptr<nexrt::FileScope> filesScope;

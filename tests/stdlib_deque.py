@@ -37,7 +37,7 @@ def run(args,cwd,environment=None):
 class StdlibDeque(unittest.TestCase):
     def test_reference_native_and_optional_web(self):
         with tempfile.TemporaryDirectory(prefix='nex stdlib deque ') as temporary:
-            root=Path(temporary);(root/'nex.json').write_text(json.dumps({'schema':'nex.project/1','language':'0.28','entry':'main.nex'})+'\n');(root/'main.nex').write_text(SOURCE)
+            root=Path(temporary);(root/'nex.json').write_text(json.dumps({'schema':'nex.project/1','language':'0.30','entry':'main.nex'})+'\n');(root/'main.nex').write_text(SOURCE)
             checked=run(['check','--json'],root);self.assertEqual(checked.returncode,0,checked.stdout+checked.stderr)
             evaluated=run(['eval','--entry','main','--json'],root);self.assertEqual(evaluated.returncode,0,evaluated.stdout+evaluated.stderr)
             self.assertEqual(json.loads(evaluated.stdout)['stdout'],'deque-ok\n')

@@ -145,6 +145,7 @@ const std::vector<CliOption> &cliOptions(){
     add("--width","COUNT","Wrap long unquoted formatter lines to this display width.");
     add("--details","","Request analysis/3 identifier details.");
     add("--references","","Request analysis/2 symbol references.");
+    add("--include-packages","","Include imported packages in checked project API documentation.");
     add("--workload","FILE","Project profile/plan workload contract.");
     add("--adapter","NAME","Project debugger adapter.");
     add("--profile-output","FILE","Project profiling report destination.");
@@ -152,7 +153,7 @@ const std::vector<CliOption> &cliOptions(){
     add("--configuration","NAME","Select a project build configuration.");
     add("--profile","NAME","Native optimization/debug profile.");
     add("--target","TARGET","Native target/triple or a supported adapter target.");
-    add("--language-version","VERSION","Explicit source-language selection for init or migration.");
+    add("--language-version","VERSION","Explicit source-language selection for init, migration or discovery.");
     add("--toolchain","FILE","Explicit native toolchain configuration.");
     add("--toolchains","FILE","Task replay toolchain catalogue.");
     add("--entry","NAME","Select an executable/emitted entry function.");
@@ -164,7 +165,8 @@ const std::vector<CliOption> &cliOptions(){
     add("--task-workers","COUNT","Task executor worker ceiling.");
     add("--patch","FILE","Reviewed, revision-guarded graph patch.");
     add("--symbol","NAME","Select a source symbol for this operation.");
-    add("--registry","PATH","Source package registry directory.");
+    add("--registry","PATH_OR_HTTPS_URL","Source package registry directory or HTTPS root.");
+    add("--from-trace","FILE","Prepare a task from an incident and its release manifest.");
     add("--input","PATH","Relative name of the input fixture inside each sample directory.");
     add("--output","PATH","Command-specific output destination; see its guide.");
     add("--directory","PATH","Command-specific output/project directory.");
@@ -219,7 +221,7 @@ const std::vector<CliOption> &cliOptions(){
     for(auto &o:v){
       if(o.name=="--help")o.aliases={"-h"};
       if(o.name=="--output")o.aliases={"-o"};
-      if(o.name=="--registry"){o.restrictedCommands={"dep"};o.unique=true;o.restrictionMessage="--registry requires dep and a directory";}
+      if(o.name=="--registry"){o.restrictedCommands={"dep"};o.unique=true;o.restrictionMessage="--registry requires dep and a directory or HTTPS URL";}
       if(o.name=="--input"){o.restrictedCommands={"sample","prompt"};o.unique=true;o.restrictionMessage="--input requires sample or prompt and one fixture path";}
       if(o.name=="--check"||o.name=="--write"){o.restrictedCommands={"fmt"};o.unique=true;o.restrictionMessage=o.name+" requires fmt and may occur only once";}
       if(o.name=="--width"){o.restrictedCommands={"fmt"};o.unique=true;o.restrictionMessage="--width requires fmt and may occur only once";}
@@ -256,6 +258,7 @@ const std::vector<CliCommand> &cliCommands(){
     add("init","[DIRECTORY]","Create a new current-language project without overwriting files.","bootstrap","--language-version");
     add("project","[DIRECTORY|nex.build.json]","Plan/build/package/run/test/debug/profile project components.","project","--kind --component --configuration --build-directory --output --workload --foreign --adapter --profile-output --events --timeout --scenario --symbol --directory --notices --dpkg-notices --task-debug");
     add("describe","[--kind full|index | --field PATH]","Discover the selected compiled capability descriptor.","discovery","--kind --field");
+    add("find","TASK [--limit COUNT]","Find task-relevant SDK APIs, package imports and examples.","discovery","--limit --language-version");
     add("analyze","[FILE]","Read-only editor analysis with optional overlays/references.","editor","--overlay --references --details");
     add("fmt","FILE|DIRECTORY [--check|--write] [--width N]","Format current syntax, retaining comments and graph history.","format","--check --write --width");
     add("lsp","","Run the installed language server on standard input/output.","lsp","");
@@ -268,7 +271,7 @@ const std::vector<CliCommand> &cliCommands(){
     add("eval","[FILE]","Evaluate with the reference engine; preserve source stdout.","language","--revision --entry --steps --task-steps --task-timeout-ms --task-workers --foreign");
     add("build","[FILE]","Build a native application/library or a supported adapter target.","build",native+" --output --directory --library");
     add("run","[FILE] [-- PROGRAM_ARGS...]","Compile and run a native program.","build",native+" --foreign");
-    add("prompt","[TASK] [--input PATH --output PATH] [-- SDK_SELECTORS...]","Prepare an agent task with project context and its first edit and check. Reads omitted task from stdin.","cli","--input --output");
+    add("prompt","[TASK] [--input PATH --output PATH] [-- SDK_SELECTORS...] | --from-trace FILE [--manifest FILE]","Prepare an agent task with project context and its first edit and check. Reads omitted task from stdin for ordinary tasks.","cli","--input --output --from-trace --manifest");
     add("dep","add NAME@VERSION | restore | verify","Install or verify exact-version source dependencies.","cli","--kind --registry --directory");
     add("sample","[FILE] --input PATH --output PATH","Build once and check file examples from JSON pairs on stdin.","cli","--input --output");
     add("test","[FILE]","Run checked source tests.","language",native+" --foreign --interpreter-only --symbol --repair-context");
@@ -301,7 +304,7 @@ const std::vector<CliCommand> &cliCommands(){
     add("lock","[FILE]","Explicitly update reviewed dependency source pins.","build","--output");
     add("web","[FILE] --directory PATH","Generate the browser adapter from checked reachable code.","web","--revision --directory --output");
     add("api","[FILE]","Describe or generate checked HTTP API code.","api","--revision --directory");
-    add("doc","[FILE]","Generate Markdown or JSON API documentation from checked declarations and /// comments.","doc","--kind --revision --symbol --output");
+    add("doc","[FILE]","Generate Markdown or JSON API documentation from checked declarations and /// comments.","doc","--kind --revision --symbol --output --include-packages");
     add("token","--user USER --auth FILE","Create a token using operator-selected authentication data.","server","--user --auth");
     add("core","[CORE_FILE]","Inspect a matching native core or retained capsule.","core","--manifest --capsule --export --expression --thread --frame --timeout");
     add("diagnose","[FILE] --manifest FILE --log FILE","Attribute captured native diagnostics to retained source.","diagnostic","--revision --manifest --log");
@@ -328,7 +331,7 @@ const std::vector<CliCommand> &cliCommands(){
       if(c.name=="debug")c.choices["--kind"]={"lldb","dap","nex-dap"};
       if(c.name=="project")c.choices["--kind"]={"plan","build","package","run","test","build-test","debug","profile"};
       if(c.name=="migrate")c.choices["--kind"]={"plan","apply"};
-      if(c.name=="init"||c.name=="migrate")c.choices["--language-version"]={"0.28","0.29","0.30"};
+      if(c.name=="init"||c.name=="migrate"||c.name=="find")c.choices["--language-version"]={"0.30"};
       if(c.name=="contract")c.choices["--kind"]={"runtime","intent"};
       if(c.name=="task")c.choices["--kind"]={"init","notices","check","run","history","replay"};
       if(c.name=="inspect"||c.name=="inspect-private-task")c.choices["--kind"]={"plan","demand","value"};

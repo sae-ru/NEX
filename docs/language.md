@@ -1,9 +1,10 @@
 # NEX language specification
 
-SDK 1.0 creates projects declaring source language 0.30. The common grammar below
-describes the 0.28 baseline. Read the additions for 0.29 and 0.30 under the version
-declared in `nex.json`. An unversioned project uses 0.28. Existing graph revisions
-keep their language when opened with a newer SDK.
+The compiler in `main` uses source language 0.30 for ordinary projects, including
+those without a declared version. The grammar below provides the shared syntax.
+The 0.29 additions are inherited by 0.30 along with its reference grammar.
+Archived graph revisions retain their original language and can be inspected
+or migrated explicitly to 0.30.
 [Grammar](grammar.ebnf) · [Source version selection](compatibility.md#physical-projects-and-libraries) · [0.30 references and migration](references030.md) · [1.x compatibility](compatibility.md)
 
 The compiler supports logical debugging and pinned-workload

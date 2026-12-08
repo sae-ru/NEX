@@ -11,7 +11,7 @@ def require(value, message):
         raise RuntimeError(message)
 
 
-def compiler_cohort(doctor, index, *, languages=('0.27', '0.28')):
+def compiler_cohort(doctor, index, *, languages=('0.27', '0.28','0.30')):
     require(isinstance(doctor, dict) and doctor.get('schema') == 'nex.doctor/1',
             'compiler doctor schema is unsupported')
     require(isinstance(index, dict) and index.get('schema') == 'nex.discovery/1'

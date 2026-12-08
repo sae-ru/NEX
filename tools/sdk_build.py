@@ -17,6 +17,7 @@ import stat
 import subprocess
 import sys
 import tarfile
+import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -409,6 +410,30 @@ class Build:
             argv.append('--live')
         self.command('distribution', argv)
 
+    def release_compatibility(self, source, archive):
+        import sdk_archive
+        import sdk_compatibility
+
+        options = self.plan['release']
+        record, baseline = (Path(options[key]) for key in ('baseline_record', 'baseline_archive'))
+        qualified = sdk_compatibility.archive_input(record, baseline)
+        if not qualified.target or not re.fullmatch(r'[1-9][0-9]*\.[0-9]+\.[0-9]+', qualified.version):
+            raise ValueError('release compatibility needs an archive from a qualified stable SDK')
+        self.environment.update(NEX_TSC=options['tsc'], NEX_NODE=options['node'])
+        evidence = self.output / 'release-compatibility'
+        with tempfile.TemporaryDirectory(prefix='release-compat-', dir=self.output) as temporary:
+            bundle = sdk_archive.restore(archive['path'], Path(temporary)/'sdk', archive['sha256'])
+            self.command('release-compatibility', [self.plan['python'], '-B', source / 'tools/sdk_compatibility.py',
+                '--release-record', record, '--baseline-archive', baseline,
+                '--candidate-archive', archive['path'], '--candidate-bundle', bundle, '--output', evidence])
+        report = evidence / 'report.json'
+        receipt = decode(report.read_bytes())
+        if (receipt.get('ok') is not True or receipt.get('baseline_archive_sha256') != qualified.provenance['archive_sha256']
+                or receipt.get('candidate_archive', {}).get('archive_sha256') != archive['sha256']):
+            raise ValueError('release compatibility receipt does not match the selected SDK archives')
+        self.report['release_compatibility'] = {'ok': True, 'baseline_toolchain': qualified.version,
+            'baseline_archive_sha256': qualified.provenance['archive_sha256'], 'report_sha256': digest(report)}
+
     def run(self):
         started = time.monotonic()
         source = self.output / 'source'
@@ -450,6 +475,8 @@ class Build:
             archive = distribution.get('archive', {})
             if distribution.get('ok') is not True or not archive or digest(archive['path']) != archive['sha256']:
                 raise ValueError('distribution archive did not pass its maintained workflow')
+            if 'release' in self.plan:
+                self.release_compatibility(source, archive)
             verify_source(source, files)
             if digest(self.plan['config']) != self.plan['config_sha256']:
                 raise ValueError('build configuration changed during execution')
@@ -470,17 +497,31 @@ class Build:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('plan', 'run'))
+    parser.add_argument('action', choices=('plan', 'run', 'release'))
     parser.add_argument('--config', type=Path, required=True)
     parser.add_argument('--source', type=Path, default=ROOT)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--with-plugins', action='store_true', help='Also build the catalog, Codex and standalone skill ZIPs')
+    parser.add_argument('--baseline-record', type=Path)
+    parser.add_argument('--baseline-archive', type=Path)
+    parser.add_argument('--compatibility-tsc', type=Path, help='Installed TypeScript CLI for release compatibility')
+    parser.add_argument('--compatibility-node', default='node')
     args = parser.parse_args()
+    release_inputs = (args.baseline_record, args.baseline_archive, args.compatibility_tsc)
+    if args.action == 'release' and not all(release_inputs):
+        parser.error('release requires --baseline-record, --baseline-archive and --compatibility-tsc')
+    if args.action != 'release' and any(release_inputs):
+        parser.error('baseline inputs are used by the release action')
     try:
         selected = plan(args.config, args.source, args.output, with_plugins=args.with_plugins)
+        if args.action == 'release':
+            selected['release'] = {'baseline_record': str(args.baseline_record.resolve(strict=True)),
+                'baseline_archive': str(args.baseline_archive.resolve(strict=True)),
+                'tsc': str(args.compatibility_tsc.resolve(strict=True)),
+                'node': selected_tool(args.compatibility_node)}
         result = selected if args.action == 'plan' else Build(selected).run()
         print(json.dumps(result if args.action == 'plan' else
-            {key: result[key] for key in ('ok', 'archive', 'plugin_packages', 'seconds', 'release_qualification')
+            {key: result[key] for key in ('ok', 'archive', 'plugin_packages', 'seconds', 'release_qualification', 'release_compatibility')
              if key in result}, indent=2))
         return 0
     except (OSError, ValueError, RuntimeError, KeyError, TypeError, subprocess.SubprocessError) as error:

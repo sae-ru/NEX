@@ -30,8 +30,10 @@ fn export_name(user: str) -> str {
   }) + ".json";
 }
 
-server fn handle(request: http::Request) -> http::Response !{db,fs,state,task,throw} {
-  let loaded: result<model::Snapshot> = load();
+pub server fn handle_with_storage(request: http::Request,
+    read: server fn(str) -> result<model::Snapshot> !{db,task},
+    write: server fn(str, model::Snapshot, model::Snapshot) -> result<bool> !{db,task}) -> http::Response !{db,fs,state,task,throw} {
+  let loaded: result<model::Snapshot> = read(request.user);
   if !is_ok(loaded) { return failed(503, "storage_unavailable"); }
   let snapshot: model::Snapshot = unwrap(loaded);
   if request.path == "/api/items" && request.method == "GET" { return reply(200, snapshot, "Loaded."); }
@@ -48,7 +50,9 @@ server fn handle(request: http::Request) -> http::Response !{db,fs,state,task,th
       return task_wait(child);
     });
     let next: model::Snapshot = model::Snapshot(snapshot.next_id + 1, push(snapshot.items, item));
-    if !is_ok(save(next)) { return failed(503, "storage_unavailable"); }
+    let saved: result<bool> = write(request.user, snapshot, next);
+    if !is_ok(saved) { return failed(503, "storage_unavailable"); }
+    if !unwrap(saved) { return failed(409, "snapshot_changed"); }
     return reply(201, next, "Added.");
   }
   if request.path == "/api/items" && request.method == "PUT" {
@@ -62,7 +66,9 @@ server fn handle(request: http::Request) -> http::Response !{db,fs,state,task,th
       return item;
     });
     let next: model::Snapshot = model::Snapshot(snapshot.next_id, items);
-    if !is_ok(save(next)) { return failed(503, "storage_unavailable"); }
+    let saved: result<bool> = write(request.user, snapshot, next);
+    if !is_ok(saved) { return failed(503, "storage_unavailable"); }
+    if !unwrap(saved) { return failed(409, "snapshot_changed"); }
     return reply(200, next, "Updated.");
   }
   if request.method == "POST" && (request.path == "/api/export" || request.path == "/api/restore") {
@@ -76,10 +82,18 @@ server fn handle(request: http::Request) -> http::Response !{db,fs,state,task,th
     if !is_ok(saved) { return failed(404, "export_unavailable"); }
     let restored: result<model::Snapshot> = decode_json<model::Snapshot>(unwrap(saved));
     if !is_ok(restored) || !model::valid_snapshot(unwrap(restored)) { return failed(400, "invalid_export"); }
-    if !is_ok(save(unwrap(restored))) { return failed(503, "storage_unavailable"); }
+    let committed: result<bool> = write(request.user, snapshot, unwrap(restored));
+    if !is_ok(committed) { return failed(503, "storage_unavailable"); }
+    if !unwrap(committed) { return failed(409, "snapshot_changed"); }
     return reply(200, unwrap(restored), "Restored export.");
   }
   return failed(404, "not_found");
+}
+
+server fn handle(request: http::Request) -> http::Response !{db,fs,state,task,throw} {
+  return handle_with_storage(request,
+    server fn(user: str) -> result<model::Snapshot> !{db,task} { return load(); },
+    server fn(user: str, previous: model::Snapshot, next: model::Snapshot) -> result<bool> !{db,task} { return save(next); });
 }
 
 test fn principal_export_names() -> unit {

@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Run the published beta's 0.30 source and graph contracts on a host SDK."""
+from __future__ import annotations
+
 import argparse
 import hashlib
 import json
@@ -17,6 +19,7 @@ import agreement
 import sdk_archive
 from sdk_compat_cli import check_cli
 from sdk_compat_examples import check_examples
+from sdk_compat_project import check_locked_project
 from sdk_compat_snapshot import check_snapshot
 from sdk_compat_stdlib import check_stdlib
 
@@ -53,8 +56,10 @@ def select_archive(record, archive):
         rows = [(None, record)]
     elif schema == 'nex.multi-platform-release/1':
         version = record['version']
-        if (record.get('ok') is not True or record.get('tag') != 'v' + version
-                or not re.fullmatch(r'[a-f0-9]{40}', record.get('source_commit', ''))):
+        commit = record.get('source_commit', '')
+        if (record.get('ok') is not True or not isinstance(commit, str)
+                or not re.fullmatch(r'[a-f0-9]{40}', commit)
+                or record.get('tag') not in ('v' + version, f'sdk-{version}-build.{commit[:8]}')):
             raise ValueError('invalid multi-platform release identity or qualification')
         rows = record['targets'].items()
     else:
@@ -116,9 +121,24 @@ def archive_input(record_path, archive):
     return RecordedArchive(archive, version, target, row, provenance)
 
 
+def prepared_archive(bundle, archive):
+    manifest_path = bundle / sdk_archive.MANIFEST
+    manifest = json.loads(manifest_path.read_bytes())
+    if manifest.get('schema') != 'nex.sdk-bundle/1' or manifest.get('ok') is not True:
+        raise ValueError('expected a verified SDK bundle manifest')
+    return RecordedArchive(archive, manifest['toolchain'], None, {}, {
+        'archive_name': archive.name, 'archive_sha256': sdk_archive.digest(archive),
+        'bundle_manifest_sha256': sdk_archive.digest(manifest_path)})
+
+
 def open_archive(selected, destination, environment, expected_host=None):
     sdk = sdk_archive.restore(selected.path, destination, selected.provenance['archive_sha256'])
-    manifest = json.loads((sdk / sdk_archive.MANIFEST).read_bytes())
+    manifest_path = sdk / sdk_archive.MANIFEST
+    present = sdk_archive.digest(manifest_path)
+    if selected.provenance.get('bundle_manifest_sha256', present) != present:
+        raise ValueError('candidate archive manifest differs from the prepared bundle')
+    selected.provenance['bundle_manifest_sha256'] = present
+    manifest = json.loads(manifest_path.read_bytes())
     check_recorded_bundle(selected.version, selected.target, selected.row, manifest, expected_host)
     compiler, identity = sdk_identity(sdk, destination, environment)
     binary = compiler.relative_to(sdk).as_posix()
@@ -245,15 +265,22 @@ def main():
     candidate = parser.add_mutually_exclusive_group(required=True)
     candidate.add_argument('--candidate-sdk', type=Path, help='installed candidate prefix for development')
     candidate.add_argument('--candidate-archive', type=Path, help='candidate archive for release qualification')
-    parser.add_argument('--candidate-release-record', type=Path, help='release record for the candidate archive')
+    candidate_provenance = parser.add_mutually_exclusive_group()
+    candidate_provenance.add_argument('--candidate-release-record', type=Path,
+                                      help='release record for a previously published candidate archive')
+    candidate_provenance.add_argument('--candidate-bundle', type=Path,
+                                      help='verified SDK bundle directory used to create an unpublished candidate archive')
     parser.add_argument('--output', type=Path, required=True, help='new directory for receipts and diagnostics')
     args = parser.parse_args()
-    if bool(args.candidate_archive) != bool(args.candidate_release_record):
-        parser.error('--candidate-archive and --candidate-release-record must be supplied together')
+    if bool(args.candidate_archive) != bool(args.candidate_release_record or args.candidate_bundle):
+        parser.error('--candidate-archive and one of --candidate-bundle or --candidate-release-record must be supplied together')
     baseline = archive_input(args.release_record, args.baseline_archive)
     proposal = None
     if args.candidate_archive:
-        proposal = archive_input(args.candidate_release_record, args.candidate_archive)
+        if args.candidate_bundle:
+            proposal = prepared_archive(args.candidate_bundle, args.candidate_archive)
+        else:
+            proposal = archive_input(args.candidate_release_record, args.candidate_archive)
         if proposal.provenance['archive_sha256'] == baseline.provenance['archive_sha256']:
             parser.error('the baseline and candidate archives contain identical bytes')
         if not os.environ.get('NEX_TSC') or os.environ.get('NEX_SKIP_TYPESCRIPT'):
@@ -299,16 +326,17 @@ def main():
                 ('consumer_cli', check_cli, (old, new, root)),
                 ('public_stdlib', check_stdlib, (old, new, root)),
                 ('graph_snapshot', check_snapshot, (old, new, root)),
+                ('locked_project', check_locked_project, (old, new, root)),
                 ('published_examples', check_examples, (old, new, resources/'examples', root)),
                 ('published_migration_suite', check_migrations, (old, new, resources, root, environment, True)),
                 ('candidate_migration_suite', check_migrations,
                  (old, new, candidate_sdk/'share'/'nex', root, environment, False))):
             print(name, flush=True)
             data = check(*params)
-            if data.get('ok') is not True:
-                raise ValueError(name + ' returned an incomplete result')
             result['checks'][name] = data
             save(report, result)
+            if data.get('ok') is not True:
+                raise ValueError(name + ' returned an incomplete result; see ' + str(report))
         if proposal:
             print('backend_agreement', flush=True)
             result['checks']['backend_agreement'] = check_release_agreement(

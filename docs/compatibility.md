@@ -2,12 +2,13 @@
 
 [Условия совместимости 1.x на русском](compatibility.ru.md)
 
-The ordinary CLI supports projects declaring source language 0.28, 0.29 or
-0.30. New projects created with `nex init` declare 0.30. Without a declared
-language the compiler uses its 0.28 fallback. Discover the installed toolchain's
-choices with `nex describe --field project_languages --json` and retrieve this
-guide with `nex guide --kind compatibility --json`. The current graph schema is
-4. See [the language specification](language.md) for the canonical formats.
+The compiler in `main` uses source language 0.30 for ordinary development,
+including projects without a declared language. `nex init` writes `"language":
+"0.30"`. The compiler retains 0.28 and 0.29 for inspecting and migrating
+archived graphs. SDK 1.2.0 release archives still provide the older modes.
+Query the selected compiler with `nex describe --field project_languages --json`
+or `nex describe --field archived_project_languages --json`. The current graph
+schema is 4. See [the language specification](language.md) for the formats.
 
 ## Physical projects and libraries
 
@@ -20,8 +21,8 @@ guide with `nex guide --kind compatibility --json`. The current graph schema is
 }
 ```
 
-An explicit project `language` selects one of the compiler's supported ordinary
-project versions. Unsupported versions return `E_LANGUAGE_VERSION` before
+An explicit project `language` must be 0.30 for ordinary development. Earlier
+versions return `E_LANGUAGE_VERSION` before
 physical source is parsed. Ordinary file commands validate root metadata before
 opening or upgrading the graph database, so a rejected old root project remains
 available to its matching SDK. Task initialization also checks source before
@@ -49,13 +50,14 @@ file. Normal source-root/import containment and dependency locks still apply.
 
 ## Archived source and the physical projection
 
-`graph`, `history`, `changes`, archived context, explicit `--revision` execution,
-restore, snapshot and recovery read retained data. Each command applies its own
-revision, schema and language checks. To execute a 0.28 or 0.29 revision, select
-its matching project language. To use that project as 0.30, explicitly migrate
-the archived source. Migration appends the checked target revision and preserves
-the original revisions, local IDs, namespace and physical files. Export the
-result to materialize the 0.30 source, manifest and dependency lock.
+`graph`, `history`, `changes`, archived `context`, `doc`, `export`, `snapshot`
+and `recover` can read retained 0.28 and 0.29 graphs. Build, test and evaluation
+require a 0.30 revision. Migrate the saved source explicitly to create one.
+Migration appends the checked target revision and preserves the original
+revisions, local IDs, namespace and physical files. Export the result to review
+the 0.30 source, manifest and dependency lock. To continue in the original
+working directory with its history, use the reviewed source and 0.30 setting
+there and regenerate the dependency lock with the migrated source.
 
 Use a matching SDK to establish the source graph if it has never been checked.
 From the existing project, review the migration before applying it.
@@ -75,8 +77,7 @@ diagnostic. For a reserved-name conflict, edit the sources in the returned
 candidate and apply with `--candidate FILE`. A graph export can also be supplied
 as `nex migrate archived-graph.json --language-version 0.30`. For target 0.30,
 an export of a retained revision must agree with its stored source snapshot.
-Older migration targets retain their repaired-graph input. The compiler
-verifies the old revision against its retained snapshot before checking the
+The compiler verifies the old revision against its retained snapshot before checking the
 supplied repair under the selected target. See
 [0.30 migration](references030.md#guarded-migration) and
 [snapshot and recovery](snapshots.md).
@@ -91,7 +92,7 @@ new revision; do not weaken requirements to make a migration pass.
 
 | Artifact | Current policy |
 | --- | --- |
-| Source language | Ordinary project versions 0.28, 0.29 and 0.30. Use explicit versioned migration for updates. |
+| Source language | 0.30 for ordinary projects. Retained 0.28 and 0.29 graphs can be inspected and explicitly migrated to 0.30. |
 | Project manifest | `nex.project/1`; legacy omitted metadata accepted; unknown declared schema rejected. |
 | Local graph database | Current schema 4; supported schema 1–3 upgrades retain rows/IDs and an explicit journal base. Old tools must use their original compatible database. |
 | Graph/source export | Versioned JSON with source language and exact bundle. Import derives destination-local IDs; complete graph recovery preserves lineage. |

@@ -220,7 +220,8 @@ def main():
     output.mkdir(parents=True,exist_ok=True)
     manifest=json.loads((root/'cases.json').read_bytes())
     if manifest.get('schema')!='nex.agreement/1':raise SystemExit('unsupported agreement manifest')
-    try:cases=select_cases(manifest,args.language_version,args.case)
+    identity=json.loads(subprocess.check_output([compiler,'describe','--kind','index','--json']))
+    try:cases=select_cases(manifest,args.language_version or identity['language'],args.case)
     except ValueError as error:parser.error(str(error))
     env={**os.environ,'NEX_COMPILER':str(compiler)}
     if args.no_typescript:env['NEX_SKIP_TYPESCRIPT']='1'
@@ -231,7 +232,6 @@ def main():
         supported=json.loads(subprocess.check_output(
             [compiler,'describe','--field','project_languages','--json']))['value']
         if args.language_version not in supported:parser.error('unsupported language version '+args.language_version)
-    identity=json.loads(subprocess.check_output([compiler,'describe','--kind','index','--json']))
     report={'schema':'nex.agreement-run/1','ok':False,'compiler':str(compiler),'compiler_sha256':sha(compiler),
         'compiler_build':identity.get('compiler_build'),'language':identity.get('language'),
         'requested_language':args.language_version,'project_languages':sorted({case['language'] for case in cases}),

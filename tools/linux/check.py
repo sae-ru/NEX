@@ -102,6 +102,8 @@ def main():
     parser.add_argument('--tier',choices=('core','full','selected'),default='full',help='Core is the small baseline; selected diagnoses named groups; full retains SDK stages')
     parser.add_argument('--select',action='append',help='Exact CTest group; repeat with --tier selected')
     parser.add_argument('--skip-image-build',action='store_true')
+    parser.add_argument('--without-pinned-debugger', action='store_true',
+                        help='Build the core/server toolchain without the LLDB 23 test cohort')
     parser.add_argument('--image',help='Explicit toolchain image/tag; recorded with its immutable image ID')
     parser.add_argument('--live',action='store_true',help='Also run real LLDB/DAP tests; requires native ptrace support')
     args=parser.parse_args()
@@ -111,13 +113,23 @@ def main():
     if args.live and args.tier!='full':parser.error('--live requires --tier full')
     if (args.tier=='selected') != bool(args.select):parser.error('--tier selected requires --select; other tiers reject it')
     output.mkdir(parents=True,exist_ok=True);image=args.image or 'nex-linux-toolchain:'+args.arch
+    if args.without_pinned_debugger and (args.tier != 'core' or args.skip_image_build):
+        parser.error('--without-pinned-debugger requires a core check that assembles its image')
     if not args.skip_image_build:
-        lock=source/'tools/linux/debugger-packages.json'
-        packages=prepare_debugger_packages(json.loads(lock.read_text()),source/'build/linux-debugger-packages',args.arch)
-        packages['lock_sha256']=hashlib.sha256(lock.read_bytes()).hexdigest()
-        (output/'debugger-packages.json').write_text(json.dumps(packages,indent=2)+'\n')
-        print('Verified pinned LLDB packages: '+str(sum(row['cached']for row in packages['packages']))+' cached, '+str(sum(not row['cached']for row in packages['packages']))+' fetched',flush=True)
-        prepare_image(['docker','build','--platform','linux/'+args.arch,'--progress','plain','-f',str(source/'tools/linux/Dockerfile'),'-t',image,str(source)],output/'image.log')
+        image_options = []
+        debugger_cache = source/'build/linux-debugger-packages'
+        if args.without_pinned_debugger:
+            debugger_cache.mkdir(parents=True, exist_ok=True)
+            image_options.extend(('--build-arg', 'INSTALL_PINNED_DEBUGGER=0'))
+        else:
+            lock = source/'tools/linux/debugger-packages.json'
+            packages = prepare_debugger_packages(json.loads(lock.read_text()), debugger_cache, args.arch)
+            packages['lock_sha256'] = hashlib.sha256(lock.read_bytes()).hexdigest()
+            (output/'debugger-packages.json').write_text(json.dumps(packages, indent=2)+'\n')
+            print('Verified pinned LLDB packages: '+str(sum(row['cached']for row in packages['packages']))+
+                  ' cached, '+str(sum(not row['cached']for row in packages['packages']))+' fetched', flush=True)
+        prepare_image(['docker','build','--platform','linux/'+args.arch,'--progress','plain',
+                       *image_options,'-f',str(source/'tools/linux/Dockerfile'),'-t',image,str(source)],output/'image.log')
         if args.live:
             base_image=image
             image+='-paged-debugger'
@@ -130,6 +142,8 @@ def main():
     server=json.loads(subprocess.check_output(['docker','version','--format','{{json .Server}}']))
     image_id=inspected['Id']
     metadata={'image':image,'image_id':image_id,'tier':args.tier,'selected_groups':args.select or [],'target_arch':args.arch,'docker_server_arch':server['Arch'],'emulated':server['Arch']!=args.arch}
+    if args.without_pinned_debugger:
+        metadata['pinned_debugger'] = False
     (output/'environment.json').write_text(json.dumps(metadata,indent=2)+'\n')
     command=['docker','run','--rm','--platform','linux/'+args.arch,'--network','none',
         *mount(source, '/src'), *mount(output, '/build', readonly=False), '--workdir', '/build']

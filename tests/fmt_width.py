@@ -18,7 +18,7 @@ def run(args,cwd):
 class FmtWidth(unittest.TestCase):
     def test_width_wraps_unquoted_lines_and_is_optional(self):
         with tempfile.TemporaryDirectory(prefix='nex fmt width ') as temporary:
-            root=Path(temporary);(root/'nex.json').write_text(json.dumps({'schema':'nex.project/1','language':'0.28','entry':'main.nex'})+'\n')
+            root=Path(temporary);(root/'nex.json').write_text(json.dumps({'schema':'nex.project/1','language':'0.30','entry':'main.nex'})+'\n')
             (root/'main.nex').write_text(SOURCE)
             narrow=run(['fmt','main.nex','--width','40','--json'],root);self.assertEqual(narrow.returncode,0,narrow.stdout+narrow.stderr)
             report=json.loads(narrow.stdout);self.assertEqual(report['width'],40)

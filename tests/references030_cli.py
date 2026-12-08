@@ -18,6 +18,9 @@ a = p.parse_args()
 root = Path(__file__).resolve().parents[1]
 nex = a.compiler.resolve()
 origin = (a.origin_compiler or nex).resolve()
+origin_info = json.loads(subprocess.check_output([origin, 'describe', '--field', 'project_languages', '--json']))
+fixture_dir = root/'tests/fixtures/language-030-migration'
+fixture_manifest = fixture_dir/'manifest.json'
 base = (a.output or Path(tempfile.mkdtemp(prefix='nex-030-cli-'))).resolve()
 base.mkdir(parents=True, exist_ok=True)
 out = Path(tempfile.mkdtemp(prefix='run-', dir=base))
@@ -185,16 +188,32 @@ for old_language, conflict in [('0.28', False), ('0.29', False), ('0.29', True)]
     old_manifest = {'schema': 'nex.project/1', 'language': old_language, 'entry': 'main.nex'}
     (folder/'nex.json').write_text(json.dumps(old_manifest))
     original = 'module origin;'+('struct cell<T>{value:T;}' if conflict else '')+'fn main()->unit!{io}{print(42);}'
-    (folder/'main.nex').write_text(original.replace('42', '41'))
-    previous = run(folder, 'check', compiler=origin)['revision']
-    (folder/'main.nex').write_text(original)
-    head = run(folder, 'check', compiler=origin)['revision']
+    if old_language in origin_info['value']:
+        (folder/'main.nex').write_text(original.replace('42', '41'))
+        previous = run(folder, 'check', compiler=origin)['revision']
+        (folder/'main.nex').write_text(original)
+        head = run(folder, 'check', compiler=origin)['revision']
+    else:
+        fixture_name = old_language + ('-collision' if conflict else '')
+        fixture = json.loads(fixture_manifest.read_bytes())['cases'][fixture_name]
+        sql = (fixture_dir/f'{fixture_name}.sql').read_bytes()
+        assert fixture['language'] == old_language and hashlib.sha256(sql).hexdigest() == fixture['sql_sha256']
+        (folder/'main.nex').write_text(original)
+        (folder/'.nex').mkdir()
+        with sqlite3.connect(folder/'.nex/graph.db') as database:
+            database.executescript(sql.decode('utf-8'))
+        previous, head = fixture['revisions']
+        report['archived_fixture_manifest_sha256'] = hashlib.sha256(fixture_manifest.read_bytes()).hexdigest()
     before = snapshot(folder)
     plan = run(folder, 'migrate', '--language-version', '0.30', '--kind', 'plan')
     assert plan['origin_verified'] and plan['target_language'] == '0.30' and snapshot(folder) == before
     assert plan['origin_language'] == old_language and plan['origin_revision'] == head != previous
     assert plan['target_valid'] != conflict
     graph = run(folder, 'graph')
+    assert graph['language'] == old_language and graph['revision'] == head
+    assert run(folder, 'context', '--symbol', 'main', '--revision', previous)['language'] == old_language
+    assert run(folder, 'eval', '--revision', 'HEAD', ok=False)['code'] == 'E_LANGUAGE_VERSION'
+    assert run(folder, 'check', ok=False)['code'] == 'E_LANGUAGE_VERSION'
     graph_path = folder/'origin.json'
     graph_path.write_text(json.dumps(graph))
     assert run(folder, 'migrate', graph_path, '--language-version', '0.30', '--kind', 'plan') == plan

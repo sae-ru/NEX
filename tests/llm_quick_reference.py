@@ -27,7 +27,7 @@ class QuickReference(h.ToolchainCase):
         self.assertEqual(len(programs),1)
         self.assertIn('JSON acceptance',self.cli('guide','--kind','task')['text'])
         observed={}
-        for language in ('0.28','0.29','0.30'):
+        for language in ('0.30',):
             project=self.root/language;project.mkdir()
             (project/'nex.json').write_text(json.dumps({'schema':'nex.project/1','language':language,'entry':'main.nex'}))
             (project/'main.nex').write_text(programs[0])
@@ -35,7 +35,6 @@ class QuickReference(h.ToolchainCase):
             reference=self.cli('eval',cwd=project)
             self.assertEqual(reference['stdout'],'42\n')
             observed[language]={'reference':True}
-            if language!='0.30':continue
             native=self.cli('run','--profile','release',cwd=project,timeout=180)
             self.assertEqual(native['stdout'],reference['stdout'])
             output=project/'typescript'
