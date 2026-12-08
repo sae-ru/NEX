@@ -9,6 +9,7 @@
 #include "nex_host.h"
 #include "nex_external_resource.h"
 #include "nex_platform.h"
+#include "nex_incident.h"
 #include <charconv>
 #include <chrono>
 #include <bit>
@@ -16,8 +17,10 @@
 #include <exception>
 #include <filesystem>
 #include <cerrno>
+#include <locale>
 #include <memory>
 #include <condition_variable>
+#include <sstream>
 
 namespace nexrt {
 namespace {
@@ -429,9 +432,10 @@ class Postgres {
       case 16:return field(Boolean,Value(text=="t",true));
       case 20:case 21:case 23:return field(Integer,Value(integer(text)));
       case 700:case 701:{
+        std::istringstream input{std::string(text)};
+        input.imbue(std::locale::classic());
         double value=0;
-        const auto parsed=std::from_chars(text.data(),text.data()+text.size(),value);
-        if(parsed.ec!=std::errc{}||parsed.ptr!=text.data()+text.size())
+        if(!(input>>std::noskipws>>value)||!input.eof())
           throw DataError("E_SQL_TYPE","unsupported PostgreSQL real");
         return field(Real,finite(value));
       }
@@ -598,7 +602,9 @@ public:
     };
     std::unique_ptr<Postgres> connection;
     {
+      MeasureSqlPhase poolTiming(SqlPhase::Pool);
       std::unique_lock lock(mutex);
+      if(leased==limit&&currentSqlIncident)currentSqlIncident->markPoolContention();
       while(leased==limit){
         // Let I/O workers run commands that release checked-out sessions.
         if(!wait)throw DataError("E_SQL_BUSY","PostgreSQL connection pool is full");
@@ -911,6 +917,7 @@ const ExternalResourceType<SqlSession> &sqlType(bool cursor){
 
 struct PreparedSqlRequest::Work final:TaskExternalOperation {
   const TaskRequestKind request;
+  const std::shared_ptr<SqlIncidentOperation> timing;
   bool postgres=false;
   std::string statement;
   int64_t timeout=0,version=0,batch=0;
@@ -920,7 +927,8 @@ struct PreparedSqlRequest::Work final:TaskExternalOperation {
   ExternalResourceBorrow session;
   std::unique_ptr<SqlSession> opened;
 
-  explicit Work(TaskRequestKind request):request(request){}
+  Work(TaskRequestKind request,std::shared_ptr<SqlIncidentOperation> timing)
+    :request(request),timing(std::move(timing)){}
   void copyParams(const Value &params){
     size_t remaining=maxBytes-statement.size();
     for(const auto &item:entries(params)){
@@ -1001,6 +1009,10 @@ struct PreparedSqlRequest::Work final:TaskExternalOperation {
   }
 
   TaskExternalResult run(const TaskExternalControl &control) override {
+    struct Binding {
+      SqlIncidentOperation *previous;
+      ~Binding(){currentSqlIncident=previous;}
+    } binding{std::exchange(currentSqlIncident,timing.get())};
     std::unique_lock<std::mutex> lock;
     SqlSession *active=nullptr;
     try{
@@ -1010,7 +1022,10 @@ struct PreparedSqlRequest::Work final:TaskExternalOperation {
         if(Clock::now()>=deadline)throw DataError("E_SQL_TIMEOUT","SQL operation deadline elapsed");
       };
       poll();
-      const auto result=execute(poll,lock,active);
+      const auto result=[&]{
+        MeasureSqlPhase execution(SqlPhase::Execute);
+        return execute(poll,lock,active);
+      }();
       SqlPacket packet;
       if(returnsRows()){
         packet.data.reserve(maxBytes);
@@ -1024,8 +1039,9 @@ struct PreparedSqlRequest::Work final:TaskExternalOperation {
   }
 };
 
-PreparedSqlRequest::PreparedSqlRequest(TaskRequestKind request,std::span<const Value> operands,ResourceRegionAuthority authority)
-    :work(std::make_shared<Work>(request)),region(std::move(authority)){
+PreparedSqlRequest::PreparedSqlRequest(TaskRequestKind request,std::span<const Value> operands,
+    ResourceRegionAuthority authority,std::shared_ptr<SqlIncidentOperation> timing)
+    :work(std::make_shared<Work>(request,std::move(timing))),region(std::move(authority)){
   using enum TaskRequestKind;
   if(!sqlTaskRequest(request)||operands.size()!=sqlTaskOperandCount(request)||operands.back().tag!=Value::Integer)
     throw DataError("E_TASK_STATE","invalid checked SQL request");

@@ -1,6 +1,6 @@
 {
   "schema": "nex.learning-spec/1",
-  "language": "0.28",
+  "language": "0.30",
   "path_base": "resource_root",
   "capability_authority": "nex describe --kind index --json",
   "historical_record": "llm/history/learning-0.27-0.152.1/corpus.json",

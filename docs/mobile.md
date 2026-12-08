@@ -41,6 +41,9 @@ UI checks. A generated project alone does not establish a running application.
 Use Node22.18+, npm and a built/installed matching NEX compiler. Declare the same
 pure initial/update/view/title contract described in `docs/web.md`.
 
+The generator uses Capacitor CLI 8.6.3 and pins the Capacitor core, Android and
+iOS runtime packages to 8.5.3. The generation report records both versions.
+
 ```sh
 python3 /actual/sdk/share/nex/tools/mobile_project.py /actual/project/main.nex \
   --nex /actual/sdk/bin/nex --directory /new/mobile-project \
@@ -129,3 +132,29 @@ ARM64 Android16/API36 emulator, with runtime credentials and an owned test CA.
 The iOS XCTest uses native keyboard paste for long credentials; earlier bulk
 `typeText` and menu attempts are retained. Physical devices, production PKI and
 release signing require separate validation.
+
+## Signed distribution profiles
+
+Run the [Signed NEX application workflow](../.github/workflows/signed-app.yml)
+on `main` after configuring its signing environment and trusted runner.
+It builds the chosen NEX entry, verifies the signed artifact and produces a
+SHA-256 receipt. The same platform steps can run locally with
+`python3 tools/nex_signed_delivery.py PLATFORM --help`.
+
+- **macOS** uses a Developer ID Application certificate and a configured
+  notarytool keychain profile. The workflow verifies the signature,
+  submits the app, staples the accepted ticket and returns the signed ZIP.
+  [Apple notarization](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution/)
+- **iOS** uses the configured Xcode signing identity, provisioning,
+  `NEX_IOS_TEAM` and the export options file. The workflow archives, exports the IPA and verifies
+  the app signature.
+- **Android** builds a Release AAB and signs it with the configured Play
+  upload key. The workflow verifies the JAR signature and compares the upload
+  certificate fingerprint. Store enrollment and the release track live in
+  Play Console. [Android App Signing](https://developer.android.com/studio/publish/app-signing)
+
+Use the runner label `nex-apple-signing` on macOS or `nex-android-signing`
+on the Android host. Set `NEX_SDK_ROOT` and the platform variables in the
+corresponding GitHub environment. Keep keys, passwords and provisioning
+credentials in the environment or runner keychain. Submit the verified
+artifacts to the intended distribution channel with the owner's account.

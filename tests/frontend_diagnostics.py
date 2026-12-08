@@ -26,17 +26,19 @@ class FrontendDiagnostics(harness.ToolchainCase):
         (self.root/'dependency.nex').write_text('module dependency;pub fn known()->unit{}')
         for text,phase in samples:
             previous=None
-            for language in ('0.28','0.29'):
-                with self.subTest(language=language,phase=phase,text=text):
-                    (self.root/'nex.json').write_text(json.dumps({'schema':'nex.project/1','language':language,'entry':'main.nex'}))
+            for explicit in (False,True):
+                with self.subTest(explicit=explicit,phase=phase,text=text):
+                    manifest={'schema':'nex.project/1','entry':'main.nex'}
+                    if explicit:manifest['language']='0.30'
+                    (self.root/'nex.json').write_text(json.dumps(manifest))
                     self.file.write_bytes(text)
                     context=self.cli('check',ok=False)['frontend']
-                    self.assertEqual(context['language'],language);self.assertEqual(context['phase'],phase)
+                    self.assertEqual(context['language'],'0.30');self.assertEqual(context['phase'],phase)
                     self.assertIn(context['language'],allowed)
                     self.assertEqual(context['input_kind'],'project')
                     if previous:
                         self.assertEqual(previous['source_inputs_hash'],context['source_inputs_hash'])
-                        self.assertNotEqual(previous['id'],context['id'])
+                        self.assertEqual(previous['id'],context['id'])
                     previous=context
         database=self.root/'.nex/graph.db'
         if database.exists():

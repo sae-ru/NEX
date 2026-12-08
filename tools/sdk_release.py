@@ -25,6 +25,8 @@ def main():
     parser.add_argument('--bundle',required=True,type=Path)
     parser.add_argument('--archive',required=True,type=Path)
     parser.add_argument('--acceptance-report',required=True,type=Path)
+    parser.add_argument('--compatibility-report',type=Path,
+                        help='Archive-to-archive 0.30 compatibility report for this SDK 1.x archive')
     parser.add_argument('--output',required=True,type=Path)
     parser.add_argument('--notices',required=True,type=Path)
     arguments=parser.parse_args()
@@ -36,6 +38,20 @@ def main():
     if acceptance.get('schema')!='nex.sdk-acceptance/1' or acceptance.get('ok') is not True:raise SystemExit('acceptance report is not successful')
     if acceptance.get('version')!=manifest.get('toolchain') or acceptance.get('language')!=manifest.get('language'):raise SystemExit('acceptance identity differs from bundle')
     if not archive.is_file() or not notices.is_file():raise SystemExit('archive or notices missing')
+    compatibility = arguments.compatibility_report
+    if str(manifest['toolchain']).startswith('1.'):
+        if not compatibility:
+            raise SystemExit('SDK 1.x requires --compatibility-report for the candidate archive')
+        checked=load(compatibility)
+        checks=checked.get('checks',{})
+        if (checked.get('schema')!='nex.sdk-source-compatibility/1' or checked.get('ok') is not True
+                or checked.get('language')!='0.30' or checked.get('candidate',{}).get('toolchain')!=manifest['toolchain']
+                or checked.get('candidate_archive',{}).get('archive_sha256')!=digest(archive)
+                or checked.get('candidate_archive',{}).get('bundle_manifest_sha256')!=digest(bundle/'share/nex/sdk-bundle.json')
+                or any(checks.get(name,{}).get('ok') is not True for name in
+                       ('consumer_cli','public_stdlib','graph_snapshot','locked_project','published_examples',
+                        'published_migration_suite','candidate_migration_suite','backend_agreement'))):
+            raise SystemExit('compatibility report does not qualify this SDK archive')
     if output.exists():raise SystemExit('release output must be new')
     version=manifest.get('toolchain');platform=manifest.get('platform') or manifest.get('host') or 'unknown'
     name='nex-'+version+'-'+platform
@@ -56,8 +72,13 @@ def main():
         'acceptance_phases':len(acceptance.get('phases',[])),
         'browser_build':acceptance.get('browser_build') if acceptance.get('browser_build') is not None else bool(acceptance.get('evidence',{}).get('browser_build')),
         'live_debugger':acceptance.get('live_debugger') if acceptance.get('live_debugger') is not None else bool(acceptance.get('evidence',{}).get('live_debugger'))}
+    names = ['release.json','acceptance.json','THIRD_PARTY_NOTICES.json',archive.name]
+    if compatibility:
+        shutil.copyfile(compatibility,release/'compatibility.json')
+        report['compatibility_sha256']=digest(release/'compatibility.json')
+        names.append('compatibility.json')
     (release/'release.json').write_text(json.dumps(report,indent=2,sort_keys=True)+'\n',encoding='utf-8')
-    (release/'SHA256SUMS').write_text(''.join(digest(release/name)+'  '+name+'\n' for name in ('release.json','acceptance.json','THIRD_PARTY_NOTICES.json',archive.name)),encoding='utf-8')
+    (release/'SHA256SUMS').write_text(''.join(digest(release/name)+'  '+name+'\n' for name in names),encoding='utf-8')
     for path in release.iterdir():os.chmod(path,0o444)
     os.chmod(release,0o555);os.chmod(output,0o555)
     print(json.dumps(report,sort_keys=True))

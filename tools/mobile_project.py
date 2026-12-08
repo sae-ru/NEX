@@ -22,6 +22,7 @@ import zipfile
 
 RESOURCES = Path(__file__).resolve().parents[1]
 VERSION = '8.5.3'
+CLI_VERSION = '8.6.3'
 MAX_NATIVE_DOWNLOAD = 32 * 1024 * 1024
 MAX_NATIVE_UNPACKED = 128 * 1024 * 1024
 JAVA_KEYWORDS = set('abstract assert boolean break byte case catch char class const continue default do double else enum extends final finally float for goto if implements import instanceof int interface long native new package private protected public return short static strictfp super switch synchronized this throw throws transient try void volatile while true false null'.split())
@@ -87,9 +88,10 @@ def configuration(app_id, name, platform):
 def checked_template():
     package = json.loads((RESOURCES / 'mobile/package.json').read_text())
     lock = json.loads((RESOURCES / 'mobile/package-lock.json').read_text())
-    expected = {'@capacitor/' + name: VERSION for name in ('core', 'ios', 'android', 'cli')}
+    expected = {'@capacitor/' + name: VERSION for name in ('core', 'ios', 'android')}
+    expected['@capacitor/cli'] = CLI_VERSION
     if package.get('dependencies') != expected or lock.get('packages', {}).get('', {}).get('dependencies') != expected:
-        raise Failure('E_MOBILE_RESOURCE', 'mobile dependency template does not match the pinned runtime')
+        raise Failure('E_MOBILE_RESOURCE', 'mobile dependency template does not match the pinned Capacitor versions')
     for key, item in lock['packages'].items():
         if key and (not item.get('integrity') or not item.get('resolved', '').startswith('https://registry.npmjs.org/')):
             raise Failure('E_MOBILE_RESOURCE', 'mobile lock requires registry URLs and integrity for every package')
@@ -213,7 +215,8 @@ def generate(args):
     logs = output / 'logs'; logs.mkdir()
     commands = []
     report = {'schema': 'nex.mobile-project/1', 'ok': False, 'directory': str(output), 'platform': args.platform,
-              'app_id': args.app_id, 'name': args.name, 'capacitor_version': VERSION, 'commands': commands,
+              'app_id': args.app_id, 'name': args.name, 'capacitor_version': VERSION,
+              'capacitor_cli_version': CLI_VERSION, 'commands': commands,
               'compiler_sha256': sha(nex), 'native_application_built': False, 'target_executed': False,
               'source_backend': 'typescript-react', 'native_archive_target': False}
     report['api_origin'] = origin

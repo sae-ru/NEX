@@ -1,0 +1,67 @@
+module workboard_jobs::queue;
+import "std/sql.nex" as sql;
+
+pub struct Lease { id: i64; attempt: i64; payload: str; }
+pub enum Claim { Empty; Job(lease: Lease); }
+pub struct Status { id: i64; state: str; attempt: i64; output: str; }
+
+pub server fn migrate(timeout_ms: i64) -> result<bool> !{task,db} {
+  return sql::postgres_migrate_async(2, [
+    "CREATE TABLE workboard_job(id bigserial PRIMARY KEY, principal text NOT NULL, payload text NOT NULL, " +
+    "state text NOT NULL DEFAULT 'ready', attempt bigint NOT NULL DEFAULT 0, output text NOT NULL DEFAULT '', " +
+    "ready_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP, lease_until timestamptz)",
+    "CREATE INDEX workboard_job_ready ON workboard_job(state, ready_at, id)",
+    "CREATE INDEX workboard_job_principal ON workboard_job(principal, id DESC)"
+  ], timeout_ms);
+}
+
+server fn write_returning(statement: str, values: list<sql::Value>, timeout_ms: i64) -> result<list<list<sql::Column>>> !{task,db} {
+  let transaction: sql::Transaction = sql::begin(sql::Database::PostgreSQL(), timeout_ms)?;
+  let rows: list<list<sql::Column>> = sql::tx_query(transaction, statement, values, timeout_ms)?;
+  let committed: bool = sql::commit(transaction, timeout_ms)?;
+  if !committed { return err("E_JOB_COMMIT", "Could not commit queue operation"); }
+  return ok(rows);
+}
+
+pub server fn enqueue(principal: str, payload: str, timeout_ms: i64) -> result<i64> !{task,db} {
+  let rows: list<list<sql::Column>> = write_returning(
+    "WITH queued AS (INSERT INTO workboard_job(principal,payload) VALUES($1,$2) RETURNING id) SELECT id FROM queued",
+    [sql::Value::Text(principal), sql::Value::Text(payload)], timeout_ms)?;
+  return sql::integer(rows[0], "id");
+}
+
+/// Atomically claim available work, including a lease left by a stopped worker.
+pub server fn claim(lease_ms: i64, timeout_ms: i64) -> result<Claim> !{task,db} {
+  if lease_ms < 1 || lease_ms > 300000 { return err("E_JOB_LEASE", "lease outside 1..300000 ms"); }
+  let retired: i64 = sql::postgres_execute_async(
+    "UPDATE workboard_job SET state = 'failed' WHERE state = 'running' AND attempt >= 5 AND lease_until <= CURRENT_TIMESTAMP",
+    [], timeout_ms)?;
+  let rows: list<list<sql::Column>> = write_returning(
+    "WITH candidate AS (SELECT id FROM workboard_job WHERE attempt < 5 AND " +
+    "((state = 'ready' AND ready_at <= CURRENT_TIMESTAMP) OR (state = 'running' AND lease_until <= CURRENT_TIMESTAMP)) " +
+    "ORDER BY ready_at,id LIMIT 1 FOR UPDATE SKIP LOCKED), claimed AS (UPDATE workboard_job AS job " +
+    "SET state = 'running', attempt = job.attempt + 1, lease_until = CURRENT_TIMESTAMP + $1::bigint * interval '1 millisecond' " +
+    "FROM candidate WHERE job.id = candidate.id RETURNING job.id,job.attempt,job.payload) SELECT * FROM claimed",
+    [sql::Value::Integer(lease_ms)], timeout_ms)?;
+  if len(rows) == 0 { return ok(Claim::Empty()); }
+  return ok(Claim::Job(Lease(sql::integer(rows[0], "id")?, sql::integer(rows[0], "attempt")?, sql::text(rows[0], "payload")?)));
+}
+
+/// Publish a result exactly once for the active attempt in PostgreSQL.
+pub server fn finish(lease: Lease, output: str, timeout_ms: i64) -> result<bool> !{task,db} {
+  let rows: i64 = sql::postgres_execute_async(
+    "UPDATE workboard_job SET state = 'done', output = $3, lease_until = NULL " +
+    "WHERE id = $1 AND attempt = $2 AND state = 'running' AND lease_until > CURRENT_TIMESTAMP",
+    [sql::Value::Integer(lease.id), sql::Value::Integer(lease.attempt), sql::Value::Text(output)], timeout_ms)?;
+  return ok(rows == 1);
+}
+
+pub server fn list_recent(principal: str, timeout_ms: i64) -> result<list<Status>> !{task,db} {
+  let rows: list<list<sql::Column>> = sql::postgres_query_async(
+    "SELECT id,state,attempt,output FROM workboard_job WHERE principal = $1 ORDER BY id DESC LIMIT 20",
+    [sql::Value::Text(principal)], timeout_ms)?;
+  return sql::decode_rows(rows, fn(row: list<sql::Column>) -> result<Status> {
+    return ok(Status(sql::integer(row, "id")?, sql::text(row, "state")?,
+      sql::integer(row, "attempt")?, sql::text(row, "output")?));
+  });
+}

@@ -140,7 +140,13 @@ def snapshot(project):
 def project(name,source):
     path=migration_root/name;path.mkdir();(path/'main.nex').write_text(source)
     (path/'nex.json').write_text('{"schema":"nex.project/1","language":"0.29","entry":"main.nex"}')
-    result=json.loads(run([origin,'check','--json'],path,'origin-check',cwd=path).stdout)
+    if a.origin_compiler:
+        result=json.loads(run([origin,'check','--json'],path,'origin-check',cwd=path).stdout)
+    else:
+        request=path/'archive-request.json'
+        request.write_text(json.dumps({'schema':'nex.typed-error-migration-request/1','mode':'archive-legacy-source',
+                                       'project':str(path),'source_language':'0.29'}))
+        result=json.loads(run([migration,request],path,'origin-archive',cwd=path).stdout)
     return path,result['revision']
 def migrate(name,path,head,mode='plan',allowed=(0,),**extra):
     request={'schema':'nex.typed-error-migration-request/1','mode':mode,'target_language':'0.30','project':str(path),'expected_revision':head,**extra}

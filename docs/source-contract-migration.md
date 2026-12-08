@@ -1,26 +1,20 @@
-# Graph migration to language0.28
+# Graph migration to language 0.30
 
-This guide targets a compiler advertising ordinary language0.28. Discover the
-selected compiler with `nex describe --kind index --json`; retained SDKs can
-select an earlier language. Retained027 source is checked
-under its original parser and `nex.program/15` identity before any028 candidate
-is accepted. New028 programs use `nex.program/16`; unchanged text therefore gets
-a different semantic revision. The task packet representation remains ABI7,
-while028 native cohorts also bind the source version. Rebuild dependent native
-libraries instead of relabelling their manifests.
+Discover the selected compiler with `nex describe --kind index --json`.
+The compiler checks retained source with the original parser and semantic
+identity before accepting a 0.30 candidate. Language 0.30 uses
+`nex.program/18`, so unchanged source can receive a different revision hash.
+Native cohorts bind the source version. Rebuild dependent native libraries
+after migrating their source.
 
 From an existing archived project, inspect a read-only plan:
 
 ```sh
 nex migrate --kind plan --json
-# Explicit opt-in to the retained 0.29 development language:
-nex migrate --language-version 0.29 --kind plan --json
 ```
 
-`--language-version 0.29` targets the explicit 0.29 language (program/17);
-without it the compiler's current default remains 0.28 (program/16). After applying
-a 0.29 migration, update the project manifest to `"language":"0.29"`; 0.28 still
-rejects 0.29-only partial type lambdas and higher-order kind signatures.
+The only migration target in the current CLI is 0.30. Historic compilers retain
+their original migration commands.
 
 Check `origin_language`, `origin_verified`, `expected_revision`, `target_language`
 and `target_valid`. Save the returned `candidate` object when source repairs or
@@ -50,18 +44,18 @@ are not overwritten. Repeating a current migration does not add another revision
 Use an exported old graph JSON as the positional input when no original store
 is available; verified modern origins must match their retained semantic hash.
 
-Create a separate physical028 projection explicitly:
+Export the 0.30 source and dependency lock:
 
 ```sh
-nex export --revision HEAD --directory ../project028 --json
+nex export --revision HEAD --directory ../project030 --json
 ```
 
 Check and test that exported project before replacing an existing checkout.
 Commit its `.nex` sources, nex.json, nex.build.json when present, tests and reviewed
 nex.lock.json. `.nex/` is generated local graph/cache state; use `nex snapshot` and
 `nex recover` for explicit portable graph backups when history/IDs must travel.
-Changing only `language` to028 is not a migration. A recovered mixed027/028 graph
-retains both histories; ordinary028 execution requires a028 selected revision.
+A recovered graph retains its mixed-version history. Build and execution use
+the migrated 0.30 revision.
 
 Current installed SDK and platform acceptance remain separate gates. See
 [source contracts](source-contracts.md) for exact runtime semantics.

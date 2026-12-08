@@ -38,7 +38,7 @@ def command(label,arguments,expected=0):
 
 try:
     descriptor=command('descriptor',['describe','--field','source_exceptions'])
-    language=descriptor['language'];assert language in ('0.27','0.28') and descriptor['value']['frontend'] and descriptor['value']['typed_payloads']
+    language=descriptor['language'];assert language in ('0.27','0.30') and descriptor['value']['frontend'] and descriptor['value']['typed_payloads']
     report['language']=language
     assert command('check',['check'])['ok']
     assert command('reference',['eval'])['value']==42

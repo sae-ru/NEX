@@ -39,6 +39,15 @@ int main(int argc,char **argv){try{
   if(targetLanguage!="0.27"&&targetLanguage!="0.28"&&targetLanguage!="0.29"&&targetLanguage!="0.30")throw Error("E_OPTION","unsupported explicit migration test target");
   const auto target=targetLanguage=="0.30"?SourceLanguage::References030:targetLanguage=="0.29"?SourceLanguage::Contracts029:targetLanguage=="0.28"?SourceLanguage::Contracts028:SourceLanguage::TypedErrors027;
   const auto mode=field(*o,"mode");const fs::path project=field(*o,"project"),directory=project/".nex";
+  if(mode=="archive-legacy-source"){
+    const auto version=field(*o,"source_language");
+    if(version!="0.28"&&version!="0.29")throw Error("E_OPTION","legacy test archive requires source 0.28 or 0.29");
+    const auto language=version=="0.28"?SourceLanguage::Contracts028:SourceLanguage::Contracts029;
+    auto p=loadVersionedProgram((project/"main.nex").string(),project.string(),language);
+    Store store(directory);
+    auto revision=store.save(p,"",true);
+    std::cout<<json(llvm::json::Object{{"ok",true},{"revision",revision},{"language",version}},false)<<'\n';return 0;
+  }
   if(mode=="origin-info"){
     Store store(directory,StoreOpenMode::ReadOnly);const auto selected=store.headRevision();
     if(selected!=field(*o,"expected_revision"))throw Error("E_CONFLICT","origin HEAD changed");

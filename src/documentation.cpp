@@ -190,7 +190,7 @@ void markdownDeclaration(std::string &out,const Object &item,int level,bool sdk)
 }
 }
 
-Value documentApi(const Program &p,bool sdk,const std::string &symbol) {
+Value documentApi(const Program &p,bool sdk,const std::string &symbol,bool includePackages) {
   std::map<std::string,std::map<std::string,Declaration>> declarations;
   auto add=[&](const std::string &unit,Declaration value){
     if(p.units.contains(unit)) {
@@ -244,7 +244,7 @@ Value documentApi(const Program &p,bool sdk,const std::string &symbol) {
   std::map<std::string,Object> modules;
   for(const auto &[key,unit]:p.units) {
     if(sdk&&key==p.entryUnit)continue;
-    if(selected.empty()&&!sdk&&key.starts_with('@'))continue;
+    if(selected.empty()&&!sdk&&key.starts_with('@')&&!(includePackages&&key.starts_with("@pkg/")))continue;
     const bool wholeModule=selected.empty()||selected==unit.module;
     if(!wholeModule&&!declarations[key].contains(selected))continue;
     auto tokens=sourceTokens(unit.source,key);

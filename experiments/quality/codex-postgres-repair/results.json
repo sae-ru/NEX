@@ -1,0 +1,129 @@
+{
+  "model": "gpt-6.2-sol",
+  "reasoning_effort": "low",
+  "counting": "input_tokens + output_tokens for all completed turns; cached input is included in input_tokens",
+  "timeout": {
+    "nex_initial": {
+      "baseline": {
+        "status": 503,
+        "elapsed_ms": 129,
+        "result": "E_SQL_TIMEOUT"
+      },
+      "patch": {
+        "status": 200,
+        "elapsed_ms": 529,
+        "result": "42"
+      },
+      "slow": {
+        "status": 503,
+        "elapsed_ms": 1522,
+        "result": "E_SQL_TIMEOUT"
+      },
+      "codex": {
+        "input_tokens": 730676,
+        "cached_input_tokens": 669184,
+        "output_tokens": 3275,
+        "attempts": 1,
+        "total_tokens": 733951,
+        "uncached_input_tokens": 61492
+      }
+    },
+    "nex_brief": {
+      "patch": {
+        "status": 200,
+        "elapsed_ms": 532,
+        "result": "42"
+      },
+      "slow": {
+        "status": 503,
+        "elapsed_ms": 1526,
+        "result": "E_SQL_TIMEOUT"
+      },
+      "codex": {
+        "input_tokens": 86064,
+        "cached_input_tokens": 78592,
+        "output_tokens": 474,
+        "attempts": 1,
+        "total_tokens": 86538,
+        "uncached_input_tokens": 7472
+      }
+    },
+    "typescript": {
+      "baseline": {
+        "status": 503,
+        "elapsed_ms": 121,
+        "result": "57014"
+      },
+      "patch": {
+        "status": 200,
+        "elapsed_ms": 520,
+        "result": "42"
+      },
+      "slow": {
+        "status": 503,
+        "elapsed_ms": 1020,
+        "result": "57014"
+      },
+      "codex": {
+        "input_tokens": 73214,
+        "cached_input_tokens": 66432,
+        "output_tokens": 362,
+        "attempts": 1,
+        "total_tokens": 73576,
+        "uncached_input_tokens": 6782
+      }
+    }
+  },
+  "paging": {
+    "nex": {
+      "baseline": {
+        "status": 200,
+        "elapsed_ms": 25,
+        "result": "1"
+      },
+      "patch": {
+        "status": 200,
+        "elapsed_ms": 34,
+        "result": "15"
+      },
+      "empty": {
+        "status": 200,
+        "elapsed_ms": 26,
+        "result": "0"
+      },
+      "codex": {
+        "input_tokens": 116915,
+        "cached_input_tokens": 101888,
+        "output_tokens": 518,
+        "attempts": 1,
+        "total_tokens": 117433,
+        "uncached_input_tokens": 15027
+      }
+    },
+    "typescript": {
+      "baseline": {
+        "status": 200,
+        "elapsed_ms": 14,
+        "result": "1"
+      },
+      "patch": {
+        "status": 200,
+        "elapsed_ms": 14,
+        "result": "15"
+      },
+      "empty": {
+        "status": 200,
+        "elapsed_ms": 22,
+        "result": "0"
+      },
+      "codex": {
+        "input_tokens": 62132,
+        "cached_input_tokens": 50560,
+        "output_tokens": 346,
+        "attempts": 1,
+        "total_tokens": 62478,
+        "uncached_input_tokens": 11572
+      }
+    }
+  }
+}

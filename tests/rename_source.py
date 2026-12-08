@@ -20,7 +20,7 @@ def nex(root,*args):
 class SourceRename(unittest.TestCase):
     def project(self):
         temporary=tempfile.TemporaryDirectory(prefix='nex source rename ');root=Path(temporary.name)
-        (root/'nex.json').write_text(json.dumps({'schema':'nex.project/1','language':'0.28','entry':'main.nex'})+'\n')
+        (root/'nex.json').write_text(json.dumps({'schema':'nex.project/1','language':'0.30','entry':'main.nex'})+'\n')
         (root/'main.nex').write_text('''module app;
 // old comment must not change
 fn old(x:i64)->i64{return x+1;}
@@ -50,7 +50,7 @@ fn main()->unit !{io}{print("old");print(old(old(40)));}
     def test_cross_file_references_are_rewritten(self):
         temporary=tempfile.TemporaryDirectory(prefix='nex source rename cross ');root=Path(temporary.name)
         with temporary:
-            (root/'nex.json').write_text(json.dumps({'schema':'nex.project/1','language':'0.28','entry':'main.nex'})+'\n')
+            (root/'nex.json').write_text(json.dumps({'schema':'nex.project/1','language':'0.30','entry':'main.nex'})+'\n')
             (root/'main.nex').write_text('module app;\nimport "./util.nex" as util;\nfn main()->unit !{io}{print(util::old(41));}\n')
             (root/'util.nex').write_text('module util;\npub fn old(x:i64)->i64{return x+1;}\n')
             nex(root,'check','--json')
@@ -135,7 +135,7 @@ fn main()->unit !{io}{let value:Old=Old(42);print(value.value);print(Holder(7).O
     def test_import_alias_rename_updates_only_alias_and_qualified_references(self):
         temporary=tempfile.TemporaryDirectory(prefix='nex alias rename ');root=Path(temporary.name)
         with temporary:
-            (root/'nex.json').write_text(json.dumps({'schema':'nex.project/1','language':'0.28','entry':'main.nex'})+'\n')
+            (root/'nex.json').write_text(json.dumps({'schema':'nex.project/1','language':'0.30','entry':'main.nex'})+'\n')
             (root/'util.nex').write_text('module util;\npub fn helper()->i64{return 42;}\n')
             (root/'main.nex').write_text('module app;\nimport "./util.nex" as util;\nfn main()->i64{return util::helper();}\n')
             head=nex(root,'check','--json')['revision']
@@ -149,7 +149,7 @@ fn main()->unit !{io}{let value:Old=Old(42);print(value.value);print(Holder(7).O
     def test_cross_module_source_move_preserves_identity(self):
         temporary=tempfile.TemporaryDirectory(prefix='nex module rename ');root=Path(temporary.name)
         with temporary:
-            (root/'nex.json').write_text(json.dumps({'schema':'nex.project/1','language':'0.28','entry':'main.nex'})+'\n')
+            (root/'nex.json').write_text(json.dumps({'schema':'nex.project/1','language':'0.30','entry':'main.nex'})+'\n')
             (root/'app.nex').write_text('module app;\npub fn old(x:i64)->i64{return x+1;}\n')
             (root/'main.nex').write_text('module root;\nimport "./app.nex" as app;\nfn main()->unit !{io}{print(app::old(41));}\n')
             nex(root,'check','--json')

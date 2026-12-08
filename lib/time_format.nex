@@ -1,0 +1,24 @@
+/// Timestamp conversions that preserve the number of written fractional digits.
+module std::time_format;
+
+import "./time.nex" as time;
+
+/// Convert an ISO 8601 timestamp to UTC, keeping all written fractional digits.
+///
+/// @param value A timestamp with seconds, Z or ±HH:MM, and an optional 1–9 digit fraction.
+/// @returns The UTC timestamp with a trailing Z. A fraction such as .1200 retains all four digits.
+/// @error E_ISO8601 The input is outside the ISO 8601 profile accepted by time::parse_iso8601.
+pub fn normalize_iso8601_utc(value: str) -> result<str> {
+  let instant: time::Instant = time::parse_iso8601(value)?;
+  let utc: str = time::format_utc(instant)?;
+  let data: bytes = utf8_bytes(value);
+  if data[19] != 46 { return ok(utc); }
+
+  // A validated input is ASCII, so byte offsets also count string scalars here.
+  let size: i64 = len(data);
+  let last: i64 = data[size - 1];
+  var zone_width: i64 = 6;
+  if last == 90 || last == 122 { zone_width = 1; }
+  let fraction: str = slice(value, 19, size - zone_width - 19);
+  return ok(slice(utc, 0, 19) + fraction + "Z");
+}

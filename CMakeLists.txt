@@ -91,6 +91,7 @@ list(APPEND NEX_COMPILER_FILES
   "${CMAKE_CURRENT_SOURCE_DIR}/lib/decimal.nex"
   "${CMAKE_CURRENT_SOURCE_DIR}/lib/file_io.nex"
   "${CMAKE_CURRENT_SOURCE_DIR}/lib/time.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/time_format.nex"
   "${CMAKE_CURRENT_SOURCE_DIR}/lib/time_zone.nex"
   "${CMAKE_CURRENT_SOURCE_DIR}/lib/path.nex"
   "${CMAKE_CURRENT_SOURCE_DIR}/lib/glob.nex"
@@ -116,6 +117,9 @@ list(APPEND NEX_COMPILER_FILES
   "${CMAKE_CURRENT_SOURCE_DIR}/lib/log.nex"
   "${CMAKE_CURRENT_SOURCE_DIR}/tools/nex_sample.py"
   "${CMAKE_CURRENT_SOURCE_DIR}/tools/nex_dep.py"
+  "${CMAKE_CURRENT_SOURCE_DIR}/tools/nex_find.py"
+  "${CMAKE_CURRENT_SOURCE_DIR}/llm/api-recipes.json"
+  "${CMAKE_CURRENT_SOURCE_DIR}/tools/nex_incident.py"
   "${CMAKE_CURRENT_SOURCE_DIR}/plugins/nex/skills/nex-programming/scripts/api.py"
   "${CMAKE_CURRENT_SOURCE_DIR}/plugins/nex/skills/nex-programming/scripts/prompt.py"
   "${CMAKE_CURRENT_SOURCE_DIR}/lib/sequence.nex"
@@ -147,7 +151,7 @@ target_sources(nex_frontend PRIVATE runtime/nex_cells.cpp)
 target_sources(nex_frontend PRIVATE runtime/nex_cell_host.cpp)
 target_sources(nex_frontend PRIVATE src/managed_references.cpp)
 target_sources(nex_frontend PRIVATE src/diagnostic_catalogue.cpp)
-foreach(module IN ITEMS csv decimal file_io time time_zone path glob fs cli buffer option float_math float32 integers async_io sql regex unicode bigint fixed_decimal archive xml toml random uuid process log)
+foreach(module IN ITEMS csv decimal file_io time time_format time_zone path glob fs cli buffer option float_math float32 integers async_io sql regex unicode bigint fixed_decimal archive xml toml random uuid process log)
   string(TOUPPER "${module}" macro)
   file(SHA256 "${CMAKE_CURRENT_SOURCE_DIR}/lib/${module}.nex" module_hash)
   list(APPEND NEX_STREAM_LIBRARY_PINS "NEX_STDLIB_${macro}_SHA256=\"${module_hash}\"")

@@ -607,7 +607,13 @@ source-tests remain pending.
 Versioned immutable release assembly: `tools/sdk_release.py` now binds a
 verified bundle archive, its bundle manifest, notices and a successful 41-phase
 acceptance report into a read-only `nex.sdk-release/1` directory with
-`SHA256SUMS`. The 0.224 macOS release has browser/live evidence recorded.
+`SHA256SUMS`. SDK 1.x also requires `--compatibility-report` for the same
+candidate archive and bundle manifest. After creating the candidate bundle and
+archive, run `tools/sdk_compatibility.py` with the published baseline record and
+archive, plus `--candidate-bundle` and `--candidate-archive`, before running
+`sdk_release.py`. The compatibility run restores pinned dependencies and
+graph history in a clean directory on the candidate and checks the prior tests.
+The 0.224 macOS release has browser/live evidence recorded.
 
 Full CTest qualification (2026-11-12): `tools/ci/ctest.py --tier full --jobs 8`
 passed all 346 registered groups in 2245.605 s when run with

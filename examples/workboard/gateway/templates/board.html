@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEX Workboard</title>
+<h1>NEX Workboard</h1>
+{% if csrf %}
+<form method="post" action="/items">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Task <input name="text" required maxlength="2000"></label>
+  <button>Add task</button>
+</form>
+<ul>
+{% for item in items %}
+  <li>
+    {{ item.text }}
+    <form method="post" action="/items/{{ item.id }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="done" value="{{ '0' if item.done else '1' }}">
+      <button>{{ 'Reopen' if item.done else 'Complete' }}</button>
+    </form>
+  </li>
+{% endfor %}
+</ul>
+<h2>Background summaries</h2>
+<form method="post" action="/jobs">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button>Queue summary</button>
+</form>
+<ul>{% for job in jobs %}<li>{{ job.id }} · {{ job.state }}{% if job.output %} · {{ job.output }}{% endif %}</li>{% endfor %}</ul>
+<h2>Attachments</h2>
+<form method="post" action="/attachments" enctype="multipart/form-data">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>File up to 8 MiB <input type="file" name="attachment" required></label>
+  <button>Upload</button>
+</form>
+<ul>
+{% for file in files %}
+  <li>
+    <a href="/attachments/{{ file.id }}">{{ file.name }}</a>
+    <form method="post" action="/attachments/{{ file.id }}/delete">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button>Delete attachment</button>
+    </form>
+  </li>
+{% endfor %}
+</ul>
+{% if after %}<a href="{{ url_for('home', after=after) }}">More attachments</a>{% endif %}
+<form method="post" action="/logout">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button>Sign out</button>
+</form>
+{% else %}
+<p><a href="/login">Sign in with your account</a></p>
+{% endif %}
+</html>

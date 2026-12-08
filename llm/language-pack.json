@@ -1,10 +1,12 @@
 {
   "schema": "nex.language-pack/1",
-  "language_version": "0.28",
+  "language_version": "0.30",
   "project_languages": [
-    "0.28",
-    "0.29",
     "0.30"
+  ],
+  "archived_project_languages": [
+    "0.28",
+    "0.29"
   ],
   "language_pack_contract": {
     "authority": "selected compiled descriptor",
@@ -20,6 +22,7 @@
     "schema": "nex.language-pack-contract/1",
     "shared_fields": [
       "api_documentation",
+      "archived_project_languages",
       "browser_bindings",
       "browser_workers",
       "bytes_construction",
@@ -194,7 +197,7 @@
     "guide": "docs/concurrency-design.md",
     "hosted_budget": "inherit existing request control",
     "internal_runtime_prototype": true,
-    "language": "0.28",
+    "language": "0.30",
     "maximum_items": 65536,
     "maximum_value_graph_nodes": 262144,
     "maximum_workers": 16,
@@ -1024,7 +1027,7 @@
     ],
     "source027_scalar_public": false,
     "source027_test_source": "tests/typed_scalar_wasm.py",
-    "source028_scalar_public": true,
+    "source028_scalar_public": false,
     "source_exception_lowering": false,
     "source_support": true,
     "status": "scalar_checked_i64_f64_Node_validated",
@@ -1438,7 +1441,7 @@
         "complete_delivery_accepted": false
       }
     },
-    "language": "0.28",
+    "language": "0.30",
     "maximum_channels": 1024,
     "maximum_task_slots": 65536,
     "maximum_total_channel_slots": 65536,
@@ -1748,7 +1751,7 @@
     "guide": "docs/task-file-reads.md",
     "http_task_handlers": true,
     "io_workers": 2,
-    "language": "0.28",
+    "language": "0.30",
     "maximum_file_bytes": 1048576,
     "maximum_path_bytes": 4096,
     "maximum_pending": 64,
@@ -1804,7 +1807,7 @@
     ],
     "async_debugger": false,
     "binary_providers": false,
-    "cli_language": "0.28",
+    "cli_language": "0.30",
     "clocks": [
       "thread CPU in active source segments",
       "active monotonic elapsed",
@@ -1881,7 +1884,7 @@
     "frame_schema": "nex.debug-frame/3",
     "guide": "docs/task-debugging.md",
     "inferior_function_evaluation": false,
-    "language": "0.28",
+    "language": "0.30",
     "limits": {
       "bindings": 65536,
       "codes": 16384,
@@ -1944,7 +1947,7 @@
   "task_providers": {
     "status": "public027_source_provider_integration_candidate",
     "public_enabled": true,
-    "language": "0.28",
+    "language": "0.30",
     "guide": "docs/task-providers.md",
     "record_schema": "nex.native-task-provider/14",
     "record_schema_file": "llm/native-typed-error-task-provider.schema.json",
@@ -2001,7 +2004,7 @@
   "task_shared_providers": {
     "status": "public027_source_provider_integration_candidate",
     "public_enabled": true,
-    "language": "0.28",
+    "language": "0.30",
     "guide": "docs/task-shared-providers.md",
     "record_schema": "nex.native-task-provider/14",
     "record_schema_file": "llm/native-typed-error-task-provider.schema.json",
@@ -2063,7 +2066,7 @@
     "status": "public027_source_provider_integration_candidate",
     "public_enabled": true,
     "source_support": true,
-    "language": "0.28",
+    "language": "0.30",
     "guide": "docs/task-provider-profiling.md",
     "configuration": "profile",
     "source_required": true,
@@ -2136,7 +2139,7 @@
     "status": "public027_source_provider_integration_candidate",
     "public_enabled": true,
     "source_support": true,
-    "language": "0.28",
+    "language": "0.30",
     "guide": "docs/task-provider-debugging.md",
     "source_required": true,
     "configuration": "debug",
@@ -2216,7 +2219,7 @@
     "guide": "docs/compute.md",
     "immutable_row_major_bytes": true,
     "import": "std/compute.nex",
-    "language": "0.28",
+    "language": "0.30",
     "language_migration_required": false,
     "maximum_bytes": 1048576,
     "maximum_elements": 262144,
@@ -2265,7 +2268,7 @@
     "immutable_row_major_bytes": true,
     "implicit_f64_narrowing": false,
     "import": "std/model.nex",
-    "language": "0.28",
+    "language": "0.30",
     "language_migration_required": false,
     "maximum_combined_io_bytes": 786432,
     "maximum_elements_per_port": 262144,
@@ -2340,7 +2343,7 @@
     "effect": "ffi",
     "generic_resources": true,
     "guide": "docs/source-resources.md",
-    "language": "0.28",
+    "language": "0.30",
     "migration": "explicit origin recheck; retained old rows/schema/IDs; reviewed graph repairs for builtin conflicts",
     "native": true,
     "opaque_declarations": true,
@@ -2437,7 +2440,7 @@
     "reference_scheduler": true,
     "reference_task_regions": true,
     "root_retirement": "group finish closes remaining group-owned resources; explicitly returned request owners survive until request retirement",
-    "source_language": "0.28",
+    "source_language": "0.30",
     "source_support": false,
     "source_task_bridge": true,
     "stable_host_abi": false,
@@ -2478,11 +2481,11 @@
     "native": true,
     "owned_completion_channel": true,
     "private_cross_task_resource_transport": true,
-    "private_source_language": "0.28",
+    "private_source_language": "0.30",
     "private_task_local_resources": true,
     "public022_migration_complete": true,
     "public_enabled": true,
-    "public_source_language": "0.28",
+    "public_source_language": "0.30",
     "resource_authority_on_demand": true,
     "source_support": true,
     "status": "public022_source_ffi_owned_transfers"
@@ -2509,7 +2512,7 @@
     "hidden_physical_parent_retention": true,
     "immutable_tensor_metadata": true,
     "import": "std/device.nex",
-    "language": "0.28",
+    "language": "0.30",
     "language_migration_required": false,
     "log_verification": "tools/owned-opencl/logs.py",
     "maximum_elements": 262144,
@@ -2578,7 +2581,7 @@
     "guide": "docs/task-file-writes-host.md",
     "header": "runtime/nex_task_file_write.h",
     "input_snapshot": "exact visible bytes; no source Values or mutable backing storage on worker",
-    "language": "0.28",
+    "language": "0.30",
     "maximum_file_bytes": 1048576,
     "maximum_path_bytes": 4096,
     "native_platforms": [
@@ -2607,7 +2610,7 @@
       "fs"
     ],
     "guide": "docs/task-file-writes-prototype.md",
-    "language": "0.28",
+    "language": "0.30",
     "migration_guide": "docs/task-write-migration.md",
     "native": true,
     "operations": [
@@ -2639,7 +2642,7 @@
       "nex.native-task-provider/13"
     ],
     "public_enabled": true,
-    "public_language": "0.28",
+    "public_language": "0.30",
     "public_migration_complete": false,
     "realm": "server",
     "reference": true,
@@ -2672,7 +2675,7 @@
       "fs"
     ],
     "guide": "docs/task-file-writes-prototype.md",
-    "language": "0.28",
+    "language": "0.30",
     "migration_guide": "docs/task-write-migration.md",
     "native": true,
     "operations": [
@@ -2704,7 +2707,7 @@
       "nex.native-task-provider/13"
     ],
     "public_enabled": true,
-    "public_language": "0.28",
+    "public_language": "0.30",
     "public_migration_complete": false,
     "realm": "server",
     "reference": true,
@@ -2744,7 +2747,7 @@
     "guide": "docs/task-file-stream-host.md",
     "header": "runtime/nex_task_file_stream.h",
     "io_workers": 2,
-    "language": "0.28",
+    "language": "0.30",
     "maximum_chunk_bytes": 1048576,
     "maximum_pending": 64,
     "pending": [
@@ -2818,7 +2821,7 @@
       ]
     },
     "independent_AST_source_lowering": true,
-    "language": "0.28",
+    "language": "0.30",
     "logical_file_owners": true,
     "native_source_lowering": true,
     "operations": [
@@ -2892,7 +2895,7 @@
     },
     "public_enabled": true,
     "public_history_migration_complete": false,
-    "public_language": "0.28",
+    "public_language": "0.30",
     "retained_execution_ABIs": [
       3,
       4,
@@ -2975,7 +2978,7 @@
       ]
     },
     "independent_AST_source_lowering": true,
-    "language": "0.28",
+    "language": "0.30",
     "logical_file_owners": true,
     "native_source_lowering": true,
     "operations": [
@@ -3049,7 +3052,7 @@
     },
     "public_enabled": true,
     "public_history_migration_complete": false,
-    "public_language": "0.28",
+    "public_language": "0.30",
     "retained_execution_ABIs": [
       3,
       4,
@@ -3383,21 +3386,66 @@
     "import": "std/http_files.nex",
     "guide": "docs/http-file-handlers.md",
     "entry": "synchronous native server",
-    "platforms": ["Linux", "macOS"],
-    "request_types": ["application/octet-stream", "multipart/form-data", "application/x-www-form-urlencoded"],
+    "platforms": [
+      "Linux",
+      "macOS"
+    ],
+    "request_types": [
+      "application/octet-stream",
+      "multipart/form-data",
+      "application/x-www-form-urlencoded"
+    ],
     "default_max_request_bytes": 350485760,
     "max_parts": 96,
     "max_files": 32,
     "max_multipart_fields": 64,
     "source_reads": "owned staged file, read in byte chunks",
-    "actions": ["respond", "publish", "publish_and_redirect", "download", "download_legacy", "remove", "remove_and_redirect", "sign_in", "redirect", "with_cookie", "thumbnail", "transcode", "subscribe", "broadcast", "send_text", "send_bytes", "enqueue", "remove_many", "remove_many_and_redirect", "public_catalog", "publish_public", "publish_public_and_redirect", "download_public", "play_media", "play_public_media", "transcode_video", "transcode_audio", "set_public"],
+    "actions": [
+      "respond",
+      "publish",
+      "publish_and_redirect",
+      "download",
+      "download_legacy",
+      "remove",
+      "remove_and_redirect",
+      "sign_in",
+      "redirect",
+      "with_cookie",
+      "thumbnail",
+      "transcode",
+      "subscribe",
+      "broadcast",
+      "send_text",
+      "send_bytes",
+      "enqueue",
+      "remove_many",
+      "remove_many_and_redirect",
+      "public_catalog",
+      "publish_public",
+      "publish_public_and_redirect",
+      "download_public",
+      "play_media",
+      "play_public_media",
+      "transcode_video",
+      "transcode_audio",
+      "set_public"
+    ],
     "catalog": "SQLite with SHA-256 and startup recovery",
     "public_catalog": {
       "default": "private",
       "page_limit": 100,
-      "fields": ["id", "name", "size", "content_type"]
+      "fields": [
+        "id",
+        "name",
+        "size",
+        "content_type"
+      ]
     },
-    "batch_remove": {"max_ids": 100, "atomic_catalog": true, "recovery": "startup"},
+    "batch_remove": {
+      "max_ids": 100,
+      "atomic_catalog": true,
+      "recovery": "startup"
+    },
     "browser_forms": "scoped session cookies, exact Origin and CSRF token checks",
     "guest_forms": {
       "upload_route": "--http-files-guest-upload",
@@ -3407,14 +3455,32 @@
     },
     "media_jobs": "optional configured FFmpeg, one supervised background worker",
     "media_profiles": {
-      "browser_video": {"video": "H.264", "audio": "AAC if present", "pixel_format": "yuv420p", "faststart": true, "type": "video/mp4"},
-      "browser_audio": {"audio": "AAC", "faststart": true, "type": "audio/mp4"}
+      "browser_video": {
+        "video": "H.264",
+        "audio": "AAC if present",
+        "pixel_format": "yuv420p",
+        "faststart": true,
+        "type": "video/mp4"
+      },
+      "browser_audio": {
+        "audio": "AAC",
+        "faststart": true,
+        "type": "audio/mp4"
+      }
     },
     "realtime": {
       "guide": "docs/web-realtime.md",
       "option": "--http-realtime on",
-      "transports": ["websocket", "sse", "long-poll"],
-      "websocket_events": ["open", "message", "close"],
+      "transports": [
+        "websocket",
+        "sse",
+        "long-poll"
+      ],
+      "websocket_events": [
+        "open",
+        "message",
+        "close"
+      ],
       "max_peers": 128,
       "max_message_bytes": 32768,
       "history": 128,
@@ -3753,8 +3819,8 @@
     "conformance": "store_transactions_native"
   },
   "source_exceptions": {
-    "status": "public028_typed_source_development",
-    "source_language": "0.28",
+    "status": "public_typed_source_errors",
+    "source_language": "0.30",
     "frontend": true,
     "reference": true,
     "retained024_parser": true,
@@ -3796,7 +3862,7 @@
       "guide": "docs/typed-error-providers.md",
       "guide_kind": "typed-error-provider",
       "source_languages": [
-        "0.28"
+        "0.30"
       ]
     },
     "handler_filters": true,
@@ -3891,7 +3957,7 @@
       "source027_migration_test_source": "tests/typed_error_migration.py",
       "source027_migration_namespace_guard": true,
       "source027_graph_snapshot_delivery": true,
-      "source027_archive_scope": "explicit retained027 APIs; ordinary028 CLI requires a history-preserving migration",
+      "source027_archive_scope": "retained 0.27 APIs and explicit history-preserving migration to 0.30",
       "source027_native_delivery": {
         "status": "public027_native_project_delivery_development",
         "public_cli": false,
@@ -4038,7 +4104,7 @@
         "guide": "docs/typed-web-delivery.md",
         "guide_kind": "typed-web-delivery",
         "installed_SDK_accepted": false,
-        "language": "0.28",
+        "language": "0.30",
         "platform_acceptance_complete": false,
         "public_CLI": true,
         "reachable_client_shared_only": true,
@@ -4061,7 +4127,7 @@
       "checked_source_maps": true,
       "graph_snapshots": true,
       "installed_SDK_accepted": false,
-      "language": "0.28",
+      "language": "0.30",
       "native": {
         "abi_offset": 40,
         "application_schema": "nex.native-task-application/5",
@@ -4077,7 +4143,7 @@
         "guide": "docs/typed-error-providers.md",
         "guide_kind": "typed-error-provider",
         "installed_SDK_accepted": false,
-        "language": "0.28",
+        "language": "0.30",
         "logical_debugging_accepted": false,
         "logical_debugging_development": {
           "LLDB": true,
@@ -4117,7 +4183,7 @@
       "platform_acceptance_complete": false,
       "task_execution_ABI": 7
     },
-    "public028_CLI_enabled": true,
+    "public028_CLI_enabled": false,
     "retained_typed_source_providers": {
       "abi_offset": 40,
       "capture_replay": true,
@@ -4184,11 +4250,11 @@
     "generic_session_schema": "nex.runtime-contract-session/4"
   },
   "source_contracts_development": {
-    "status": "public028_source_contract_development",
+    "status": "public_source_contracts",
     "public_enabled": true,
-    "source_language": "0.28",
-    "ordinary_language": "0.28",
-    "program_format": "nex.program/16",
+    "source_language": "0.30",
+    "ordinary_language": "0.30",
+    "program_format": "nex.program/18",
     "retained_027_format": "nex.program/15",
     "named_source_functions": true,
     "generic_templates": true,
@@ -4209,9 +4275,9 @@
     "installed_SDK_accepted": false,
     "platform_acceptance_complete": false,
     "project_delivery": {
-      "status": "public028_project_delivery_development",
+      "status": "public_project_delivery",
       "selection": "ordinary CLI and ProjectBuildOptions",
-      "language": "0.28",
+      "language": "0.30",
       "typed_task_ABI": 7,
       "provider_schemas": [
         14,
@@ -4226,7 +4292,7 @@
         "mixed"
       ],
       "test": "tests/typed_error_projects.py --source-language 0.28",
-      "ordinary_CLI_028": true,
+      "ordinary_CLI_028": false,
       "full_regression_accepted": false,
       "installed_SDK_accepted": false
     },
@@ -4257,14 +4323,14 @@
     "normal_finally_before_postconditions": true,
     "operation_source_owner": true,
     "ordinary_CLI_test": "tests/source_contract_cli.py",
-    "ordinary_language": "0.28",
+    "ordinary_language": "0.30",
     "platform_acceptance_complete": false,
     "predicates": "pure_source_expressions",
-    "program_format": "nex.program/16",
+    "program_format": "nex.program/18",
     "project_delivery": {
       "full_regression_accepted": false,
       "installed_SDK_accepted": false,
-      "language": "0.28",
+      "language": "0.30",
       "linkage": [
         "source",
         "static",
@@ -4272,14 +4338,14 @@
         "mixed"
       ],
       "native_cohort_language_bound": true,
-      "ordinary_CLI_028": true,
+      "ordinary_CLI_028": false,
       "provider_schemas": [
         14,
         15,
         16
       ],
       "selection": "ordinary CLI and ProjectBuildOptions",
-      "status": "public028_project_delivery_development",
+      "status": "public_project_delivery",
       "test": "tests/typed_error_projects.py --source-language 0.28",
       "typed_task_ABI": 7
     },
@@ -4289,8 +4355,8 @@
     "release_assertions": true,
     "retained_027_format": "nex.program/15",
     "source_errors_and_control_skip_postconditions": true,
-    "source_language": "0.28",
-    "status": "public028_source_contract_development",
+    "source_language": "0.30",
+    "status": "public_source_contracts",
     "test": "tests/source_contracts.py"
   },
   "native_entry_abi": {
@@ -4499,7 +4565,7 @@
       ],
       "introduced_toolchain": "0.165.0",
       "kernel": "nex_generated_cuda_map",
-      "language": "0.28",
+      "language": "0.30",
       "language_migration_required": false,
       "left_to_right_evaluation": true,
       "maximum_call_depth": 128,
@@ -4604,7 +4670,7 @@
     ],
     "introduced_toolchain": "0.165.0",
     "kernel": "nex_generated_map",
-    "language": "0.28",
+    "language": "0.30",
     "language_migration_required": false,
     "left_to_right_evaluation": true,
     "maximum_call_depth": 128,
@@ -4711,7 +4777,7 @@
     "guide": "llm/QUICK_REFERENCE.md",
     "guide_command": "nex guide --kind quick --json",
     "guide_utf8_bytes_max": 6144,
-    "language": "0.28",
+    "language": "0.30",
     "language_migration_required": false,
     "status": "bounded_language_entry",
     "token_savings_demonstrated": false
@@ -4729,7 +4795,7 @@
     "guide_kind": "stdlib",
     "implicit_worker_threads": false,
     "introduced_toolchain": "0.167.0",
-    "language": "0.28",
+    "language": "0.30",
     "language_migration_required": false,
     "lock_command": "nex lock --json",
     "modules": {
@@ -5413,6 +5479,9 @@
           "gzip",
           "gunzip"
         ],
+        "types": [
+          "File"
+        ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/archive.nex",
         "module": "std::archive",
@@ -5429,6 +5498,11 @@
           "write_file",
           "row_at",
           "query"
+        ],
+        "types": [
+          "Chunk",
+          "HttpReader",
+          "Database"
         ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/async_io.nex",
@@ -5448,6 +5522,10 @@
           "multiply",
           "divide"
         ],
+        "types": [
+          "Int",
+          "Division"
+        ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/bigint.nex",
         "module": "std::bigint",
@@ -5463,6 +5541,9 @@
           "freeze",
           "close"
         ],
+        "types": [
+          "Buffer"
+        ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/buffer.nex",
         "module": "std::buffer",
@@ -5477,6 +5558,12 @@
           "write_stdout",
           "write_stderr",
           "parse"
+        ],
+        "types": [
+          "Mode",
+          "Flag",
+          "Argument",
+          "Parsed"
         ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/cli.nex",
@@ -5495,6 +5582,10 @@
           "multiply",
           "divide"
         ],
+        "types": [
+          "Decimal",
+          "Rounding"
+        ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/fixed_decimal.nex",
         "module": "std::fixed_decimal",
@@ -5510,6 +5601,9 @@
           "subtract",
           "multiply",
           "divide"
+        ],
+        "types": [
+          "F32"
         ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/float32.nex",
@@ -5546,6 +5640,9 @@
           "remove_dir",
           "temp_file"
         ],
+        "types": [
+          "Entry"
+        ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/fs.nex",
         "module": "std::fs",
@@ -5577,6 +5674,10 @@
           "add_u64",
           "subtract_u64"
         ],
+        "types": [
+          "Width",
+          "U64"
+        ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/integers.nex",
         "module": "std::integers",
@@ -5589,6 +5690,11 @@
           "event",
           "json",
           "write"
+        ],
+        "types": [
+          "Level",
+          "Field",
+          "Event"
         ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/log.nex",
@@ -5604,6 +5710,9 @@
           "map",
           "and_then",
           "to_result"
+        ],
+        "types": [
+          "Option<T>"
         ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/option.nex",
@@ -5632,6 +5741,9 @@
         "functions": [
           "run"
         ],
+        "types": [
+          "Output"
+        ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/process.nex",
         "module": "std::process",
@@ -5655,6 +5767,9 @@
         "functions": [
           "search",
           "fullmatch"
+        ],
+        "types": [
+          "Span"
         ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/regex.nex",
@@ -5694,6 +5809,13 @@
           "cursor_next",
           "close_cursor"
         ],
+        "types": [
+          "Value",
+          "Column",
+          "Database",
+          "Transaction",
+          "Cursor"
+        ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/sql.nex",
         "module": "std::sql",
@@ -5716,11 +5838,28 @@
           "monotonic",
           "elapsed"
         ],
+        "types": [
+          "Instant",
+          "Date",
+          "Civil",
+          "Tick"
+        ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/time.nex",
         "module": "std::time",
         "resource": "lib/time.nex",
         "sha256": "f3dfbf1c26c2ba9d662593f41de83a56097cc9dd43fb68903c9795aee0f7e30c"
+      },
+      "time_format": {
+        "execution": "native and TypeScript",
+        "functions": [
+          "normalize_iso8601_utc"
+        ],
+        "guide": "docs/stdlib-everyday.md",
+        "import": "std/time_format.nex",
+        "module": "std::time_format",
+        "resource": "lib/time_format.nex",
+        "sha256": "ae7ae4a953b4a16cf5dd57ffa334db6c1d9fe5586485ca411f55e353c20a9a86"
       },
       "time_zone": {
         "execution": "portable TZif; server file and ICU operations",
@@ -5735,6 +5874,10 @@
           "iana_offset",
           "iana_local",
           "format_iana"
+        ],
+        "types": [
+          "Transition",
+          "Zone"
         ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/time_zone.nex",
@@ -5783,6 +5926,9 @@
         "functions": [
           "parse"
         ],
+        "types": [
+          "Event"
+        ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/xml.nex",
         "module": "std::xml",
@@ -5803,7 +5949,7 @@
     "guide": "docs/formatting.md",
     "schema": "nex.format/1",
     "style": "nex/1",
-    "language": "0.28",
+    "language": "0.30",
     "indent_spaces": 2,
     "line_endings": "LF",
     "maximum_source_bytes": 4194304,
@@ -5854,7 +6000,7 @@
   "list_construction": {
     "source_name": "list",
     "guide": "docs/list-construction.md",
-    "language": "0.28",
+    "language": "0.30",
     "previously_reserved_name": true,
     "source_version_changed": false,
     "forms": [
@@ -5903,7 +6049,7 @@
     ],
     "guide": "docs/text-construction.md",
     "input_aliases_preserved": true,
-    "language": "0.28",
+    "language": "0.30",
     "limits": "existing allocation, steps, deadlines and string representation",
     "linear_in_pieces_and_output_bytes": true,
     "negative_count": "E_ASSERT",
@@ -5939,7 +6085,7 @@
     ],
     "guide": "docs/bytes-construction.md",
     "input_aliases_preserved": true,
-    "language": "0.28",
+    "language": "0.30",
     "limits": "existing allocation, steps, deadlines and byte representation",
     "linear_in_octets": true,
     "negative_count": "E_ASSERT",
@@ -6003,7 +6149,7 @@
     ],
     "introduced_toolchain": "0.185.0",
     "kernel": "nex_generated_map",
-    "language": "0.28",
+    "language": "0.30",
     "language_migration_required": false,
     "left_to_right_evaluation": true,
     "pending": [

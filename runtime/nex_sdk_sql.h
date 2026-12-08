@@ -9,6 +9,7 @@ enum class SqlOperation {SqliteExecute,SqliteQuery,SqliteMigrate,PostgresExecute
 Value sdkSql(SqlOperation operation,const std::string &statement,const Value &inputs,int64_t version,
              const std::function<void()> &poll);
 bool ordinarySqlFailure(const DataError &error);
+struct SqlIncidentOperation;
 class PreparedSqlRequest {
   struct Work;
   std::shared_ptr<Work> work;
@@ -16,7 +17,8 @@ class PreparedSqlRequest {
   ExternalResource owner;
 public:
   static constexpr size_t reservation=2*1024*1024;
-  PreparedSqlRequest(TaskRequestKind request,std::span<const Value> operands,ResourceRegionAuthority region={});
+  PreparedSqlRequest(TaskRequestKind request,std::span<const Value> operands,ResourceRegionAuthority region={},
+                     std::shared_ptr<SqlIncidentOperation> timing={});
   std::shared_ptr<TaskExternalOperation> operation() const;
   Value admit(TaskExternalResult result) const;
 };

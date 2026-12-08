@@ -37,7 +37,7 @@ def main():
         try:
             descriptor=cli('describe');doctor=cli('doctor');assert 'linux' in doctor['host']
             index=cli('describe','--kind','index')
-            cohort=compiler_cohort(doctor,index,languages=('0.23','0.24','0.25','0.26','0.27','0.28'))
+            cohort=compiler_cohort(doctor,index,languages=('0.23','0.24','0.25','0.26','0.27','0.28','0.30'))
             pack=json.loads((resources/'llm/language-pack.json').read_text())
             language=doctor['language']
             assert descriptor['version']==pack['language_version']==language

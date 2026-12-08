@@ -115,8 +115,13 @@ def build_codex_distribution(destination, manifest, contents):
     catalogue["plugins"] = entries
     files = {"plugins/nex/" + path: data for path, data in contents.items()}
     files[catalogue_name] = (json.dumps(catalogue, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
-    files["README.md"] = (ROOT / "docs/codex-plugin-install.md").read_bytes()
-    archive = destination / f"{manifest['name']}-{manifest['version']}-codex.zip"
+    stem = f"{manifest['name']}-{manifest['version']}-codex"
+    # Keep published ZIPs reproducible when the website's installation guide changes.
+    guide = ROOT / "plugins" / "releases" / (stem + ".README.md")
+    if not guide.is_file():
+        guide = ROOT / "docs" / "codex-plugin-install.md"
+    files["README.md"] = guide.read_bytes()
+    archive = destination / (stem + ".zip")
     return write_archive(archive, files)
 
 

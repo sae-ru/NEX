@@ -1,0 +1,26 @@
+module workboard_pg::store;
+import "std/sql.nex" as sql;
+
+/// Prepare the snapshot table in the application's dedicated PostgreSQL database.
+pub server fn migrate(timeout_ms: i64) -> result<bool> !{task,db} {
+  return sql::postgres_migrate_async(1, [
+    "CREATE TABLE workboard_snapshot(principal text PRIMARY KEY, payload text NOT NULL)"
+  ], timeout_ms);
+}
+
+/// Read the current snapshot for one authenticated principal.
+pub server fn load(principal: str, timeout_ms: i64) -> result<str> !{task,db} {
+  let rows: list<list<sql::Column>> = sql::postgres_query_async(
+    "SELECT payload FROM workboard_snapshot WHERE principal = $1", [sql::Value::Text(principal)], timeout_ms)?;
+  if len(rows) == 0 { return err("NOT_FOUND", "no snapshot for this principal"); }
+  return sql::text(rows[0], "payload");
+}
+
+/// Save one principal's snapshot if the value read by its request is still current.
+pub server fn save(principal: str, expected: str, payload: str, timeout_ms: i64) -> result<bool> !{task,db} {
+  let rows: i64 = sql::postgres_execute_async(
+    "INSERT INTO workboard_snapshot(principal,payload) VALUES($1,$2) " +
+    "ON CONFLICT(principal) DO UPDATE SET payload = EXCLUDED.payload WHERE workboard_snapshot.payload = $3",
+    [sql::Value::Text(principal), sql::Value::Text(payload), sql::Value::Text(expected)], timeout_ms)?;
+  return ok(rows == 1);
+}
