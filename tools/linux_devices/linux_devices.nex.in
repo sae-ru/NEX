@@ -1,0 +1,53 @@
+// Generated provider bindings. Regenerate after changing the operator policy.
+module linux_devices;
+
+pub struct Device { path: str; sys_path: str; vendor: str; product: str; serial: str; usb_port: str; }
+pub struct DeviceEvent { action: str; device: Device; }
+
+server extern fn discover_raw(kind: str, timeout_ms: i64) -> result<list<list<str>>> !{ffi} = foreign("linux_devices", "discover", "@PIN@");
+server extern fn wait_raw(kind: str, timeout_ms: i64) -> result<list<str>> !{ffi} = foreign("linux_devices", "wait", "@PIN@");
+server extern fn connect_raw(alias: str, timeout_ms: i64) -> result<bool> !{ffi} = foreign("linux_devices", "connect", "@PIN@");
+server extern fn close_raw(alias: str, timeout_ms: i64) -> result<bool> !{ffi} = foreign("linux_devices", "close", "@PIN@");
+server extern fn read_raw(alias: str, maximum: i64, timeout_ms: i64) -> result<bytes> !{ffi} = foreign("linux_devices", "read", "@PIN@");
+server extern fn write_raw(alias: str, data: bytes, timeout_ms: i64) -> result<i64> !{ffi} = foreign("linux_devices", "write", "@PIN@");
+server extern fn bus_raw(alias: str, arguments: list<str>, timeout_ms: i64) -> result<str> !{ffi} = foreign("linux_devices", "bus", "@PIN@");
+
+fn device(row: list<str>, offset: i64) -> Device {
+  return Device(row[offset], row[offset + 1], row[offset + 2], row[offset + 3], row[offset + 4], row[offset + 5]);
+}
+
+pub server fn discover(kind: str, timeout_ms: i64) -> result<list<Device>> !{task,ffi} {
+  let rows: list<list<str>> = discover_raw(kind, timeout_ms)?;
+  var devices: list<Device> = [];
+  var index: i64 = 0;
+  while index < len(rows) {
+    devices = push(devices, device(rows[index], 0));
+    index = index + 1;
+  }
+  return ok(devices);
+}
+
+pub server fn wait_change(kind: str, timeout_ms: i64) -> result<DeviceEvent> !{task,ffi} {
+  let row: list<str> = wait_raw(kind, timeout_ms)?;
+  return ok(DeviceEvent(row[0], device(row, 1)));
+}
+
+pub server fn connect(alias: str, timeout_ms: i64) -> result<bool> !{task,ffi} {
+  return connect_raw(alias, timeout_ms);
+}
+
+pub server fn close(alias: str, timeout_ms: i64) -> result<bool> !{task,ffi} {
+  return close_raw(alias, timeout_ms);
+}
+
+pub server fn read(alias: str, maximum: i64, timeout_ms: i64) -> result<bytes> !{task,ffi} {
+  return read_raw(alias, maximum, timeout_ms);
+}
+
+pub server fn write(alias: str, data: bytes, timeout_ms: i64) -> result<i64> !{task,ffi} {
+  return write_raw(alias, data, timeout_ms);
+}
+
+pub server fn dbus_call(alias: str, arguments: list<str>, timeout_ms: i64) -> result<str> !{task,ffi} {
+  return bus_raw(alias, arguments, timeout_ms);
+}

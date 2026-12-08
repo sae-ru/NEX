@@ -45,6 +45,12 @@ All four operations use the same scope-relative paths as reads and writes.
 These are synchronous metadata operations. File content uses the existing
 [stream API](task-file-streams.md) for asynchronous bulk I/O.
 
+## Linux peripherals
+
+The SDK includes an optional [Linux device provider](linux-devices.md) for
+serial ports, udev discovery, USB/HID and granted D-Bus method calls.
+Prepare the provider using the installed SDK and the application's device policy.
+
 ## Install and reproduce source dependencies
 
 A source registry is a local or mounted directory arranged as

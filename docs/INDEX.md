@@ -10,7 +10,7 @@ document describes current behavior. Query the selected compiler for actual
 capabilities; `status: current` documents are checked against the current
 project and archived languages and toolchain by the same script.
 
-## Current contracts (50)
+## Current contracts (51)
 
 | Document | Applies to | Owner |
 |---|---|---|
@@ -31,6 +31,7 @@ project and archived languages and toolchain by the same script.
 | [Installed Workboard SDK workflow](sdk-workboard.md) | toolchain 0.280.0; language 0.30 | repository |
 | [Installed030 SDK consumption](sdk-reference030.md) | toolchain 0.279.0; language 0.30 | repository |
 | [Language prerequisites for Java and Python migration](migration-readiness.md) | language 0.28; language 0.29; language 0.30; toolchain 0.280.1 | repository |
+| [Linux peripherals](linux-devices.md) | language 0.30; Linux ARM64 and x86-64 | repository |
 | [Managed references: runtime foundation and remaining language work](managed-references-design.md) | toolchain 0.268.0; source0.30; historical private-kernel introductions | repository |
 | [Managed TypeScript host-value entries](managed-reference-value-exports.md) | toolchain 0.261.0; private 0.30-refs-prototype candidate | repository |
 | [Map and set containers](containers.md) | toolchain 0.247.0; language 0.28 and 0.29 | repository |
@@ -262,4 +263,4 @@ project and archived languages and toolchain by the same script.
 
 ## Totals
 
-234 documents: 50 current, 1 deferred, 6 historical, 173 reference/unclassified.
+235 documents: 51 current, 1 deferred, 6 historical, 173 reference/unclassified.

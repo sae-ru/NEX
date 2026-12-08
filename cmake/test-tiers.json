@@ -376,6 +376,7 @@
     "task_stream_project": ["extended", "scale"],
     "task_stream_provider": ["extended", "scale"],
     "task_stream_provider_boundary": ["extended"],
+    "task_linux_devices": ["extended", "platform"],
     "task_tcp_delivery": ["extended", "browser", "platform", "sdk", "scale"],
     "task_tcp_source": ["extended", "platform", "scale"],
     "task_toolchains": ["extended"],

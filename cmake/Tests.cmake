@@ -1280,6 +1280,23 @@ if(APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux" OR WIN32)
   set_tests_properties(task_tcp_source task_tcp_delivery PROPERTIES TIMEOUT 900)
 endif()
 
+# The Linux peripheral provider is optional for targets that only build the compiler.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT CMAKE_CROSSCOMPILING AND
+   CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|x86_64)$")
+  find_package(PkgConfig QUIET)
+  find_program(NEX_DBUS_RUN_SESSION dbus-run-session)
+  if(PkgConfig_FOUND AND NEX_DBUS_RUN_SESSION)
+    pkg_check_modules(NEX_LINUX_DEVICES QUIET libudev libusb-1.0 libsystemd)
+    if(NEX_LINUX_DEVICES_FOUND)
+      add_test(NAME task_linux_devices COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/tools/linux_devices/verify.py
+        --compiler $<TARGET_FILE:nex> --resources ${CMAKE_CURRENT_SOURCE_DIR}
+        --cxx ${CMAKE_CXX_COMPILER})
+      set_tests_properties(task_linux_devices PROPERTIES TIMEOUT 420)
+    endif()
+  endif()
+endif()
+
 # Ordinary HTTP client: portable validation always runs; real IO requires an
 # explicitly selected, separately built static dependency cohort.
 add_test(NAME http_client_policy COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/http_provider/check_inputs.py)

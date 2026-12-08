@@ -1,0 +1,8 @@
+module linux_devices_example;
+import "./linux_devices.nex" as devices;
+
+server fn main() -> unit !{task,ffi,io} {
+  print(encode_json(devices::discover("serial", 2000)));
+  print(encode_json(devices::discover("hid", 2000)));
+  print(encode_json(devices::discover("usb", 2000)));
+}
