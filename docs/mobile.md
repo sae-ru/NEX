@@ -41,6 +41,9 @@ UI checks. A generated project alone does not establish a running application.
 Use Node22.18+, npm and a built/installed matching NEX compiler. Declare the same
 pure initial/update/view/title contract described in `docs/web.md`.
 
+The generator uses Capacitor CLI 8.6.3 and pins the Capacitor core, Android and
+iOS runtime packages to 8.5.3. The generation report records both versions.
+
 ```sh
 python3 /actual/sdk/share/nex/tools/mobile_project.py /actual/project/main.nex \
   --nex /actual/sdk/bin/nex --directory /new/mobile-project \
