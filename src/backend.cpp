@@ -96,7 +96,6 @@ void validateNativeHttpHandler(const Program &p,const std::string &entry,bool ta
     if(!valid)throw Error("E_HTTP_SIGNATURE","incompatible HTTP library type "+name,record.span);
   };
   if(fileHttp){
-    if(usesNativeTasks(p,entry))throw Error("E_HTTP_SIGNATURE","HTTP file handlers must be synchronous",handler.span);
     const auto fields=Type::list(Type::record(module+"Field"));
     layout(module+"Field",{{"name",Type::Str},{"value",Type::Str}});
     layout(module+"Object",{{"id",Type::Str},{"name",Type::Str},{"content_type",Type::Str},
@@ -3115,7 +3114,7 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
     auto bridge=(folder/"server-bridge.cpp").string(),bridgeObject=(folder/"server-bridge.o").string();auto name=nativeSymbol(p.function(options.entry).name);
     if(tasks){
       auto accessor=nativeSymbol(p.function(options.entry).name)+"__task_code_address";
-      writeFile(bridge,"#include \"nex_task_application.h\"\nextern \"C\" const nexrt::TaskCodeDescriptor *"+accessor+"();\nstatic const nexrt::TaskExecutionLimits limits{"+std::to_string(options.taskLimits.steps)+","+std::to_string(options.taskLimits.timeoutMs)+","+std::to_string(options.taskLimits.workers)+"};\nextern \"C\" const nexrt::TaskExecutionLimits *nex_server_task_limits(){return &limits;}\nextern \"C\" nexrt::Handle *nex_server_task_dispatch(nexrt::Handle *value,unsigned workers){"+std::string(managedTasks?"try{":"")+"return nexrt::executeConfiguredTaskHttpRequest(*"+accessor+"(),value,workers);"+std::string(managedTasks?"}catch(const nexrt::NativeSourceException &failure){auto diagnostic=failure;diagnostic.payload.reset();throw diagnostic;}":"")+" }\n");
+      writeFile(bridge,"#include \"nex_task_application.h\"\nextern \"C\" const nexrt::TaskCodeDescriptor *"+accessor+"();\nstatic const nexrt::TaskExecutionLimits limits{"+std::to_string(options.taskLimits.steps)+","+std::to_string(options.taskLimits.timeoutMs)+","+std::to_string(options.taskLimits.workers)+"};\nextern \"C\" const nexrt::TaskExecutionLimits *nex_server_task_limits(){return &limits;}\nextern \"C\" nexrt::Handle *nex_server_task_dispatch(nexrt::Handle *value,unsigned workers){"+std::string(managedTasks?"try{":"")+"return nexrt::"+std::string(fileHttp?"executeConfiguredTaskFileHttpRequest":"executeConfiguredTaskHttpRequest")+"(*"+accessor+"(),value,workers);"+std::string(managedTasks?"}catch(const nexrt::NativeSourceException &failure){auto diagnostic=failure;diagnostic.payload.reset();throw diagnostic;}":"")+" }\n");
     }else if(managedCells){
       std::string code="#include \"nex_cell_host.h\"\nextern \"C\" nexrt::Handle *"+name+"(nexrt::Handle*";
       const bool throwing=p.function(options.entry).effects.contains("throw");

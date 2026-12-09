@@ -33,6 +33,7 @@
       "dns_provider",
       "effect_parameters",
       "features_scope",
+      "foreign_borrowed_bytes",
       "foreign_trap_reporting",
       "generic_features",
       "gpu_codegen",
@@ -127,6 +128,13 @@
       "opencl_codegen"
     ],
     "status": "legacy_partial_summary"
+  },
+  "foreign_borrowed_bytes": {
+    "function": "borrow_bytes",
+    "C_table_prefix": "NEX_FFI_V1_BORROWED_BYTES_SIZE",
+    "lifetime": "calling thread until callback returns",
+    "read_only": true,
+    "maximum_distinct_values": 64
   },
   "foreign_trap_reporting": {
     "status": "development",
@@ -3385,7 +3393,8 @@
   "http_file_handlers": {
     "import": "std/http_files.nex",
     "guide": "docs/http-file-handlers.md",
-    "entry": "synchronous native server",
+    "entry": "native server",
+    "structured_tasks": true,
     "platforms": [
       "Linux",
       "macOS"
@@ -5760,18 +5769,29 @@
         "sha256": "5c6b5ae6926086e4de5e18a892fc4dd645eeb7586f52c2ca12f014cb85ba35b7"
       },
       "process": {
-        "execution": "native CLI grant",
+        "execution": "native CLI grant or macOS/Linux streaming provider",
         "functions": [
-          "run"
+          "run",
+          "start",
+          "read",
+          "read_output",
+          "write",
+          "close_input",
+          "wait",
+          "stop",
+          "close"
         ],
         "types": [
-          "Output"
+          "Output",
+          "Child",
+          "OutputChunk",
+          "Supervisor"
         ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/process.nex",
         "module": "std::process",
         "resource": "lib/process.nex",
-        "sha256": "b16f9cf2f342165000d5da4c9f435c5f857d4b3932e8e643274aa8a9e3c46aea"
+        "sha256": "d53fc665ab1dbac1938fb963335d92c9cb613bfadb8574a474dc5c276c9fc42b"
       },
       "random": {
         "execution": "server OS entropy",

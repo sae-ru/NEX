@@ -59,22 +59,30 @@ TaskBody httpRequestTask(TaskGroup &group,Value request,Value,const void *contex
   return executeTaskFrame(group,NativeTaskFrame(invocation.code,{std::move(request)},Value{},invocation.host));
 }
 bool httpString(const Value &value){return value.tag==Value::Object&&value.object&&value.object->kind==Data::String;}
-void httpRequestValue(const Value &value){
-  static const std::vector<std::string> names={"method","path","query","body","user","request_id"};
-  if(value.tag!=Value::Object||!value.object||value.object->kind!=Data::Record||value.object->text!="std::http::Request"||value.object->names!=names||value.object->values.size()!=names.size())
-    throw DataError("E_TASK_HTTP_REQUEST","HTTP task requires the exact checked Request layout");
-  for(const auto &field:value.object->values)if(!httpString(field))
-    throw DataError("E_TASK_HTTP_REQUEST","HTTP task Request fields must be strings");
+bool httpRecord(const Value &value,std::string_view type,const std::vector<std::string> &names){
+  return value.tag==Value::Object&&value.object&&value.object->kind==Data::Record&&
+         value.object->text==type&&value.object->names==names&&value.object->values.size()==names.size();
 }
-void httpResponseValue(const Value &value){
+void httpRequestValue(const Value &value,bool fileHttp){
+  static const std::vector<std::string> names={"method","path","query","body","user","request_id"};
+  static const std::vector<std::string> fileNames={"method","path","query","user","request_id",
+    "content_type","parts","headers","cookies","fields","csrf","objects","jobs","event"};
+  if(!httpRecord(value,fileHttp?"std::http_files::Request":"std::http::Request",fileHttp?fileNames:names))
+    throw DataError("E_TASK_HTTP_REQUEST","HTTP task requires the exact checked Request layout");
+  for(size_t i=0;i<6;++i)if(!httpString(value.object->values[i]))
+    throw DataError("E_TASK_HTTP_REQUEST","HTTP task Request requires string fields");
+}
+void httpResponseValue(const Value &value,bool fileHttp){
   static const std::vector<std::string> names={"status","body","content_type"};
-  if(value.tag!=Value::Object||!value.object||value.object->kind!=Data::Record||value.object->text!="std::http::Response"||value.object->names!=names||value.object->values.size()!=names.size()||
+  static const std::vector<std::string> fileNames={"status","body","content_type",
+    "action","object","location","cookies","data","job_key"};
+  if(!httpRecord(value,fileHttp?"std::http_files::Response":"std::http::Response",fileHttp?fileNames:names)||
      value.object->values[0].tag!=Value::Integer||!httpString(value.object->values[1])||!httpString(value.object->values[2]))
     throw DataError("E_TASK_HTTP_RESPONSE","HTTP task must return the exact checked Response layout");
 }
 }
 static Handle *executeTaskHttpRequestImpl(const TaskCodeDescriptor &code,Handle *request,
-    std::shared_ptr<const TaskFrameHostContext> host,unsigned workers,bool sourceErrors){
+    std::shared_ptr<const TaskFrameHostContext> host,unsigned workers,bool sourceErrors,bool fileHttp=false){
   if(!inRequestScope())throw DataError("E_TASK_SCOPE","HTTP task requires its caller's active request scope");
   return hostValue({},[&]{
     if(workers<1||workers>maximumTaskExecutionWorkers)throw DataError("E_OPTION","HTTP task requires1..16 workers");
@@ -83,7 +91,7 @@ static Handle *executeTaskHttpRequestImpl(const TaskCodeDescriptor &code,Handle 
        code.parameterCount!=1||code.captureCount||code.resultKind!=3)
       throw DataError("E_TASK_HTTP_ABI",sourceErrors?"private source HTTP task requires a private025 server/task Request-to-Response descriptor":"HTTP task requires a server/task ABI5 Request-to-Response descriptor");
     if(!request)throw DataError("E_TASK_HTTP_REQUEST","HTTP task Request handle is absent");
-    auto input=readHandle(request);httpRequestValue(input);
+    auto input=readHandle(request);httpRequestValue(input,fileHttp);
     const auto operations=code.requirements&(taskCodeImageFileRead|taskCodeImageFileWrite|taskCodeImageForeign|taskCodeImageFileStream);
     if(operations&&!host)throw DataError("E_TASK_HOST","HTTP task IO requires an explicit captured host context");
 #ifndef NEX_FOREIGN_ENABLED
@@ -105,7 +113,7 @@ static Handle *executeTaskHttpRequestImpl(const TaskCodeDescriptor &code,Handle 
     if(usesResourceRegions(code))
       group.enableResourceRegions({},true,bool(code.requirements&taskCodeImageFileStream));
     auto root=group.spawnWithContext(httpRequestTask,&invocation,std::move(input),{});
-    auto result=group.join(root);group.finish();httpResponseValue(result);
+    auto result=group.join(root);group.finish();httpResponseValue(result,fileHttp);
     return result;
   });
 }
@@ -122,6 +130,11 @@ Handle *executeConfiguredTaskHttpRequest(const TaskCodeDescriptor &code,Handle *
   if(!inRequestScope())throw DataError("E_TASK_SCOPE","HTTP task requires its caller's active request scope");
   auto configured=configuredTaskHost(code);
   return executeTaskHttpRequest(code,request,configured.context,workers);
+}
+Handle *executeConfiguredTaskFileHttpRequest(const TaskCodeDescriptor &code,Handle *request,unsigned workers){
+  if(!inRequestScope())throw DataError("E_TASK_SCOPE","HTTP task requires its caller's active request scope");
+  auto configured=configuredTaskHost(code);
+  return executeTaskHttpRequestImpl(code,request,configured.context,workers,publicSourceExceptionTaskABI(code.abi),true);
 }
 int64_t executeTaskApplication(const TaskCodeDescriptor &code,SourceLocation location){
   return executeTaskApplication(code,TaskExecutionLimits{},location);

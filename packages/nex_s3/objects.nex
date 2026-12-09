@@ -1,0 +1,70 @@
+/// Bounded access to S3-compatible objects using HTTPS presigned URLs.
+module nex_s3::objects;
+import "std/http_client.nex" as http;
+import "std/http_stream.nex" as stream;
+
+fn https(url: str) -> result<bool> {
+  if len(url) < 9 || slice(url, 0, 8) != "https://" {
+    return err("E_S3_URL", "a presigned object URL must use HTTPS");
+  }
+  return ok(true);
+}
+
+fn download_request(authority: str, url: str, maximum: i64, timeout_ms: i64) -> result<stream::Request> {
+  let secure: bool = https(url)?;
+  let request: stream::Request = stream::request(authority, "GET", url, utf8_bytes(""), maximum, timeout_ms);
+  let valid: bool = stream::validate(request)?;
+  return ok(request);
+}
+
+fn range_request(request: stream::Request, first: i64, last: i64) -> result<stream::Request> {
+  if first < 0 || last < first || last - first >= request.total_limit {
+    return err("E_S3_RANGE", "closed byte range exceeds the download bound");
+  }
+  return ok(stream::Request(request.authority, request.method, request.url,
+    [http::header("Range", "bytes=" + str(first) + "-" + str(last))],
+    request.body, request.total_limit, request.timeout_ms, 0, request.protocol));
+}
+
+server fn open(ctx: stream::Client, request: stream::Request, expected_status: i64)
+    -> result<stream::Response> !{task,ffi} {
+  let response: stream::Response = stream::open(ctx, request)?;
+  if response.status != expected_status {
+    stream::close(response.body);
+    return err("E_S3_STATUS", "object server returned HTTP " + str(response.status));
+  }
+  return ok(response);
+}
+
+/// Open an object stream. Use std/http_stream to read batches and close the body.
+pub server fn get(ctx: stream::Client, authority: str, url: str, maximum: i64, timeout_ms: i64)
+    -> result<stream::Response> !{task,ffi} {
+  return open(ctx, download_request(authority, url, maximum, timeout_ms)?, 200);
+}
+
+/// Open one inclusive byte range. Servers must reply with HTTP 206.
+pub server fn get_range(ctx: stream::Client, authority: str, url: str, first: i64,
+    last: i64, maximum: i64, timeout_ms: i64) -> result<stream::Response> !{task,ffi} {
+  return open(ctx, range_request(download_request(authority, url, maximum, timeout_ms)?, first, last)?, 206);
+}
+
+/// Upload one bounded in-memory object with the headers selected by its signer.
+pub server fn put(ctx: http::Client, authority: str, url: str, headers: list<http::Header>,
+    body: bytes, timeout_ms: i64) -> result<bool> !{task,ffi} {
+  let secure: bool = https(url)?;
+  let request: http::Request = http::Request(authority, "PUT", url, headers, body, 65536, timeout_ms, 0, "auto");
+  let response: http::Response = http::execute(ctx, request)?;
+  if response.status != 200 && response.status != 201 && response.status != 204 {
+    return err("E_S3_STATUS", "object server returned HTTP " + str(response.status));
+  }
+  return ok(true);
+}
+
+test fn ranged_download_policy() -> unit {
+  let request: stream::Request = unwrap(download_request("objects", "https://s3.example/bucket/key?sig=sample", 64, 1000));
+  let range: stream::Request = unwrap(range_request(request, 10, 15));
+  assert(range.redirect_limit == 0 && len(range.headers) == 1);
+  assert(range.headers[0].value == utf8_bytes("bytes=10-15"));
+  assert(error_code(range_request(request, 0, 64)) == "E_S3_RANGE");
+  assert(error_code(download_request("objects", "http://s3.example/key", 64, 1000)) == "E_S3_URL");
+}

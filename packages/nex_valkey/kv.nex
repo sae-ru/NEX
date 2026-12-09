@@ -1,0 +1,118 @@
+/// Small binary-safe Valkey client over an operator-granted TCP exchange.
+module nex_valkey::kv;
+import "std/tcp.nex" as tcp;
+import "std/decimal.nex" as decimal;
+import "std/option.nex" as option;
+
+fn bulk(value: str) -> str {
+  return "$" + str(len(utf8_bytes(value))) + "\r\n" + value + "\r\n";
+}
+
+fn encode(before: str, value: bytes, after: str) -> bytes {
+  let prefix: bytes = utf8_bytes(before);
+  let suffix: bytes = utf8_bytes(after + "*1\r\n" + bulk("QUIT"));
+  return bytes(len(prefix) + len(value) + len(suffix), fn(index: i64) -> i64 {
+    if index < len(prefix) { return prefix[index]; }
+    let offset: i64 = index - len(prefix);
+    if offset < len(value) { return value[offset]; }
+    return suffix[offset - len(value)];
+  });
+}
+
+fn key_size(key: str) -> result<bool> {
+  if len(utf8_bytes(key)) < 1 || len(utf8_bytes(key)) > 1024 {
+    return err("E_VALKEY_LIMIT", "key size must be in 1..1024 bytes");
+  }
+  return ok(true);
+}
+
+fn header_end(response: bytes) -> result<i64> {
+  var index: i64 = 1;
+  while index + 1 < len(response) && index <= 1024 {
+    if response[index] == 13 && response[index + 1] == 10 {
+      if response[0] == 45 { return err("E_VALKEY_REPLY", "Valkey returned a command error"); }
+      return ok(index);
+    }
+    index = index + 1;
+  }
+  return err("E_VALKEY_PROTOCOL", "RESP2 reply has no complete header");
+}
+
+fn quit_tail(response: bytes, at: i64) -> bool {
+  return len(response) == at + 5 && slice(response, at, 5) == utf8_bytes("+OK\r\n");
+}
+
+fn get_reply(response: bytes, maximum: i64) -> result<option::Option<bytes>> {
+  let end: i64 = header_end(response)?;
+  if response[0] != 36 { return err("E_VALKEY_PROTOCOL", "GET reply is not bulk data"); }
+  let size: i64 = decimal::parse_i64(decode_utf8(slice(response, 1, end - 1))?)?;
+  let payload: i64 = end + 2;
+  if size == -1 && quit_tail(response, payload) { return ok(option::Option<bytes>::None()); }
+  if size < 0 || size > maximum || size > len(response) - payload - 2 {
+    return err("E_VALKEY_LIMIT", "GET reply is missing bytes or exceeds its bound");
+  }
+  if response[payload + size] != 13 || response[payload + size + 1] != 10 ||
+      !quit_tail(response, payload + size + 2) {
+    return err("E_VALKEY_PROTOCOL", "GET reply has an invalid terminator");
+  }
+  return ok(option::Option<bytes>::Some(slice(response, payload, size)));
+}
+
+/// Read a key with an explicit upper bound on the returned value.
+pub server fn get(ctx: tcp::Client, endpoint: str, key: str, maximum: i64, timeout_ms: i64)
+    -> result<option::Option<bytes>> !{task,ffi} {
+  let valid: bool = key_size(key)?;
+  if maximum < 0 || maximum > 262144 { return err("E_VALKEY_LIMIT", "GET value bound exceeds 256 KiB"); }
+  let request: bytes = encode("*2\r\n" + bulk("GET") + bulk(key), utf8_bytes(""), "");
+  return get_reply(tcp::execute(ctx, tcp::request(endpoint, request, maximum + 1040, timeout_ms))?, maximum);
+}
+
+/// Store one value. A TTL of zero disables expiration.
+pub server fn put(ctx: tcp::Client, endpoint: str, key: str, value: bytes, ttl_seconds: i64, timeout_ms: i64)
+    -> result<bool> !{task,ffi} {
+  let valid: bool = key_size(key)?;
+  if len(value) > 262144 || ttl_seconds < 0 || ttl_seconds > 31536000 {
+    return err("E_VALKEY_LIMIT", "SET value exceeds 256 KiB or TTL exceeds one year");
+  }
+  var count: str = "3";
+  var tail: str = "\r\n";
+  if ttl_seconds > 0 {
+    count = "5";
+    tail = tail + bulk("EX") + bulk(str(ttl_seconds));
+  }
+  let request: bytes = encode("*" + count + "\r\n" + bulk("SET") + bulk(key) +
+    "$" + str(len(value)) + "\r\n", value, tail);
+  let reply: bytes = tcp::execute(ctx, tcp::request(endpoint, request, 1040, timeout_ms))?;
+  let end: i64 = header_end(reply)?;
+  if end != 3 || slice(reply, 0, 3) != utf8_bytes("+OK") || !quit_tail(reply, end + 2) {
+    return err("E_VALKEY_PROTOCOL", "SET did not return OK");
+  }
+  return ok(true);
+}
+
+/// Remove a key and return whether it existed.
+pub server fn remove(ctx: tcp::Client, endpoint: str, key: str, timeout_ms: i64)
+    -> result<bool> !{task,ffi} {
+  let valid: bool = key_size(key)?;
+  let request: bytes = encode("*2\r\n" + bulk("DEL") + bulk(key), utf8_bytes(""), "");
+  let reply: bytes = tcp::execute(ctx, tcp::request(endpoint, request, 1040, timeout_ms))?;
+  let end: i64 = header_end(reply)?;
+  if end != 2 || reply[0] != 58 || (reply[1] != 48 && reply[1] != 49) || !quit_tail(reply, end + 2) {
+    return err("E_VALKEY_PROTOCOL", "DEL returned an invalid count");
+  }
+  return ok(reply[1] == 49);
+}
+
+test fn binary_frames() -> unit {
+  let data: bytes = unwrap(bytes([0, 255, 13, 10]));
+  let reply: bytes = encode("$4\r\n", data, "\r\n");
+  // Replace the encoded QUIT command with its response.
+  let header: bytes = slice(reply, 0, 10);
+  let framed: bytes = bytes(15, fn(index: i64) -> i64 {
+    if index < len(header) { return header[index]; }
+    return utf8_bytes("+OK\r\n")[index - len(header)];
+  });
+  assert(unwrap(get_reply(framed, 4)) == option::Option<bytes>::Some(data));
+  assert(unwrap(get_reply(utf8_bytes("$-1\r\n+OK\r\n"), 0)) == option::Option<bytes>::None());
+  assert(error_code(get_reply(framed, 3)) == "E_VALKEY_LIMIT");
+}

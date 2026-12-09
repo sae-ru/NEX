@@ -156,6 +156,28 @@ fn main() -> i64 { return rate::value(); }
         self.assertFalse(denied["ok"])
         self.assertEqual((self.root / "nex.json").read_bytes(), manifest)
 
+    def test_bundled_versioned_packages(self):
+        self.write("main.nex", """
+module consumer;
+import "nex_s3/objects.nex" as objects;
+import "nex_valkey/kv.nex" as cache;
+import "nex_jetstream/queue.nex" as queue;
+fn main() -> i64 { return 0; }
+""")
+        registry = Path(__file__).resolve().parents[1] / "registry"
+        for package in ("nex_s3", "nex_valkey", "nex_jetstream"):
+            self.run_program("dep", "add", package + "@0.1.0", "--registry", str(registry))
+        self.run_program("check", "--json")
+        manifest = (self.root / "nex.json").read_bytes()
+        libraries = json.loads(manifest)["libraries"]
+        self.run_program("test", str(Path(libraries["nex_s3"]) / "objects.nex"), "--json")
+        self.run_program("test", str(Path(libraries["nex_valkey"]) / "kv.nex"), "--json")
+        shutil.rmtree(self.root / "vendor")
+        self.run_program("dep", "restore", "--registry", str(registry))
+        self.assertEqual((self.root / "nex.json").read_bytes(), manifest)
+        self.run_program("dep", "verify")
+        self.run_program("check", "--json")
+
     def test_sqlite_parameters_rows_and_migration(self):
         program = """
 module ledger;

@@ -225,6 +225,40 @@ int main(){try{
   call([](auto c,auto a,auto,auto o){uint8_t bytes[2];uint64_t n=0;ok(api->copy_bytes(c,a[0],0,bytes,2,&n));n=77;require(api->copy_bytes(c,a[0],0,bytes,1,&n)==NEX_FFI_LIMIT&&n==77,"copy budget bypass");*o=a[0];return NEX_FFI_OK;},{Value(string("ab"))},{},{4096,2,65536});
   call([](auto c,auto a,auto,auto o){int64_t v=0;ok(api->get_i64(c,a[0],&v));require(api->get_i64(c,a[0],&v)==NEX_FFI_LIMIT,"operation budget bypass");*o=a[0];return NEX_FFI_OK;},{Value(42)},{},{4096,1048576,1});
  });
+ run("borrowed byte ranges share storage and outlive the C reference",[]{
+  const Value original(bytes(ByteBuffer::fromIntegers(std::array<int64_t,5>{0,16,128,255,6})));
+  const auto *base=byteBuffer(original.object).view().data();
+  require(nex_ffi_get_api(NEX_FFI_ABI_V1,NEX_FFI_V1_TRAP_SIZE)==api,"old trap prefix is no longer available");
+  require(nex_ffi_get_api(NEX_FFI_ABI_V1,NEX_FFI_V1_BORROWED_BYTES_SIZE)==api,"borrow suffix is missing");
+  call([&](auto c,auto a,auto,auto o){
+    const uint8_t *view=nullptr;
+    ok(api->borrow_bytes(c,a[0],1,3,&view));
+    require(view==base+1&&view[2]==255,"borrow copied bytes or selected the wrong range");
+    require(api->borrow_bytes(c,a[0],UINT64_MAX,1,&view)==NEX_FFI_BOUNDS&&view==base+1,"invalid borrow changed output");
+    require(api->borrow_bytes(c,a[1],0,1,&view)==NEX_FFI_TYPE,"borrow accepted an unrelated type");
+    ok(api->borrow_bytes(c,a[0],5,0,&view));
+    require(view==nullptr,"empty view is not null");
+    return api->retain(c,a[1],o);
+  },{original,Value(42)},{},{16,1,128});
+  const std::vector<uint8_t> payload(4*1024*1024,192);
+  const Value large(bytes(ByteBuffer::copy(payload)));
+  call([&](auto c,auto a,auto,auto o){
+    const uint8_t *view=nullptr;
+    require(api->borrow_bytes(c,a[0],0,payload.size(),&view)==NEX_FFI_OK,"large borrow exceeded the copy budget");
+    require(view==byteBuffer(large.object).view().data()&&view[payload.size()-1]==192,"large borrow lost its shared storage");
+    return api->retain(c,a[0],o);
+  },{large},{},{16,1,128});
+  call([](auto c,auto a,auto,auto o){
+    const uint8_t payload[]{30,40,50};
+    nex_ffi_ref temporary=0;
+    ok(api->make_bytes(c,payload,sizeof(payload),&temporary));
+    const uint8_t *view=nullptr;
+    ok(api->borrow_bytes(c,temporary,1,2,&view));
+    ok(api->release(c,temporary));
+    require(view[0]==40&&view[1]==50,"borrow lost its storage after release");
+    return api->retain(c,a[0],o);
+  },{Value(42)});
+ });
  run("constructed aggregate nesting is bounded and failure is atomic",[]{
   call([](auto c,auto a,auto,auto o){nex_ffi_ref current=a[0];for(unsigned i=0;i<128;++i){nex_ffi_ref next=0;ok(api->make_success(c,current,&next));if(current!=a[0])ok(api->release(c,current));current=next;}nex_ffi_ref next=77;require(api->make_success(c,current,&next)==NEX_FFI_LIMIT&&next==77,"unbounded aggregate nesting");*o=current;return NEX_FFI_OK;},{Value(42)});
  });

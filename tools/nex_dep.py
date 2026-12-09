@@ -177,7 +177,13 @@ def registry_package(registry, name, version):
         return https_package(registry, name, version)
     root = registry / name
     require(stat.S_ISDIR(root.lstat().st_mode), f"expected registry package directory: {root}")
-    return package(root / version, name, version)
+    source = root / version
+    try:
+        source.lstat()
+    except FileNotFoundError:
+        release = root / (version + ".json")
+        return transport_package(read_regular(release, MAX_TRANSFER), name, version)
+    return package(source, name, version)
 
 
 def publish(location, files, name, version, digest):

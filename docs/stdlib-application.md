@@ -100,8 +100,10 @@ nex dep restore --registry https://packages.example.com/nex
 nex dep verify --json
 ```
 
-The HTTPS representation carries the manifest, source files and their package
-digest. Both registry modes produce the same package pins and vendored bytes.
+The JSON release carries the manifest, source files and their package digest.
+A local registry also accepts the same `REGISTRY/NAME/VERSION.json` layout.
+Both formats produce the same package pins and vendored bytes. See the
+[S3, Valkey and JetStream package guide](dependency-clients.md).
 Restore fetches only missing pinned releases. With a complete `vendor/`, restore
 and verify run offline. The registry root can be scoped to an organization; the
 package names used in source imports remain unchanged. Search and version ranges

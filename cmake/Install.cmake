@@ -16,7 +16,8 @@ install(FILES tests/sqlite_fixture.py tests/host_fixture.py tests/host_test.h te
 install(FILES tests/fixtures/java-int32/Oracle.java tests/fixtures/java-int32/oracle.json DESTINATION share/nex/tests/fixtures/java-int32)
 install(FILES tests/fixtures/java-long/Oracle.java tests/fixtures/java-long/oracle.json DESTINATION share/nex/tests/fixtures/java-long)
 install(FILES tests/java_long.py tests/java_long_cases.py tests/support.py tests/standard_library.py
-  tests/stdlib_csv_streams.py tests/stdlib_everyday.py tests/stdlib_application.py tests/nexdoc.py tests/api_find.py DESTINATION share/nex/tests)
+  tests/stdlib_csv_streams.py tests/stdlib_everyday.py tests/stdlib_application.py tests/process_streaming.py
+  tests/nexdoc.py tests/api_find.py DESTINATION share/nex/tests)
 install(FILES tests/ieee_numeric.cpp tests/ieee_numeric.py tests/ieee_numeric_cases.py tests/ieee_numeric_build.py DESTINATION share/nex/tests)
 install(DIRECTORY tests/fixtures/java-ieee DESTINATION share/nex/tests/fixtures PATTERN __pycache__ EXCLUDE)
 install(FILES tests/cells.cpp tests/managed_cell_resources.cpp tests/managed_references.cpp DESTINATION share/nex/tests)
@@ -57,6 +58,8 @@ install(DIRECTORY tools/tcp_provider DESTINATION share/nex/tools PATTERN __pycac
 install(DIRECTORY tools/dns_provider DESTINATION share/nex/tools PATTERN __pycache__ EXCLUDE)
 install(DIRECTORY tools/http_provider DESTINATION share/nex/tools PATTERN __pycache__ EXCLUDE)
 install(DIRECTORY tools/http_stream_provider DESTINATION share/nex/tools PATTERN __pycache__ EXCLUDE)
+install(DIRECTORY tools/process_provider DESTINATION share/nex/tools PATTERN __pycache__ EXCLUDE)
+install(DIRECTORY tools/jetstream_provider DESTINATION share/nex/tools PATTERN __pycache__ EXCLUDE)
 install(DIRECTORY tools/linux_devices DESTINATION share/nex/tools PATTERN __pycache__ EXCLUDE)
 install(DIRECTORY tools/macos DESTINATION share/nex/tools PATTERN __pycache__ EXCLUDE)
 install(FILES tools/sdk_acceptance.py tools/sdk_host.py tools/sdk_stdlib.py tools/sdk_references.py tools/sdk_workboard.py tools/sdk_source_contracts.py tools/sdk_typed_source.py tools/sdk_task_limits.py tools/sdk_source_exceptions.py tools/sdk_source_handlers.py tools/server_workload.py tools/provider_sdk.py DESTINATION share/nex/tools)

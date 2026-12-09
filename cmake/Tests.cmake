@@ -789,6 +789,9 @@ add_test(NAME storage COMMAND ${Python3_EXECUTABLE}
 add_test(NAME http COMMAND ${Python3_EXECUTABLE}
   ${CMAKE_CURRENT_SOURCE_DIR}/tests/server_http.py $<TARGET_FILE:nex>)
 if(APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  add_test(NAME process_streaming COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/process_streaming.py $<TARGET_FILE:nex>)
+  set_tests_properties(process_streaming PROPERTIES TIMEOUT 300)
   add_test(NAME http_file_transfers COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/tests/http_file_transfers.py $<TARGET_FILE:nex>)
   set_tests_properties(http_file_transfers PROPERTIES TIMEOUT 300)

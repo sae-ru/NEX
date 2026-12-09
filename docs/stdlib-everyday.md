@@ -58,7 +58,7 @@ server fn example() -> unit !{io} {
 | `std/toml.nex` | Parse TOML 1.0 and decode a document into a caller-provided typed record. |
 | `std/random.nex`, `std/uuid.nex` | OS random bytes, bounded unbiased integers and UUIDv4. |
 | `std/log.nex` | Build structured events and emit one UTC-stamped JSON object per line to stdout. |
-| `std/process.nex` | Run an explicitly configured executable with literal arguments on macOS/Linux/Windows and collect exit status, stdout and stderr. |
+| `std/process.nex` | Run an explicitly configured executable with literal arguments on macOS/Linux/Windows, or [stream stdin, stdout and stderr](streaming-process.md) on macOS and Linux. |
 
 Directory functions require the same `fs` effect and pinned root as ordinary
 file operations. `.` denotes the root. Paths returned by a listing are relative

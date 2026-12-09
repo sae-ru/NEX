@@ -6917,6 +6917,16 @@ Native subprocess execution using explicit operator grants.
 
 Import from `std/process.nex`.
 
+### `std::process::Child`
+
+```nex
+pub server resource Child
+```
+
+A running child and its three bounded operating-system streams.
+
+[Source `@std/process.nex:25`](../lib/process.nex#L25)
+
 ### `std::process::Output`
 
 ```nex
@@ -6951,6 +6961,138 @@ stderr: bytes
 
 [Source `@std/process.nex:7`](../lib/process.nex#L7)
 
+### `std::process::OutputChunk`
+
+```nex
+pub struct OutputChunk
+```
+
+A chunk from stdout or stderr. Done marks EOF on both streams.
+
+[Source `@std/process.nex:28`](../lib/process.nex#L28)
+
+#### `std::process::OutputChunk::data`
+
+```nex
+data: bytes
+```
+
+[Source `@std/process.nex:28`](../lib/process.nex#L28)
+
+#### `std::process::OutputChunk::stderr_stream`
+
+```nex
+stderr_stream: bool
+```
+
+[Source `@std/process.nex:28`](../lib/process.nex#L28)
+
+#### `std::process::OutputChunk::done`
+
+```nex
+done: bool
+```
+
+[Source `@std/process.nex:28`](../lib/process.nex#L28)
+
+### `std::process::Supervisor`
+
+```nex
+pub struct Supervisor
+```
+
+Callbacks for an operator-prepared streaming process provider.
+
+[Source `@std/process.nex:31`](../lib/process.nex#L31)
+
+#### `std::process::Supervisor::launch`
+
+```nex
+launch: server fn(str,list<str>)->result<std::process::Child>!{ffi,task}
+```
+
+[Source `@std/process.nex:32`](../lib/process.nex#L32)
+
+#### `std::process::Supervisor::read`
+
+```nex
+read: server fn(std::process::Child,bool,i64,i64)->result<bytes>!{ffi,task}
+```
+
+[Source `@std/process.nex:33`](../lib/process.nex#L33)
+
+#### `std::process::Supervisor::read_output`
+
+```nex
+read_output: server fn(std::process::Child,i64,i64)->result<std::process::OutputChunk>!{ffi,task}
+```
+
+[Source `@std/process.nex:34`](../lib/process.nex#L34)
+
+#### `std::process::Supervisor::write`
+
+```nex
+write: server fn(std::process::Child,bytes,i64)->result<i64>!{ffi,task}
+```
+
+[Source `@std/process.nex:35`](../lib/process.nex#L35)
+
+#### `std::process::Supervisor::close_input`
+
+```nex
+close_input: server fn(std::process::Child,i64)->result<bool>!{ffi,task}
+```
+
+[Source `@std/process.nex:36`](../lib/process.nex#L36)
+
+#### `std::process::Supervisor::wait`
+
+```nex
+wait: server fn(std::process::Child,bool,i64)->result<i64>!{ffi,task}
+```
+
+[Source `@std/process.nex:37`](../lib/process.nex#L37)
+
+### `std::process::close`
+
+```nex
+pub server fn close(child: Child) -> bool !{task,ffi}
+```
+
+Release the child resource. Its destructor terminates a still-running child.
+
+[Source `@std/process.nex:76`](../lib/process.nex#L76)
+
+### `std::process::close_input`
+
+```nex
+pub server fn close_input(supervisor: Supervisor, child: Child, timeout_ms: i64) -> result<bool> !{task,ffi}
+```
+
+Close stdin so the child observes EOF.
+
+[Source `@std/process.nex:61`](../lib/process.nex#L61)
+
+### `std::process::read`
+
+```nex
+pub server fn read(supervisor: Supervisor, child: Child, stderr_stream: bool, maximum: i64, timeout_ms: i64) -> result<bytes> !{task,ffi}
+```
+
+Read at most maximum bytes from stdout or stderr. Empty bytes indicate EOF.
+
+[Source `@std/process.nex:46`](../lib/process.nex#L46)
+
+### `std::process::read_output`
+
+```nex
+pub server fn read_output(supervisor: Supervisor, child: Child, maximum: i64, timeout_ms: i64) -> result<OutputChunk> !{task,ffi}
+```
+
+Read whichever output stream is ready using a single I/O worker.
+
+[Source `@std/process.nex:51`](../lib/process.nex#L51)
+
 ### `std::process::run`
 
 ```nex
@@ -6974,6 +7116,46 @@ Run a granted executable directly with literal arguments.
 **Error `E_PROCESS_OUTPUT`** The child exceeded the output limit.
 
 [Source `@std/process.nex:18`](../lib/process.nex#L18)
+
+### `std::process::start`
+
+```nex
+pub server fn start(supervisor: Supervisor, tool: str, arguments: list<str>) -> result<Child> !{task,ffi}
+```
+
+Start an explicitly granted executable with literal arguments.
+
+[Source `@std/process.nex:41`](../lib/process.nex#L41)
+
+### `std::process::stop`
+
+```nex
+pub server fn stop(supervisor: Supervisor, child: Child, timeout_ms: i64) -> result<i64> !{task,ffi}
+```
+
+Terminate the child process group, reap the child and return its exit status.
+
+[Source `@std/process.nex:71`](../lib/process.nex#L71)
+
+### `std::process::wait`
+
+```nex
+pub server fn wait(supervisor: Supervisor, child: Child, timeout_ms: i64) -> result<i64> !{task,ffi}
+```
+
+Wait for the child's exit status after draining its output.
+
+[Source `@std/process.nex:66`](../lib/process.nex#L66)
+
+### `std::process::write`
+
+```nex
+pub server fn write(supervisor: Supervisor, child: Child, data: bytes, timeout_ms: i64) -> result<i64> !{task,ffi}
+```
+
+Write to stdin and return the number of bytes accepted. A write may be partial.
+
+[Source `@std/process.nex:56`](../lib/process.nex#L56)
 
 ## `std::queue`
 

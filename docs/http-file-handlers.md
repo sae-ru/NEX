@@ -1,8 +1,16 @@
 # Native HTTP file handlers
 
-Import `std/http_files.nex` and build a synchronous server entry on macOS or
+Import `std/http_files.nex` and build a native server entry on macOS or
 Linux. A file handler uses `http::Request` and `http::Response` from this module.
 The regular `std/http.nex` entry keeps its original text contract.
+
+A file handler can declare the `task` effect and use structured tasks,
+streaming file operations or asynchronous SQL. Configure the application
+database with `NEX_SQLITE_DATABASE` or the [PostgreSQL grant](stdlib-application.md#sqlite-and-postgresql)
+alongside the file catalog database. Tasks inherit the HTTP request deadline
+and disconnect cancellation. The runtime joins their physical work and
+releases the request scopes before finishing the response. Returning a file
+action still streams from an open file with HEAD and Range support.
 
 The application defines its routes. The operator grants a prefix and a
 dedicated file root. The optional FFmpeg grant enables media jobs.

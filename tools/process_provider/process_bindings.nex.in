@@ -1,0 +1,20 @@
+module process_bindings;
+import "std/process.nex" as process;
+
+server extern fn launch(tool: str, arguments: list<str>) -> result<process::Child> !{ffi} = foreign("process_stream", "launch", "@PIN@");
+server extern fn read_stream(child: process::Child, stderr_stream: bool, maximum: i64, timeout_ms: i64) -> result<bytes> !{ffi} = foreign("process_stream", "read", "@PIN@");
+server extern fn read_output_stream(child: process::Child, maximum: i64, timeout_ms: i64) -> result<process::OutputChunk> !{ffi} = foreign("process_stream", "read_output", "@PIN@");
+server extern fn write_stream(child: process::Child, value: bytes, timeout_ms: i64) -> result<i64> !{ffi} = foreign("process_stream", "write", "@PIN@");
+server extern fn finish_input(child: process::Child, timeout_ms: i64) -> result<bool> !{ffi} = foreign("process_stream", "close_input", "@PIN@");
+server extern fn wait_exit(child: process::Child, stop: bool, timeout_ms: i64) -> result<i64> !{ffi} = foreign("process_stream", "wait", "@PIN@");
+
+server fn launch_checked(tool: str, args: list<str>) -> result<process::Child> !{task,ffi} { return launch(tool, args); }
+server fn read_checked(child: process::Child, stderr_stream: bool, maximum: i64, timeout_ms: i64) -> result<bytes> !{task,ffi} { return read_stream(child, stderr_stream, maximum, timeout_ms); }
+server fn read_output_checked(child: process::Child, maximum: i64, timeout_ms: i64) -> result<process::OutputChunk> !{task,ffi} { return read_output_stream(child, maximum, timeout_ms); }
+server fn write_checked(child: process::Child, value: bytes, timeout_ms: i64) -> result<i64> !{task,ffi} { return write_stream(child, value, timeout_ms); }
+server fn finish_checked(child: process::Child, timeout_ms: i64) -> result<bool> !{task,ffi} { return finish_input(child, timeout_ms); }
+server fn wait_checked(child: process::Child, stop: bool, timeout_ms: i64) -> result<i64> !{task,ffi} { return wait_exit(child, stop, timeout_ms); }
+
+pub server fn supervisor() -> process::Supervisor {
+  return process::Supervisor(launch_checked, read_checked, read_output_checked, write_checked, finish_checked, wait_checked);
+}

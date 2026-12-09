@@ -84,8 +84,28 @@ longjmp, destroy host objects illicitly or retain borrowed argument-array/table
 lifetime assumptions across unloaded runtime images. C++ callbacks must not
 throw across the C boundary; the host wrapper still catches accidental throws.
 
-Arguments are retained before the first host poll. C receives no borrowed NEX
-storage. String/byte imports copy C buffers; exports copy into C-owned buffers.
+Arguments are retained before the first host poll. String/byte imports copy
+C buffers. The original copy API exports into C-owned buffers.
+
+New adapters can opt in to the version 1 `NEX_FFI_V1_BORROWED_BYTES_SIZE`
+prefix. `borrow_bytes` returns a read-only view of the exact offset and
+length in an immutable NEX `bytes` value. The host retains its storage
+until the callback returns, even if the argument reference is released.
+An empty view returns a null pointer. A callback can hold at most 64
+distinct values. The view belongs to the calling thread and cannot be
+retained, handed to another thread or written through. Use owned storage
+if a native library retains the input beyond the callback.
+
+The [C adapter template](../examples/ffi/borrowed_bytes.c) computes a small
+checksum without copying its input. Bind it to
+`server extern fn checksum(data:bytes) -> i64 !{ffi}` and define
+`SAMPLE_SIGNATURE` with the checked signature digest. With the SDK headers
+on the include path, build as a shared library using `-shared -fPIC` on
+Linux, `-dynamiclib` on macOS or `-shared` with the target Windows C
+compiler. Pin the resulting module using the host catalogue described above.
+
+Use `std/buffer.nex` to produce immutable bytes from a mutable buffer.
+Its `freeze` operation consumes the mutable owner.
 Embedded NUL is data, strings are strict UTF-8, f64 is finite with positive zero,
 and booleans accept only 0/1. Offsets/sizes are unsigned byte counts at this C
 boundary, including UTF-8 copying. They do not change source scalar indexing.

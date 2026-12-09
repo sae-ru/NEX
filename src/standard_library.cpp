@@ -48,7 +48,7 @@ llvm::json::Object standardLibraryCapability(){
       {"random",module("random",NEX_STDLIB_RANDOM_SHA256,{"system_bytes","below"},"server OS entropy")},
       {"uuid",module("uuid",NEX_STDLIB_UUID_SHA256,{"v4","v4_from_bytes"},"server OS entropy and portable encoding")},
       {"log",module("log",NEX_STDLIB_LOG_SHA256,{"event","json","write"},"native and TypeScript",{"Level","Field","Event"})},
-      {"process",module("process",NEX_STDLIB_PROCESS_SHA256,{"run"},"native CLI grant",{"Output"})},
+      {"process",module("process",NEX_STDLIB_PROCESS_SHA256,{"run","start","read","read_output","write","close_input","wait","stop","close"},"native CLI grant or macOS/Linux streaming provider",{"Output","Child","OutputChunk","Supervisor"})},
       {"csv",llvm::json::Object{
         {"import","std/csv.nex"},{"module","std::csv"},{"resource","lib/csv.nex"},
         {"sha256",NEX_STDLIB_CSV_SHA256},{"introduced_toolchain","1.1.0"},{"project_language","0.30"},

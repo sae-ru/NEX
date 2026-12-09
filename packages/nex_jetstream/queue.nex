@@ -1,0 +1,39 @@
+/// Binary JetStream publishing and explicit acknowledgment of durable deliveries.
+module nex_jetstream::queue;
+
+/// A delivery retains its subscription until it is closed.
+pub server resource Delivery;
+/// Physical operations supplied by the operator's pinned JetStream adapter.
+pub struct Queue {
+  deliver: server fn(str, str, str, bytes, i64) -> result<i64> !{task,ffi};
+  read: server fn(str, str, str, i64) -> result<Delivery> !{task,ffi};
+  payload: server fn(Delivery) -> result<bytes> !{task,ffi};
+  confirm: server fn(Delivery, i64) -> result<bool> !{task,ffi};
+}
+
+/// Publish with a durable deduplication ID. Returns the stream sequence.
+pub server fn publish(queue: Queue, endpoint: str, subject: str, message_id: str,
+    payload: bytes, timeout_ms: i64) -> result<i64> !{task,ffi} {
+  return queue.deliver(endpoint, subject, message_id, payload, timeout_ms);
+}
+
+/// Fetch one message from an existing durable pull consumer.
+pub server fn pull(queue: Queue, endpoint: str, stream: str, consumer: str,
+    timeout_ms: i64) -> result<Delivery> !{task,ffi} {
+  return queue.read(endpoint, stream, consumer, timeout_ms);
+}
+
+/// Read up to 256 KiB of binary payload from the owned delivery.
+pub server fn body(queue: Queue, message: Delivery) -> result<bytes> !{task,ffi} {
+  return queue.payload(message);
+}
+
+/// Ask the server to confirm acknowledgment after the application commits its work.
+pub server fn ack(queue: Queue, message: Delivery, timeout_ms: i64) -> result<bool> !{task,ffi} {
+  return queue.confirm(message, timeout_ms);
+}
+
+/// Release the delivery. Unacknowledged messages can be redelivered by JetStream.
+pub server fn close(message: Delivery) -> bool !{task,ffi} {
+  return resource_close(message);
+}

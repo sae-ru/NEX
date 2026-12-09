@@ -20,3 +20,59 @@ pub server fn run(tool: str, arguments: list<str>, timeout_ms: i64, output_limit
   let code: i64 = decimal::parse_i64(decode_utf8(fields[0])?)?;
   return ok(Output(code, fields[1], fields[2]));
 }
+
+/// A running child and its three bounded operating-system streams.
+pub server resource Child;
+
+/// A chunk from stdout or stderr. Done marks EOF on both streams.
+pub struct OutputChunk { data: bytes; stderr_stream: bool; done: bool; }
+
+/// Callbacks for an operator-prepared streaming process provider.
+pub struct Supervisor {
+  launch: server fn(str, list<str>) -> result<Child> !{task,ffi};
+  read: server fn(Child, bool, i64, i64) -> result<bytes> !{task,ffi};
+  read_output: server fn(Child, i64, i64) -> result<OutputChunk> !{task,ffi};
+  write: server fn(Child, bytes, i64) -> result<i64> !{task,ffi};
+  close_input: server fn(Child, i64) -> result<bool> !{task,ffi};
+  wait: server fn(Child, bool, i64) -> result<i64> !{task,ffi};
+}
+
+/// Start an explicitly granted executable with literal arguments.
+pub server fn start(supervisor: Supervisor, tool: str, arguments: list<str>) -> result<Child> !{task,ffi} {
+  return supervisor.launch(tool, arguments);
+}
+
+/// Read at most maximum bytes from stdout or stderr. Empty bytes indicate EOF.
+pub server fn read(supervisor: Supervisor, child: Child, stderr_stream: bool, maximum: i64, timeout_ms: i64) -> result<bytes> !{task,ffi} {
+  return supervisor.read(child, stderr_stream, maximum, timeout_ms);
+}
+
+/// Read whichever output stream is ready using a single I/O worker.
+pub server fn read_output(supervisor: Supervisor, child: Child, maximum: i64, timeout_ms: i64) -> result<OutputChunk> !{task,ffi} {
+  return supervisor.read_output(child, maximum, timeout_ms);
+}
+
+/// Write to stdin and return the number of bytes accepted. A write may be partial.
+pub server fn write(supervisor: Supervisor, child: Child, data: bytes, timeout_ms: i64) -> result<i64> !{task,ffi} {
+  return supervisor.write(child, data, timeout_ms);
+}
+
+/// Close stdin so the child observes EOF.
+pub server fn close_input(supervisor: Supervisor, child: Child, timeout_ms: i64) -> result<bool> !{task,ffi} {
+  return supervisor.close_input(child, timeout_ms);
+}
+
+/// Wait for the child's exit status after draining its output.
+pub server fn wait(supervisor: Supervisor, child: Child, timeout_ms: i64) -> result<i64> !{task,ffi} {
+  return supervisor.wait(child, false, timeout_ms);
+}
+
+/// Terminate the child process group, reap the child and return its exit status.
+pub server fn stop(supervisor: Supervisor, child: Child, timeout_ms: i64) -> result<i64> !{task,ffi} {
+  return supervisor.wait(child, true, timeout_ms);
+}
+
+/// Release the child resource. Its destructor terminates a still-running child.
+pub server fn close(child: Child) -> bool !{task,ffi} {
+  return resource_close(child);
+}

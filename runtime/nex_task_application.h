@@ -19,6 +19,7 @@ Handle *executeTaskHttpRequest(const TaskCodeDescriptor &,Handle *request,
 // Compiler HTTP adapter: explicitly captures operator-configured file/foreign
 // grants in the existing request; the lower-level API above captures none.
 Handle *executeConfiguredTaskHttpRequest(const TaskCodeDescriptor &,Handle *request,unsigned workers);
+Handle *executeConfiguredTaskFileHttpRequest(const TaskCodeDescriptor &,Handle *request,unsigned workers);
 // Explicit nonpublic025 HTTP channel. Source errors propagate after the joined
 // executor drains; the embedding HTTP boundary chooses its response policy.
 Handle *executeSourceExceptionTaskHttpRequest(const TaskCodeDescriptor &,Handle *request,

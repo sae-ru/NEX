@@ -108,11 +108,12 @@ class Transfers(harness.ToolchainCase):
             conn.close()
 
     @contextlib.contextmanager
-    def native(self, executable, root, auth, origin, *, may_crash=False, default_limit=False):
+    def native(self, executable, root, auth, origin, *, may_crash=False, default_limit=False, sql=None):
         server_log = self.root / "nex.log"
         env_tool = os.environ.get("NEX_TEST_FFMPEG")
         tool = ["--http-files-ffmpeg", env_tool] if env_tool else []
         limit = [] if default_limit else ["--http-files-limit", str(TOKEN_LIMIT)]
+        env = None if sql is None else {**os.environ, "NEX_SQLITE_DATABASE": str(sql)}
         with server_log.open("w+") as log:
             app = subprocess.Popen(
                 [executable, "--auth", str(auth), "--database", str(self.root / "app.sqlite"),
@@ -121,7 +122,7 @@ class Transfers(harness.ToolchainCase):
                  "--http-files-guest-upload", "/files/upload", "--http-files-manage", "/files/manage",
                  "--http-files-link-digest", str(self.root / "link.sha256"),
                  "--http-files-guest-collection", "/files/shared",
-                 "--port", "0", *tool], stdout=log, stderr=log,
+                 "--port", "0", *tool], stdout=log, stderr=log, env=env,
             )
             try:
                 for _ in range(200):
@@ -138,6 +139,61 @@ class Transfers(harness.ToolchainCase):
                     app.wait(timeout=15)
                 self.assertIn(app.returncode, (0, -signal.SIGKILL) if may_crash else (0,),
                               server_log.read_text(errors="replace"))
+
+    def test_async_file_handler_keeps_sql_and_streaming(self):
+        entry = harness.REPO / "examples/http-files/nex.json"
+        (self.root / "nex.json").write_bytes(entry.read_bytes())
+        self.source("""
+module asynchronous_file_fixture;
+import "std/http_files.nex" as http;
+import "std/sql.nex" as sql;
+server fn handle(request: http::Request) -> http::Response !{task,db} {
+  if request.path == "/files/slow" {
+    let pending:result<list<list<sql::Column>>>=sql::sqlite_query_async(
+      "WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<100000000) SELECT sum(i) FROM n",
+      [],4000);
+    return http::respond(200,str(is_ok(pending)),"text/plain");
+  }
+  let rows:result<list<list<sql::Column>>>=sql::sqlite_query_async(
+    "SELECT label FROM downloads WHERE id = ?",[sql::Value::Integer(7)],1000);
+  if !is_ok(rows) || len(unwrap(rows))!=1 { return http::respond(500,"SQL","text/plain"); }
+  let catalog:result<list<http::PublicObject>>=http::public_objects("");
+  if !is_ok(catalog) { return http::respond(500,error_code(catalog),"text/plain"); }
+  return http::download_legacy("sample.bin","application/octet-stream");
+}
+""")
+        executable = self.cli("build", "--target", "server", "--profile", "release", timeout=240)["executable"]
+        sql = self.root / "downloads.sqlite"
+        with sqlite3.connect(str(sql)) as db:
+            db.execute("CREATE TABLE downloads (id INTEGER PRIMARY KEY, label TEXT)")
+            db.execute("INSERT INTO downloads VALUES (7, 'sample.bin')")
+        root = self.root / "objects"
+        root.mkdir()
+        (root / "sample.bin").write_bytes(b"0123456789")
+        auth = self.root / "auth.json"
+        self.cli("token", "--user", "alice", "--auth", auth)
+        (self.root / "link.sha256").write_text(hashlib.sha256(b"file fixture").hexdigest())
+        front_port = available_port() if os.environ.get("NEX_TEST_APACHE") else 0
+        origin = f"http://127.0.0.1:{front_port}" if front_port else "http://127.0.0.1"
+        with self.native(executable, root, auth, origin, sql=sql) as (_, backend):
+            # Exercise physical SQL cancellation directly at the request socket.
+            with socket.create_connection(("127.0.0.1", backend), timeout=2) as caller:
+                caller.sendall(b"GET /files/slow HTTP/1.1\r\nHost: localhost\r\n\r\n")
+                time.sleep(0.075)
+                caller.shutdown(socket.SHUT_RDWR)
+            log = self.root / "nex.log"
+            deadline = time.monotonic() + 2
+            while "E_CANCELLED" not in log.read_text() and time.monotonic() < deadline:
+                time.sleep(0.025)
+            self.assertIn("E_CANCELLED", log.read_text())
+            with self.apache(backend, front_port):
+                port = front_port or backend
+                with self.request(port, "GET", "/files/sample") as response:
+                    self.assertEqual((response.status, response.read()), (200, b"0123456789"))
+                with self.request(port, "HEAD", "/files/sample") as response:
+                    self.assertEqual((response.status, response.getheader("Content-Length"), response.read()), (200, "10", b""))
+                with self.request(port, "GET", "/files/sample", headers={"Range": "bytes=2-4"}) as response:
+                    self.assertEqual((response.status, response.read()), (206, b"234"))
 
     def test_native_file_transfer_workflow(self):
         entry = harness.REPO / "examples/http-files/main.nex"

@@ -49,6 +49,7 @@ struct State {
   std::shared_ptr<TypedContext> types;
   std::shared_ptr<ResourceContext> resources;
   std::vector<ExternalResourceBorrow> borrows;
+  std::map<const Data*,Value> borrowedBytes;
   std::vector<Value> arguments;
   std::map<nex_ffi_type,size_t> typeRefs;
   std::map<size_t,nex_ffi_type> typeTokens;
@@ -94,7 +95,7 @@ struct Registration {
     {std::lock_guard lock(r.mutex);auto i=r.calls.find(id);if(i!=r.calls.end()){retained=std::move(i->second);r.calls.erase(i);}}
     // Lookups on other threads can retain State, but never read these owner-only
     // fields. Release payloads and callback targets on the invoking thread.
-    if(retained){retained->refs.clear();retained->arguments.clear();retained->borrows.clear();retained->resources.reset();retained->types.reset();retained->poll={};retained->hostTrap={};}
+    if(retained){retained->refs.clear();retained->arguments.clear();retained->borrows.clear();retained->borrowedBytes.clear();retained->resources.reset();retained->types.reset();retained->poll={};retained->hostTrap={};}
   }
 };
 template<class F> nex_ffi_status guarded(nex_ffi_call call,F body) noexcept {
@@ -162,6 +163,21 @@ nex_ffi_status getF64(nex_ffi_call c,nex_ffi_ref r,double *o) noexcept {return g
 nex_ffi_status getBool(nex_ffi_call c,nex_ffi_ref r,uint32_t *o) noexcept {return guarded(c,[&](State &s){output(o);auto v=s.read(r);require(kind(v)==NEX_FFI_BOOL,NEX_FFI_TYPE);*o=uint32_t(v.scalar);});}
 nex_ffi_status byteSize(nex_ffi_call c,nex_ffi_ref r,uint64_t *o) noexcept {return guarded(c,[&](State &s){output(o);auto v=s.read(r);*o=data(v).size();});}
 nex_ffi_status copyBytes(nex_ffi_call c,nex_ffi_ref r,uint64_t off,uint8_t *p,uint64_t cap,uint64_t *o) noexcept {return guarded(c,[&](State &s){auto v=s.read(r);copy(s,data(v),off,p,cap,o);});}
+nex_ffi_status borrowBytes(nex_ffi_call call,nex_ffi_ref ref,uint64_t offset,uint64_t length,const uint8_t **out) noexcept {
+  return guarded(call,[&](State &state){
+    output(out);
+    auto value=state.read(ref);
+    require(kind(value)==NEX_FFI_BYTES,NEX_FFI_TYPE);
+    const auto view=byteBuffer(value.object).view();
+    require(offset<=view.size()&&length<=view.size()-offset,NEX_FFI_BOUNDS);
+    if(length){
+      const auto *identity=&*value.object;
+      require(state.borrowedBytes.size()<64||state.borrowedBytes.contains(identity),NEX_FFI_LIMIT);
+      state.borrowedBytes.try_emplace(identity,std::move(value));
+    }
+    *out=length?view.data()+size_t(offset):nullptr;
+  });
+}
 nex_ffi_status childCount(nex_ffi_call c,nex_ffi_ref r,uint64_t *o) noexcept {return guarded(c,[&](State &s){output(o);auto v=s.read(r);*o=children(v).size();});}
 nex_ffi_status child(nex_ffi_call c,nex_ffi_ref r,uint64_t i,nex_ffi_ref *o) noexcept {return guarded(c,[&](State &s){output(o);auto e=s.entry(r);auto values=children(e.value);require(i<values.size(),NEX_FFI_BOUNDS);*o=s.add(values[size_t(i)],e.depth?e.depth-1:0);});}
 nex_ffi_status labelSize(nex_ffi_call c,nex_ffi_ref r,uint64_t i,uint64_t *o) noexcept {return guarded(c,[&](State &s){output(o);auto v=s.read(r);*o=label(v,i).size();});}
@@ -250,7 +266,7 @@ nex_ffi_status resourceBorrow(nex_ffi_call c,nex_ffi_ref r,nex_ffi_type t,void *
 nex_ffi_status resourceClose(nex_ffi_call c,nex_ffi_ref r,uint32_t *o)noexcept{return guarded(c,[&](State &s){output(o);s.hostPoll();auto value=resource(s,r);*o=value.close()?1:0;});}
 nex_ffi_status resourceIsOpen(nex_ffi_call c,nex_ffi_ref r,uint32_t *o)noexcept{return guarded(c,[&](State &s){output(o);*o=resource(s,r).isOpen()?1:0;});}
 nex_ffi_status resourceIdentity(nex_ffi_call c,nex_ffi_ref r,uint64_t *o)noexcept{return guarded(c,[&](State &s){output(o);*o=resource(s,r).identity();});}
-const nex_ffi_api_v1 api={NEX_FFI_ABI_V1,uint32_t(sizeof(nex_ffi_api_v1)),getKind,getI64,getF64,getBool,byteSize,copyBytes,childCount,child,labelSize,copyLabel,identity,makeI64,makeF64,makeBool,makeString,makeBytes,makeList,makeSuccess,makeFailure,retain,release,poll,argumentType,resultType,typeKind,typeChildCount,typeChild,typeVariantCount,makeNominal,signatureSize,copySignature,resourceCreate,resourceBorrow,resourceClose,resourceIsOpen,resourceIdentity,resourceCreateWithParents,raiseTrap};
+const nex_ffi_api_v1 api={NEX_FFI_ABI_V1,uint32_t(sizeof(nex_ffi_api_v1)),getKind,getI64,getF64,getBool,byteSize,copyBytes,childCount,child,labelSize,copyLabel,identity,makeI64,makeF64,makeBool,makeString,makeBytes,makeList,makeSuccess,makeFailure,retain,release,poll,argumentType,resultType,typeKind,typeChildCount,typeChild,typeVariantCount,makeNominal,signatureSize,copySignature,resourceCreate,resourceBorrow,resourceClose,resourceIsOpen,resourceIdentity,resourceCreateWithParents,raiseTrap,borrowBytes};
 }
 
 extern "C" const nex_ffi_api_v1 *nex_ffi_get_api(uint32_t abi,uint32_t minimum){

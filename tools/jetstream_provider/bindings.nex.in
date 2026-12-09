@@ -1,0 +1,16 @@
+module jetstream_bindings;
+import "nex_jetstream/queue.nex" as js;
+
+server extern fn publish_raw(endpoint: str, subject: str, id: str, data: bytes, timeout_ms: i64) -> result<i64> !{ffi} = foreign("jetstream", "publish", "@PIN@");
+server extern fn pull_raw(endpoint: str, stream: str, consumer: str, timeout_ms: i64) -> result<js::Delivery> !{ffi} = foreign("jetstream", "pull", "@PIN@");
+server extern fn body_raw(message: js::Delivery) -> result<bytes> !{ffi} = foreign("jetstream", "body", "@PIN@");
+server extern fn ack_raw(message: js::Delivery, timeout_ms: i64) -> result<bool> !{ffi} = foreign("jetstream", "ack", "@PIN@");
+server fn publish(endpoint: str, subject: str, id: str, data: bytes, timeout_ms: i64) -> result<i64> !{task,ffi} {
+  return publish_raw(endpoint, subject, id, data, timeout_ms);
+}
+server fn pull(endpoint: str, stream: str, consumer: str, timeout_ms: i64) -> result<js::Delivery> !{task,ffi} {
+  return pull_raw(endpoint, stream, consumer, timeout_ms);
+}
+server fn body(message: js::Delivery) -> result<bytes> !{task,ffi} { return body_raw(message); }
+server fn ack(message: js::Delivery, timeout_ms: i64) -> result<bool> !{task,ffi} { return ack_raw(message, timeout_ms); }
+pub server fn queue() -> js::Queue { return js::Queue(publish, pull, body, ack); }

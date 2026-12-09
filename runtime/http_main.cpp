@@ -906,17 +906,20 @@ void dispatchFiles(const Config &config,nexrt::TextFiles &files,transfer::Store 
   }
   realtime::Event ordinary;
   ordinary.kind=subscription?"subscribe":"http";
-  auto argument=nexrt::makeHandle(fileRequest(request,user,id,batch.parts(),cookies,fields,
-                                          session?session->csrf:"",objects,jobs,callback?*callback:ordinary));
-  auto returned=[&]{
+  using RequestHandle=std::unique_ptr<nexrt::Handle,decltype(&nex_release)>;
+  RequestHandle argument(nexrt::makeHandle(fileRequest(request,user,id,batch.parts(),cookies,fields,
+                                            session?session->csrf:"",objects,jobs,callback?*callback:ordinary)),nex_release);
+  RequestHandle returned([&]{
     nexrt::HttpCatalogScope catalog([&](int64_t operation,const std::string &key){
       return publicQuery(store,operation,key);
     });
-    return nex_server_dispatch(argument);
-  }();
-  auto result=nexrt::readHandle(returned).object;
-  nex_release(returned);
-  nex_release(argument);
+#ifdef NEX_ASYNC_TASKS
+    return nex_server_task_dispatch(argument.get(),config.taskLimits.workers);
+#else
+    return nex_server_dispatch(argument.get());
+#endif
+  }(),nex_release);
+  auto result=nexrt::readHandle(returned.get()).object;
   if(result->kind!=nexrt::Data::Record||result->text!="std::http_files::Response"||
      result->values.size()!=9)throw transfer::Failure{500,"E_RESPONSE"};
   const auto status=result->values[0].scalar,action=result->values[3].scalar;
@@ -1113,6 +1116,10 @@ int main(int argc,char **argv){
       response.set_header("X-Request-Id",id);
       response.set_header("Cache-Control","no-store");
       try{
+#ifdef NEX_FOREIGN_ENABLED
+        std::unique_ptr<nexrt::ForeignScope> foreignScope;
+        if(foreign)foreignScope=std::make_unique<nexrt::ForeignScope>(foreign);
+#endif
         dispatchFiles(c,*configuredFiles,fileStore,sessions,media.get(),auth,
                       request,response,id,reader,hub,durable,subscription,event,reply);
       }catch(const transfer::Failure &failure){
