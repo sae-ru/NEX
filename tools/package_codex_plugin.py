@@ -50,6 +50,12 @@ def validate():
     require(manifest["name"] == "nex-developer-tools", "Unexpected plugin name")
     require(re.fullmatch(r"\d+\.\d+\.\d+", manifest["version"]), "Use a release version")
     require(manifest["license"] == "MIT", "Unexpected license")
+    claude_catalogue = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_bytes())
+    entries = [entry for entry in claude_catalogue["plugins"] if entry["name"] == manifest["name"]]
+    require(len(entries) == 1 and entries[0]["source"] == "./plugins/nex",
+            "Claude Code marketplace must use the shared plugin directory")
+    require(entries[0]["version"] == manifest["version"],
+            "Claude Code marketplace version differs from the shared plugin")
     require(contents["LICENSE"] == (ROOT / "LICENSE").read_bytes(), "Plugin license differs")
     require(contents["skills/nex-programming/LICENSE"] == contents["LICENSE"],
             "Standalone skill license differs")

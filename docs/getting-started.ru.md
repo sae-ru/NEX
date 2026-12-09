@@ -306,6 +306,30 @@ nex snapshot --directory ../my-app-snapshot --json
 Установите NEX Developer Tools 0.1.14 и откройте каталог проекта. В новом чате
 Codex вызовите `$nex-developer-tools:nex-programming`. [Скачать плагин Codex](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.14/nex-developer-tools-0.1.14-codex.zip) · [Инструкция установки](codex-plugin-install.md#установка)
 
+### Claude Code
+
+Установите NEX и проверьте, что `nex doctor` запускается в том же окружении,
+что и Claude Code. Подключите каталог плагинов из локальной копии NEX:
+
+```sh
+claude plugin marketplace add /абсолютный/путь/к/NEX
+claude plugin install nex-developer-tools@nex-plugins
+```
+
+В SDK, собранном из этих исходников, каталог находится в `<sdk>/share/nex`.
+Когда манифест появится в основной ветке GitHub, можно скачать только
+каталог и папку плагина:
+
+```sh
+claude plugin marketplace add sae-ru/NEX --sparse .claude-plugin plugins/nex
+```
+
+В Claude Code откройте папку приложения и введите
+`/nex-developer-tools:nex-programming Исправь упавший тест и запусти его снова.`
+Если нужен навык для одного проекта, скопируйте весь каталог
+`plugins/nex/skills/nex-programming` в `.claude/skills/` приложения и вызовите
+`/nex-programming`. [Установка плагинов в Claude Code](https://code.claude.com/docs/en/plugins/install)
+
 ### DeepSeek Harness
 
 Скачайте [nex-programming-0.1.14.zip](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.14/nex-programming-0.1.14.zip) и распакуйте в `.agents/skills/` в корне приложения. Harness найдёт файл `.agents/skills/nex-programming/SKILL.md` и загрузит инструкции по запросу.

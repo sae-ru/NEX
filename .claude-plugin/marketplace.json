@@ -1,0 +1,15 @@
+{
+  "name": "nex-plugins",
+  "description": "Development tools and skills for the NEX programming language.",
+  "owner": {
+    "name": "sae-ru"
+  },
+  "plugins": [
+    {
+      "name": "nex-developer-tools",
+      "source": "./plugins/nex",
+      "description": "Develop NEX applications using the installed SDK's API search, repair context, and tests.",
+      "version": "0.1.14"
+    }
+  ]
+}

@@ -4,7 +4,7 @@
 
 **A language and SDK for building software with a coding agent.** A fresh agent can open an unfamiliar repository, follow a failing test to a source function and build a checked native binary. The application runs independently of the model.
 
-[Download SDK 1.3.0](https://github.com/sae-ru/NEX/releases/tag/v1.3.0) · [Quickstart](#run-your-first-nex-program) · [Codex, Hermes and DeepSeek](#develop-with-an-agent) · [Русский](README.ru.md)
+[Download SDK 1.3.0](https://github.com/sae-ru/NEX/releases/tag/v1.3.0) · [Quickstart](#run-your-first-nex-program) · [Coding agents](#develop-with-an-agent) · [Русский](README.ru.md)
 
 [![Core CI](https://github.com/sae-ru/NEX/actions/workflows/core.yml/badge.svg?branch=main)](https://github.com/sae-ru/NEX/actions/workflows/core.yml) · [MIT](LICENSE) · [Language 0.30](docs/language.md)
 
@@ -54,6 +54,8 @@ codex plugin add nex-developer-tools@nex-plugins
 ```
 
 [Download Codex plugin 0.1.14](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.14/nex-developer-tools-0.1.14-codex.zip)
+
+**Claude Code.** Install the shared NEX plugin from a checkout or a freshly built SDK. Invoke `/nex-developer-tools:nex-programming` from your application. [Claude Code setup](docs/getting-started.en.md#claude-code)
 
 **Hermes and DeepSeek Harness.** Extract `nex-programming` into `~/.hermes/skills/` for Hermes, or into `~/.dsh/skills/` or the project’s `.agents/skills/` for DeepSeek Harness. Invoke `/nex-programming` in the agent. [Download the skill 0.1.14](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.14/nex-programming-0.1.14.zip)
 

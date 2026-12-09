@@ -303,6 +303,30 @@ available on the command path inside that environment.
 Install NEX Developer Tools 0.1.14 and open the project directory. In a new Codex
 chat, invoke `$nex-developer-tools:nex-programming`. [Download the Codex plugin](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.14/nex-developer-tools-0.1.14-codex.zip) · [Installation instructions](codex-plugin-install.md#installation)
 
+### Claude Code
+
+Install NEX and check that `nex doctor` runs in the same environment as
+Claude Code. Add the marketplace from a local NEX checkout:
+
+```sh
+claude plugin marketplace add /absolute/path/to/NEX
+claude plugin install nex-developer-tools@nex-plugins
+```
+
+For an SDK built from this source, the marketplace directory is
+`<sdk>/share/nex`. Once the marketplace is in the GitHub default branch, you can
+fetch just the catalogue and plugin directories:
+
+```sh
+claude plugin marketplace add sae-ru/NEX --sparse .claude-plugin plugins/nex
+```
+
+In Claude Code, open your application and enter
+`/nex-developer-tools:nex-programming Fix the failing test and rerun it.`
+For a project-only skill, copy the entire `plugins/nex/skills/nex-programming`
+directory into the application's `.claude/skills/` and invoke `/nex-programming`.
+[Claude Code plugin installation](https://code.claude.com/docs/en/plugins/install)
+
 ### DeepSeek Harness
 
 Download [nex-programming-0.1.14.zip](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.14/nex-programming-0.1.14.zip) and extract it into `.agents/skills/` at the root of the application. Harness discovers `.agents/skills/nex-programming/SKILL.md` and loads its instructions on demand.

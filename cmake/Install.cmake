@@ -69,6 +69,8 @@ install(DIRECTORY plugins/nex DESTINATION share/nex/plugins COMPONENT AgentTools
   PATTERN __pycache__ EXCLUDE)
 install(FILES .agents/plugins/marketplace.json
   DESTINATION share/nex/.agents/plugins COMPONENT AgentTools)
+install(FILES .claude-plugin/marketplace.json
+  DESTINATION share/nex/.claude-plugin COMPONENT AgentTools)
 install(FILES tools/nex_sample.py tools/nex_dep.py tools/nex_registry.py tools/nex_incident.py tools/nex_find.py DESTINATION share/nex/tools)
 install(DIRECTORY registry DESTINATION share/nex FILES_MATCHING PATTERN "*.json")
 install(FILES tools/ctest_report.py DESTINATION share/nex/tools)
