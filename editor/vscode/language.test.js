@@ -83,9 +83,14 @@ function host() {
     static parse(value) {return new URI(value);}
   }
   const document = {uri: URI.file(nativeFixturePath("/project/main.nex")), languageId: 'nex', isClosed: false, isDirty: false, version: 1,
-    text: 'module app; fn main()->i64{return 42;}', getText() {return this.text;}};
+    text: 'module app; fn main()->i64{return 42;}', getText() {return this.text;},
+    positionAt(offset) {
+      const lines = this.text.slice(0, offset).split('\n');
+      return {line: lines.length - 1, character: lines.at(-1).length};
+    }};
   const vscode = {Uri: URI, DiagnosticSeverity: {Error: 0, Warning: 1, Information: 2, Hint: 3}, SymbolKind: {Function: 11, Struct: 22, Enum: 9, Interface: 10, Class: 4, Variable: 12},
     Range: class {constructor(a,b,c,d) {this.start = {line:a,character:b}; this.end = {line:c,character:d};}},
+    TextEdit: {replace: (range, newText) => ({range, newText})},
     Diagnostic: class {constructor(range,message,severity) {Object.assign(this,{range,message,severity});}},
     MarkdownString: class {appendCodeblock(value) {this.value = value;}},
     Hover: class {constructor(contents,range) {Object.assign(this,{contents,range});}},
@@ -202,6 +207,44 @@ test('definitions and outline use physical URIs and checked source ranges', asyn
   } finally {await integration.dispose();}
 });
 
+test('formatting uses the unsaved buffer and ignores cancelled or partial edits', async () => {
+  const h = host(), integration = createLanguageIntegration(h.vscode, {createClient: h.factory});
+  try {
+    await integration.sync(h.document);
+    h.document.version = 2;
+    h.document.text += '\n// Я🧠';
+    const format = integration.providers.formatting.provideDocumentFormattingEdits;
+    const options = {tabSize: 4, insertSpaces: false};
+    const edit = {range: {start: {line: 0, character: 0}, end: {line: 1, character: 6}},
+      newText: 'module app;\nfn main() -> i64 {\n  return 42;\n}\n// Я🧠\n'};
+    const client = h.clients[0];
+    client.answer = (method, params) => {
+      assert.equal(method, 'textDocument/formatting');
+      assert.deepEqual(params, {textDocument: {uri: h.document.uri.toString()}, options});
+      const [, update] = h.messages.at(-2);
+      assert.deepEqual(update.contentChanges, [{text: h.document.text}]);
+      return [edit];
+    };
+    const [replacement] = await format(h.document, options);
+    assert.deepEqual(replacement.range.end, edit.range.end);
+    assert.equal(replacement.newText, edit.newText);
+
+    client.answer = () => [{...edit, range: span}];
+    assert.deepEqual(await format(h.document, options), []);
+    client.answer = () => [];
+    assert.deepEqual(await format(h.document, options), []);
+
+    const token = {isCancellationRequested: false};
+    client.answer = () => {
+      token.isCancellationRequested = true;
+      return [edit];
+    };
+    assert.deepEqual(await format(h.document, options, token), []);
+  } finally {
+    await integration.dispose();
+  }
+});
+
 test('restart disposes the old process and ignores its later diagnostics', async () => {
   const h = host(), integration = createLanguageIntegration(h.vscode,{createClient:h.factory});
   try {
@@ -240,7 +283,8 @@ test('frozen debugger projections use the debugger rather than a live source ind
 test('known manifest changes invalidate an in-flight semantic reply', async () => {
   const h = host(), changes = [], disposable = () => ({dispose() {}});
   Object.assign(h.vscode.languages, {registerHoverProvider:disposable,registerDefinitionProvider:disposable,
-    registerReferenceProvider:disposable,registerDocumentSymbolProvider:disposable});
+    registerReferenceProvider:disposable,registerDocumentSymbolProvider:disposable,
+    registerDocumentFormattingEditProvider:disposable});
   for (const name of ['onDidOpenTextDocument','onDidChangeTextDocument','onDidCloseTextDocument','onDidSaveTextDocument','onDidChangeConfiguration']) h.vscode.workspace[name] = disposable;
   h.vscode.workspace.createFileSystemWatcher = pattern => ({dispose() {},onDidCreate:disposable,onDidDelete:disposable,
     onDidChange(callback) {changes.push([pattern,callback]);return disposable();}});

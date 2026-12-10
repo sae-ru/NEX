@@ -44,6 +44,36 @@ not a merge. The SQLite example has no registration, collaborative editing or
 detached server job queue. The server's child task joins before its HTTP response; the
 browser Worker is the independently running background computation.
 
+## Build, run and test in VS Code
+
+Start with `server.nex` for the HTTP routes and `model.nex` for snapshot
+validation. The browser actions and summary Worker are in `client.nex`.
+Both the SQLite entry point in `server.nex` and the PostgreSQL entry point
+in `server_postgres.nex` use `handle_with_storage` for the item and export
+routes. The two entry points supply their own read and write operations.
+
+Open this directory as a trusted VS Code workspace after
+[installing NEX Language Tools](../../editor/vscode/README.md#install-the-extension).
+
+1. Run **NEX: Build Project**, choose `debug` or `release`, then **Server and Web**.
+2. Run **NEX: Run Project**. VS Code launches the built SQLite server with
+   the built browser assets and opens Workboard in the default browser.
+3. Run **NEX: Copy Development Token**, or click **Copy Login Token** on the
+   startup notification. Paste the token in Workboard and sign in.
+4. Run **NEX: Stop Project** when finished.
+
+The development database and exported files live in VS Code workspace
+storage and survive server restarts. Each launch issues a new token.
+**NEX Build** lists the executable and the web `dist` directory.
+**NEX Run** shows the local URL and server logs.
+
+Run **Tasks: Run Test Task** to check the filenames used by `/api/export`
+and `/api/restore`. The same check runs in the terminal:
+
+```sh
+nex test server.nex --symbol workboard::server_app::principal_export_names --json
+```
+
 ## Optional PostgreSQL storage
 
 From the example copy, install both pinned packages from the HTTPS root of

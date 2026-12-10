@@ -131,7 +131,7 @@ function createLanguageIntegration(vscode, options = {}) {
       const params = {...extra, textDocument: {uri: document.uri.toString()}};
       if (position) params.position = {line: position.line, character: position.character};
       const value = await entry.client.request(method, params, token);
-      if (entry.disposed || entry.context !== context || !allowed(document) || document.version !== version || entry.documents.size !== versions.size ||
+      if (token?.isCancellationRequested || entry.disposed || entry.context !== context || !allowed(document) || document.version !== version || entry.documents.size !== versions.size ||
           [...entry.documents].some(([uri, doc]) => versions.get(uri) !== doc.version || !allowed(doc))) return undefined;
       return value;
     } catch (error) {
@@ -167,6 +167,16 @@ function createLanguageIntegration(vscode, options = {}) {
         if (uri.scheme !== 'file') throw new Error('NEX returned a non-file reference.');
         return new vscode.Location(uri, range(value.range));
       });
+    }},
+    formatting: {async provideDocumentFormattingEdits(document, options, token) {
+      const edits = await query('textDocument/formatting', document, undefined, token,
+        {options: {tabSize: options.tabSize, insertSpaces: options.insertSpaces}});
+      if (!Array.isArray(edits) || edits.length !== 1 || typeof edits[0]?.newText !== 'string') return [];
+      const editRange = range(edits[0].range);
+      const end = document.positionAt(document.getText().length);
+      if (editRange.start.line !== 0 || editRange.start.character !== 0 ||
+          editRange.end.line !== end.line || editRange.end.character !== end.character) return [];
+      return [vscode.TextEdit.replace(editRange, edits[0].newText)];
     }},
     symbols: {async provideDocumentSymbols(document, token) {
       const values = await query('textDocument/documentSymbol', document, undefined, token);
@@ -223,6 +233,7 @@ function createLanguageIntegration(vscode, options = {}) {
       vscode.languages.registerDefinitionProvider(selector, providers.definition),
       vscode.languages.registerReferenceProvider(selector, providers.references),
       vscode.languages.registerDocumentSymbolProvider(selector, providers.symbols),
+      vscode.languages.registerDocumentFormattingEditProvider(selector, providers.formatting),
       vscode.workspace.onDidOpenTextDocument(doc => {void sync(doc).catch(log);}),
       vscode.workspace.onDidChangeTextDocument(event => {if (event.contentChanges.length) change(event.document);}),
       vscode.workspace.onDidCloseTextDocument(close),

@@ -1,0 +1,20 @@
+body {
+  padding: 0 1.4rem 1.4rem;
+  color: var(--vscode-editor-foreground);
+  background: var(--vscode-editor-background);
+}
+section { margin-block: 1.4rem; }
+h1, h2, h3 { font-weight: 600; }
+#subject, #symbol, p, li, code { overflow-wrap: anywhere; }
+#revisions { width: min(60%, 32rem); vertical-align: middle; }
+#body { white-space: pre-wrap; }
+pre {
+  overflow: auto;
+  border: 1px solid var(--vscode-panel-border);
+  padding: 0.8rem;
+  font-family: var(--vscode-editor-font-family);
+}
+.range { color: var(--vscode-textLink-foreground); }
+.added { color: var(--vscode-gitDecoration-addedResourceForeground); }
+.removed { color: var(--vscode-gitDecoration-deletedResourceForeground); }
+details { margin: 0.5rem 0; }

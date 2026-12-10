@@ -6,7 +6,10 @@ const path = require('node:path');
 const {prepareSession} = require('./session');
 const {createLanguageIntegration} = require('./language');
 const {createProjectDebugCommand} = require('./project-command');
-let languageIntegration;
+const {createBuildProjectCommand} = require('./build-command');
+const {createRunProjectCommands, saveBuild} = require('./run-command');
+const {registerReview} = require('./review');
+let languageIntegration, runIntegration;
 
 function createIntegration(vscode, prepare = prepareSession, onPrepared = () => {}) {
   const pending = new Map();
@@ -62,11 +65,26 @@ function activate(context) {
   });
   languageIntegration = createLanguageIntegration(vscode, {isFrozenDocument: uri => frozen.has(key(uri.fsPath))});
   languageIntegration.register();
+  registerReview(vscode, context);
+  const buildOutput = vscode.window.createOutputChannel('NEX Build');
+  const runOutput = vscode.window.createOutputChannel('NEX Run');
+  const build = createBuildProjectCommand(vscode, buildOutput, undefined,
+    (root, result) => saveBuild(context.storageUri, root, result));
+  runIntegration = createRunProjectCommands(vscode, context, runOutput, build);
   context.subscriptions.push(vscode.debug.registerDebugConfigurationProvider('nex', integration.provider),
     vscode.debug.registerDebugAdapterDescriptorFactory('nex', integration.factory),
-    vscode.commands.registerCommand('nex.debugProject', createProjectDebugCommand(vscode)), integration, languageIntegration);
+    vscode.commands.registerCommand('nex.debugProject', createProjectDebugCommand(vscode)),
+    vscode.commands.registerCommand('nex.buildProject', () => build()),
+    vscode.commands.registerCommand('nex.runProject', runIntegration.run),
+    vscode.commands.registerCommand('nex.stopProject', runIntegration.stop),
+    vscode.commands.registerCommand('nex.copyDevelopmentToken', runIntegration.copy),
+    buildOutput, runOutput, integration, languageIntegration);
 }
 
-async function deactivate() {await languageIntegration?.dispose(); languageIntegration = undefined;}
+async function deactivate() {
+  await Promise.all([languageIntegration?.dispose(), runIntegration?.dispose()]);
+  languageIntegration = undefined;
+  runIntegration = undefined;
+}
 
 module.exports = {activate, deactivate, createIntegration};

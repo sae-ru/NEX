@@ -1,9 +1,9 @@
 {
   "name": "nex-language-tools",
   "displayName": "NEX Language Tools",
-  "description": "NEX source diagnostics, type hints, navigation and native debugging from the installed compiler.",
+  "description": "NEX builds, local server launch, formatting, diagnostics, navigation, review and native debugging.",
   "publisher": "sae-ru",
-  "version": "0.7.0",
+  "version": "0.10.0",
   "license": "UNLICENSED",
   "engines": {
     "vscode": "^1.85.0"
@@ -20,7 +20,12 @@
     "onLanguage:nex",
     "onDebug:nex",
     "onCommand:nex.restartLanguageServer",
-    "onCommand:nex.debugProject"
+    "onCommand:nex.debugProject",
+    "onView:nex.review",
+    "onCommand:nex.buildProject",
+    "onCommand:nex.runProject",
+    "onCommand:nex.stopProject",
+    "onCommand:nex.copyDevelopmentToken"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
@@ -51,6 +56,12 @@
         "language": "nex"
       }
     ],
+    "configurationDefaults": {
+      "[nex]": {
+        "editor.defaultFormatter": "sae-ru.nex-language-tools",
+        "editor.formatOnSave": true
+      }
+    },
     "configuration": {
       "title": "NEX",
       "properties": {
@@ -64,7 +75,61 @@
           "type": "boolean",
           "default": true,
           "scope": "resource",
-          "description": "Check unsaved NEX code and enable type hints, navigation and the outline."
+          "description": "Check unsaved NEX code and enable formatting, type hints, navigation and the outline."
+        },
+        "nex.review.showComments": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Show project review comments in NEX Review and Git history."
+        },
+        "nex.review.showBookmarks": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Show project bookmarks in NEX Review and Git history."
+        },
+        "nex.build.entries": {
+          "type": "object",
+          "scope": "resource",
+          "default": {},
+          "additionalProperties": false,
+          "description": "Optional project-relative NEX entry points for Build Project when there is no nex.build.json.",
+          "properties": {
+            "native": {
+              "type": "string",
+              "description": "Entry .nex file for the native target."
+            },
+            "server": {
+              "type": "string",
+              "description": "Entry .nex file for the server target."
+            },
+            "web": {
+              "type": "string",
+              "description": "Entry .nex file for the web target."
+            }
+          }
+        },
+        "nex.run.serverArgs": {
+          "type": "array",
+          "scope": "resource",
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "description": "Literal runtime arguments for Run Project. VS Code selects the loopback port and the built web assets."
+        },
+        "nex.run.developmentUser": {
+          "type": "string",
+          "scope": "resource",
+          "default": "",
+          "description": "Optional local development login. NEX generates a fresh token for each run and keeps SQLite in VS Code workspace storage."
+        },
+        "nex.run.developmentFiles": {
+          "type": "boolean",
+          "scope": "resource",
+          "default": false,
+          "description": "Let the development server write files inside its VS Code workspace storage."
         }
       }
     },
@@ -228,8 +293,119 @@
         "command": "nex.debugProject",
         "title": "NEX: Debug Project Component",
         "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "nex.review.addComment",
+        "title": "Add Review Comment",
+        "category": "NEX",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "nex.review.addBookmark",
+        "title": "Add Bookmark",
+        "category": "NEX",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "nex.review.history",
+        "title": "Show Function History",
+        "category": "NEX",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "nex.review.export",
+        "title": "Export Function Review History",
+        "category": "NEX",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "nex.review.toggleComments",
+        "title": "Toggle Review Comments",
+        "category": "NEX",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "nex.review.toggleBookmarks",
+        "title": "Toggle Bookmarks",
+        "category": "NEX",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "nex.review.remove",
+        "title": "Delete Annotation",
+        "category": "NEX",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "nex.buildProject",
+        "title": "Build Project",
+        "category": "NEX",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "nex.runProject",
+        "title": "Run Project",
+        "category": "NEX",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "nex.stopProject",
+        "title": "Stop Project",
+        "category": "NEX",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "nex.copyDevelopmentToken",
+        "title": "Copy Development Token",
+        "category": "NEX",
+        "enablement": "isWorkspaceTrusted"
       }
-    ]
+    ],
+    "views": {
+      "explorer": [
+        {
+          "id": "nex.review",
+          "name": "NEX Review"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "nex.review",
+        "contents": "Open a NEX source file in the project to view its review comments and bookmarks."
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "nex.review.addComment",
+          "when": "editorLangId == nex && isWorkspaceTrusted",
+          "group": "nex_review@1"
+        },
+        {
+          "command": "nex.review.addBookmark",
+          "when": "editorLangId == nex && isWorkspaceTrusted",
+          "group": "nex_review@2"
+        },
+        {
+          "command": "nex.review.history",
+          "when": "editorLangId == nex && isWorkspaceTrusted",
+          "group": "nex_review@3"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "nex.review.remove",
+          "when": "view == nex.review && viewItem == nexReviewAnnotation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "nex.review.remove",
+          "when": "false"
+        }
+      ]
+    }
   },
   "devDependencies": {
     "@vscode/vsce": "4.0.0",
@@ -247,10 +423,15 @@
     "README.md",
     "language.js",
     "lsp-client.js",
-    "project-command.js"
+    "project-command.js",
+    "review.js",
+    "review-project.js",
+    "media",
+    "build-command.js",
+    "run-command.js"
   ],
   "scripts": {
-    "test": "node --test test.js language.test.js",
+    "test": "node --test test.js language.test.js review.test.js build-command.test.js run-command.test.js",
     "package": "vsce package --no-dependencies --allow-missing-repository --skip-license"
   }
 }

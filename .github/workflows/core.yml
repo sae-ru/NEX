@@ -54,6 +54,11 @@ jobs:
             2>&1 | tee build/ci-macos/configure.log
       - name: Build core compiler and probes
         run: cmake --build --preset core 2>&1 | tee build/ci-macos/build.log
+      - name: Check formatting of maintained NEX sources
+        run: |
+          build/presets/dev-debug/nex fmt lib --check
+          build/presets/dev-debug/nex fmt examples/workboard --check
+          build/presets/dev-debug/nex fmt examples/http-files --check
       - name: Check core and retain complete CTest evidence
         run: |
           "$(brew --prefix python@3.14)/bin/python3.14" -B tools/ci/ctest.py \

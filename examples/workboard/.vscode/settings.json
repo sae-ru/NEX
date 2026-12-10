@@ -1,0 +1,8 @@
+{
+  "nex.build.entries": {
+    "server": "server.nex",
+    "web": "client.nex"
+  },
+  "nex.run.developmentUser": "demo",
+  "nex.run.developmentFiles": true
+}

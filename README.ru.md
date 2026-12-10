@@ -4,7 +4,7 @@
 
 **Язык и SDK для разработки с ИИ-агентом.** Новый агент получает незнакомый репозиторий, находит функцию по упавшему тесту и собирает проверенный бинарник. Рабочему приложению модель не нужна.
 
-[Скачать SDK 1.3.0](https://github.com/sae-ru/NEX/releases/tag/v1.3.0) · [Быстрый старт](#запустите-первую-программу) · [Агенты для разработки](#разработка-с-агентом) · [English](README.md)
+[Скачать SDK 1.3.0](https://github.com/sae-ru/NEX/releases/tag/v1.3.0) · [Быстрый старт](#запустите-первую-программу) · [VS Code](#разработка-в-vs-code) · [Агенты для разработки](#разработка-с-агентом) · [English](README.md)
 
 [![Core CI](https://github.com/sae-ru/NEX/actions/workflows/core.yml/badge.svg?branch=main)](https://github.com/sae-ru/NEX/actions/workflows/core.yml) · [MIT](LICENSE) · [Language 0.30](docs/language.md)
 
@@ -47,6 +47,19 @@ nex test checks.nex --json
 > Исправь обработку запоздавшего ответа сервера. Сохрани публичные сигнатуры и сетевой протокол. Запусти тот же тест после правки.
 
 SDK умеет показать исходник функции, её вызовы и связанные тесты. Для передачи результата другому разработчику сохраните Git-коммит, ревизию из `nex check --json`, отчёт `nex build --revision <ревизия> --json` и SHA-256 бинарника. [Условие и принятое исправление](experiments/quality/codex-board-late-reply/README.md) · [Контракт CLI](docs/cli-consumer-contract.md)
+
+## Разработка в VS Code
+
+Установите SDK NEX и расширение **NEX Language Tools**. В VS Code откройте
+**Extensions → Install from VSIX…** и выберите файл `.vsix`. Если VS Code
+не находит `nex` в PATH, укажите путь к исполняемому файлу SDK в
+`nex.compilerPath`. [Скачать VSIX 0.10.0](https://github.com/sae-ru/NEX/releases/download/vscode-v0.10.0/nex-language-tools-0.10.0.vsix) · [Как собрать и установить расширение](editor/vscode/README.md#install-the-extension)
+
+Откройте `examples/workboard`. Вызовите **NEX: Build Project**, выберите
+**Server and Web**, затем вызовите **NEX: Run Project**. Расширение запустит
+сервер и откроет приложение в браузере. Для входа скопируйте токен через
+**NEX: Copy Development Token**. Сервер останавливается командой
+**NEX: Stop Project**. [Инструкция Workboard](examples/workboard/README.md#build-run-and-test-in-vs-code)
 
 ## Разработка с агентом
 

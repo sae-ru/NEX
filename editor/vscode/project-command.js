@@ -5,29 +5,39 @@ const {programArguments} = require('./session');
 
 function identifier(value) {return typeof value === 'string' && /^[A-Za-z_][A-Za-z_0-9]{0,63}$/.test(value);}
 
+async function chooseProjectFolder(vscode) {
+  const folders = (vscode.workspace.workspaceFolders || []).filter(folder => folder.uri.scheme === 'file');
+  if (!folders.length) throw new Error('Open a physical NEX project folder.');
+  if (folders.length === 1) return folders[0];
+  const selected = await vscode.window.showQuickPick(folders.map(folder => ({label: folder.name, description: folder.uri.fsPath, folder})),
+    {placeHolder: 'Select the NEX project folder'});
+  return selected?.folder;
+}
+
+async function readArchitecture(manifest, options = {}) {
+  const info = await (options.stat || fs.stat)(manifest);
+  if (!info.isFile() || info.size > 262144) throw new Error('nex.build.json must be a project manifest of at most 256 KiB.');
+  const text = await (options.readFile || fs.readFile)(manifest, 'utf8');
+  if (Buffer.byteLength(text, 'utf8') > 262144) throw new Error('nex.build.json exceeds 256 KiB.');
+  const metadata = JSON.parse(text);
+  if (!metadata || metadata.schema !== 'nex.project-build/1' || !metadata.components || !metadata.configurations ||
+      typeof metadata.components !== 'object' || Array.isArray(metadata.components) ||
+      typeof metadata.configurations !== 'object' || Array.isArray(metadata.configurations) ||
+      Object.keys(metadata.components).length > 128 || Object.keys(metadata.configurations).length > 32) {
+    throw new Error('Select a valid NEX architecture manifest.');
+  }
+  return metadata;
+}
+
 // UI choices select metadata only. The existing launch provider asks the
 // configured compiler for fresh checked plans and the native debug descriptor.
 function createProjectDebugCommand(vscode, options = {}) {
   return async () => {
     try {
       if (!vscode.workspace.isTrusted) throw new Error('Trust the workspace before debugging a NEX project.');
-      const folders = (vscode.workspace.workspaceFolders || []).filter(folder => folder.uri.scheme === 'file');
-      if (!folders.length) throw new Error('Open a physical NEX project folder.');
-      let folder = folders[0];
-      if (folders.length > 1) {
-        const selected = await vscode.window.showQuickPick(folders.map(folder => ({label: folder.name, description: folder.uri.fsPath, folder})), {placeHolder: 'Select the NEX project folder'});
-        if (!selected) return false;folder = selected.folder;
-      }
-      const manifest = path.join(folder.uri.fsPath, 'nex.build.json');
-      const info = await (options.stat || fs.stat)(manifest);
-      if (!info.isFile() || info.size > 262144) throw new Error('nex.build.json must be a project manifest of at most 256 KiB.');
-      const text = await (options.readFile || fs.readFile)(manifest, 'utf8');
-      if (Buffer.byteLength(text, 'utf8') > 262144) throw new Error('nex.build.json exceeds 256 KiB.');
-      const metadata = JSON.parse(text);
-      if (!metadata || metadata.schema !== 'nex.project-build/1' || !metadata.components || !metadata.configurations ||
-          typeof metadata.components !== 'object' || Array.isArray(metadata.components) ||
-          typeof metadata.configurations !== 'object' || Array.isArray(metadata.configurations) ||
-          Object.keys(metadata.components).length > 128 || Object.keys(metadata.configurations).length > 32) throw new Error('Select a valid NEX architecture manifest.');
+      const folder = await chooseProjectFolder(vscode);
+      if (!folder) return false;
+      const metadata = await readArchitecture(path.join(folder.uri.fsPath, 'nex.build.json'), options);
       const components = Object.entries(metadata.components).filter(([name, value]) => identifier(name) && ['executable', 'server'].includes(value?.kind)).map(([label, value]) => ({label, description: value.kind}));
       if (!components.length) throw new Error('The project has no native executable/server component to debug.');
       const component = components.length === 1 ? components[0] : await vscode.window.showQuickPick(components, {placeHolder: 'Select the native NEX component'});
@@ -58,4 +68,4 @@ function createProjectDebugCommand(vscode, options = {}) {
   };
 }
 
-module.exports = {createProjectDebugCommand};
+module.exports = {chooseProjectFolder, createProjectDebugCommand, identifier, readArchitecture};

@@ -495,6 +495,17 @@ class LanguageServer(harness.ToolchainCase):
         duplicate=self.cli('analyze',self.file,'--details','--references',ok=False);self.assertEqual(duplicate['code'],'E_OPTION')
         self.assertFalse((self.root/'.nex').exists())
 
+    def test_analysis_indexes_source_callbacks_in_string_builders(self):
+        text = ('module app; fn render(count:i64)->str {'
+                'return str(count, fn(index:i64)->str { let text:str=str(index); return text; });}')
+        self.source(text)
+        data = self.cli('analyze', self.file, '--details')
+        self.assertEqual([symbol['symbol'] for symbol in data['symbols']], ['app::render'])
+        names = {row['range']['begin']: row for row in data['identifiers'] if row['file'] == 'main.nex'}
+        self.assertEqual(names[text.index('index:i64')]['kind'], 'parameter')
+        self.assertEqual(names[text.index('text:str')]['kind'], 'local')
+        self.assertEqual(names[text.index('text;')]['definition']['range']['begin'], text.index('text:str'))
+
     def test_actual_hover_and_definition_fix_069_primitive_and_generic_counterexample(self):
         text='module hover; fn id<T>(value:T)->T{return value;} fn main()->i64{return id<i64>(42);}'
         self.source(text);client=self.client();client.initialize();client.open(self.file,text);self.assertEqual(client.diagnostics(self.file,1),[])

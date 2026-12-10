@@ -1,0 +1,25 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "NEX: Workboard export test",
+      "type": "process",
+      "command": "${config:nex.compilerPath}",
+      "args": [
+        "test",
+        "server.nex",
+        "--symbol",
+        "workboard::server_app::principal_export_names",
+        "--json"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "group": {
+        "kind": "test",
+        "isDefault": true
+      },
+      "problemMatcher": []
+    }
+  ]
+}

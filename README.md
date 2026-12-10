@@ -4,7 +4,7 @@
 
 **A language and SDK for building software with a coding agent.** A fresh agent can open an unfamiliar repository, follow a failing test to a source function and build a checked native binary. The application runs independently of the model.
 
-[Download SDK 1.3.0](https://github.com/sae-ru/NEX/releases/tag/v1.3.0) · [Quickstart](#run-your-first-nex-program) · [Coding agents](#develop-with-an-agent) · [Русский](README.ru.md)
+[Download SDK 1.3.0](https://github.com/sae-ru/NEX/releases/tag/v1.3.0) · [Quickstart](#run-your-first-nex-program) · [VS Code](#develop-in-vs-code) · [Coding agents](#develop-with-an-agent) · [Русский](README.ru.md)
 
 [![Core CI](https://github.com/sae-ru/NEX/actions/workflows/core.yml/badge.svg?branch=main)](https://github.com/sae-ru/NEX/actions/workflows/core.yml) · [MIT](LICENSE) · [Language 0.30](docs/language.md)
 
@@ -43,6 +43,18 @@ The `delayed_move_reply` test should fail. Open this folder in a fresh agent ses
 > Fix the late server reply. Keep the public signatures and wire protocol. Run the same test after the edit.
 
 The SDK can show a function’s source, its callees and related tests. To hand off a build, keep the Git commit, the revision from `nex check --json`, the report from `nex build --revision <revision> --json` and the binary’s SHA-256. [Task and accepted patch](experiments/quality/codex-board-late-reply/README.md) · [CLI contract](docs/cli-consumer-contract.md)
+
+## Develop in VS Code
+
+Install the NEX SDK and the **NEX Language Tools** extension. In VS Code,
+choose **Extensions → Install from VSIX…** and select the extension's
+`.vsix` file. Set `nex.compilerPath` to the SDK executable if `nex` is
+outside the editor's PATH. [Download VSIX 0.10.0](https://github.com/sae-ru/NEX/releases/download/vscode-v0.10.0/nex-language-tools-0.10.0.vsix) · [Build or install the VS Code extension](editor/vscode/README.md#install-the-extension)
+
+Open `examples/workboard`, run **NEX: Build Project** and select **Server and Web**.
+Then run **NEX: Run Project** to start the server and open the app in a browser.
+Use **NEX: Copy Development Token** to sign in and **NEX: Stop Project** to
+stop the server. [Workboard guide](examples/workboard/README.md#build-run-and-test-in-vs-code)
 
 ## Develop with an agent
 

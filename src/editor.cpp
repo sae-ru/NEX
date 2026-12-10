@@ -290,7 +290,9 @@ struct Index {
         if(auto at=referenceName(span,e->sourceRange)){Location target{field.span.file,field.span.begin,field.span.end};occurrence(*at,target,"read");valueUse(*at,target,e->type);}
     }
     for(const auto &arm:e->arms)pattern(arm->pattern);
-    if(e->lambda){
+    // Lowered constructors carry a synthetic lambda body with no source tokens.
+    // Their original source callbacks remain in the argument list below.
+    if(e->lambda&&e->sourceRange.valid){
       auto child=scope;for(const auto &parameter:e->lambda->params){auto at=Location{parameter.span.file,parameter.span.begin,parameter.span.end};child[parameter.name]=at;valueBinding(at,"parameter",parameter.name,parameter.type);}
       block(e->lambda->body,std::move(child));
     }

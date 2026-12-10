@@ -1,6 +1,6 @@
 ---
 status: current
-applies_to: "toolchain 0.265.0; language 0.28; language 0.29; language 0.30"
+applies_to: "toolchain 1.3.0; language 0.30"
 owner: repository
 ---
 
@@ -15,10 +15,7 @@ leaves overlong quoted lines intact. It does not load imports, type-check, execu
 Store. A missing imported file or an unresolved name does not prevent formatting.
 Run ordinary `nex check` and the affected tests to validate program behavior.
 
-The formatter reads project metadata to select0.28,0.29 or0.30; without a project
-it uses the compiler fallback. For a directory, each file selects its enclosing
-project version and the JSON rows record that language. Formatting cell source
-therefore requires a0.30 project. No graph is synchronized, migrated or opened.
+The formatter validates project metadata and reports the current language in JSON. It does not synchronize, migrate or open a graph.
 
 ```sh
 nex fmt src/main.nex                 # preview source on stdout
@@ -83,10 +80,18 @@ edit reports `E_CONFLICT`. This is not an editor locking protocol: avoid concurr
 writes to the same file. Native filesystem replacement behavior still applies.
 
 Input and formatted output are limited to 4 MiB; the existing lexer/parser limits remain in force.
-This command selects current language 0.28 syntax, independently of manifests;
-it does not reinterpret or upgrade an older project. Directory recursion,
-configurable style, width-based wrapping, editor format requests and C++
-formatting are not provided by this command. Those are separate tooling work.
+The current formatter uses language 0.30 syntax. It validates project metadata
+and leaves archived language migration to the migration tools. VS Code uses
+the fixed NEX style on save. Run the same checks as CI for the maintained
+standard library and the two reviewed server examples:
+
+```sh
+nex fmt lib --check
+nex fmt examples/workboard --check
+nex fmt examples/http-files --check
+```
+
+C++ sources use their own formatting tools.
 
 Functional coverage is in `tests/source_formatting.py`, including exact layout,
 comments/literal bytes, nested generics and comparisons, current source examples,

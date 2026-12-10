@@ -67,6 +67,9 @@ def main():
         if args.tier=='core':build+=['--target','nex_core_tests']
         run('build',build)
         if args.tier=='core':
+            for directory in ('lib', 'examples/workboard', 'examples/http-files'):
+                name = 'format-' + directory.rsplit('/', 1)[-1]
+                run(name, ['/build/nex', 'fmt', '/src/' + directory, '--check'])
             run('ctest',['python3','/src/tools/ci/ctest.py','--build','/build',
                          '--output','/build/ci-core','--tier','core','--jobs','1'])
             report['ctest']=json.loads((root/'ci-core/ctest-receipt.json').read_text())

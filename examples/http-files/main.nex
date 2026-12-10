@@ -2,7 +2,12 @@ module upload_example;
 import "std/http_files.nex" as http;
 import "std/text.nex" as text;
 
-struct Received { id: str; name: str; size: i64; first_bytes: str; }
+struct Received {
+  id: str;
+  name: str;
+  size: i64;
+  first_bytes: str;
+}
 
 server fn inspect_part(part: http::Part) -> result<Received> !{fs} {
   let input: file = file_open_read(part.staged_path)?;
@@ -19,10 +24,7 @@ fn escape(value: str) -> str {
 }
 
 fn form_button(url: str, id: str, csrf: str, label: str) -> str {
-  return "<form method=\"post\" action=\"" + url + "\">"
-    + "<input type=\"hidden\" name=\"_csrf\" value=\"" + csrf + "\">"
-    + "<input type=\"hidden\" name=\"id\" value=\"" + id + "\">"
-    + "<button>" + label + "</button></form>";
+  return "<form method=\"post\" action=\"" + url + "\">" + "<input type=\"hidden\" name=\"_csrf\" value=\"" + csrf + "\">" + "<input type=\"hidden\" name=\"id\" value=\"" + id + "\">" + "<button>" + label + "</button></form>";
 }
 
 fn page(request: http::Request) -> http::Response {
@@ -30,28 +32,18 @@ fn page(request: http::Request) -> http::Response {
   if request.csrf == "" {
     return http::respond(200, beginning + "<p><a href=\"/files/login\">Sign in to upload files</a></p>", "text/html; charset=utf-8");
   }
-  var html: str = beginning
-    + "<form method=\"post\" action=\"/files\" enctype=\"multipart/form-data\">"
-    + "<input type=\"hidden\" name=\"_csrf\" value=\"" + request.csrf + "\">"
-    + "<label>Files <input name=\"files\" type=\"file\" multiple required></label>"
-    + "<button>Upload</button></form><ul>";
+  var html: str = beginning + "<form method=\"post\" action=\"/files\" enctype=\"multipart/form-data\">" + "<input type=\"hidden\" name=\"_csrf\" value=\"" + request.csrf + "\">" + "<label>Files <input name=\"files\" type=\"file\" multiple required></label>" + "<button>Upload</button></form><ul>";
   var i: i64 = 0;
   while i < len(request.objects) {
     let item: http::Object = request.objects[i];
-    html = html + "<li><a href=\"/files/id/" + item.id + "\">" + escape(item.name) + "</a>"
-      + form_button("/files/remove", item.id, request.csrf, "Remove")
-      + form_button("/files/thumbnail", item.id, request.csrf, "Make thumbnail")
-      + form_button("/files/transcode", item.id, request.csrf, "Convert to MP4") + "</li>";
+    html = html + "<li><a href=\"/files/id/" + item.id + "\">" + escape(item.name) + "</a>" + form_button("/files/remove", item.id, request.csrf, "Remove") + form_button("/files/thumbnail", item.id, request.csrf, "Make thumbnail") + form_button("/files/transcode", item.id, request.csrf, "Convert to MP4") + "</li>";
     i = i + 1;
   }
   return http::respond(200, html + "</ul>", "text/html; charset=utf-8");
 }
 
 fn guest_upload_form(request: http::Request) -> str {
-  return "<form method=\"post\" enctype=\"multipart/form-data\">"
-    + "<input type=\"hidden\" name=\"_csrf\" value=\"" + request.csrf + "\">"
-    + "<label>Files <input name=\"files\" type=\"file\" multiple required></label>"
-    + "<button>Upload</button></form>";
+  return "<form method=\"post\" enctype=\"multipart/form-data\">" + "<input type=\"hidden\" name=\"_csrf\" value=\"" + request.csrf + "\">" + "<label>Files <input name=\"files\" type=\"file\" multiple required></label>" + "<button>Upload</button></form>";
 }
 
 fn guest_upload(request: http::Request) -> http::Response {
@@ -63,7 +55,9 @@ fn selections(request: http::Request) -> list<str> {
   var ids: list<str> = [];
   var i: i64 = 0;
   while i < len(request.fields) {
-    if request.fields[i].name == "id" { ids = push(ids, request.fields[i].value); }
+    if request.fields[i].name == "id" {
+      ids = push(ids, request.fields[i].value);
+    }
     i = i + 1;
   }
   return ids;
@@ -71,17 +65,17 @@ fn selections(request: http::Request) -> list<str> {
 
 fn manage(request: http::Request, accept_uploads: bool) -> http::Response {
   var start: str = "<!doctype html><title>Manage shared uploads</title><h1>Manage shared uploads</h1>";
-  if accept_uploads { start = start + guest_upload_form(request); }
+  if accept_uploads {
+    start = start + guest_upload_form(request);
+  }
   if len(request.objects) == 0 {
     return http::respond(200, start + "<p>No files to remove.</p>", "text/html; charset=utf-8");
   }
-  var page: str = start + "<form method=\"post\">"
-    + "<input type=\"hidden\" name=\"_csrf\" value=\"" + request.csrf + "\"><ul>";
+  var page: str = start + "<form method=\"post\">" + "<input type=\"hidden\" name=\"_csrf\" value=\"" + request.csrf + "\"><ul>";
   var i: i64 = 0;
   while i < len(request.objects) {
     let object: http::Object = request.objects[i];
-    page = page + "<li>" + escape(object.name) + "<input type=\"hidden\" name=\"id\" value=\""
-      + object.id + "\"></li>";
+    page = page + "<li>" + escape(object.name) + "<input type=\"hidden\" name=\"id\" value=\"" + object.id + "\"></li>";
     i = i + 1;
   }
   return http::respond(200, page + "</ul><button>Remove listed files</button></form>", "text/html; charset=utf-8");
@@ -94,12 +88,16 @@ server fn receive(request: http::Request) -> http::Response !{fs} {
     let part: http::Part = request.parts[i];
     if part.id != "" {
       let item: result<Received> = inspect_part(part);
-      if !is_ok(item) { return http::respond(422, "Cannot read upload", "text/plain"); }
+      if !is_ok(item) {
+        return http::respond(422, "Cannot read upload", "text/plain");
+      }
       received = push(received, unwrap(item));
     }
     i = i + 1;
   }
-  if request.csrf != "" { return http::publish_and_redirect("/files/library"); }
+  if request.csrf != "" {
+    return http::publish_and_redirect("/files/library");
+  }
   return http::publish(encode_json(received), "application/json");
 }
 
@@ -109,7 +107,9 @@ server fn collection_page(request: http::Request) -> http::Response !{db} {
     after = slice(request.query, 6, len(request.query) - 6);
   }
   let page: result<list<http::PublicObject>> = http::public_objects(after);
-  if !is_ok(page) { return http::respond(400, error_code(page), "text/plain"); }
+  if !is_ok(page) {
+    return http::respond(400, error_code(page), "text/plain");
+  }
   let entries: list<http::PublicObject> = unwrap(page);
   if request.path == "/files/public-entries" {
     return http::respond(200, encode_json(entries), "application/json");
@@ -118,9 +118,7 @@ server fn collection_page(request: http::Request) -> http::Response !{db} {
   var i: i64 = 0;
   while i < len(entries) {
     let item: http::PublicObject = entries[i];
-    rows = rows + "<tr><td><a href=\"/files/public-id/" + item.id + "\">"
-      + escape(item.name) + "</a></td><td>" + str(item.size)
-      + "</td><td>" + escape(item.content_type) + "</td></tr>";
+    rows = rows + "<tr><td><a href=\"/files/public-id/" + item.id + "\">" + escape(item.name) + "</a></td><td>" + str(item.size) + "</td><td>" + escape(item.content_type) + "</td></tr>";
     i = i + 1;
   }
   var next: str = "";
@@ -135,29 +133,41 @@ fn tail(path: str, prefix: str) -> str {
   return slice(path, len(prefix), len(path) - len(prefix));
 }
 
-server fn handle(request: http::Request) -> http::Response !{fs,db} {
+server fn handle(request: http::Request) -> http::Response !{fs, db} {
   let reading: bool = request.method == "GET" || request.method == "HEAD";
   if reading {
-    if request.path == "/files" || request.path == "/files/library" { return page(request); }
-    if request.path == "/files/login" { return http::with_cookie(http::sign_in("/files/library"), "nex_demo", "ready"); }
+    if request.path == "/files" || request.path == "/files/library" {
+      return page(request);
+    }
+    if request.path == "/files/login" {
+      return http::with_cookie(http::sign_in("/files/library"), "nex_demo", "ready");
+    }
     if request.path == "/files/catalog" {
       return http::respond(200, encode_json(request.objects), "application/json");
     }
-    if request.path == "/files/public" { return http::public_catalog(); }
+    if request.path == "/files/public" {
+      return http::public_catalog();
+    }
     if request.path == "/files/collection" || request.path == "/files/public-entries" {
       return collection_page(request);
     }
-    if request.path == "/files/shared" && request.csrf != "" { return manage(request, true); }
+    if request.path == "/files/shared" && request.csrf != "" {
+      return manage(request, true);
+    }
     if request.path == "/files/icon" {
       return http::respond_bytes(200, unwrap(bytes([0, 128, 255])), "application/vnd.nex.example");
     }
     if text::starts_with(request.path, "/files/by-name/") {
       let object: result<http::PublicObject> = http::public_by_name(tail(request.path, "/files/by-name/"));
-      if is_ok(object) { return http::download_public(unwrap(object).id); }
+      if is_ok(object) {
+        return http::download_public(unwrap(object).id);
+      }
     }
     if text::starts_with(request.path, "/files/details/") {
       let object: result<http::PublicObject> = http::public_by_id(tail(request.path, "/files/details/"));
-      if is_ok(object) { return http::respond(200, encode_json(unwrap(object)), "application/json"); }
+      if is_ok(object) {
+        return http::respond(200, encode_json(unwrap(object)), "application/json");
+      }
     }
     if text::starts_with(request.path, "/files/thumbnail/") {
       return http::public_thumbnail(tail(request.path, "/files/thumbnail/"));
@@ -168,8 +178,12 @@ server fn handle(request: http::Request) -> http::Response !{fs,db} {
     if text::starts_with(request.path, "/files/video/") {
       return http::prepare_public_video(tail(request.path, "/files/video/"));
     }
-    if request.path == "/files/upload" && request.csrf != "" { return guest_upload(request); }
-    if request.path == "/files/manage" && request.csrf != "" { return manage(request, false); }
+    if request.path == "/files/upload" && request.csrf != "" {
+      return guest_upload(request);
+    }
+    if request.path == "/files/manage" && request.csrf != "" {
+      return manage(request, false);
+    }
     if text::starts_with(request.path, "/files/public-id/") {
       return http::download_public(slice(request.path, 17, len(request.path) - 17));
     }
@@ -200,22 +214,56 @@ server fn handle(request: http::Request) -> http::Response !{fs,db} {
     return http::remove(slice(request.path, 10, len(request.path) - 10));
   }
   if request.method == "POST" {
-    if request.path == "/files" { return receive(request); }
+    if request.path == "/files" {
+      return receive(request);
+    }
     if request.path == "/files/shared" && request.csrf != "" {
       let ids: list<str> = selections(request);
-      if len(ids) > 0 { return http::remove_many_and_redirect(ids, "/files/shared"); }
+      if len(ids) > 0 {
+        return http::remove_many_and_redirect(ids, "/files/shared");
+      }
       return http::publish_public_and_redirect("/files/shared");
     }
-    if request.path == "/files/upload" { return http::publish_public_and_redirect("/files/upload"); }
-    if request.path == "/files/manage" { return http::remove_many_and_redirect(selections(request), "/files/manage"); }
-    if request.path == "/files/remove-many" { return http::remove_many(selections(request)); }
+    if request.path == "/files/upload" {
+      return http::publish_public_and_redirect("/files/upload");
+    }
+    if request.path == "/files/manage" {
+      return http::remove_many_and_redirect(selections(request), "/files/manage");
+    }
+    if request.path == "/files/remove-many" {
+      return http::remove_many(selections(request));
+    }
     let id: str = http::field(request.fields, "id");
-    if request.path == "/files/remove" { return http::remove_and_redirect(id, "/files/library"); }
-    if request.path == "/files/thumbnail" { return http::thumbnail(id); }
-    if request.path == "/files/transcode" { return http::transcode(id); }
-    if request.path == "/files/transcode-video" { return http::transcode_video(id); }
-    if request.path == "/files/transcode-audio" { return http::transcode_audio(id); }
-    if request.path == "/files/visibility" { return http::set_public(id, http::field(request.fields, "visible") == "true"); }
+    if request.path == "/files/remove" {
+      return http::remove_and_redirect(id, "/files/library");
+    }
+    if request.path == "/files/thumbnail" {
+      return http::thumbnail(id);
+    }
+    if request.path == "/files/transcode" {
+      return http::transcode(id);
+    }
+    if request.path == "/files/transcode-video" {
+      return http::transcode_video(id);
+    }
+    if request.path == "/files/transcode-audio" {
+      return http::transcode_audio(id);
+    }
+    if request.path == "/files/visibility" {
+      return http::set_public(id, http::field(request.fields, "visible") == "true");
+    }
   }
   return http::respond(404, "Not found", "text/plain");
+}
+
+server test fn legacy_download_route() -> unit !{fs, db} {
+  let event: http::Event = http::Event("", "", "", "", utf8_bytes(""), false, "", 0);
+  let request: http::Request = http::Request("GET", "/files/dl/archive.mp4", "", "", "", "",
+    [], [], [], [], "", [], [], event);
+  let actual: http::Response = handle(request);
+  let expected: http::Response = http::download_legacy("archive.mp4", "application/octet-stream");
+  assert(actual.status == expected.status);
+  assert(actual.action == expected.action);
+  assert(actual.object == expected.object);
+  assert(actual.content_type == expected.content_type);
 }
