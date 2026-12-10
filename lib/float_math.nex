@@ -2,19 +2,31 @@
 module std::float_math;
 
 /// Round to binary32 and return that value as an exactly representable f64.
-pub fn round_f32(value: f64) -> result<f64> { return float_round_f32(value); }
+pub fn round_f32(value: f64) -> result<f64> {
+  return float_round_f32(value);
+}
 
 /// Nonnegative square root.
-pub fn sqrt(value: f64) -> result<f64> { return float_sqrt(value); }
+pub fn sqrt(value: f64) -> result<f64> {
+  return float_sqrt(value);
+}
 
 /// Natural logarithm of a strictly positive number.
-pub fn log(value: f64) -> result<f64> { return float_log(value); }
+pub fn log(value: f64) -> result<f64> {
+  return float_log(value);
+}
 
 /// Sine of an angle in radians.
-pub fn sin(value: f64) -> result<f64> { return float_sin(value); }
+pub fn sin(value: f64) -> result<f64> {
+  return float_sin(value);
+}
 
 /// Cosine of an angle in radians.
-pub fn cos(value: f64) -> result<f64> { return float_cos(value); }
+pub fn cos(value: f64) -> result<f64> {
+  return float_cos(value);
+}
 
 /// Exponential with base e.
-pub fn exp(value: f64) -> result<f64> { return float_exp(value); }
+pub fn exp(value: f64) -> result<f64> {
+  return float_exp(value);
+}

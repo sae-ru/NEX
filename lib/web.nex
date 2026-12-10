@@ -1,8 +1,18 @@
 module std::web;
 
-pub struct Attribute { name: str; value: str; }
-pub struct Binding { event: str; action: str; }
-pub struct Event { name: str; value: str; path: str; }
+pub struct Attribute {
+  name: str;
+  value: str;
+}
+pub struct Binding {
+  event: str;
+  action: str;
+}
+pub struct Event {
+  name: str;
+  value: str;
+  path: str;
+}
 pub struct View {
   tag: str;
   text: str;
@@ -11,9 +21,15 @@ pub struct View {
   children: list<View>;
 }
 
-pub fn attr(name: str, value: str) -> Attribute { return Attribute(name, value); }
-pub fn on(event: str, action: str) -> Binding { return Binding(event, action); }
-pub fn text(value: str) -> View { return View("text", value, [], [], []); }
+pub fn attr(name: str, value: str) -> Attribute {
+  return Attribute(name, value);
+}
+pub fn on(event: str, action: str) -> Binding {
+  return Binding(event, action);
+}
+pub fn text(value: str) -> View {
+  return View("text", value, [], [], []);
+}
 pub fn element(tag: str, attributes: list<Attribute>, events: list<Binding>, children: list<View>) -> View {
   return View(tag, "", attributes, events, children);
 }

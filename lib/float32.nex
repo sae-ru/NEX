@@ -4,13 +4,19 @@ module std::float32;
 import "./float_math.nex" as math;
 
 /// A binary32 value held in an exactly representable f64. Use from_f64 to construct it.
-pub struct F32 { value: f64; }
+pub struct F32 {
+  value: f64;
+}
 
 /// Round to finite binary32. Out-of-range inputs return E_FLOAT_RANGE.
-pub fn from_f64(value: f64) -> result<F32> { return ok(F32(math::round_f32(value)?)); }
+pub fn from_f64(value: f64) -> result<F32> {
+  return ok(F32(math::round_f32(value)?));
+}
 
 /// Read the canonical binary32 value as f64.
-pub fn to_f64(value: F32) -> result<f64> { return math::round_f32(value.value); }
+pub fn to_f64(value: F32) -> result<f64> {
+  return math::round_f32(value.value);
+}
 
 /// Round operands and the sum to binary32.
 pub fn add(left: F32, right: F32) -> result<F32> {
@@ -37,6 +43,8 @@ pub fn multiply(left: F32, right: F32) -> result<F32> {
 pub fn divide(left: F32, right: F32) -> result<F32> {
   let a: f64 = to_f64(left)?;
   let b: f64 = to_f64(right)?;
-  if b == 0.0 { return err("E_DIV_ZERO", "binary32 division by zero"); }
+  if b == 0.0 {
+    return err("E_DIV_ZERO", "binary32 division by zero");
+  }
   return from_f64(a / b);
 }

@@ -8,7 +8,11 @@ pub struct Request {
   user: str;
   request_id: str;
 }
-pub struct Response { status: i64; body: str; content_type: str; }
+pub struct Response {
+  status: i64;
+  body: str;
+  content_type: str;
+}
 
 pub fn json_response(status: i64, encoded_body: str) -> Response {
   return Response(status, encoded_body, "application/json; charset=utf-8");

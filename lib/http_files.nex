@@ -9,7 +9,10 @@ pub struct Part {
   size: i64;
 }
 
-pub struct Field { name: str; value: str; }
+pub struct Field {
+  name: str;
+  value: str;
+}
 
 pub struct Object {
   id: str;
@@ -69,7 +72,9 @@ pub struct Response {
 pub fn field(values: list<Field>, name: str) -> str {
   var i: i64 = 0;
   while i < len(values) {
-    if values[i].name == name { return values[i].value; }
+    if values[i].name == name {
+      return values[i].value;
+    }
     i = i + 1;
   }
   return "";

@@ -5,38 +5,48 @@ import "./server.nex" as server_app;
 import "workboard_pg/store.nex" as store;
 import "workboard_jobs/queue.nex" as jobs;
 
-struct Queued { id: i64; }
+struct Queued {
+  id: i64;
+}
 
-server fn read_snapshot(user: str) -> result<model::Snapshot> !{task,db} {
+server fn read_snapshot(user: str) -> result<model::Snapshot> !{task, db} {
   let saved: result<str> = store::load(user, 2000);
   if !is_ok(saved) {
-    if error_code(saved) == "NOT_FOUND" { return ok(model::Snapshot(1, [])); }
+    if error_code(saved) == "NOT_FOUND" {
+      return ok(model::Snapshot(1, []));
+    }
     return err(error_code(saved), error_message(saved));
   }
   let snapshot: model::Snapshot = decode_json<model::Snapshot>(unwrap(saved))?;
-  if !model::valid_snapshot(snapshot) { return err("INVALID_SNAPSHOT", "Stored workboard is invalid"); }
+  if !model::valid_snapshot(snapshot) {
+    return err("INVALID_SNAPSHOT", "Stored workboard is invalid");
+  }
   return ok(snapshot);
 }
 
-server fn write_snapshot(user: str, previous: model::Snapshot, next: model::Snapshot) -> result<bool> !{task,db} {
+server fn write_snapshot(user: str, previous: model::Snapshot, next: model::Snapshot) -> result<bool> !{task, db} {
   return store::save(user, encode_json(previous), encode_json(next), 2000);
 }
 
-server fn handle(request: http::Request) -> http::Response !{db,fs,state,task,throw} {
+server fn handle(request: http::Request) -> http::Response !{db, fs, state, task, throw} {
   if request.path == "/api/jobs" && request.method == "POST" {
     let queued: result<i64> = enqueue_summary(request.user);
-    if is_ok(queued) { return http::json_response(202, encode_json(Queued(unwrap(queued)))); }
+    if is_ok(queued) {
+      return http::json_response(202, encode_json(Queued(unwrap(queued))));
+    }
     return http::json_response(503, encode_json(model::Failure("queue_unavailable")));
   }
   if request.path == "/api/jobs" && request.method == "GET" {
     let recent: result<list<jobs::Status>> = jobs::list_recent(request.user, 2000);
-    if is_ok(recent) { return http::json_response(200, encode_json(unwrap(recent))); }
+    if is_ok(recent) {
+      return http::json_response(200, encode_json(unwrap(recent)));
+    }
     return http::json_response(503, encode_json(model::Failure("queue_unavailable")));
   }
   return server_app::handle_with_storage(request, read_snapshot, write_snapshot);
 }
 
-server fn enqueue_summary(user: str) -> result<i64> !{task,db} {
+server fn enqueue_summary(user: str) -> result<i64> !{task, db} {
   let snapshot: model::Snapshot = read_snapshot(user)?;
   return jobs::enqueue(user, encode_json(snapshot), 2000);
 }

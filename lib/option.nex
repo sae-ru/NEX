@@ -2,29 +2,47 @@
 module std::option;
 
 /// Either an absent value or one value of type T.
-pub enum Option<T> { None; Some(value: T); }
+pub enum Option<T> {
+  None;
+  Some(value: T);
+}
 
 /// Whether the option supplies a value.
 pub fn is_some<T>(value: Option<T>) -> bool {
-  return match value { Option::Some(_) => true, Option::None() => false };
+  return match value {
+    Option::Some(_) => true,
+    Option::None() => false
+  };
 }
 
 /// Return the present value or the caller-supplied fallback.
 pub fn value_or<T>(value: Option<T>, fallback: T) -> T {
-  return match value { Option::Some(item) => item, Option::None() => fallback };
+  return match value {
+    Option::Some(item) => item,
+    Option::None() => fallback
+  };
 }
 
 /// Apply a function to a present value.
-pub fn map<T,U>(value: Option<T>, transform: fn(T) -> U !{? E}) -> Option<U> !{? E} {
-  return match value { Option::Some(item) => Option::Some(transform(item)), Option::None() => Option::None() };
+pub fn map<T, U>(value: Option<T>, transform: fn(T) -> U !{? E}) -> Option<U> !{? E} {
+  return match value {
+    Option::Some(item) => Option::Some(transform(item)),
+    Option::None() => Option::None()
+  };
 }
 
 /// Apply a function that may itself produce an absent value.
-pub fn and_then<T,U>(value: Option<T>, transform: fn(T) -> Option<U> !{? E}) -> Option<U> !{? E} {
-  return match value { Option::Some(item) => transform(item), Option::None() => Option::None() };
+pub fn and_then<T, U>(value: Option<T>, transform: fn(T) -> Option<U> !{? E}) -> Option<U> !{? E} {
+  return match value {
+    Option::Some(item) => transform(item),
+    Option::None() => Option::None()
+  };
 }
 
 /// Convert an absent value into a recoverable error.
 pub fn to_result<T>(value: Option<T>, code: str, message: str) -> result<T> {
-  return match value { Option::Some(item) => ok(item), Option::None() => err<T>(code, message) };
+  return match value {
+    Option::Some(item) => ok(item),
+    Option::None() => err<T>(code, message)
+  };
 }

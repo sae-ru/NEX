@@ -6,42 +6,54 @@ import "./option.nex" as option;
 import "./sql.nex" as sql;
 
 /// A bounded chunk and the end-of-stream marker. The last chunk may contain data.
-pub struct Chunk { data: bytes; done: bool; }
+pub struct Chunk {
+  data: bytes;
+  done: bool;
+}
 
 /// An HTTP body that can be read using the same Chunk contract as a file.
-pub struct HttpReader { provider: http::Client; response: http::Response; }
+pub struct HttpReader {
+  provider: http::Client;
+  response: http::Response;
+}
 
 /// Open an HTTP stream with a total byte limit and provider deadline in milliseconds.
-pub server fn open_http(provider: http::Client, request: http::Request) -> result<HttpReader> !{task,ffi} {
+pub server fn open_http(provider: http::Client, request: http::Request) -> result<HttpReader> !{task, ffi} {
   let response: http::Response = http::open(provider, request)?;
   return ok(HttpReader(provider, response));
 }
 
 /// Read at most maximum bytes from a regular file through the task I/O pool.
-pub server fn read_file(stream: file, maximum: i64) -> result<Chunk> !{task,fs} {
-  if maximum < 1 || maximum > 65536 { return err("E_STREAM_LIMIT", "chunk size must be 1..65536"); }
+pub server fn read_file(stream: file, maximum: i64) -> result<Chunk> !{task, fs} {
+  if maximum < 1 || maximum > 65536 {
+    return err("E_STREAM_LIMIT", "chunk size must be 1..65536");
+  }
   let data: bytes = file_read(stream, maximum)?;
   return ok(Chunk(data, len(data) == 0));
 }
 
 /// Read at most maximum bytes from an HTTP body through its asynchronous provider.
-pub server fn read_http(stream: HttpReader, maximum: i64) -> result<Chunk> !{task,ffi} {
+pub server fn read_http(stream: HttpReader, maximum: i64) -> result<Chunk> !{task, ffi} {
   let chunk: http::Chunk = http::read(stream.provider, stream.response.body, maximum)?;
   return ok(Chunk(chunk.data, chunk.done));
 }
 
 /// Release the HTTP stream, cancelling further reads and physical transfer.
-pub server fn close_http(stream: HttpReader) -> bool !{task,ffi} {
+pub server fn close_http(stream: HttpReader) -> bool !{task, ffi} {
   return http::close(stream.response.body);
 }
 
 /// Write the entire chunk to a file through the task I/O pool, retrying short writes.
-pub server fn write_file(stream: file, data: bytes) -> result<i64> !{task,fs} {
-  if len(data) > 65536 { return err("E_STREAM_LIMIT", "chunk size exceeds 65536"); }
+pub server fn write_file(stream: file, data: bytes) -> result<i64> !{task, fs} {
+  if len(data) > 65536 {
+    return err("E_STREAM_LIMIT", "chunk size exceeds 65536");
+  }
   var offset: i64 = 0;
   while offset < len(data) {
     let count: i64 = file_write(stream, slice(data, offset, len(data) - offset))?;
-    if count <= 0 || count > len(data) - offset { return err("E_FILE", "invalid write progress"); }
+    if count <= 0 || count > len(data) - offset {
+      return err("E_FILE", "invalid write progress");
+    }
     offset = offset + count;
   }
   return ok(offset);
@@ -49,16 +61,23 @@ pub server fn write_file(stream: file, data: bytes) -> result<i64> !{task,fs} {
 
 /// Return the next row or the absence of a row from an already materialized SQL result.
 pub fn row_at<T>(rows: list<T>, index: i64) -> result<option::Option<T>> {
-  if index < 0 || index > len(rows) { return err("E_BOUNDS", "row index is outside its bounds"); }
-  if index == len(rows) { return ok(option::Option<T>::None()); }
+  if index < 0 || index > len(rows) {
+    return err("E_BOUNDS", "row index is outside its bounds");
+  }
+  if index == len(rows) {
+    return ok(option::Option<T>::None());
+  }
   return ok(option::Option<T>::Some(rows[index]));
 }
 
 /// A supported native SQL driver.
-pub enum Database { SQLite; PostgreSQL; }
+pub enum Database {
+  SQLite;
+  PostgreSQL;
+}
 
 /// Run a read-only query on the same bounded I/O pool as files with an explicit deadline.
-pub server fn query(database: Database, statement: str, params: list<sql::Value>, timeout_ms: i64) -> result<list<list<sql::Column>>> !{task,db} {
+pub server fn query(database: Database, statement: str, params: list<sql::Value>, timeout_ms: i64) -> result<list<list<sql::Column>>> !{task, db} {
   return match database {
     Database::SQLite() => sql::sqlite_query_async(statement, params, timeout_ms),
     Database::PostgreSQL() => sql::postgres_query_async(statement, params, timeout_ms)

@@ -16,19 +16,25 @@ pub fn empty<K, V>() -> Map<K, V> {
 
 pub fn put<K, V>(map: Map<K, V>, key: K, value: V) -> Map<K, V> {
   let output: list<Entry<K, V>> = list(map.entries, fn(entry: Entry<K, V>) -> Entry<K, V> {
-    if entry.key == key {
-      return Entry(key, value);
-    }
-    return entry;
-  });
-  if has(map, key) { return Map(output); }
+      if entry.key == key {
+        return Entry(key, value);
+      }
+      return entry;
+    });
+  if has(map, key) {
+    return Map(output);
+  }
   return Map(push(output, Entry(key, value)));
 }
 
 pub fn remove<K, V>(map: Map<K, V>, key: K) -> Map<K, V> {
   return Map(list(map.entries,
-    fn(entry: Entry<K, V>) -> bool { return entry.key != key; },
-    fn(entry: Entry<K, V>) -> Entry<K, V> { return entry; }));
+      fn(entry: Entry<K, V>) -> bool {
+        return entry.key != key;
+      },
+      fn(entry: Entry<K, V>) -> Entry<K, V> {
+        return entry;
+      }));
 }
 
 pub fn get<K, V>(map: Map<K, V>, key: K) -> result<V> {
@@ -48,11 +54,15 @@ pub fn has<K, V>(map: Map<K, V>, key: K) -> bool {
 }
 
 pub fn keys<K, V>(map: Map<K, V>) -> list<K> {
-  return list(map.entries, fn(entry: Entry<K, V>) -> K { return entry.key; });
+  return list(map.entries, fn(entry: Entry<K, V>) -> K {
+      return entry.key;
+    });
 }
 
 pub fn values<K, V>(map: Map<K, V>) -> list<V> {
-  return list(map.entries, fn(entry: Entry<K, V>) -> V { return entry.value; });
+  return list(map.entries, fn(entry: Entry<K, V>) -> V {
+      return entry.value;
+    });
 }
 
 pub fn size<K, V>(map: Map<K, V>) -> i64 {

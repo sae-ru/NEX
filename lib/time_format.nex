@@ -12,13 +12,17 @@ pub fn normalize_iso8601_utc(value: str) -> result<str> {
   let instant: time::Instant = time::parse_iso8601(value)?;
   let utc: str = time::format_utc(instant)?;
   let data: bytes = utf8_bytes(value);
-  if data[19] != 46 { return ok(utc); }
+  if data[19] != 46 {
+    return ok(utc);
+  }
 
   // A validated input is ASCII, so byte offsets also count string scalars here.
   let size: i64 = len(data);
   let last: i64 = data[size - 1];
   var zone_width: i64 = 6;
-  if last == 90 || last == 122 { zone_width = 1; }
+  if last == 90 || last == 122 {
+    zone_width = 1;
+  }
   let fraction: str = slice(value, 19, size - zone_width - 19);
   return ok(slice(utc, 0, 19) + fraction + "Z");
 }

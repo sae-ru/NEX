@@ -3,9 +3,16 @@ import "./web.nex" as web;
 
 // Pure typed descriptions. The browser host owns execution and cancellation.
 pub struct Command<T: wire> {
-  kind: str; id: str; input: result<T>; action: str; timeout_ms: i64;
+  kind: str;
+  id: str;
+  input: result<T>;
+  action: str;
+  timeout_ms: i64;
 }
-pub struct Response<T: wire> { id: str; value: result<T>; }
+pub struct Response<T: wire> {
+  id: str;
+  value: result<T>;
+}
 pub fn request<T: wire>(id: str, input: T, action: str, timeout_ms: i64) -> Command<T> {
   return Command<T>("request", id, ok(input), action, timeout_ms);
 }

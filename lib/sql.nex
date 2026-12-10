@@ -2,10 +2,20 @@
 module std::sql;
 
 /// SQL NULL, boolean, integer, real, UTF-8 text or binary data.
-pub enum Value { Null; Boolean(value: bool); Integer(value: i64); Real(value: f64); Text(value: str); Blob(value: bytes); }
+pub enum Value {
+  Null;
+  Boolean(value: bool);
+  Integer(value: i64);
+  Real(value: f64);
+  Text(value: str);
+  Blob(value: bytes);
+}
 
 /// The SQL result alias and its value.
-pub struct Column { name: str; value: Value; }
+pub struct Column {
+  name: str;
+  value: Value;
+}
 
 /// Find one unambiguously named column in a row.
 pub fn column(row: list<Column>, name: str) -> result<Value> {
@@ -13,12 +23,16 @@ pub fn column(row: list<Column>, name: str) -> result<Value> {
   var found: i64 = -1;
   while index < len(row) {
     if row[index].name == name {
-      if found >= 0 { return err("E_SQL_COLUMN", "ambiguous column " + name); }
+      if found >= 0 {
+        return err("E_SQL_COLUMN", "ambiguous column " + name);
+      }
       found = index;
     }
     index = index + 1;
   }
-  if found < 0 { return err("E_SQL_COLUMN", "missing column " + name); }
+  if found < 0 {
+    return err("E_SQL_COLUMN", "missing column " + name);
+  }
   return ok(row[found].value);
 }
 
@@ -72,7 +86,10 @@ pub fn blob(row: list<Column>, name: str) -> result<bytes> {
 /// Test whether the named column is SQL NULL.
 pub fn is_null(row: list<Column>, name: str) -> result<bool> {
   let value: Value = column(row, name)?;
-  return match value { Value::Null() => ok(true), _ => ok(false) };
+  return match value {
+    Value::Null() => ok(true),
+    _ => ok(false)
+  };
 }
 
 /// Convert each row using an explicitly typed decoder.
@@ -118,17 +135,20 @@ pub server fn postgres_migrate(version: i64, statements: list<str>) -> result<bo
 }
 
 /// Run one read-only SQLite query on the task I/O pool, with a deadline in milliseconds.
-pub server fn sqlite_query_async(statement: str, params: list<Value>, timeout_ms: i64) -> result<list<list<Column>>> !{task,db} {
+pub server fn sqlite_query_async(statement: str, params: list<Value>, timeout_ms: i64) -> result<list<list<Column>>> !{task, db} {
   return sqlite_read_async(statement, params, timeout_ms);
 }
 
 /// Run one read-only PostgreSQL query on the task I/O pool, with a deadline in milliseconds.
-pub server fn postgres_query_async(statement: str, params: list<Value>, timeout_ms: i64) -> result<list<list<Column>>> !{task,db} {
+pub server fn postgres_query_async(statement: str, params: list<Value>, timeout_ms: i64) -> result<list<list<Column>>> !{task, db} {
   return postgres_read_async(statement, params, timeout_ms);
 }
 
 /// Select the host-configured SQLite or PostgreSQL database.
-pub enum Database { SQLite; PostgreSQL; }
+pub enum Database {
+  SQLite;
+  PostgreSQL;
+}
 
 /// A database transaction owned by the current structured task scope.
 pub server resource Transaction;
@@ -137,61 +157,61 @@ pub server resource Transaction;
 pub server resource Cursor;
 
 /// Execute one SQLite write outside the scheduler thread.
-pub server fn sqlite_execute_async(statement: str, params: list<Value>, timeout_ms: i64) -> result<i64> !{task,db} {
+pub server fn sqlite_execute_async(statement: str, params: list<Value>, timeout_ms: i64) -> result<i64> !{task, db} {
   return sqlite_exec_async(statement, params, timeout_ms);
 }
 
 /// Execute one PostgreSQL write outside the scheduler thread.
-pub server fn postgres_execute_async(statement: str, params: list<Value>, timeout_ms: i64) -> result<i64> !{task,db} {
+pub server fn postgres_execute_async(statement: str, params: list<Value>, timeout_ms: i64) -> result<i64> !{task, db} {
   return postgres_exec_async(statement, params, timeout_ms);
 }
 
 /// Apply an atomic SQLite migration outside the scheduler thread.
-pub server fn sqlite_migrate_async(version: i64, statements: list<str>, timeout_ms: i64) -> result<bool> !{task,db} {
+pub server fn sqlite_migrate_async(version: i64, statements: list<str>, timeout_ms: i64) -> result<bool> !{task, db} {
   return sqlite_apply_async(version, statements, timeout_ms);
 }
 
 /// Apply an atomic PostgreSQL migration outside the scheduler thread.
-pub server fn postgres_migrate_async(version: i64, statements: list<str>, timeout_ms: i64) -> result<bool> !{task,db} {
+pub server fn postgres_migrate_async(version: i64, statements: list<str>, timeout_ms: i64) -> result<bool> !{task, db} {
   return postgres_apply_async(version, statements, timeout_ms);
 }
 
 /// Begin a read-write transaction. Ownership cleanup rolls back an unfinished transaction.
-pub server fn begin(database: Database, timeout_ms: i64) -> result<Transaction> !{task,db} {
+pub server fn begin(database: Database, timeout_ms: i64) -> result<Transaction> !{task, db} {
   return sql_begin(database, timeout_ms);
 }
 
 /// Query on the connection retained by the transaction, including its own writes.
-pub server fn tx_query(transaction: Transaction, statement: str, params: list<Value>, timeout_ms: i64) -> result<list<list<Column>>> !{task,db} {
+pub server fn tx_query(transaction: Transaction, statement: str, params: list<Value>, timeout_ms: i64) -> result<list<list<Column>>> !{task, db} {
   return sql_tx_read(transaction, statement, params, timeout_ms);
 }
 
 /// Apply one statement within the transaction. An execution failure aborts the transaction.
-pub server fn tx_execute(transaction: Transaction, statement: str, params: list<Value>, timeout_ms: i64) -> result<i64> !{task,db} {
+pub server fn tx_execute(transaction: Transaction, statement: str, params: list<Value>, timeout_ms: i64) -> result<i64> !{task, db} {
   return sql_tx_write(transaction, statement, params, timeout_ms);
 }
 
 /// Commit and release the transaction.
-pub server fn commit(transaction: Transaction, timeout_ms: i64) -> result<bool> !{task,db} {
+pub server fn commit(transaction: Transaction, timeout_ms: i64) -> result<bool> !{task, db} {
   return sql_commit(transaction, timeout_ms);
 }
 
 /// Roll back and release the transaction.
-pub server fn rollback(transaction: Transaction, timeout_ms: i64) -> result<bool> !{task,db} {
+pub server fn rollback(transaction: Transaction, timeout_ms: i64) -> result<bool> !{task, db} {
   return sql_rollback(transaction, timeout_ms);
 }
 
 /// Start one parameterized read-only query and retain its incremental reader.
-pub server fn open_cursor(database: Database, statement: str, params: list<Value>, timeout_ms: i64) -> result<Cursor> !{task,db} {
+pub server fn open_cursor(database: Database, statement: str, params: list<Value>, timeout_ms: i64) -> result<Cursor> !{task, db} {
   return sql_open_cursor(database, statement, params, timeout_ms);
 }
 
 /// Read 1..128 rows at a time. An empty list marks the end of the stream.
-pub server fn cursor_next(cursor: Cursor, maximum: i64, timeout_ms: i64) -> result<list<list<Column>>> !{task,db} {
+pub server fn cursor_next(cursor: Cursor, maximum: i64, timeout_ms: i64) -> result<list<list<Column>>> !{task, db} {
   return sql_read_cursor(cursor, maximum, timeout_ms);
 }
 
 /// Release a cursor early. Its task scope also releases abandoned cursors.
-pub server fn close_cursor(cursor: Cursor, timeout_ms: i64) -> result<bool> !{task,db} {
+pub server fn close_cursor(cursor: Cursor, timeout_ms: i64) -> result<bool> !{task, db} {
   return sql_close_cursor(cursor, timeout_ms);
 }

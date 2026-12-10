@@ -6,14 +6,18 @@ import "./text.nex" as text;
 
 /// Format 16 bytes as a UUIDv4 after setting its required version and variant bits.
 pub fn v4_from_bytes(source: bytes) -> result<str> {
-  if len(source) != 16 { return err("E_UUID", "UUID requires 16 bytes"); }
+  if len(source) != 16 {
+    return err("E_UUID", "UUID requires 16 bytes");
+  }
   let data: bytes = set(set(source, 6, 64 + source[6] % 16), 8, 128 + source[8] % 64);
   let parts: list<str> = list(16, fn(i: i64) -> str {
-    let digits: str = "0123456789abcdef";
-    let pair: str = slice(digits, data[i] / 16, 1) + slice(digits, data[i] % 16, 1);
-    if i == 4 || i == 6 || i == 8 || i == 10 { return "-" + pair; }
-    return pair;
-  });
+      let digits: str = "0123456789abcdef";
+      let pair: str = slice(digits, data[i] / 16, 1) + slice(digits, data[i] % 16, 1);
+      if i == 4 || i == 6 || i == 8 || i == 10 {
+        return "-" + pair;
+      }
+      return pair;
+    });
   return ok(text::join(parts, ""));
 }
 

@@ -2,41 +2,61 @@
 module std::time;
 
 /// An instant on the Unix timescale. Nanoseconds are a fraction from zero through 999999999.
-pub struct Instant { seconds: i64; nanoseconds: i64; }
+pub struct Instant {
+  seconds: i64;
+  nanoseconds: i64;
+}
 /// A Gregorian calendar date in years 0000 through 9999.
-pub struct Date { year: i64; month: i64; day: i64; }
+pub struct Date {
+  year: i64;
+  month: i64;
+  day: i64;
+}
 /// A calendar date and clock time interpreted with an explicit offset.
-pub struct Civil { date: Date; hour: i64; minute: i64; second: i64; nanoseconds: i64; }
+pub struct Civil {
+  date: Date;
+  hour: i64;
+  minute: i64;
+  second: i64;
+  nanoseconds: i64;
+}
 /// A monotonic reading. Compare readings from the same process or browser context.
-pub struct Tick { nanoseconds: i64; }
+pub struct Tick {
+  nanoseconds: i64;
+}
 
 fn floor_div(value: i64, divisor: i64) -> i64 {
-  if value % divisor < 0 { return value / divisor - 1; }
+  if value % divisor < 0 {
+    return value / divisor - 1;
+  }
   return value / divisor;
 }
 
 fn leap(year: i64) -> bool {
-  return year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+  return year % 4 == 0 &&(year % 100 != 0 || year % 400 == 0);
 }
 
 fn month_days(year: i64, month: i64) -> i64 {
   if month == 2 {
-    if leap(year) { return 29; }
+    if leap(year) {
+      return 29;
+    }
     return 28;
   }
-  if month == 4 || month == 6 || month == 9 || month == 11 { return 30; }
+  if month == 4 || month == 6 || month == 9 || month == 11 {
+    return 30;
+  }
   return 31;
 }
 
 /// Count calendar days from 1970-01-01. Pre-epoch dates return negative values.
 pub fn unix_days(value: Date) -> result<i64> {
-  if value.year < 0 || value.year > 9999 || value.month < 1 || value.month > 12 ||
-     value.day < 1 || value.day > month_days(value.year, value.month) {
+  if value.year < 0 || value.year > 9999 || value.month < 1 || value.month > 12 || value.day < 1 || value.day > month_days(value.year, value.month) {
     return err("E_DATE", "invalid Gregorian calendar date");
   }
   // Count complete years including leap days, then complete months.
   let year: i64 = value.year;
-  var days: i64 = year * 365 + (year + 3) / 4 - (year + 99) / 100 + (year + 399) / 400;
+  var days: i64 = year * 365 +(year + 3) / 4 -(year + 99) / 100 +(year + 399) / 400;
   var month: i64 = 1;
   while month < value.month {
     days = days + month_days(year, month);
@@ -47,13 +67,18 @@ pub fn unix_days(value: Date) -> result<i64> {
 
 /// Convert the number of days since the Unix epoch to a Gregorian date.
 pub fn date_from_unix_days(days: i64) -> result<Date> {
-  if days < -719528 || days > 2932896 { return err("E_DATE_RANGE", "date outside years 0000–9999"); }
+  if days < -719528 || days > 2932896 {
+    return err("E_DATE_RANGE", "date outside years 0000–9999");
+  }
   var lo: i64 = 0;
   var hi: i64 = 10000;
   while hi - lo > 1 {
-    let mid: i64 = (lo + hi) / 2;
-    if unwrap(unix_days(Date(mid, 1, 1))) <= days { lo = mid; }
-    else { hi = mid; }
+    let mid: i64 =(lo + hi) / 2;
+    if unwrap(unix_days(Date(mid, 1, 1))) <= days {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
   }
   var remaining: i64 = days - unwrap(unix_days(Date(lo, 1, 1)));
   var month: i64 = 1;
@@ -69,8 +94,7 @@ pub fn from_offset(value: Civil, offset_seconds: i64) -> result<Instant> {
   if offset_seconds <= -86400 || offset_seconds >= 86400 {
     return err("E_TIME_OFFSET", "UTC offset must be less than 24 hours");
   }
-  if value.hour < 0 || value.hour > 23 || value.minute < 0 || value.minute > 59 ||
-     value.second < 0 || value.second > 59 || value.nanoseconds < 0 || value.nanoseconds > 999999999 {
+  if value.hour < 0 || value.hour > 23 || value.minute < 0 || value.minute > 59 || value.second < 0 || value.second > 59 || value.nanoseconds < 0 || value.nanoseconds > 999999999 {
     return err("E_TIME", "invalid clock time");
   }
   let days: i64 = unix_days(value.date)?;
@@ -82,8 +106,7 @@ pub fn at_offset(value: Instant, offset_seconds: i64) -> result<Civil> {
   if offset_seconds <= -86400 || offset_seconds >= 86400 {
     return err("E_TIME_OFFSET", "UTC offset must be less than 24 hours");
   }
-  if value.seconds < -62167305600 || value.seconds > 253402387199 ||
-     value.nanoseconds < 0 || value.nanoseconds > 999999999 {
+  if value.seconds < -62167305600 || value.seconds > 253402387199 || value.nanoseconds < 0 || value.nanoseconds > 999999999 {
     return err("E_DATE_RANGE", "instant outside supported calendar range");
   }
   let seconds: i64 = value.seconds + offset_seconds;
@@ -97,7 +120,9 @@ fn digits(data: bytes, first: i64, count: i64) -> result<i64> {
   var pos: i64 = 0;
   while pos < count {
     let digit: i64 = data[first + pos] - 48;
-    if digit < 0 || digit > 9 { return err("E_ISO8601", "expected ASCII digit"); }
+    if digit < 0 || digit > 9 {
+      return err("E_ISO8601", "expected ASCII digit");
+    }
     value = value * 10 + digit;
     pos = pos + 1;
   }
@@ -105,7 +130,9 @@ fn digits(data: bytes, first: i64, count: i64) -> result<i64> {
 }
 
 fn iso_date(data: bytes) -> result<Date> {
-  if len(data) < 10 || data[4] != 45 || data[7] != 45 { return err("E_ISO8601", "expected YYYY-MM-DD"); }
+  if len(data) < 10 || data[4] != 45 || data[7] != 45 {
+    return err("E_ISO8601", "expected YYYY-MM-DD");
+  }
   let result: Date = Date(digits(data, 0, 4)?, digits(data, 5, 2)?, digits(data, 8, 2)?);
   let days: i64 = unix_days(result)?;
   return ok(result);
@@ -114,21 +141,29 @@ fn iso_date(data: bytes) -> result<Date> {
 /// Parse four-digit Gregorian dates in YYYY-MM-DD form.
 pub fn parse_date(value: str) -> result<Date> {
   let data: bytes = utf8_bytes(value);
-  if len(data) != 10 { return err("E_ISO8601", "expected YYYY-MM-DD"); }
+  if len(data) != 10 {
+    return err("E_ISO8601", "expected YYYY-MM-DD");
+  }
   return iso_date(data);
 }
 
 fn parse_offset(data: bytes, pos: i64) -> result<i64> {
   let remaining: i64 = len(data) - pos;
-  if remaining == 1 && (data[pos] == 90 || data[pos] == 122) { return ok(0); }
-  if remaining != 6 || (data[pos] != 43 && data[pos] != 45) || data[pos + 3] != 58 {
+  if remaining == 1 &&(data[pos] == 90 || data[pos] == 122) {
+    return ok(0);
+  }
+  if remaining != 6 ||(data[pos] != 43 && data[pos] != 45) || data[pos + 3] != 58 {
     return err("E_ISO8601", "expected Z or an explicit ±HH:MM offset");
   }
   let hours: i64 = digits(data, pos + 1, 2)?;
   let minutes: i64 = digits(data, pos + 4, 2)?;
-  if hours > 23 || minutes > 59 { return err("E_TIME_OFFSET", "invalid UTC offset"); }
+  if hours > 23 || minutes > 59 {
+    return err("E_TIME_OFFSET", "invalid UTC offset");
+  }
   let seconds: i64 = hours * 3600 + minutes * 60;
-  if data[pos] == 45 { return ok(0 - seconds); }
+  if data[pos] == 45 {
+    return ok(0 - seconds);
+  }
   return ok(seconds);
 }
 
@@ -142,8 +177,7 @@ fn parse_offset(data: bytes, pos: i64) -> result<i64> {
 /// @error E_TIME_OFFSET The UTC offset is invalid.
 pub fn parse_iso8601(value: str) -> result<Instant> {
   let data: bytes = utf8_bytes(value);
-  if len(data) < 20 || len(data) > 35 ||
-     (data[10] != 84 && data[10] != 116) || data[13] != 58 || data[16] != 58 {
+  if len(data) < 20 || len(data) > 35 ||(data[10] != 84 && data[10] != 116) || data[13] != 58 || data[16] != 58 {
     return err("E_ISO8601", "expected YYYY-MM-DDTHH:MM:SS with a UTC offset");
   }
   let date: Date = iso_date(data)?;
@@ -152,20 +186,29 @@ pub fn parse_iso8601(value: str) -> result<Instant> {
   if data[pos] == 46 {
     pos = pos + 1;
     let start: i64 = pos;
-    while pos < len(data) && data[pos] >= 48 && data[pos] <= 57 { pos = pos + 1; }
+    while pos < len(data) && data[pos] >= 48 && data[pos] <= 57 {
+      pos = pos + 1;
+    }
     let count: i64 = pos - start;
-    if count < 1 || count > 9 { return err("E_ISO8601", "fraction must have 1–9 digits"); }
+    if count < 1 || count > 9 {
+      return err("E_ISO8601", "fraction must have 1–9 digits");
+    }
     fraction = digits(data, start, count)?;
     var padding: i64 = count;
-    while padding < 9 { fraction = fraction * 10; padding = padding + 1; }
+    while padding < 9 {
+      fraction = fraction * 10;
+      padding = padding + 1;
+    }
   }
   return from_offset(Civil(date, digits(data, 11, 2)?, digits(data, 14, 2)?, digits(data, 17, 2)?, fraction),
-                     parse_offset(data, pos)?);
+    parse_offset(data, pos)?);
 }
 
 fn padded(value: i64, width: i64) -> str {
   var text: str = str(value);
-  while len(text) < width { text = "0" + text; }
+  while len(text) < width {
+    text = "0" + text;
+  }
   return text;
 }
 
@@ -177,20 +220,29 @@ pub fn format_date(value: Date) -> result<str> {
 
 /// Format an instant at the given whole-minute UTC offset. A zero offset is written as Z.
 pub fn format_iso8601(value: Instant, offset_seconds: i64) -> result<str> {
-  if offset_seconds % 60 != 0 { return err("E_TIME_OFFSET", "ISO offset must be a whole minute"); }
+  if offset_seconds % 60 != 0 {
+    return err("E_TIME_OFFSET", "ISO offset must be a whole minute");
+  }
   let civil: Civil = at_offset(value, offset_seconds)?;
   let date: str = format_date(civil.date)?;
   var result: str = date + "T" + padded(civil.hour, 2) + ":" + padded(civil.minute, 2) + ":" + padded(civil.second, 2);
   if civil.nanoseconds != 0 {
     let fraction: str = padded(civil.nanoseconds, 9);
     var end: i64 = 9;
-    while slice(fraction, end - 1, 1) == "0" { end = end - 1; }
+    while slice(fraction, end - 1, 1) == "0" {
+      end = end - 1;
+    }
     result = result + "." + slice(fraction, 0, end);
   }
-  if offset_seconds == 0 { return ok(result + "Z"); }
+  if offset_seconds == 0 {
+    return ok(result + "Z");
+  }
   var sign: str = "+";
   var magnitude: i64 = offset_seconds;
-  if offset_seconds < 0 { sign = "-"; magnitude = 0 - offset_seconds; }
+  if offset_seconds < 0 {
+    sign = "-";
+    magnitude = 0 - offset_seconds;
+  }
   return ok(result + sign + padded(magnitude / 3600, 2) + ":" + padded(magnitude / 60 % 60, 2));
 }
 
@@ -203,7 +255,7 @@ pub fn format_utc(value: Instant) -> result<str> {
 pub fn now_utc() -> Instant !{io} {
   let milliseconds: i64 = read_utc_millis();
   let seconds: i64 = floor_div(milliseconds, 1000);
-  return Instant(seconds, (milliseconds - seconds * 1000) * 1000000);
+  return Instant(seconds,(milliseconds - seconds * 1000) * 1000000);
 }
 
 /// Sample the host monotonic clock in nanosecond units.

@@ -2,7 +2,9 @@
 module std::buffer;
 
 /// The storage owner. Copies refer to the same buffer and are invalidated together.
-pub struct Buffer { owner: cell<i64>; }
+pub struct Buffer {
+  owner: cell<i64>;
+}
 
 /// Allocate length zero-initialized bytes. The maximum is 16 MiB.
 pub fn allocate(length: i64) -> result<Buffer> !{state} {

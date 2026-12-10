@@ -3,27 +3,49 @@ module std::cli;
 
 import "./text.nex" as text;
 
-pub enum Mode { Switch; Value; }
-pub struct Flag { name: str; mode: Mode; }
-pub struct Argument { name: str; value: str; }
-pub struct Parsed { options: list<Argument>; positional: list<str>; }
+pub enum Mode {
+  Switch;
+  Value;
+}
+pub struct Flag {
+  name: str;
+  mode: Mode;
+}
+pub struct Argument {
+  name: str;
+  value: str;
+}
+pub struct Parsed {
+  options: list<Argument>;
+  positional: list<str>;
+}
 
 /// Read the arguments after the program name as strict UTF-8.
-pub server fn args() -> result<list<str>> !{io} { return cli_arguments(); }
+pub server fn args() -> result<list<str>> !{io} {
+  return cli_arguments();
+}
 
 /// Read up to maximum bytes from stdin. An empty buffer denotes end of input.
-pub server fn read_stdin(maximum: i64) -> result<bytes> !{io} { return cli_read_stdin(maximum); }
+pub server fn read_stdin(maximum: i64) -> result<bytes> !{io} {
+  return cli_read_stdin(maximum);
+}
 
 /// Write all bytes to stdout, without inserting a line separator.
-pub server fn write_stdout(value: bytes) -> result<i64> !{io} { return cli_write_stdout(value); }
+pub server fn write_stdout(value: bytes) -> result<i64> !{io} {
+  return cli_write_stdout(value);
+}
 
 /// Write all bytes to stderr, without inserting a line separator.
-pub server fn write_stderr(value: bytes) -> result<i64> !{io} { return cli_write_stderr(value); }
+pub server fn write_stderr(value: bytes) -> result<i64> !{io} {
+  return cli_write_stderr(value);
+}
 
 fn find(flags: list<Flag>, name: str) -> result<Flag> {
   var index: i64 = 0;
   while index < len(flags) {
-    if flags[index].name == name { return ok(flags[index]); }
+    if flags[index].name == name {
+      return ok(flags[index]);
+    }
     index = index + 1;
   }
   return err("E_CLI_FLAG", "unknown option " + name);
@@ -37,17 +59,21 @@ pub fn parse(values: list<str>, flags: list<Flag>) -> result<Parsed> {
   var positional_only: bool = false;
   while i < len(values) {
     let value: str = values[i];
-    if !positional_only && value == "--" { positional_only = true; }
-    else {
+    if !positional_only && value == "--" {
+      positional_only = true;
+    } else {
       if !positional_only && text::starts_with(value, "--") {
         let equals: i64 = text::find(value, "=");
         var name: str = value;
-        if equals >= 0 { name = slice(value, 0, equals); }
+        if equals >= 0 {
+          name = slice(value, 0, equals);
+        }
         let flag: Flag = find(flags, name)?;
         var argument: str = "";
         if flag.mode == Mode::Value() {
-          if equals >= 0 { argument = slice(value, equals + 1, len(value) - equals - 1); }
-          else {
+          if equals >= 0 {
+            argument = slice(value, equals + 1, len(value) - equals - 1);
+          } else {
             i = i + 1;
             if i == len(values) || values[i] == "--" || text::starts_with(values[i], "--") {
               return err("E_CLI_FLAG", "missing value for " + name);
@@ -55,10 +81,14 @@ pub fn parse(values: list<str>, flags: list<Flag>) -> result<Parsed> {
             argument = values[i];
           }
         } else {
-          if equals >= 0 { return err("E_CLI_FLAG", "switch takes no value: " + name); }
+          if equals >= 0 {
+            return err("E_CLI_FLAG", "switch takes no value: " + name);
+          }
         }
         options = push(options, Argument(name, argument));
-      } else { positional = push(positional, value); }
+      } else {
+        positional = push(positional, value);
+      }
     }
     i = i + 1;
   }

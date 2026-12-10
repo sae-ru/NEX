@@ -2,8 +2,14 @@ module std::insertion_ordered_map;
 import "./hash_map.nex" as hashed;
 import "./ordered_map.nex" as ordered;
 
-pub struct Entry<K, V> { key: K; value: V; }
-pub struct Binding<K, V> { position: i64; entry: Entry<K, V>; }
+pub struct Entry<K, V> {
+  key: K;
+  value: V;
+}
+pub struct Binding<K, V> {
+  position: i64;
+  entry: Entry<K, V>;
+}
 pub struct Map<K, V> {
   by_key: hashed::Map<K, Binding<K, V>>;
   by_position: ordered::Map<i64, Entry<K, V>>;
@@ -11,29 +17,47 @@ pub struct Map<K, V> {
 }
 
 fn compare_position(left: i64, right: i64) -> i64 {
-  if left < right { return -1; }
-  if left > right { return 1; }
+  if left < right {
+    return -1;
+  }
+  if left > right {
+    return 1;
+  }
   return 0;
 }
 pub fn empty<K, V>(hash: fn(K) -> i64, equal: fn(K, K) -> bool) -> Map<K, V> {
   return Map(hashed::empty<K, Binding<K, V>>(hash, equal),
-             ordered::empty<i64, Entry<K, V>>(compare_position), 0);
+    ordered::empty<i64, Entry<K, V>>(compare_position), 0);
 }
 
-pub fn size<K, V>(map: Map<K, V>) -> i64 { return hashed::size(map.by_key); }
-pub fn is_empty<K, V>(map: Map<K, V>) -> bool { return hashed::is_empty(map.by_key); }
-pub fn has<K, V>(map: Map<K, V>, key: K) -> bool { return hashed::has(map.by_key, key); }
+pub fn size<K, V>(map: Map<K, V>) -> i64 {
+  return hashed::size(map.by_key);
+}
+pub fn is_empty<K, V>(map: Map<K, V>) -> bool {
+  return hashed::is_empty(map.by_key);
+}
+pub fn has<K, V>(map: Map<K, V>, key: K) -> bool {
+  return hashed::has(map.by_key, key);
+}
 pub fn get<K, V>(map: Map<K, V>, key: K) -> result<V> {
   let found: result<Binding<K, V>> = hashed::get(map.by_key, key);
-  if !is_ok(found) { return err<V>("E_NOT_FOUND", "insertion-ordered map key not found"); }
+  if !is_ok(found) {
+    return err<V>("E_NOT_FOUND", "insertion-ordered map key not found");
+  }
   return ok(unwrap(found).entry.value);
 }
-pub fn entries<K, V>(map: Map<K, V>) -> list<Entry<K, V>> { return ordered::values(map.by_position); }
+pub fn entries<K, V>(map: Map<K, V>) -> list<Entry<K, V>> {
+  return ordered::values(map.by_position);
+}
 pub fn keys<K, V>(map: Map<K, V>) -> list<K> {
-  return list(entries(map), fn(item: Entry<K, V>) -> K { return item.key; });
+  return list(entries(map), fn(item: Entry<K, V>) -> K {
+      return item.key;
+    });
 }
 pub fn values<K, V>(map: Map<K, V>) -> list<V> {
-  return list(entries(map), fn(item: Entry<K, V>) -> V { return item.value; });
+  return list(entries(map), fn(item: Entry<K, V>) -> V {
+      return item.value;
+    });
 }
 
 fn bind<K, V>(map: Map<K, V>, position: i64, item: Entry<K, V>, next: i64) -> Map<K, V> {
@@ -47,7 +71,10 @@ fn renumber<K, V>(map: Map<K, V>) -> Map<K, V> {
   let items: list<Entry<K, V>> = entries(map);
   var fresh: Map<K, V> = empty<K, V>(map.by_key.hash, map.by_key.equal);
   var i: i64 = 0;
-  while i < len(items) { fresh = append_new(fresh, items[i]); i = i + 1; }
+  while i < len(items) {
+    fresh = append_new(fresh, items[i]);
+    i = i + 1;
+  }
   return fresh;
 }
 pub fn put<K, V>(map: Map<K, V>, key: K, value: V) -> Map<K, V> {
@@ -65,10 +92,14 @@ pub fn put<K, V>(map: Map<K, V>, key: K, value: V) -> Map<K, V> {
 }
 pub fn remove<K, V>(map: Map<K, V>, key: K) -> Map<K, V> {
   let found: result<Binding<K, V>> = hashed::get(map.by_key, key);
-  if !is_ok(found) { return map; }
+  if !is_ok(found) {
+    return map;
+  }
   let previous: Binding<K, V> = unwrap(found);
   let keyed: hashed::Map<K, Binding<K, V>> = hashed::remove(map.by_key, previous.entry.key);
   let positions: ordered::Map<i64, Entry<K, V>> = ordered::remove(map.by_position, previous.position);
-  if hashed::is_empty(keyed) { return Map(keyed, positions, 0); }
+  if hashed::is_empty(keyed) {
+    return Map(keyed, positions, 0);
+  }
   return Map(keyed, positions, map.next_position);
 }

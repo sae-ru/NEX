@@ -4,7 +4,9 @@ server fn drain(data: bytes, send: server fn(bytes) -> result<i64> !{fs}) -> res
   var offset: i64 = 0;
   while offset < len(data) {
     var count: i64 = len(data) - offset;
-    if count > 65536 { count = 65536; }
+    if count > 65536 {
+      count = 65536;
+    }
     let written: i64 = send(slice(data, offset, count))?;
     if written <= 0 || written > count {
       return err<i64>("E_FILE", "invalid write progress");
@@ -17,18 +19,29 @@ server fn drain(data: bytes, send: server fn(bytes) -> result<i64> !{fs}) -> res
 // A failed stream can contain a prefix; successful return counts all bytes.
 pub server fn write_all(output: file, data: bytes) -> result<i64> !{fs} {
   return drain(data, server fn(chunk: bytes) -> result<i64> !{fs} {
-    return file_write(output, chunk);
-  });
+      return file_write(output, chunk);
+    });
 }
 
 server test fn short_writes() -> unit !{fs} {
   let data: bytes = utf8_bytes("abcdef");
   let count: i64 = unwrap(drain(data, server fn(chunk: bytes) -> result<i64> !{fs} {
-    if len(chunk) == 6 { assert(decode_utf8(chunk) == ok("abcdef")); return ok(2); }
-    if len(chunk) == 4 { assert(decode_utf8(chunk) == ok("cdef")); return ok(3); }
-    assert(decode_utf8(chunk) == ok("f")); return ok(1);
-  }));
+        if len(chunk) == 6 {
+          assert(decode_utf8(chunk) == ok("abcdef"));
+          return ok(2);
+        }
+        if len(chunk) == 4 {
+          assert(decode_utf8(chunk) == ok("cdef"));
+          return ok(3);
+        }
+        assert(decode_utf8(chunk) == ok("f"));
+        return ok(1);
+      }));
   assert(count == 6);
-  assert(error_code(drain(data, server fn(chunk: bytes) -> result<i64> !{fs} { return ok(0); })) == "E_FILE");
-  assert(error_code(drain(data, server fn(chunk: bytes) -> result<i64> !{fs} { return err<i64>("WRITE_FAILED","write failed"); })) == "WRITE_FAILED");
+  assert(error_code(drain(data, server fn(chunk: bytes) -> result<i64> !{fs} {
+          return ok(0);
+        })) == "E_FILE");
+  assert(error_code(drain(data, server fn(chunk: bytes) -> result<i64> !{fs} {
+          return err<i64>("WRITE_FAILED", "write failed");
+        })) == "WRITE_FAILED");
 }
