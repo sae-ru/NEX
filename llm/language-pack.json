@@ -4890,7 +4890,7 @@
         "mutation": false,
         "representation": "nominal Int32{value:i64}; canonical range -2147483648..2147483647; native i32 lowering pending",
         "resource": "lib/java_int.nex",
-        "sha256": "b747c50707dd8a3da43dc181b75c411effb63728f01b4f2dc4b892944938e7f7",
+        "sha256": "45816940ea75f6902daba6e63a7a7e682d336cd65e0103b9f5d825c7d392bfbb",
         "shifts": "mask the distance to five low bits; arithmetic or unsigned right shift explicitly selected",
         "types": [
           "Int32",
@@ -4947,7 +4947,7 @@
         "mutation": false,
         "ordering": "insertion order; put replaces in place; immutable",
         "resource": "lib/map.nex",
-        "sha256": "22f69d9a69081b5ccf9642266e74007245fe740c72161d9403d9a7540afaf4c1",
+        "sha256": "bebd2a5f58a0515b1561edbaf5b709570ea8a33b61067a82fb8afffe9370af9d",
         "types": [
           "Map<K,V>",
           "Entry<K,V>"
@@ -4976,7 +4976,7 @@
         "pow_negative_exponent": "fatal E_ASSERT",
         "pow_zero_zero": 1,
         "resource": "lib/math.nex",
-        "sha256": "6d073810efde8aabc2823db47f26f4493d431041bff87e25b16be8fadf23630e"
+        "sha256": "619a935ee21cc15fbb85459bc80aae7b146e5ab1fea189142949a56d77ac7a27"
       },
       "ordered_map": {
         "complexity": "valid API-produced trees: get/has/put/remove O(log(n+1)); size/height/is_empty O(1); entries/keys/values/validate O(n); excludes comparator/value construction and reclamation of unreachable versions",
@@ -5004,7 +5004,7 @@
         "replacement": "retain the first key representative; replace its value",
         "representation": "persistent AVL tree",
         "resource": "lib/ordered_map.nex",
-        "sha256": "695126c45d32a5d1877e1d8882af70b9525efd1acf6796c8f4044cf0c83ec473",
+        "sha256": "8fb3c3c3f7d32b20bc5a7b5d35217c3a5ccb74dfea9a8fa0d2517ec74189fcb2",
         "types": [
           "Map<K,V>",
           "Entry<K,V>",
@@ -5038,7 +5038,7 @@
         "ordering": "pure fn(T,T)->i64; comparator-order enumeration; zero defines equivalence",
         "representation": "persistent AVL tree",
         "resource": "lib/ordered_set.nex",
-        "sha256": "85456b1f28c78f7596778c88cf48dcae31d5a931bfc8d1c3c42001004ce6ed3c",
+        "sha256": "bbd18fcbc41bbe6b3900da402c23ddf7e9bc615c17beacb8c6b4e0130ffa1324",
         "types": [
           "Set<T>"
         ]
@@ -5109,7 +5109,7 @@
         "mutation": false,
         "ordering": "insertion order; add of an existing value is a no-op; immutable",
         "resource": "lib/set.nex",
-        "sha256": "041f1df46cca9862478914154dde4496867998b63e40c9fee1acb725522d5bb9",
+        "sha256": "9dc5157490709d143e74edf9b830342e66151ad7594f2325ae24c4883b6d3ed6",
         "types": [
           "Set<T>"
         ]
@@ -5156,7 +5156,7 @@
         "replace_empty_needle": "insert before, between and after scalars; once for empty input",
         "resource": "lib/text.nex",
         "search": "Two-Way byte search over validated UTF-8; O(n+m) comparisons, constant search state",
-        "sha256": "e5df668d9fd6bea6bf248eb26a79da892576753622e16382bb74292da1b55d64",
+        "sha256": "92a87fb86a411e54ee2f7a41ac5f351f871d9afeabe18f5169fdf7a7777bbc2d",
         "trim_White_Space": "Unicode17.0.0;25 code points"
       },
       "java_long": {
@@ -5202,7 +5202,7 @@
         "guide": "docs/java-long.md",
         "example": "examples/java-long/nex.json",
         "mutation": false,
-        "sha256": "9d782a03f2f6e89f49c41e18cc912d638a66a24764c5e055af40a205721d5b6f"
+        "sha256": "d7f95741d60272b409a9d989ca4f3c389c0a35119f87c9081e136cb2c0926823"
       },
       "hash": {
         "import": "std/hash.nex",
@@ -5221,7 +5221,7 @@
         "purpose": "stable bucket selection; no cryptographic hash contract",
         "guide": "docs/hash-containers.md",
         "mutation": false,
-        "sha256": "94c5b141c74de838eaa3d48dfcfe3ea064ff7af41d6f0806c8365b950fb9d037"
+        "sha256": "65cf93f9b400f69995159653078a3e196a0622880f40ee910826a612cb596141"
       },
       "insertion_ordered_map": {
         "import": "std/insertion_ordered_map.nex",
@@ -5253,7 +5253,7 @@
         "mutation": false,
         "guide": "docs/insertion-ordered-map.md",
         "example": "examples/insertion-ordered-map/nex.json",
-        "sha256": "36285a7acab00a0f544644f29b2bcf186f494f1a179ea0e6814db1ec57f8f1e5"
+        "sha256": "5c3fa9a365f66514d99b10a5c8acc2fd2c0fd9be1954b2c538a54ece70279f77"
       },
       "hash_map": {
         "import": "std/hash_map.nex",
@@ -5292,7 +5292,7 @@
         "guide": "docs/hash-containers.md",
         "example": "examples/hash-containers/nex.json",
         "mutation": false,
-        "sha256": "06c4fd5757091ba7e0300e3a55342696e8abd26d1d1c4526cd31955fdebffbe8"
+        "sha256": "3c2a3a4bfe332ee7824bfda5cee153fa5c444f498f76e0a18940c89dee377b6e"
       },
       "hash_set": {
         "import": "std/hash_set.nex",
@@ -5324,7 +5324,7 @@
         "guide": "docs/hash-containers.md",
         "example": "examples/hash-containers/nex.json",
         "mutation": false,
-        "sha256": "f7b3955c5123fe6b859509a18a5f7991ad553ae5019326e5663b3a8fb21d97a5"
+        "sha256": "84da5d6c7eb706c719066bf89891c6398b85f2091c5e10544e6373fab565f320"
       },
       "sequence": {
         "types": [
@@ -5360,7 +5360,7 @@
         "mutation": false,
         "guide": "docs/sequence-containers.md",
         "example": "examples/sequence-containers/nex.json",
-        "sha256": "363ba0bc88ab1e7185f9bbf1c3d2149f7ded1e9425b9e9bd247ee77709d0461f"
+        "sha256": "d0a7c107f4fa0ee904b3ae92366ffcf5f92fdcc62c7e1d11be2fd5aee1c13965"
       },
       "fifo": {
         "types": [
@@ -5389,7 +5389,7 @@
         "mutation": false,
         "guide": "docs/sequence-containers.md",
         "example": "examples/sequence-containers/nex.json",
-        "sha256": "776944fa528161cfa92fca2e162b58e8bcb28f30db71bc35341202aef523d8f4"
+        "sha256": "045e5d18216cf7ff6aefd96134789ca5bd626148b0320309de71412a576909ab"
       },
       "lifo": {
         "types": [
@@ -5418,7 +5418,7 @@
         "mutation": false,
         "guide": "docs/sequence-containers.md",
         "example": "examples/sequence-containers/nex.json",
-        "sha256": "9ca57678d0a9bddeeda39132b1a2c0b1b704f4b303f9f62d02407cea52870046"
+        "sha256": "ccf1ae0957faf18930df9831a9de95666af1c71c6588a4992fbe5d2a667448c6"
       },
       "heap": {
         "types": [
@@ -5455,7 +5455,7 @@
         "mutation": false,
         "guide": "docs/sequence-containers.md",
         "example": "examples/sequence-containers/nex.json",
-        "sha256": "526123f6895bf952e9c9ed3285e2d0be83bd21a0c4f2aa34115e04b34f9deb4f"
+        "sha256": "137055f152a81c8a240db15750c3333097f5bf82e94d42b17cd234bc2c28bd1d"
       },
       "csv": {
         "dialect": "strict UTF-8, comma, double quotes and doubled escapes; CRLF, LF or CR; quoted line breaks preserved; LF output",
@@ -5472,7 +5472,7 @@
         "module": "std::csv",
         "project_language": "0.30",
         "resource": "lib/csv.nex",
-        "sha256": "5835ed1a2368d75922b8ed59538cf6ad30cd134c1292e13ce11d8cff70b721b8",
+        "sha256": "9b5ec54b4866349c3573d5984a56bff68997dddbebd2bddb1344c5cfcd528076",
         "types": [
           "Cursor",
           "Reader"
@@ -5488,7 +5488,7 @@
         "introduced_toolchain": "1.1.0",
         "module": "std::decimal",
         "resource": "lib/decimal.nex",
-        "sha256": "effd842d6388b8d5cbb9c2bbb5ecd61661726ceca6b3827367ada71cfeb66e8e",
+        "sha256": "5031b1805d867a6cc5564da7cc91869c106304dbbfa66ca04ae0fb33a9420424",
         "syntax": "optional ASCII sign and at least one decimal digit"
       },
       "file_io": {
@@ -5500,7 +5500,7 @@
         "introduced_toolchain": "1.1.0",
         "module": "std::file_io",
         "resource": "lib/file_io.nex",
-        "sha256": "d5c9ee2ca29d133dd9d028f234074c3363adefeebb5139f4c28ac95dc406fe32",
+        "sha256": "b7e97ff937cd532b4b9473bce0166ff25105520c0539000365fb17f530985d4f",
         "write": "retries positive short writes; returns byte count or original error; zero progress gives E_FILE"
       },
       "archive": {
@@ -5518,7 +5518,7 @@
         "import": "std/archive.nex",
         "module": "std::archive",
         "resource": "lib/archive.nex",
-        "sha256": "d9113099ec1522b5cf17b8fddbd4e7a7f928fba61d9aa53d36b2b167bfa2d6c0"
+        "sha256": "f11d1297aede3e646c2bb92a0ccbd8f9603f8c7caa97e43443242eb2b51d04e1"
       },
       "async_io": {
         "execution": "native structured file and HTTP task providers",
@@ -5540,7 +5540,7 @@
         "import": "std/async_io.nex",
         "module": "std::async_io",
         "resource": "lib/async_io.nex",
-        "sha256": "9318970bd48d3233dd29d0d06b4d83d2166741068cf3e0b164c96d438d020491"
+        "sha256": "5f6dfcec1cf74193e39673180620340402072e13eaed00c4645ae0c7fea6919c"
       },
       "bigint": {
         "execution": "native and TypeScript",
@@ -5562,7 +5562,7 @@
         "import": "std/bigint.nex",
         "module": "std::bigint",
         "resource": "lib/bigint.nex",
-        "sha256": "f36f67beeb1c43645a2bf27772c53ce8dd43299334a94998cc5f852b8e76104c"
+        "sha256": "62708cf8d7b5ada34ba4eb976bd42fcacf5b3ff31637dd7bf70a3adbb9cc7843"
       },
       "buffer": {
         "execution": "language 0.30 owner context, native and TypeScript",
@@ -5580,7 +5580,7 @@
         "import": "std/buffer.nex",
         "module": "std::buffer",
         "resource": "lib/buffer.nex",
-        "sha256": "cf226193107aa94fd22076aea568607abe93fa4547bb3b49c3f2e7b2e7f77e1a"
+        "sha256": "9761e6fa037e77143b9e8e9308984a525480c9905e63f1b42ed595b090127d21"
       },
       "cli": {
         "execution": "native CLI and portable flag parsing",
@@ -5601,7 +5601,7 @@
         "import": "std/cli.nex",
         "module": "std::cli",
         "resource": "lib/cli.nex",
-        "sha256": "c1ae29b3c5006b95b1c14b06d7bb9af86665ceabe8d8f28ee72a753c286c364f"
+        "sha256": "532f37f6557eb23dafd5a6e7bda397ee34b8ad531147132ce12121be860a54dd"
       },
       "fixed_decimal": {
         "execution": "native and TypeScript",
@@ -5622,7 +5622,7 @@
         "import": "std/fixed_decimal.nex",
         "module": "std::fixed_decimal",
         "resource": "lib/fixed_decimal.nex",
-        "sha256": "2cafe980254de1dce48393573ff7ddafecd04439fa595310eb987b42b0e3a7b8"
+        "sha256": "b965138b531198a56e92d9085c3b55eb18275ae944a078890b52a542f9df747b"
       },
       "float32": {
         "execution": "native and TypeScript",
@@ -5641,7 +5641,7 @@
         "import": "std/float32.nex",
         "module": "std::float32",
         "resource": "lib/float32.nex",
-        "sha256": "597fa1e393e93ab10f5b425a2bda8170967d6d05bc38053181d4c05884f4dd65"
+        "sha256": "9ef645437453ff08ec5ba42cf54ed2f2c3031468af99b0f282fd2e531ce08cbc"
       },
       "float_math": {
         "execution": "native and TypeScript",
@@ -5657,7 +5657,7 @@
         "import": "std/float_math.nex",
         "module": "std::float_math",
         "resource": "lib/float_math.nex",
-        "sha256": "2bc0761bb89a417d4134c7cc73dcca4db2d26bcbf7271d1dfb3d902a27c29f0e"
+        "sha256": "c7cf0cdf52bb6d3297e1ea9fb9336e8fe027abac94507e0047089f5556be8744"
       },
       "fs": {
         "execution": "server FileScope",
@@ -5679,7 +5679,7 @@
         "import": "std/fs.nex",
         "module": "std::fs",
         "resource": "lib/fs.nex",
-        "sha256": "342d37a140a135b4c15cfab0136dc810a4d28fba53d0ebb5a1cd7ebcf7867455"
+        "sha256": "6a0533bfc31d55ca3043e9a0e1d505dcaa5b6575360b09a1c48971ee329cdd42"
       },
       "glob": {
         "execution": "native and TypeScript",
@@ -5690,7 +5690,7 @@
         "import": "std/glob.nex",
         "module": "std::glob",
         "resource": "lib/glob.nex",
-        "sha256": "55dca69d94626df9a1c3f534eaaaff9c68a10f0a5a5bd85e592cc4fd120a0f13"
+        "sha256": "640a6c1d5806b3872336d99cc2636fcaeb0cf093a95586b6a27fb480c44eac22"
       },
       "integers": {
         "execution": "native and TypeScript",
@@ -5714,7 +5714,7 @@
         "import": "std/integers.nex",
         "module": "std::integers",
         "resource": "lib/integers.nex",
-        "sha256": "13934e4aa590386cd9f622e97b493fccb00e1a2d13d84cf209549e89ab37f083"
+        "sha256": "9bfad1ba0df93dcfb244a7930d61a61f7586dd6460ca74c76e69902625be94fc"
       },
       "log": {
         "execution": "native and TypeScript",
@@ -5732,7 +5732,7 @@
         "import": "std/log.nex",
         "module": "std::log",
         "resource": "lib/log.nex",
-        "sha256": "7d22c910ec71e4976e09a73083cc52ebdc82e8cb954b8a1f2d5bcf03135b1033"
+        "sha256": "da18dd0a5b0aa1c931da0482706c93b58bf4f57560d44f582814d012dbe8b00c"
       },
       "option": {
         "execution": "native and TypeScript",
@@ -5750,7 +5750,7 @@
         "import": "std/option.nex",
         "module": "std::option",
         "resource": "lib/option.nex",
-        "sha256": "d6fb05e61ca52edc90c1f164d6a20985ccc02c4d4c65b030a9f12a088f6273e0"
+        "sha256": "c741c2d481af9ff4e979ac667b3db1dcd4e1c7ab1beeffa9798bc560be3bf520"
       },
       "path": {
         "execution": "native and TypeScript",
@@ -5766,7 +5766,7 @@
         "import": "std/path.nex",
         "module": "std::path",
         "resource": "lib/path.nex",
-        "sha256": "5c6b5ae6926086e4de5e18a892fc4dd645eeb7586f52c2ca12f014cb85ba35b7"
+        "sha256": "77c01dec090e8a5d0dedb64957201809952adb9f53523a223b02b2d7e59e4b00"
       },
       "process": {
         "execution": "native CLI grant or macOS/Linux streaming provider",
@@ -5791,7 +5791,7 @@
         "import": "std/process.nex",
         "module": "std::process",
         "resource": "lib/process.nex",
-        "sha256": "d53fc665ab1dbac1938fb963335d92c9cb613bfadb8574a474dc5c276c9fc42b"
+        "sha256": "50af80c06d6679222a57753cbc0d8a6e2568f75af06aee3aaf9443bd98c2b516"
       },
       "random": {
         "execution": "server OS entropy",
@@ -5803,7 +5803,7 @@
         "import": "std/random.nex",
         "module": "std::random",
         "resource": "lib/random.nex",
-        "sha256": "e2bc7745c1cdf4506f6279c0463d49140c7851f091dc51eb880c07706205fe63"
+        "sha256": "c58cca062dbdbfdacc32fa0731aa2ecfeb664fceb7bf698cb678fba300658b99"
       },
       "regex": {
         "execution": "server ICU",
@@ -5818,7 +5818,7 @@
         "import": "std/regex.nex",
         "module": "std::regex",
         "resource": "lib/regex.nex",
-        "sha256": "775de8f163148b71c7d53c6c3a364bb43c0d91a13f699b3e7da23d770f382ea0"
+        "sha256": "dea95ca22b37d1c7403d7dc5af5636f70a2de8878f1e868a5b2128017f314ef6"
       },
       "sql": {
         "execution": "native SQLite and operator-provided PostgreSQL",
@@ -5863,7 +5863,7 @@
         "import": "std/sql.nex",
         "module": "std::sql",
         "resource": "lib/sql.nex",
-        "sha256": "e9eb36acf7a92e916839fe90b01bf31132ab2124226e1515a000655cf33ff3fd"
+        "sha256": "7d4313f2e6090fab1db541b09b09cda79fb1c3cc090d0e4064c12eecd3ba2df9"
       },
       "time": {
         "execution": "native and TypeScript",
@@ -5891,7 +5891,7 @@
         "import": "std/time.nex",
         "module": "std::time",
         "resource": "lib/time.nex",
-        "sha256": "f3dfbf1c26c2ba9d662593f41de83a56097cc9dd43fb68903c9795aee0f7e30c"
+        "sha256": "5a74ef12498b0a7baa65da08b418b4f50a42a164d1bc0f6d82acdf0dc5bdab9f"
       },
       "time_format": {
         "execution": "native and TypeScript",
@@ -5902,7 +5902,7 @@
         "import": "std/time_format.nex",
         "module": "std::time_format",
         "resource": "lib/time_format.nex",
-        "sha256": "ae7ae4a953b4a16cf5dd57ffa334db6c1d9fe5586485ca411f55e353c20a9a86"
+        "sha256": "ea86addc458fd3999283260918470edcedfe6ce3464e019a028199e284ddfad4"
       },
       "time_zone": {
         "execution": "portable TZif; server file and ICU operations",
@@ -5926,7 +5926,7 @@
         "import": "std/time_zone.nex",
         "module": "std::time_zone",
         "resource": "lib/time_zone.nex",
-        "sha256": "d98124b344f8b3a6fb06280518a2855d1a5011dab4173002ab6088d21a0a0062"
+        "sha256": "cc401a5fe46845aa1e6ac3a09c1cd630368db3312352380d41f38ea7bc867de2"
       },
       "toml": {
         "execution": "server",
@@ -5962,7 +5962,7 @@
         "import": "std/uuid.nex",
         "module": "std::uuid",
         "resource": "lib/uuid.nex",
-        "sha256": "a4059416cec8ecbe3929eddd3e44cc3eecd320d19524073ebffe03cbf211e277"
+        "sha256": "19495c9e7c13dc0b40b5f8345636365e2dba63ead3ae4837558fd28ed807677c"
       },
       "xml": {
         "execution": "server Expat",
@@ -5976,7 +5976,7 @@
         "import": "std/xml.nex",
         "module": "std::xml",
         "resource": "lib/xml.nex",
-        "sha256": "3d1f3a41dbc12bde0bc0e438643ac30926287a826cbb42b6234506f3b7c30206"
+        "sha256": "c924d8cdf72ce7c08b0d5f1b1d2bac40c1925b1e2349cde0d717f24bb6987aa6"
       }
     },
     "pending": [
