@@ -221,8 +221,12 @@ server fn main()->unit!{fs,io}{print(observe());}
         for name, source in bundle['files'].items():
             bundle['files'][name] = source.replace('file_read_text', 'legacy_read').replace('file_write_text', 'legacy_write')
         candidate = self.root / 'reviewed-repair.json'
-        candidate.write_text(json.dumps({'schema': 'nex.graph/2', 'language': '0.11', 'revision': old, 'bundle': bundle}), newline="\n")
-        migrated = self.cli('migrate', candidate)
+        reviewed = self.cli('migrate', '--kind', 'plan')['candidate']
+        self.assertEqual(reviewed['sources'], json.loads(original))
+        reviewed['sources'] = bundle
+        candidate.write_text(json.dumps(reviewed), newline="\n")
+        migrated = self.cli('migrate', '--candidate', candidate, '--expected-revision', old)
+        self.assertTrue(migrated['candidate_used'])
         self.assertEqual(self.cli('run', '--revision', migrated['revision'])['stdout'], metadata['stdout'])
         with sqlite_connection(self.root / '.nex/graph.db') as db:
             self.assertEqual(db.execute('SELECT source FROM revisions WHERE hash=?', (old,)).fetchone()[0], original)

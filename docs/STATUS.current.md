@@ -1,6 +1,6 @@
 ---
 status: current
-applies_to: "language 0.30; toolchain 1.3.0"
+applies_to: "language 0.30; toolchain 1.4.0"
 owner: repository
 generated_from: README.md#development-status
 ---
@@ -12,7 +12,7 @@ It reports recorded evidence, not a live observation of devices or remote jobs.
 For syntax and capabilities, query the selected compiler. For detailed history,
 use [STATUS](../STATUS.md); for next work, use [development priorities](development-priorities.md).
 
-The compiler in `main` reports **toolchain 1.3.0 / language 0.30 / task ABIs 7/8**.
+The compiler in `main` reports **toolchain 1.4.0 / language 0.30 / task ABIs 7/8**.
 All ordinary projects use 0.30. Retained 0.28 and 0.29 graphs can be inspected
 and explicitly migrated. **SDK 1.3.0** is available for macOS ARM64, Windows x64,
 Linux x86-64 and Linux ARM64. [Download the SDK](https://github.com/sae-ru/NEX/releases/tag/v1.3.0) · [Migration guide](compatibility.md#archived-source-and-the-physical-projection)

@@ -274,14 +274,18 @@ fn main()->unit!{io}{
                 source = source.replace(intrinsic, 'legacy_' + intrinsic)
             bundle['files'][name] = source
         candidate = self.root / 'reviewed-repair.json'
-        candidate.write_text(json.dumps({'schema': 'nex.graph/2', 'language': '0.12', 'revision': old, 'bundle': bundle}), newline="\n")
+        reviewed = self.cli('migrate', '--kind', 'plan')['candidate']
+        self.assertEqual(reviewed['sources'], json.loads(original))
+        reviewed['sources'] = bundle
+        candidate.write_text(json.dumps(reviewed), newline="\n")
         # Repairing function names must not silently change the old nominal bytes.
-        self.assertEqual(self.cli('migrate', candidate, ok=False)['code'], 'E_DUPLICATE')
+        self.assertEqual(self.cli('migrate', '--candidate', candidate, '--expected-revision', old, ok=False)['code'], 'E_DUPLICATE')
         self.assertEqual(self.cli('history')['head'], old)
         for name, source in bundle['files'].items():
             bundle['files'][name] = re.sub(r'\bbytes\b', 'LegacyBytes', source)
-        candidate.write_text(json.dumps({'schema': 'nex.graph/2', 'language': '0.12', 'revision': old, 'bundle': bundle}), newline="\n")
-        migrated = self.cli('migrate', candidate)
+        candidate.write_text(json.dumps(reviewed), newline="\n")
+        migrated = self.cli('migrate', '--candidate', candidate, '--expected-revision', old)
+        self.assertTrue(migrated['candidate_used'])
         self.assertEqual(self.cli('run', '--revision', migrated['revision'])['stdout'], metadata['stdout'])
         self.cli('test', '--revision', migrated['revision'], '--target', 'web')
         with sqlite_connection(self.root / '.nex/graph.db') as db:

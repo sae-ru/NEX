@@ -6,6 +6,7 @@ set_target_properties(nex PROPERTIES BUILD_RPATH "${LLVM_LIBRARY_DIRS};${NEX_Z3_
 install(TARGETS nex RUNTIME DESTINATION bin)
 install(DIRECTORY docs llm runtime examples lib web debug mobile DESTINATION share/nex
   PATTERN node_modules EXCLUDE PATTERN test-results EXCLUDE PATTERN playwright-report EXCLUDE
+  PATTERN .DS_Store EXCLUDE
   PATTERN .nex EXCLUDE PATTERN generated EXCLUDE PATTERN __pycache__ EXCLUDE
   PATTERN workboard/var EXCLUDE
   PATTERN .build EXCLUDE PATTERN windows-tic-tac-toe/dist EXCLUDE
@@ -142,6 +143,8 @@ install(FILES tools/sdk_compatibility.py tools/sdk_compat_cli.py tools/sdk_compa
 install(FILES tools/app_bundle.py DESTINATION share/nex/tools)
 install(FILES tools/foreign_bundle.py DESTINATION share/nex/tools)
 install(FILES tools/application_acceptance.py DESTINATION share/nex/tools)
-install(DIRECTORY editor DESTINATION share/nex PATTERN node_modules EXCLUDE PATTERN "*.vsix" EXCLUDE)
+install(DIRECTORY editor DESTINATION share/nex
+  PATTERN node_modules EXCLUDE PATTERN "*.vsix" EXCLUDE
+  PATTERN .DS_Store EXCLUDE PATTERN __pycache__ EXCLUDE PATTERN "*.pyc" EXCLUDE)
 
 install(FILES tests/typed_task_protocol.py DESTINATION share/nex/tests)

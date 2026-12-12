@@ -21,11 +21,19 @@ schema is 4. See [the language specification](language.md) for the formats.
 }
 ```
 
-Current development builds advertise optional 0.30 source forms through
+SDK 1.4.0 advertises optional 0.30 source forms through
 `nex describe --field source_syntax --json`. Check the selected compiler
 before using these forms. An older SDK can have the same language number
 without supporting the extensions. Existing 0.28 and 0.29 archives retain
 their own syntax rules.
+
+SDK 1.4.0 retains the exact SDK 1.3.0 sources of changed standard modules
+under `lib/locked/1.3.0`. For a built-in `std/` import, the loader uses a
+retained file only when its source hash matches the project's `nex.lock.json`.
+It still checks the module name and every loaded dependency. An unknown pin
+fails with `E_LOCK`. Explicit `libraries.std` paths keep their own sources.
+To adopt the current library, run `nex lock`, review the lock changes and
+run the project's tests. Existing graph revisions retain their original bytes.
 
 New projects created by this build set `"strict_results": true` in the root
 `nex.json`. To adopt this in an existing project, run `nex check --strict --json`,

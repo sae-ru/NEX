@@ -114,6 +114,36 @@ fn main()->unit !{io} {
 
 
 class StandardLibrary(h.ToolchainCase):
+    def test_13_lock_preserves_exact_sources_until_explicit_relock(self):
+        example = h.REPO / 'examples/java-int'
+        for name in ('nex.json', 'main.nex', 'nex.lock.json'):
+            shutil.copyfile(example / name, self.root / name)
+        lock = self.root / 'nex.lock.json'
+        published = lock.read_bytes()
+        revision = self.cli('check')['revision']
+        key = '@std/java_int.nex'
+        retained = self.cli('graph')['bundle']['files'][key]
+        self.assertEqual(retained, (h.REPO / 'lib/locked/1.3.0/java_int.nex.in').read_text())
+        self.assertEqual(lock.read_bytes(), published)
+        stale = json.loads(published)
+        stale['dependencies'][key]['source_hash'] = '0' * 64
+        lock.write_text(json.dumps(stale))
+        self.assertEqual(self.cli('check', ok=False)['code'], 'E_LOCK')
+        self.assertEqual(self.cli('history')['head'], revision)
+        lock.write_bytes(published)
+        self.cli('lock')
+        self.assertNotEqual(lock.read_bytes(), published)
+        # The only change to java_int is formatting. A semantic revision
+        # keeps its original source snapshot, even after refreshing the lock.
+        self.assertEqual(self.cli('check')['revision'], revision)
+        fresh = self.root / 'fresh'
+        fresh.mkdir()
+        for name in ('nex.json', 'main.nex', 'nex.lock.json'):
+            shutil.copyfile(self.root / name, fresh / name)
+        self.assertEqual(self.cli('check', cwd=fresh)['revision'], revision)
+        self.assertEqual(self.cli('graph', cwd=fresh)['bundle']['files'][key], (h.REPO / 'lib/java_int.nex').read_text())
+        self.assertEqual(self.cli('graph', '--revision', revision)['bundle']['files'][key], retained)
+
     def run_child(self,command,timeout=120):
         child=subprocess.run(list(map(str,command)),capture_output=True,text=True,timeout=timeout)
         self.assertEqual(child.returncode,0,child.stdout+child.stderr)
@@ -158,7 +188,13 @@ class StandardLibrary(h.ToolchainCase):
         for module in cap['modules'].values():
             names=re.findall(r'\bpub\s+(?:server\s+)?fn\s+(\w+)',(h.REPO/module['resource']).read_text())
             self.assertEqual(set(names),set(module['functions']));total+=len(names)
-        self.assertEqual(total,367);self.assertFalse(cap['source_language_changed'])
+        self.assertEqual(total,376);self.assertFalse(cap['source_language_changed'])
+        self.assertEqual(cap['modules']['time_format']['functions'], ['normalize_iso8601_utc'])
+        earlier=copy.deepcopy(cap)
+        del earlier['modules']['time_format']
+        with self.assertRaises(RuntimeError):
+            sdk.resource_pins(h.REPO,earlier,toolchain='1.4.0')
+        self.assertNotIn('lib/time_format.nex',sdk.resource_pins(h.REPO,earlier,toolchain='1.1.0'))
         self.assertTrue(cap['modules']['list']['linear_bulk_construction'])
         self.assertEqual(self.cli('guide','--kind','stdlib')['text'],(h.REPO/'docs/stdlib.md').read_text())
         self.assertFalse((self.root/'.nex').exists())
@@ -197,6 +233,13 @@ class StandardLibrary(h.ToolchainCase):
         with self.assertRaises(RuntimeError):sdk.validate(bad)
         bad=copy.deepcopy(report);bad['evidence']['standard_library']['schema']='nex.standard-library-consumption/1'
         with self.assertRaises(RuntimeError):sdk.validate(bad)
+        old=copy.deepcopy(report)
+        old_proof=old['evidence']['standard_library']
+        del old['resource_hashes']['lib/time_format.nex']
+        del old_proof['compiled_source_pins']['lib/time_format.nex']
+        with self.assertRaises(RuntimeError):sdk.validate(old)
+        old_proof['toolchain']=old['version']='1.1.0'
+        sdk.validate(old)
         old=copy.deepcopy(report)
         old_proof=old['evidence']['standard_library']
         old_proof['schema']='nex.standard-library-consumption/2'

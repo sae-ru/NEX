@@ -1,5 +1,5 @@
 {
-  "expected_revision": "d7bef1bccf84acd6e4ac92bfefbfc788912a26f8e25ce63e2356775934512e65",
+  "expected_revision": "78ef526bcf50178cd08598cca4a868f534322d7a64e16993d2bdfd7912407534",
   "replacements": [
     {
       "name": "type_patch::model::Parcel",

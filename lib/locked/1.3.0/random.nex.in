@@ -1,0 +1,24 @@
+/// Random bytes and bounded integers from the operating system.
+module std::random;
+
+/// Return the requested number of random bytes, up to 1 MiB.
+pub server fn system_bytes(count: i64) -> result<bytes> !{io} {
+  return os_random_bytes(count);
+}
+
+/// Sample uniformly from zero up to the exclusive positive bound.
+pub server fn below(exclusive: i64) -> result<i64> !{io} {
+  if exclusive <= 0 { return err("E_RANDOM_RANGE", "exclusive bound must be positive"); }
+  let maximum: i64 = 9223372036854775807;
+  let limit: i64 = maximum - maximum % exclusive;
+  var attempt: i64 = 0;
+  while attempt < 64 {
+    let data: bytes = system_bytes(8)?;
+    var value: i64 = data[0] % 128;
+    var i: i64 = 1;
+    while i < 8 { value = value * 256 + data[i]; i = i + 1; }
+    if value < limit { return ok(value % exclusive); }
+    attempt = attempt + 1;
+  }
+  return err("E_RANDOM", "random sampling exceeded its retry limit");
+}

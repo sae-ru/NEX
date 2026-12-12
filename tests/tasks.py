@@ -133,7 +133,8 @@ test fn examples() -> unit { assert(increment(2) == 3); }
         self.assertEqual(rows['entry-effects']['violations'],[])
         module=folder/'artifacts/task-module/module'
         mapping=json.loads((module/'nex-map.json').read_text())
-        self.assertEqual(mapping['schema'],'nex.typescript-map/2');self.assertEqual(mapping['language'],saved['language'])
+        self.assertEqual(saved['language'],'0.28')
+        self.assertEqual(mapping['schema'],'nex.typescript-map/2');self.assertEqual(mapping['language'],harness.CURRENT_LANGUAGE)
         self.assertEqual(mapping['revision'],revision);self.assertEqual(mapping['execution'],'task-generator')
         self.assertTrue((module/'nex-task-runtime.ts').is_file())
         for path in ['runtime/nex_task_application.cpp','web/nex-task-runtime.ts']:
@@ -146,8 +147,7 @@ test fn examples() -> unit { assert(increment(2) == 3); }
         effect_shape=next(value for value in schema['properties']['checks']['items']['oneOf']
                           if value['properties']['kind'].get('const')=='effects')
         effects=set(descriptor['effects'])
-        # Task JSON is version-independent; its effect criteria also describe
-        # explicitly selected030 source, while the fallback remains028.
+        # The task protocol has its own version independent of the source language.
         if '0.30' in descriptor.get('project_languages',[]) and descriptor['managed_references']['state_effect_enabled']:
             effects.add('state')
         self.assertEqual(set(effect_shape['properties']['allowed_effects']['items']['enum']),effects)
@@ -158,7 +158,9 @@ test fn examples() -> unit { assert(increment(2) == 3); }
         for check in task['checks']:
             if check['kind'] == 'build':
                 check['timeout_seconds'] = 180
-        self.assertEqual(task['language'],descriptor['version']);self.assertNotEqual(candidate,head)
+        self.assertEqual(task['language'],'0.28')
+        self.assertIn(task['language'],schema['properties']['language']['enum'])
+        self.assertNotEqual(candidate,head)
         context=self.cli('context','--symbol','taskdemo::solve','--revision',candidate)
         self.assertEqual(context['revision'],candidate)
         self.assertEqual(self.cli('history')['head'],head)

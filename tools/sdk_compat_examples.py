@@ -37,6 +37,7 @@ PROGRAMS = {
         "main.nex": ("sequence-containers-ok\n", ("work_containers::retained_versions",)),
         "tasks.nex": ("42\n", ("task_containers::snapshots_across_tasks",)),
     },
+    "source-syntax": {"main.nex": ("1485\n", ("transfers::totals",))},
 }
 WORKBOARD = {
     "client.nex": ("web", ("workboard::client_app::persistent_requests_and_worker_values",)),
@@ -66,7 +67,7 @@ SOURCE_PROJECTS = dict.fromkeys((
 }
 
 
-PUBLISHED_02801 = (set(PROGRAMS) - {"java-circular-fifo", "insertion-ordered-map"}) | {"workboard"}
+PUBLISHED_02801 = (set(PROGRAMS) - {"java-circular-fifo", "insertion-ordered-map", "source-syntax"}) | {"workboard"}
 LOCKED_PROJECTS = {"hash-containers", "sequence-containers", "java-long",
                    "insertion-ordered-map", "java-circular-fifo"}
 
@@ -238,16 +239,19 @@ def check_examples(baseline_nex: Path, candidate_nex: Path, examples: Path, root
             continue
         observed, errors, locks = {}, {}, {}
         build_dirs = {}
+        # A manifest and its nested example manifests are independent projects.
+        # Keep the leaf name for lock checks, but never reuse a parent's copy.
+        workspace = Path(str(len(projects))) / src.name
         for role, nex in roles.items():
-            build_dirs[role] = root / "build" / role / name
+            build_dirs[role] = root / "build" / role / workspace
             runtime_cache = root / "build" / "runtime-cache" / role
-            work = root / role / name
+            work = root / role / workspace
             shutil.copytree(src, work, ignore=shutil.ignore_patterns(".nex", "node_modules", ".build"))
             try:
                 observed[role] = observe(nex, work, name, build_dirs[role], runtime_cache, examples)
                 if lock_sha is not None:
                     locks[role] = check_lock(nex, work, spec["entry"], lock_sha,
-                                             root / "dependency-locks" / role / name)
+                                             root / "dependency-locks" / role / workspace)
             except ValueError as error:
                 errors[role] = str(error)
             except subprocess.TimeoutExpired as error:

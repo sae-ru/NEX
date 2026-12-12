@@ -58,7 +58,7 @@ def save(path, value):
 
 def catalogue():
     result = decode((HERE / 'tasks.json').read_bytes())
-    if result['schema'] != 'nex.llm-campaign-tasks/1' or result['language'] != '0.28':
+    if result['schema'] != 'nex.llm-campaign-tasks/1' or result['language'] != '0.30':
         raise ValueError('unknown task catalogue')
     items = {}
     for item in result['tasks']:
@@ -249,7 +249,7 @@ def check(candidate, task, language, output, *, compiler=None, cpp=None,
             discovery = run('discovery', [compiler, 'describe', '--kind', 'index', '--json'], compile_phase=True)
             if discovery['exit_code'] != 0: raise ValueError('NEX discovery failed')
             descriptor = decode((output / discovery['stdout']).read_bytes())
-            if descriptor.get('language') != '0.28': raise ValueError('campaign requires current language0.28')
+            if descriptor.get('language') != '0.30': raise ValueError('campaign requires current language 0.30')
             tool_pins['nex']['index'] = descriptor
             cache = Path(cache).resolve() if cache else output / 'native-cache'
             marker = {'schema': 'nex.llm-acceptance-cache/1', 'compiler_sha256': pin}
@@ -259,7 +259,7 @@ def check(candidate, task, language, output, *, compiler=None, cpp=None,
             body = files['candidate.nex'].decode() + '\n' + drivers.nex_driver(task, cases)
             (workspace / 'main.nex').write_text(body, encoding='utf-8')
             (output / 'driver.nex').write_text(body, encoding='utf-8')
-            save(workspace / 'nex.json', {'schema': 'nex.project/1', 'language': '0.28', 'entry': 'main.nex'})
+            save(workspace / 'nex.json', {'schema': 'nex.project/1', 'language': '0.30', 'entry': 'main.nex'})
             checked = run('source-check', [compiler, 'check', '--json'], compile_phase=True)
             if checked['exit_code'] == 0 and not checked['stopped']:
                 observe(run('reference', [compiler, 'eval', '--json'], compile_phase=True), nex=True)

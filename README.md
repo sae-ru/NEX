@@ -33,7 +33,7 @@ UI, native HTTP server and SQLite.
 
 ## What changed in the development build
 
-The source language remains 0.30. Run `nex describe --field source_syntax --json` to check the compiler in use. Previously released SDKs with the same language version may lack the extensions.
+The **SDK 1.4.0 release candidate** adds the following features to language 0.30. The download links above still point to SDK 1.3.0. Build from source to run the example and use `nex describe --field source_syntax --json` to check the active compiler.
 
 The second transfer below retains the first transfer's endpoints and changes only the amount. Save this as `main.nex` and run `nex test main.nex --json`.
 
@@ -175,7 +175,7 @@ platform acceptance.
 
 ## Development status
 
-The compiler in `main` reports **toolchain 1.3.0 / language 0.30 / task ABIs 7/8**.
+The compiler in `main` reports **toolchain 1.4.0 / language 0.30 / task ABIs 7/8**.
 All ordinary projects use 0.30. Retained 0.28 and 0.29 graphs can be inspected
 and explicitly migrated. **SDK 1.3.0** is available for macOS ARM64, Windows x64,
 Linux x86-64 and Linux ARM64. [Download the SDK](https://github.com/sae-ru/NEX/releases/tag/v1.3.0) · [Migration guide](docs/compatibility.md#archived-source-and-the-physical-projection)

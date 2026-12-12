@@ -1,7 +1,7 @@
 {
   "schema": "nex.llm-campaign-tasks/1",
   "status": "prepared_sources_and_host_controls_not_model_trials",
-  "language": "0.28",
+  "language": "0.30",
   "languages": [
     "nex",
     "cpp",

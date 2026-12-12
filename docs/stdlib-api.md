@@ -85,7 +85,7 @@ pub struct Context
 user: str
 ```
 
-[Source `@std/api.nex:4`](../lib/api.nex#L4)
+[Source `@std/api.nex:5`](../lib/api.nex#L5)
 
 #### `std::api::Context::request_id`
 
@@ -93,7 +93,7 @@ user: str
 request_id: str
 ```
 
-[Source `@std/api.nex:4`](../lib/api.nex#L4)
+[Source `@std/api.nex:6`](../lib/api.nex#L6)
 
 ## `std::archive`
 
@@ -117,7 +117,7 @@ An archive entry containing a relative UTF-8 path and its uncompressed data.
 path: str
 ```
 
-[Source `@std/archive.nex:5`](../lib/archive.nex#L5)
+[Source `@std/archive.nex:6`](../lib/archive.nex#L6)
 
 #### `std::archive::File::content`
 
@@ -125,7 +125,7 @@ path: str
 content: bytes
 ```
 
-[Source `@std/archive.nex:5`](../lib/archive.nex#L5)
+[Source `@std/archive.nex:7`](../lib/archive.nex#L7)
 
 ### `std::archive::gunzip`
 
@@ -135,7 +135,7 @@ pub server fn gunzip(data: bytes, output_limit: i64) -> result<bytes>
 
 Expand a gzip stream within the requested byte limit.
 
-[Source `@std/archive.nex:31`](../lib/archive.nex#L31)
+[Source `@std/archive.nex:38`](../lib/archive.nex#L38)
 
 ### `std::archive::gzip`
 
@@ -145,7 +145,7 @@ pub server fn gzip(data: bytes, output_limit: i64) -> result<bytes>
 
 Compress bytes into a gzip stream within the output byte limit.
 
-[Source `@std/archive.nex:26`](../lib/archive.nex#L26)
+[Source `@std/archive.nex:33`](../lib/archive.nex#L33)
 
 ### `std::archive::pack`
 
@@ -155,7 +155,7 @@ pub server fn pack(format: str, files: list<File>, output_limit: i64) -> result<
 
 Pack ordinary files as zip or tar within the output byte limit.
 
-[Source `@std/archive.nex:8`](../lib/archive.nex#L8)
+[Source `@std/archive.nex:11`](../lib/archive.nex#L11)
 
 ### `std::archive::unpack`
 
@@ -165,7 +165,7 @@ pub server fn unpack(format: str, data: bytes, output_limit: i64) -> result<list
 
 Read ordinary file entries from zip or tar within the expanded byte limit.
 
-[Source `@std/archive.nex:18`](../lib/archive.nex#L18)
+[Source `@std/archive.nex:25`](../lib/archive.nex#L25)
 
 ## `std::async_io`
 
@@ -189,7 +189,7 @@ A bounded chunk and the end-of-stream marker. The last chunk may contain data.
 data: bytes
 ```
 
-[Source `@std/async_io.nex:9`](../lib/async_io.nex#L9)
+[Source `@std/async_io.nex:10`](../lib/async_io.nex#L10)
 
 #### `std::async_io::Chunk::done`
 
@@ -197,7 +197,7 @@ data: bytes
 done: bool
 ```
 
-[Source `@std/async_io.nex:9`](../lib/async_io.nex#L9)
+[Source `@std/async_io.nex:11`](../lib/async_io.nex#L11)
 
 ### `std::async_io::Database`
 
@@ -207,7 +207,7 @@ pub enum Database
 
 A supported native SQL driver.
 
-[Source `@std/async_io.nex:58`](../lib/async_io.nex#L58)
+[Source `@std/async_io.nex:74`](../lib/async_io.nex#L74)
 
 #### `std::async_io::Database::SQLite`
 
@@ -215,7 +215,7 @@ A supported native SQL driver.
 SQLite()
 ```
 
-[Source `@std/async_io.nex:58`](../lib/async_io.nex#L58)
+[Source `@std/async_io.nex:75`](../lib/async_io.nex#L75)
 
 #### `std::async_io::Database::PostgreSQL`
 
@@ -223,7 +223,7 @@ SQLite()
 PostgreSQL()
 ```
 
-[Source `@std/async_io.nex:58`](../lib/async_io.nex#L58)
+[Source `@std/async_io.nex:76`](../lib/async_io.nex#L76)
 
 ### `std::async_io::HttpReader`
 
@@ -233,7 +233,7 @@ pub struct HttpReader
 
 An HTTP body that can be read using the same Chunk contract as a file.
 
-[Source `@std/async_io.nex:12`](../lib/async_io.nex#L12)
+[Source `@std/async_io.nex:15`](../lib/async_io.nex#L15)
 
 #### `std::async_io::HttpReader::provider`
 
@@ -241,7 +241,7 @@ An HTTP body that can be read using the same Chunk contract as a file.
 provider: std::http_stream::Client
 ```
 
-[Source `@std/async_io.nex:12`](../lib/async_io.nex#L12)
+[Source `@std/async_io.nex:16`](../lib/async_io.nex#L16)
 
 #### `std::async_io::HttpReader::response`
 
@@ -249,57 +249,57 @@ provider: std::http_stream::Client
 response: std::http_stream::Response
 ```
 
-[Source `@std/async_io.nex:12`](../lib/async_io.nex#L12)
+[Source `@std/async_io.nex:17`](../lib/async_io.nex#L17)
 
 ### `std::async_io::close_http`
 
 ```nex
-pub server fn close_http(stream: HttpReader) -> bool !{task,ffi}
+pub server fn close_http(stream: HttpReader) -> bool !{task, ffi}
 ```
 
 Release the HTTP stream, cancelling further reads and physical transfer.
 
-[Source `@std/async_io.nex:34`](../lib/async_io.nex#L34)
+[Source `@std/async_io.nex:42`](../lib/async_io.nex#L42)
 
 ### `std::async_io::open_http`
 
 ```nex
-pub server fn open_http(provider: http::Client, request: http::Request) -> result<HttpReader> !{task,ffi}
+pub server fn open_http(provider: http::Client, request: http::Request) -> result<HttpReader> !{task, ffi}
 ```
 
 Open an HTTP stream with a total byte limit and provider deadline in milliseconds.
 
-[Source `@std/async_io.nex:15`](../lib/async_io.nex#L15)
+[Source `@std/async_io.nex:21`](../lib/async_io.nex#L21)
 
 ### `std::async_io::query`
 
 ```nex
-pub server fn query(database: Database, statement: str, params: list<sql::Value>, timeout_ms: i64) -> result<list<list<sql::Column>>> !{task,db}
+pub server fn query(database: Database, statement: str, params: list<sql::Value>, timeout_ms: i64) -> result<list<list<sql::Column>>> !{task, db}
 ```
 
 Run a read-only query on the same bounded I/O pool as files with an explicit deadline.
 
-[Source `@std/async_io.nex:61`](../lib/async_io.nex#L61)
+[Source `@std/async_io.nex:80`](../lib/async_io.nex#L80)
 
 ### `std::async_io::read_file`
 
 ```nex
-pub server fn read_file(stream: file, maximum: i64) -> result<Chunk> !{task,fs}
+pub server fn read_file(stream: file, maximum: i64) -> result<Chunk> !{task, fs}
 ```
 
 Read at most maximum bytes from a regular file through the task I/O pool.
 
-[Source `@std/async_io.nex:21`](../lib/async_io.nex#L21)
+[Source `@std/async_io.nex:27`](../lib/async_io.nex#L27)
 
 ### `std::async_io::read_http`
 
 ```nex
-pub server fn read_http(stream: HttpReader, maximum: i64) -> result<Chunk> !{task,ffi}
+pub server fn read_http(stream: HttpReader, maximum: i64) -> result<Chunk> !{task, ffi}
 ```
 
 Read at most maximum bytes from an HTTP body through its asynchronous provider.
 
-[Source `@std/async_io.nex:28`](../lib/async_io.nex#L28)
+[Source `@std/async_io.nex:36`](../lib/async_io.nex#L36)
 
 ### `std::async_io::row_at`
 
@@ -309,17 +309,17 @@ pub fn row_at<T>(rows: list<T>, index: i64) -> result<option::Option<T>>
 
 Return the next row or the absence of a row from an already materialized SQL result.
 
-[Source `@std/async_io.nex:51`](../lib/async_io.nex#L51)
+[Source `@std/async_io.nex:63`](../lib/async_io.nex#L63)
 
 ### `std::async_io::write_file`
 
 ```nex
-pub server fn write_file(stream: file, data: bytes) -> result<i64> !{task,fs}
+pub server fn write_file(stream: file, data: bytes) -> result<i64> !{task, fs}
 ```
 
 Write the entire chunk to a file through the task I/O pool, retrying short writes.
 
-[Source `@std/async_io.nex:39`](../lib/async_io.nex#L39)
+[Source `@std/async_io.nex:47`](../lib/async_io.nex#L47)
 
 ## `std::bigint`
 
@@ -335,7 +335,7 @@ pub struct Division
 
 A quotient truncated toward zero and a remainder with the dividend sign.
 
-[Source `@std/bigint.nex:9`](../lib/bigint.nex#L9)
+[Source `@std/bigint.nex:12`](../lib/bigint.nex#L12)
 
 #### `std::bigint::Division::quotient`
 
@@ -343,7 +343,7 @@ A quotient truncated toward zero and a remainder with the dividend sign.
 quotient: std::bigint::Int
 ```
 
-[Source `@std/bigint.nex:9`](../lib/bigint.nex#L9)
+[Source `@std/bigint.nex:13`](../lib/bigint.nex#L13)
 
 #### `std::bigint::Division::remainder`
 
@@ -351,7 +351,7 @@ quotient: std::bigint::Int
 remainder: std::bigint::Int
 ```
 
-[Source `@std/bigint.nex:9`](../lib/bigint.nex#L9)
+[Source `@std/bigint.nex:14`](../lib/bigint.nex#L14)
 
 ### `std::bigint::Int`
 
@@ -369,7 +369,7 @@ A signed integer in canonical little-endian limbs.
 negative: bool
 ```
 
-[Source `@std/bigint.nex:7`](../lib/bigint.nex#L7)
+[Source `@std/bigint.nex:8`](../lib/bigint.nex#L8)
 
 #### `std::bigint::Int::limbs`
 
@@ -377,7 +377,7 @@ negative: bool
 limbs: list<i64>
 ```
 
-[Source `@std/bigint.nex:7`](../lib/bigint.nex#L7)
+[Source `@std/bigint.nex:9`](../lib/bigint.nex#L9)
 
 ### `std::bigint::add`
 
@@ -387,7 +387,7 @@ pub fn add(left: Int, right: Int) -> result<Int>
 
 Add two exact integers.
 
-[Source `@std/bigint.nex:136`](../lib/bigint.nex#L136)
+[Source `@std/bigint.nex:195`](../lib/bigint.nex#L195)
 
 ### `std::bigint::compare`
 
@@ -397,7 +397,7 @@ pub fn compare(left: Int, right: Int) -> result<i64>
 
 Return negative, zero or positive according to numeric order.
 
-[Source `@std/bigint.nex:94`](../lib/bigint.nex#L94)
+[Source `@std/bigint.nex:140`](../lib/bigint.nex#L140)
 
 ### `std::bigint::divide`
 
@@ -407,7 +407,7 @@ pub fn divide(left: Int, right: Int) -> result<Division>
 
 Return the quotient and remainder. A zero divisor is an error.
 
-[Source `@std/bigint.nex:193`](../lib/bigint.nex#L193)
+[Source `@std/bigint.nex:266`](../lib/bigint.nex#L266)
 
 ### `std::bigint::format`
 
@@ -417,7 +417,7 @@ pub fn format(value: Int) -> result<str>
 
 Return the canonical signed decimal representation.
 
-[Source `@std/bigint.nex:67`](../lib/bigint.nex#L67)
+[Source `@std/bigint.nex:97`](../lib/bigint.nex#L97)
 
 ### `std::bigint::multiply`
 
@@ -427,7 +427,7 @@ pub fn multiply(left: Int, right: Int) -> result<Int>
 
 Multiply two exact integers within the digit limit.
 
-[Source `@std/bigint.nex:154`](../lib/bigint.nex#L154)
+[Source `@std/bigint.nex:217`](../lib/bigint.nex#L217)
 
 ### `std::bigint::parse`
 
@@ -437,7 +437,7 @@ pub fn parse(value: str) -> result<Int>
 
 Parse ASCII decimal digits with an optional leading sign.
 
-[Source `@std/bigint.nex:39`](../lib/bigint.nex#L39)
+[Source `@std/bigint.nex:63`](../lib/bigint.nex#L63)
 
 ### `std::bigint::subtract`
 
@@ -447,7 +447,7 @@ pub fn subtract(left: Int, right: Int) -> result<Int>
 
 Subtract the right operand from the left.
 
-[Source `@std/bigint.nex:148`](../lib/bigint.nex#L148)
+[Source `@std/bigint.nex:209`](../lib/bigint.nex#L209)
 
 ### `std::bigint::zero`
 
@@ -457,7 +457,7 @@ pub fn zero() -> Int
 
 Return the canonical zero.
 
-[Source `@std/bigint.nex:12`](../lib/bigint.nex#L12)
+[Source `@std/bigint.nex:18`](../lib/bigint.nex#L18)
 
 ## `std::buffer`
 
@@ -481,7 +481,7 @@ The storage owner. Copies refer to the same buffer and are invalidated together.
 owner: cell<i64>
 ```
 
-[Source `@std/buffer.nex:5`](../lib/buffer.nex#L5)
+[Source `@std/buffer.nex:6`](../lib/buffer.nex#L6)
 
 ### `std::buffer::allocate`
 
@@ -491,7 +491,7 @@ pub fn allocate(length: i64) -> result<Buffer> !{state}
 
 Allocate length zero-initialized bytes. The maximum is 16 MiB.
 
-[Source `@std/buffer.nex:8`](../lib/buffer.nex#L8)
+[Source `@std/buffer.nex:10`](../lib/buffer.nex#L10)
 
 ### `std::buffer::at`
 
@@ -501,7 +501,7 @@ pub fn at(buffer: Buffer, index: i64) -> result<i64> !{state}
 
 Read one byte by zero-based index.
 
-[Source `@std/buffer.nex:15`](../lib/buffer.nex#L15)
+[Source `@std/buffer.nex:17`](../lib/buffer.nex#L17)
 
 ### `std::buffer::close`
 
@@ -511,7 +511,7 @@ pub fn close(buffer: Buffer) -> result<bool> !{state}
 
 Discard the storage and invalidate every handle.
 
-[Source `@std/buffer.nex:30`](../lib/buffer.nex#L30)
+[Source `@std/buffer.nex:32`](../lib/buffer.nex#L32)
 
 ### `std::buffer::freeze`
 
@@ -521,7 +521,7 @@ pub fn freeze(buffer: Buffer) -> result<bytes> !{state}
 
 Publish immutable bytes and invalidate every handle to the mutable storage.
 
-[Source `@std/buffer.nex:25`](../lib/buffer.nex#L25)
+[Source `@std/buffer.nex:27`](../lib/buffer.nex#L27)
 
 ### `std::buffer::put`
 
@@ -531,7 +531,7 @@ pub fn put(buffer: Buffer, index: i64, value: i64) -> result<bool> !{state}
 
 Replace one byte in place. Values must be in 0..255.
 
-[Source `@std/buffer.nex:20`](../lib/buffer.nex#L20)
+[Source `@std/buffer.nex:22`](../lib/buffer.nex#L22)
 
 ## `std::cli`
 
@@ -545,7 +545,7 @@ Import from `std/cli.nex`.
 pub struct Argument
 ```
 
-[Source `@std/cli.nex:8`](../lib/cli.nex#L8)
+[Source `@std/cli.nex:14`](../lib/cli.nex#L14)
 
 #### `std::cli::Argument::name`
 
@@ -553,7 +553,7 @@ pub struct Argument
 name: str
 ```
 
-[Source `@std/cli.nex:8`](../lib/cli.nex#L8)
+[Source `@std/cli.nex:15`](../lib/cli.nex#L15)
 
 #### `std::cli::Argument::value`
 
@@ -561,7 +561,7 @@ name: str
 value: str
 ```
 
-[Source `@std/cli.nex:8`](../lib/cli.nex#L8)
+[Source `@std/cli.nex:16`](../lib/cli.nex#L16)
 
 ### `std::cli::Flag`
 
@@ -569,7 +569,7 @@ value: str
 pub struct Flag
 ```
 
-[Source `@std/cli.nex:7`](../lib/cli.nex#L7)
+[Source `@std/cli.nex:10`](../lib/cli.nex#L10)
 
 #### `std::cli::Flag::name`
 
@@ -577,7 +577,7 @@ pub struct Flag
 name: str
 ```
 
-[Source `@std/cli.nex:7`](../lib/cli.nex#L7)
+[Source `@std/cli.nex:11`](../lib/cli.nex#L11)
 
 #### `std::cli::Flag::mode`
 
@@ -585,7 +585,7 @@ name: str
 mode: std::cli::Mode
 ```
 
-[Source `@std/cli.nex:7`](../lib/cli.nex#L7)
+[Source `@std/cli.nex:12`](../lib/cli.nex#L12)
 
 ### `std::cli::Mode`
 
@@ -601,7 +601,7 @@ pub enum Mode
 Switch()
 ```
 
-[Source `@std/cli.nex:6`](../lib/cli.nex#L6)
+[Source `@std/cli.nex:7`](../lib/cli.nex#L7)
 
 #### `std::cli::Mode::Value`
 
@@ -609,7 +609,7 @@ Switch()
 Value()
 ```
 
-[Source `@std/cli.nex:6`](../lib/cli.nex#L6)
+[Source `@std/cli.nex:8`](../lib/cli.nex#L8)
 
 ### `std::cli::Parsed`
 
@@ -617,7 +617,7 @@ Value()
 pub struct Parsed
 ```
 
-[Source `@std/cli.nex:9`](../lib/cli.nex#L9)
+[Source `@std/cli.nex:18`](../lib/cli.nex#L18)
 
 #### `std::cli::Parsed::options`
 
@@ -625,7 +625,7 @@ pub struct Parsed
 options: list<std::cli::Argument>
 ```
 
-[Source `@std/cli.nex:9`](../lib/cli.nex#L9)
+[Source `@std/cli.nex:19`](../lib/cli.nex#L19)
 
 #### `std::cli::Parsed::positional`
 
@@ -633,7 +633,7 @@ options: list<std::cli::Argument>
 positional: list<str>
 ```
 
-[Source `@std/cli.nex:9`](../lib/cli.nex#L9)
+[Source `@std/cli.nex:20`](../lib/cli.nex#L20)
 
 ### `std::cli::args`
 
@@ -643,7 +643,7 @@ pub server fn args() -> result<list<str>> !{io}
 
 Read the arguments after the program name as strict UTF-8.
 
-[Source `@std/cli.nex:12`](../lib/cli.nex#L12)
+[Source `@std/cli.nex:24`](../lib/cli.nex#L24)
 
 ### `std::cli::parse`
 
@@ -653,7 +653,7 @@ pub fn parse(values: list<str>, flags: list<Flag>) -> result<Parsed>
 
 Parse declared long flags and preserve their order. -- ends flag parsing.
 
-[Source `@std/cli.nex:33`](../lib/cli.nex#L33)
+[Source `@std/cli.nex:55`](../lib/cli.nex#L55)
 
 ### `std::cli::read_stdin`
 
@@ -663,7 +663,7 @@ pub server fn read_stdin(maximum: i64) -> result<bytes> !{io}
 
 Read up to maximum bytes from stdin. An empty buffer denotes end of input.
 
-[Source `@std/cli.nex:15`](../lib/cli.nex#L15)
+[Source `@std/cli.nex:29`](../lib/cli.nex#L29)
 
 ### `std::cli::write_stderr`
 
@@ -673,7 +673,7 @@ pub server fn write_stderr(value: bytes) -> result<i64> !{io}
 
 Write all bytes to stderr, without inserting a line separator.
 
-[Source `@std/cli.nex:21`](../lib/cli.nex#L21)
+[Source `@std/cli.nex:39`](../lib/cli.nex#L39)
 
 ### `std::cli::write_stdout`
 
@@ -683,7 +683,7 @@ pub server fn write_stdout(value: bytes) -> result<i64> !{io}
 
 Write all bytes to stdout, without inserting a line separator.
 
-[Source `@std/cli.nex:18`](../lib/cli.nex#L18)
+[Source `@std/cli.nex:34`](../lib/cli.nex#L34)
 
 ## `std::compute`
 
@@ -695,7 +695,7 @@ Import from `std/compute.nex`.
 pub struct Capability
 ```
 
-[Source `@std/compute.nex:10`](../lib/compute.nex#L10)
+[Source `@std/compute.nex:36`](../lib/compute.nex#L36)
 
 #### `std::compute::Capability::operation`
 
@@ -703,7 +703,7 @@ pub struct Capability
 operation: std::compute::OperationKind
 ```
 
-[Source `@std/compute.nex:10`](../lib/compute.nex#L10)
+[Source `@std/compute.nex:37`](../lib/compute.nex#L37)
 
 #### `std::compute::Capability::input`
 
@@ -711,7 +711,7 @@ operation: std::compute::OperationKind
 input: std::compute::DType
 ```
 
-[Source `@std/compute.nex:10`](../lib/compute.nex#L10)
+[Source `@std/compute.nex:38`](../lib/compute.nex#L38)
 
 #### `std::compute::Capability::output`
 
@@ -719,7 +719,7 @@ input: std::compute::DType
 output: std::compute::DType
 ```
 
-[Source `@std/compute.nex:10`](../lib/compute.nex#L10)
+[Source `@std/compute.nex:39`](../lib/compute.nex#L39)
 
 ### `std::compute::Context`
 
@@ -727,7 +727,7 @@ output: std::compute::DType
 pub struct Context
 ```
 
-[Source `@std/compute.nex:15`](../lib/compute.nex#L15)
+[Source `@std/compute.nex:66`](../lib/compute.nex#L66)
 
 #### `std::compute::Context::devices`
 
@@ -735,7 +735,7 @@ pub struct Context
 devices: list<std::compute::Device>
 ```
 
-[Source `@std/compute.nex:15`](../lib/compute.nex#L15)
+[Source `@std/compute.nex:67`](../lib/compute.nex#L67)
 
 #### `std::compute::Context::invoke`
 
@@ -743,7 +743,7 @@ devices: list<std::compute::Device>
 invoke: server fn(std::compute::Request,std::compute::Device)->result<std::compute::Response>!{ffi}
 ```
 
-[Source `@std/compute.nex:15`](../lib/compute.nex#L15)
+[Source `@std/compute.nex:68`](../lib/compute.nex#L68)
 
 ### `std::compute::DType`
 
@@ -759,7 +759,7 @@ pub enum DType
 U8()
 ```
 
-[Source `@std/compute.nex:3`](../lib/compute.nex#L3)
+[Source `@std/compute.nex:4`](../lib/compute.nex#L4)
 
 #### `std::compute::DType::I8`
 
@@ -767,7 +767,7 @@ U8()
 I8()
 ```
 
-[Source `@std/compute.nex:3`](../lib/compute.nex#L3)
+[Source `@std/compute.nex:5`](../lib/compute.nex#L5)
 
 #### `std::compute::DType::I32`
 
@@ -775,7 +775,7 @@ I8()
 I32()
 ```
 
-[Source `@std/compute.nex:3`](../lib/compute.nex#L3)
+[Source `@std/compute.nex:6`](../lib/compute.nex#L6)
 
 ### `std::compute::Device`
 
@@ -783,7 +783,7 @@ I32()
 pub struct Device
 ```
 
-[Source `@std/compute.nex:11`](../lib/compute.nex#L11)
+[Source `@std/compute.nex:41`](../lib/compute.nex#L41)
 
 #### `std::compute::Device::kind`
 
@@ -791,7 +791,7 @@ pub struct Device
 kind: std::compute::Kind
 ```
 
-[Source `@std/compute.nex:11`](../lib/compute.nex#L11)
+[Source `@std/compute.nex:42`](../lib/compute.nex#L42)
 
 #### `std::compute::Device::id`
 
@@ -799,7 +799,7 @@ kind: std::compute::Kind
 id: str
 ```
 
-[Source `@std/compute.nex:11`](../lib/compute.nex#L11)
+[Source `@std/compute.nex:43`](../lib/compute.nex#L43)
 
 #### `std::compute::Device::provider`
 
@@ -807,7 +807,7 @@ id: str
 provider: str
 ```
 
-[Source `@std/compute.nex:11`](../lib/compute.nex#L11)
+[Source `@std/compute.nex:44`](../lib/compute.nex#L44)
 
 #### `std::compute::Device::version`
 
@@ -815,7 +815,7 @@ provider: str
 version: str
 ```
 
-[Source `@std/compute.nex:11`](../lib/compute.nex#L11)
+[Source `@std/compute.nex:45`](../lib/compute.nex#L45)
 
 #### `std::compute::Device::provenance`
 
@@ -823,7 +823,7 @@ version: str
 provenance: str
 ```
 
-[Source `@std/compute.nex:11`](../lib/compute.nex#L11)
+[Source `@std/compute.nex:46`](../lib/compute.nex#L46)
 
 #### `std::compute::Device::capabilities`
 
@@ -831,7 +831,7 @@ provenance: str
 capabilities: list<std::compute::Capability>
 ```
 
-[Source `@std/compute.nex:11`](../lib/compute.nex#L11)
+[Source `@std/compute.nex:47`](../lib/compute.nex#L47)
 
 ### `std::compute::Fallback`
 
@@ -839,7 +839,7 @@ capabilities: list<std::compute::Capability>
 pub enum Fallback
 ```
 
-[Source `@std/compute.nex:7`](../lib/compute.nex#L7)
+[Source `@std/compute.nex:23`](../lib/compute.nex#L23)
 
 #### `std::compute::Fallback::Deny`
 
@@ -847,7 +847,7 @@ pub enum Fallback
 Deny()
 ```
 
-[Source `@std/compute.nex:7`](../lib/compute.nex#L7)
+[Source `@std/compute.nex:24`](../lib/compute.nex#L24)
 
 #### `std::compute::Fallback::CPU`
 
@@ -855,7 +855,7 @@ Deny()
 CPU()
 ```
 
-[Source `@std/compute.nex:7`](../lib/compute.nex#L7)
+[Source `@std/compute.nex:25`](../lib/compute.nex#L25)
 
 ### `std::compute::Kind`
 
@@ -863,7 +863,7 @@ CPU()
 pub enum Kind
 ```
 
-[Source `@std/compute.nex:4`](../lib/compute.nex#L4)
+[Source `@std/compute.nex:8`](../lib/compute.nex#L8)
 
 #### `std::compute::Kind::CPU`
 
@@ -871,7 +871,7 @@ pub enum Kind
 CPU()
 ```
 
-[Source `@std/compute.nex:4`](../lib/compute.nex#L4)
+[Source `@std/compute.nex:9`](../lib/compute.nex#L9)
 
 #### `std::compute::Kind::GPU`
 
@@ -879,7 +879,7 @@ CPU()
 GPU()
 ```
 
-[Source `@std/compute.nex:4`](../lib/compute.nex#L4)
+[Source `@std/compute.nex:10`](../lib/compute.nex#L10)
 
 #### `std::compute::Kind::NPU`
 
@@ -887,7 +887,7 @@ GPU()
 NPU()
 ```
 
-[Source `@std/compute.nex:4`](../lib/compute.nex#L4)
+[Source `@std/compute.nex:11`](../lib/compute.nex#L11)
 
 ### `std::compute::Operation`
 
@@ -895,7 +895,7 @@ NPU()
 pub enum Operation
 ```
 
-[Source `@std/compute.nex:6`](../lib/compute.nex#L6)
+[Source `@std/compute.nex:18`](../lib/compute.nex#L18)
 
 #### `std::compute::Operation::Add`
 
@@ -903,7 +903,7 @@ pub enum Operation
 Add()
 ```
 
-[Source `@std/compute.nex:6`](../lib/compute.nex#L6)
+[Source `@std/compute.nex:19`](../lib/compute.nex#L19)
 
 #### `std::compute::Operation::Affine`
 
@@ -911,7 +911,7 @@ Add()
 Affine(scale: i64)
 ```
 
-[Source `@std/compute.nex:6`](../lib/compute.nex#L6)
+[Source `@std/compute.nex:20`](../lib/compute.nex#L20)
 
 #### `std::compute::Operation::Matmul`
 
@@ -919,7 +919,7 @@ Affine(scale: i64)
 Matmul()
 ```
 
-[Source `@std/compute.nex:6`](../lib/compute.nex#L6)
+[Source `@std/compute.nex:21`](../lib/compute.nex#L21)
 
 ### `std::compute::OperationKind`
 
@@ -927,7 +927,7 @@ Matmul()
 pub enum OperationKind
 ```
 
-[Source `@std/compute.nex:5`](../lib/compute.nex#L5)
+[Source `@std/compute.nex:13`](../lib/compute.nex#L13)
 
 #### `std::compute::OperationKind::Add`
 
@@ -935,7 +935,7 @@ pub enum OperationKind
 Add()
 ```
 
-[Source `@std/compute.nex:5`](../lib/compute.nex#L5)
+[Source `@std/compute.nex:14`](../lib/compute.nex#L14)
 
 #### `std::compute::OperationKind::Affine`
 
@@ -943,7 +943,7 @@ Add()
 Affine()
 ```
 
-[Source `@std/compute.nex:5`](../lib/compute.nex#L5)
+[Source `@std/compute.nex:15`](../lib/compute.nex#L15)
 
 #### `std::compute::OperationKind::Matmul`
 
@@ -951,7 +951,7 @@ Affine()
 Matmul()
 ```
 
-[Source `@std/compute.nex:5`](../lib/compute.nex#L5)
+[Source `@std/compute.nex:16`](../lib/compute.nex#L16)
 
 ### `std::compute::Request`
 
@@ -959,7 +959,7 @@ Matmul()
 pub struct Request
 ```
 
-[Source `@std/compute.nex:12`](../lib/compute.nex#L12)
+[Source `@std/compute.nex:49`](../lib/compute.nex#L49)
 
 #### `std::compute::Request::version`
 
@@ -967,7 +967,7 @@ pub struct Request
 version: i64
 ```
 
-[Source `@std/compute.nex:12`](../lib/compute.nex#L12)
+[Source `@std/compute.nex:50`](../lib/compute.nex#L50)
 
 #### `std::compute::Request::id`
 
@@ -975,7 +975,7 @@ version: i64
 id: str
 ```
 
-[Source `@std/compute.nex:12`](../lib/compute.nex#L12)
+[Source `@std/compute.nex:51`](../lib/compute.nex#L51)
 
 #### `std::compute::Request::operation`
 
@@ -983,7 +983,7 @@ id: str
 operation: std::compute::Operation
 ```
 
-[Source `@std/compute.nex:12`](../lib/compute.nex#L12)
+[Source `@std/compute.nex:52`](../lib/compute.nex#L52)
 
 #### `std::compute::Request::inputs`
 
@@ -991,7 +991,7 @@ operation: std::compute::Operation
 inputs: list<std::compute::Tensor>
 ```
 
-[Source `@std/compute.nex:12`](../lib/compute.nex#L12)
+[Source `@std/compute.nex:53`](../lib/compute.nex#L53)
 
 #### `std::compute::Request::device`
 
@@ -999,7 +999,7 @@ inputs: list<std::compute::Tensor>
 device: std::compute::Selection
 ```
 
-[Source `@std/compute.nex:12`](../lib/compute.nex#L12)
+[Source `@std/compute.nex:54`](../lib/compute.nex#L54)
 
 #### `std::compute::Request::fallback`
 
@@ -1007,7 +1007,7 @@ device: std::compute::Selection
 fallback: std::compute::Fallback
 ```
 
-[Source `@std/compute.nex:12`](../lib/compute.nex#L12)
+[Source `@std/compute.nex:55`](../lib/compute.nex#L55)
 
 ### `std::compute::Response`
 
@@ -1015,7 +1015,7 @@ fallback: std::compute::Fallback
 pub struct Response
 ```
 
-[Source `@std/compute.nex:13`](../lib/compute.nex#L13)
+[Source `@std/compute.nex:57`](../lib/compute.nex#L57)
 
 #### `std::compute::Response::version`
 
@@ -1023,7 +1023,7 @@ pub struct Response
 version: i64
 ```
 
-[Source `@std/compute.nex:13`](../lib/compute.nex#L13)
+[Source `@std/compute.nex:58`](../lib/compute.nex#L58)
 
 #### `std::compute::Response::id`
 
@@ -1031,7 +1031,7 @@ version: i64
 id: str
 ```
 
-[Source `@std/compute.nex:13`](../lib/compute.nex#L13)
+[Source `@std/compute.nex:59`](../lib/compute.nex#L59)
 
 #### `std::compute::Response::output`
 
@@ -1039,7 +1039,7 @@ id: str
 output: std::compute::Tensor
 ```
 
-[Source `@std/compute.nex:13`](../lib/compute.nex#L13)
+[Source `@std/compute.nex:60`](../lib/compute.nex#L60)
 
 #### `std::compute::Response::device`
 
@@ -1047,7 +1047,7 @@ output: std::compute::Tensor
 device: std::compute::Device
 ```
 
-[Source `@std/compute.nex:13`](../lib/compute.nex#L13)
+[Source `@std/compute.nex:61`](../lib/compute.nex#L61)
 
 #### `std::compute::Response::fallback_used`
 
@@ -1055,7 +1055,7 @@ device: std::compute::Device
 fallback_used: bool
 ```
 
-[Source `@std/compute.nex:13`](../lib/compute.nex#L13)
+[Source `@std/compute.nex:62`](../lib/compute.nex#L62)
 
 #### `std::compute::Response::fallback_reason`
 
@@ -1063,7 +1063,7 @@ fallback_used: bool
 fallback_reason: str
 ```
 
-[Source `@std/compute.nex:13`](../lib/compute.nex#L13)
+[Source `@std/compute.nex:63`](../lib/compute.nex#L63)
 
 ### `std::compute::Selection`
 
@@ -1071,7 +1071,7 @@ fallback_reason: str
 pub struct Selection
 ```
 
-[Source `@std/compute.nex:9`](../lib/compute.nex#L9)
+[Source `@std/compute.nex:32`](../lib/compute.nex#L32)
 
 #### `std::compute::Selection::kind`
 
@@ -1079,7 +1079,7 @@ pub struct Selection
 kind: std::compute::Kind
 ```
 
-[Source `@std/compute.nex:9`](../lib/compute.nex#L9)
+[Source `@std/compute.nex:33`](../lib/compute.nex#L33)
 
 #### `std::compute::Selection::id`
 
@@ -1087,7 +1087,7 @@ kind: std::compute::Kind
 id: str
 ```
 
-[Source `@std/compute.nex:9`](../lib/compute.nex#L9)
+[Source `@std/compute.nex:34`](../lib/compute.nex#L34)
 
 ### `std::compute::Tensor`
 
@@ -1095,7 +1095,7 @@ id: str
 pub struct Tensor
 ```
 
-[Source `@std/compute.nex:8`](../lib/compute.nex#L8)
+[Source `@std/compute.nex:27`](../lib/compute.nex#L27)
 
 #### `std::compute::Tensor::dtype`
 
@@ -1103,7 +1103,7 @@ pub struct Tensor
 dtype: std::compute::DType
 ```
 
-[Source `@std/compute.nex:8`](../lib/compute.nex#L8)
+[Source `@std/compute.nex:28`](../lib/compute.nex#L28)
 
 #### `std::compute::Tensor::shape`
 
@@ -1111,7 +1111,7 @@ dtype: std::compute::DType
 shape: list<i64>
 ```
 
-[Source `@std/compute.nex:8`](../lib/compute.nex#L8)
+[Source `@std/compute.nex:29`](../lib/compute.nex#L29)
 
 #### `std::compute::Tensor::data`
 
@@ -1119,143 +1119,143 @@ shape: list<i64>
 data: bytes
 ```
 
-[Source `@std/compute.nex:8`](../lib/compute.nex#L8)
+[Source `@std/compute.nex:30`](../lib/compute.nex#L30)
 
 ### `std::compute::context`
 
 ```nex
-pub server fn context(devices:list<Device>,invoke:server fn(Request,Device)->result<Response> !{ffi})->result<Context>
+pub server fn context(devices: list<Device>, invoke: server fn(Request, Device) -> result<Response> !{ffi}) -> result<Context>
 ```
 
-[Source `@std/compute.nex:109`](../lib/compute.nex#L109)
+[Source `@std/compute.nex:344`](../lib/compute.nex#L344)
 
 ### `std::compute::cpu_device`
 
 ```nex
-pub fn cpu_device()->Device
+pub fn cpu_device() -> Device
 ```
 
-[Source `@std/compute.nex:78`](../lib/compute.nex#L78)
+[Source `@std/compute.nex:240`](../lib/compute.nex#L240)
 
 ### `std::compute::elements`
 
 ```nex
-pub fn elements(shape:list<i64>)->result<i64>
+pub fn elements(shape: list<i64>) -> result<i64>
 ```
 
-[Source `@std/compute.nex:20`](../lib/compute.nex#L20)
+[Source `@std/compute.nex:78`](../lib/compute.nex#L78)
 
 ### `std::compute::execute`
 
 ```nex
-pub server fn execute(ctx:Context,request:Request)->result<Response> !{ffi}
+pub server fn execute(ctx: Context, request: Request) -> result<Response> !{ffi}
 ```
 
-[Source `@std/compute.nex:123`](../lib/compute.nex#L123)
+[Source `@std/compute.nex:397`](../lib/compute.nex#L397)
 
 ### `std::compute::execute_cpu`
 
 ```nex
-pub fn execute_cpu(request:Request)->result<Response>
+pub fn execute_cpu(request: Request) -> result<Response>
 ```
 
-[Source `@std/compute.nex:98`](../lib/compute.nex#L98)
+[Source `@std/compute.nex:309`](../lib/compute.nex#L309)
 
 ### `std::compute::from_i32`
 
 ```nex
-pub fn from_i32(shape:list<i64>,values:list<i64>)->result<Tensor>
+pub fn from_i32(shape: list<i64>, values: list<i64>) -> result<Tensor>
 ```
 
-[Source `@std/compute.nex:40`](../lib/compute.nex#L40)
+[Source `@std/compute.nex:132`](../lib/compute.nex#L132)
 
 ### `std::compute::from_i8`
 
 ```nex
-pub fn from_i8(shape:list<i64>,values:list<i64>)->result<Tensor>
+pub fn from_i8(shape: list<i64>, values: list<i64>) -> result<Tensor>
 ```
 
-[Source `@std/compute.nex:34`](../lib/compute.nex#L34)
+[Source `@std/compute.nex:115`](../lib/compute.nex#L115)
 
 ### `std::compute::on`
 
 ```nex
-pub fn on(value:Request,device:Selection,fallback:Fallback)->Request
+pub fn on(value: Request, device: Selection, fallback: Fallback) -> Request
 ```
 
-[Source `@std/compute.nex:53`](../lib/compute.nex#L53)
+[Source `@std/compute.nex:179`](../lib/compute.nex#L179)
 
 ### `std::compute::operation_kind`
 
 ```nex
-pub fn operation_kind(operation:Operation)->OperationKind
+pub fn operation_kind(operation: Operation) -> OperationKind
 ```
 
-[Source `@std/compute.nex:17`](../lib/compute.nex#L17)
+[Source `@std/compute.nex:71`](../lib/compute.nex#L71)
 
 ### `std::compute::request`
 
 ```nex
-pub fn request(id:str,operation:Operation,inputs:list<Tensor>,device:Selection,fallback:Fallback)->Request
+pub fn request(id: str, operation: Operation, inputs: list<Tensor>, device: Selection, fallback: Fallback) -> Request
 ```
 
-[Source `@std/compute.nex:52`](../lib/compute.nex#L52)
+[Source `@std/compute.nex:176`](../lib/compute.nex#L176)
 
 ### `std::compute::tensor`
 
 ```nex
-pub fn tensor(dtype:DType,shape:list<i64>,data:bytes)->result<Tensor>
+pub fn tensor(dtype: DType, shape: list<i64>, data: bytes) -> result<Tensor>
 ```
 
-[Source `@std/compute.nex:33`](../lib/compute.nex#L33)
+[Source `@std/compute.nex:112`](../lib/compute.nex#L112)
 
 ### `std::compute::to_i32`
 
 ```nex
-pub fn to_i32(tensor:Tensor)->result<list<i64>>
+pub fn to_i32(tensor: Tensor) -> result<list<i64>>
 ```
 
-[Source `@std/compute.nex:46`](../lib/compute.nex#L46)
+[Source `@std/compute.nex:157`](../lib/compute.nex#L157)
 
 ### `std::compute::validate_device`
 
 ```nex
-pub fn validate_device(value:Device)->result<Device>
+pub fn validate_device(value: Device) -> result<Device>
 ```
 
-[Source `@std/compute.nex:104`](../lib/compute.nex#L104)
+[Source `@std/compute.nex:317`](../lib/compute.nex#L317)
 
 ### `std::compute::validate_request`
 
 ```nex
-pub fn validate_request(value:Request)->result<Request>
+pub fn validate_request(value: Request) -> result<Request>
 ```
 
-[Source `@std/compute.nex:56`](../lib/compute.nex#L56)
+[Source `@std/compute.nex:184`](../lib/compute.nex#L184)
 
 ### `std::compute::validate_response`
 
 ```nex
-pub fn validate_response(request:Request,device:Device,value:Response)->result<Response>
+pub fn validate_response(request: Request, device: Device, value: Response) -> result<Response>
 ```
 
-[Source `@std/compute.nex:117`](../lib/compute.nex#L117)
+[Source `@std/compute.nex:385`](../lib/compute.nex#L385)
 
 ### `std::compute::validate_tensor`
 
 ```nex
-pub fn validate_tensor(value:Tensor)->result<Tensor>
+pub fn validate_tensor(value: Tensor) -> result<Tensor>
 ```
 
-[Source `@std/compute.nex:27`](../lib/compute.nex#L27)
+[Source `@std/compute.nex:101`](../lib/compute.nex#L101)
 
 ### `std::compute::width`
 
 ```nex
-pub fn width(dtype:DType)->i64
+pub fn width(dtype: DType) -> i64
 ```
 
-[Source `@std/compute.nex:26`](../lib/compute.nex#L26)
+[Source `@std/compute.nex:94`](../lib/compute.nex#L94)
 
 ## `std::csv`
 
@@ -1275,7 +1275,7 @@ pub struct Cursor
 block: bytes
 ```
 
-[Source `@std/csv.nex:6`](../lib/csv.nex#L6)
+[Source `@std/csv.nex:7`](../lib/csv.nex#L7)
 
 #### `std::csv::Cursor::offset`
 
@@ -1283,7 +1283,7 @@ block: bytes
 offset: i64
 ```
 
-[Source `@std/csv.nex:6`](../lib/csv.nex#L6)
+[Source `@std/csv.nex:8`](../lib/csv.nex#L8)
 
 #### `std::csv::Cursor::skip_lf`
 
@@ -1291,7 +1291,7 @@ offset: i64
 skip_lf: bool
 ```
 
-[Source `@std/csv.nex:6`](../lib/csv.nex#L6)
+[Source `@std/csv.nex:9`](../lib/csv.nex#L9)
 
 #### `std::csv::Cursor::eof`
 
@@ -1299,7 +1299,7 @@ skip_lf: bool
 eof: bool
 ```
 
-[Source `@std/csv.nex:6`](../lib/csv.nex#L6)
+[Source `@std/csv.nex:10`](../lib/csv.nex#L10)
 
 ### `std::csv::Reader`
 
@@ -1307,7 +1307,7 @@ eof: bool
 pub struct Reader
 ```
 
-[Source `@std/csv.nex:7`](../lib/csv.nex#L7)
+[Source `@std/csv.nex:12`](../lib/csv.nex#L12)
 
 #### `std::csv::Reader::input`
 
@@ -1315,7 +1315,7 @@ pub struct Reader
 input: file
 ```
 
-[Source `@std/csv.nex:7`](../lib/csv.nex#L7)
+[Source `@std/csv.nex:13`](../lib/csv.nex#L13)
 
 #### `std::csv::Reader::cursor`
 
@@ -1323,7 +1323,7 @@ input: file
 cursor: cell<std::csv::Cursor>
 ```
 
-[Source `@std/csv.nex:7`](../lib/csv.nex#L7)
+[Source `@std/csv.nex:14`](../lib/csv.nex#L14)
 
 ### `std::csv::close`
 
@@ -1331,23 +1331,23 @@ cursor: cell<std::csv::Cursor>
 pub server fn close(reader: Reader) -> bool !{fs}
 ```
 
-[Source `@std/csv.nex:14`](../lib/csv.nex#L14)
+[Source `@std/csv.nex:22`](../lib/csv.nex#L22)
 
 ### `std::csv::next_row`
 
 ```nex
-pub server fn next_row(reader: Reader) -> result<list<str>> !{fs,state}
+pub server fn next_row(reader: Reader) -> result<list<str>> !{fs, state}
 ```
 
-[Source `@std/csv.nex:94`](../lib/csv.nex#L94)
+[Source `@std/csv.nex:124`](../lib/csv.nex#L124)
 
 ### `std::csv::open`
 
 ```nex
-pub server fn open(path: str) -> result<Reader> !{fs,state}
+pub server fn open(path: str) -> result<Reader> !{fs, state}
 ```
 
-[Source `@std/csv.nex:9`](../lib/csv.nex#L9)
+[Source `@std/csv.nex:17`](../lib/csv.nex#L17)
 
 ### `std::csv::write_row`
 
@@ -1355,7 +1355,7 @@ pub server fn open(path: str) -> result<Reader> !{fs,state}
 pub server fn write_row(file_out: file, fields: list<str>) -> result<i64> !{fs}
 ```
 
-[Source `@std/csv.nex:110`](../lib/csv.nex#L110)
+[Source `@std/csv.nex:147`](../lib/csv.nex#L147)
 
 ## `std::decimal`
 
@@ -1503,7 +1503,7 @@ pub server resource Buffer
 pub struct Context
 ```
 
-[Source `@std/device.nex:7`](../lib/device.nex#L7)
+[Source `@std/device.nex:13`](../lib/device.nex#L13)
 
 #### `std::device::Context::session`
 
@@ -1511,7 +1511,7 @@ pub struct Context
 session: std::device::Session
 ```
 
-[Source `@std/device.nex:8`](../lib/device.nex#L8)
+[Source `@std/device.nex:14`](../lib/device.nex#L14)
 
 #### `std::device::Context::device`
 
@@ -1519,7 +1519,7 @@ session: std::device::Session
 device: std::compute::Device
 ```
 
-[Source `@std/device.nex:8`](../lib/device.nex#L8)
+[Source `@std/device.nex:15`](../lib/device.nex#L15)
 
 #### `std::device::Context::upload`
 
@@ -1527,7 +1527,7 @@ device: std::compute::Device
 upload: server fn(std::device::Session,std::compute::DType,bytes)->result<std::device::Buffer>!{ffi,task}
 ```
 
-[Source `@std/device.nex:9`](../lib/device.nex#L9)
+[Source `@std/device.nex:16`](../lib/device.nex#L16)
 
 #### `std::device::Context::dispatch`
 
@@ -1535,7 +1535,7 @@ upload: server fn(std::device::Session,std::compute::DType,bytes)->result<std::d
 dispatch: server fn(std::device::Session,std::compute::Operation,list<std::device::Tensor>)->result<std::device::Buffer>!{ffi,task}
 ```
 
-[Source `@std/device.nex:10`](../lib/device.nex#L10)
+[Source `@std/device.nex:17`](../lib/device.nex#L17)
 
 #### `std::device::Context::download`
 
@@ -1543,7 +1543,7 @@ dispatch: server fn(std::device::Session,std::compute::Operation,list<std::devic
 download: server fn(std::device::Buffer)->result<bytes>!{ffi,task}
 ```
 
-[Source `@std/device.nex:11`](../lib/device.nex#L11)
+[Source `@std/device.nex:18`](../lib/device.nex#L18)
 
 ### `std::device::Session`
 
@@ -1567,7 +1567,7 @@ pub struct Tensor
 dtype: std::compute::DType
 ```
 
-[Source `@std/device.nex:6`](../lib/device.nex#L6)
+[Source `@std/device.nex:7`](../lib/device.nex#L7)
 
 #### `std::device::Tensor::shape`
 
@@ -1575,7 +1575,7 @@ dtype: std::compute::DType
 shape: list<i64>
 ```
 
-[Source `@std/device.nex:6`](../lib/device.nex#L6)
+[Source `@std/device.nex:8`](../lib/device.nex#L8)
 
 #### `std::device::Tensor::buffer`
 
@@ -1583,7 +1583,7 @@ shape: list<i64>
 buffer: std::device::Buffer
 ```
 
-[Source `@std/device.nex:6`](../lib/device.nex#L6)
+[Source `@std/device.nex:9`](../lib/device.nex#L9)
 
 #### `std::device::Tensor::device_id`
 
@@ -1591,7 +1591,7 @@ buffer: std::device::Buffer
 device_id: str
 ```
 
-[Source `@std/device.nex:6`](../lib/device.nex#L6)
+[Source `@std/device.nex:10`](../lib/device.nex#L10)
 
 #### `std::device::Tensor::download`
 
@@ -1599,71 +1599,71 @@ device_id: str
 download: server fn(std::device::Buffer)->result<bytes>!{ffi,task}
 ```
 
-[Source `@std/device.nex:6`](../lib/device.nex#L6)
+[Source `@std/device.nex:11`](../lib/device.nex#L11)
 
 ### `std::device::byte_count`
 
 ```nex
-pub fn byte_count(dtype:c::DType,shape:list<i64>)->result<i64>
+pub fn byte_count(dtype: c::DType, shape: list<i64>) -> result<i64>
 ```
 
-[Source `@std/device.nex:22`](../lib/device.nex#L22)
+[Source `@std/device.nex:31`](../lib/device.nex#L31)
 
 ### `std::device::close_context`
 
 ```nex
-pub server fn close_context(value:Context)->bool !{task,ffi}
+pub server fn close_context(value: Context) -> bool !{task, ffi}
 ```
 
-[Source `@std/device.nex:79`](../lib/device.nex#L79)
+[Source `@std/device.nex:143`](../lib/device.nex#L143)
 
 ### `std::device::close_tensor`
 
 ```nex
-pub server fn close_tensor(value:Tensor)->bool !{task,ffi}
+pub server fn close_tensor(value: Tensor) -> bool !{task, ffi}
 ```
 
-[Source `@std/device.nex:78`](../lib/device.nex#L78)
+[Source `@std/device.nex:140`](../lib/device.nex#L140)
 
 ### `std::device::context`
 
 ```nex
-pub server fn context(session:Session,device:c::Device, upload:server fn(Session,c::DType,bytes)->result<Buffer> !{task,ffi}, dispatch:server fn(Session,c::Operation,list<Tensor>)->result<Buffer> !{task,ffi}, download:server fn(Buffer)->result<bytes> !{task,ffi})->result<Context>
+pub server fn context(session: Session, device: c::Device, upload: server fn(Session, c::DType, bytes) -> result<Buffer> !{task, ffi}, dispatch: server fn(Session, c::Operation, list<Tensor>) -> result<Buffer> !{task, ffi}, download: server fn(Buffer) -> result<bytes> !{task, ffi}) -> result<Context>
 ```
 
-[Source `@std/device.nex:14`](../lib/device.nex#L14)
+[Source `@std/device.nex:21`](../lib/device.nex#L21)
 
 ### `std::device::dispatch`
 
 ```nex
-pub server fn dispatch(ctx:Context,op:c::Operation,inputs:list<Tensor>)->result<Tensor> !{task,ffi}
+pub server fn dispatch(ctx: Context, op: c::Operation, inputs: list<Tensor>) -> result<Tensor> !{task, ffi}
 ```
 
-[Source `@std/device.nex:59`](../lib/device.nex#L59)
+[Source `@std/device.nex:111`](../lib/device.nex#L111)
 
 ### `std::device::download`
 
 ```nex
-pub server fn download(value:Tensor)->result<c::Tensor> !{task,ffi}
+pub server fn download(value: Tensor) -> result<c::Tensor> !{task, ffi}
 ```
 
-[Source `@std/device.nex:68`](../lib/device.nex#L68)
+[Source `@std/device.nex:126`](../lib/device.nex#L126)
 
 ### `std::device::execute`
 
 ```nex
-pub server fn execute(ctx:Context,request:c::Request)->result<c::Response> !{task,ffi}
+pub server fn execute(ctx: Context, request: c::Request) -> result<c::Response> !{task, ffi}
 ```
 
-[Source `@std/device.nex:92`](../lib/device.nex#L92)
+[Source `@std/device.nex:170`](../lib/device.nex#L170)
 
 ### `std::device::upload`
 
 ```nex
-pub server fn upload(ctx:Context,value:c::Tensor)->result<Tensor> !{task,ffi}
+pub server fn upload(ctx: Context, value: c::Tensor) -> result<Tensor> !{task, ffi}
 ```
 
-[Source `@std/device.nex:52`](../lib/device.nex#L52)
+[Source `@std/device.nex:102`](../lib/device.nex#L102)
 
 ## `std::dns`
 
@@ -1675,7 +1675,7 @@ Import from `std/dns.nex`.
 pub struct Client
 ```
 
-[Source `@std/dns.nex:4`](../lib/dns.nex#L4)
+[Source `@std/dns.nex:9`](../lib/dns.nex#L9)
 
 #### `std::dns::Client::lookup`
 
@@ -1683,7 +1683,7 @@ pub struct Client
 lookup: server fn(std::dns::Request)->result<list<str>>!{ffi,task}
 ```
 
-[Source `@std/dns.nex:4`](../lib/dns.nex#L4)
+[Source `@std/dns.nex:10`](../lib/dns.nex#L10)
 
 ### `std::dns::Request`
 
@@ -1699,7 +1699,7 @@ pub struct Request
 authority: str
 ```
 
-[Source `@std/dns.nex:3`](../lib/dns.nex#L3)
+[Source `@std/dns.nex:4`](../lib/dns.nex#L4)
 
 #### `std::dns::Request::hostname`
 
@@ -1707,7 +1707,7 @@ authority: str
 hostname: str
 ```
 
-[Source `@std/dns.nex:3`](../lib/dns.nex#L3)
+[Source `@std/dns.nex:5`](../lib/dns.nex#L5)
 
 #### `std::dns::Request::answer_limit`
 
@@ -1715,7 +1715,7 @@ hostname: str
 answer_limit: i64
 ```
 
-[Source `@std/dns.nex:3`](../lib/dns.nex#L3)
+[Source `@std/dns.nex:6`](../lib/dns.nex#L6)
 
 #### `std::dns::Request::timeout_ms`
 
@@ -1723,47 +1723,47 @@ answer_limit: i64
 timeout_ms: i64
 ```
 
-[Source `@std/dns.nex:3`](../lib/dns.nex#L3)
+[Source `@std/dns.nex:7`](../lib/dns.nex#L7)
 
 ### `std::dns::client_context`
 
 ```nex
-pub server fn client_context(lookup:server fn(Request)->result<list<str>> !{task,ffi})->Client
+pub server fn client_context(lookup: server fn(Request) -> result<list<str>> !{task, ffi}) -> Client
 ```
 
-[Source `@std/dns.nex:5`](../lib/dns.nex#L5)
+[Source `@std/dns.nex:12`](../lib/dns.nex#L12)
 
 ### `std::dns::execute`
 
 ```nex
-pub server fn execute(ctx:Client,value:Request)->result<list<str>> !{task,ffi}
+pub server fn execute(ctx: Client, value: Request) -> result<list<str>> !{task, ffi}
 ```
 
-[Source `@std/dns.nex:38`](../lib/dns.nex#L38)
+[Source `@std/dns.nex:70`](../lib/dns.nex#L70)
 
 ### `std::dns::lookup`
 
 ```nex
-pub server fn lookup(ctx:Client,authority:str,hostname:str,timeout_ms:i64)->result<list<str>> !{task,ffi}
+pub server fn lookup(ctx: Client, authority: str, hostname: str, timeout_ms: i64) -> result<list<str>> !{task, ffi}
 ```
 
-[Source `@std/dns.nex:42`](../lib/dns.nex#L42)
+[Source `@std/dns.nex:74`](../lib/dns.nex#L74)
 
 ### `std::dns::request`
 
 ```nex
-pub fn request(authority:str,hostname:str,answer_limit:i64,timeout_ms:i64)->Request
+pub fn request(authority: str, hostname: str, answer_limit: i64, timeout_ms: i64) -> Request
 ```
 
-[Source `@std/dns.nex:8`](../lib/dns.nex#L8)
+[Source `@std/dns.nex:15`](../lib/dns.nex#L15)
 
 ### `std::dns::validate`
 
 ```nex
-pub fn validate(value:Request)->result<bool>
+pub fn validate(value: Request) -> result<bool>
 ```
 
-[Source `@std/dns.nex:11`](../lib/dns.nex#L11)
+[Source `@std/dns.nex:18`](../lib/dns.nex#L18)
 
 ## `std::fifo`
 
@@ -1775,7 +1775,7 @@ Import from `std/fifo.nex`.
 pub struct Popped<T>
 ```
 
-[Source `@std/fifo.nex:7`](../lib/fifo.nex#L7)
+[Source `@std/fifo.nex:9`](../lib/fifo.nex#L9)
 
 #### `std::fifo::Popped::queue`
 
@@ -1783,7 +1783,7 @@ pub struct Popped<T>
 queue: std::fifo::Queue<$std::fifo::Popped::T>
 ```
 
-[Source `@std/fifo.nex:7`](../lib/fifo.nex#L7)
+[Source `@std/fifo.nex:10`](../lib/fifo.nex#L10)
 
 #### `std::fifo::Popped::value`
 
@@ -1791,7 +1791,7 @@ queue: std::fifo::Queue<$std::fifo::Popped::T>
 value: $std::fifo::Popped::T
 ```
 
-[Source `@std/fifo.nex:7`](../lib/fifo.nex#L7)
+[Source `@std/fifo.nex:11`](../lib/fifo.nex#L11)
 
 ### `std::fifo::Queue`
 
@@ -1807,7 +1807,7 @@ pub struct Queue<T>
 sequence: std::sequence::Sequence<$std::fifo::Queue::T>
 ```
 
-[Source `@std/fifo.nex:6`](../lib/fifo.nex#L6)
+[Source `@std/fifo.nex:7`](../lib/fifo.nex#L7)
 
 ### `std::fifo::dequeue`
 
@@ -1815,7 +1815,7 @@ sequence: std::sequence::Sequence<$std::fifo::Queue::T>
 pub fn dequeue<T>(queue: Queue<T>) -> result<Popped<T>>
 ```
 
-[Source `@std/fifo.nex:10`](../lib/fifo.nex#L10)
+[Source `@std/fifo.nex:19`](../lib/fifo.nex#L19)
 
 ### `std::fifo::empty`
 
@@ -1823,7 +1823,7 @@ pub fn dequeue<T>(queue: Queue<T>) -> result<Popped<T>>
 pub fn empty<T>() -> Queue<T>
 ```
 
-[Source `@std/fifo.nex:8`](../lib/fifo.nex#L8)
+[Source `@std/fifo.nex:13`](../lib/fifo.nex#L13)
 
 ### `std::fifo::enqueue`
 
@@ -1831,7 +1831,7 @@ pub fn empty<T>() -> Queue<T>
 pub fn enqueue<T>(queue: Queue<T>, value: T) -> Queue<T>
 ```
 
-[Source `@std/fifo.nex:9`](../lib/fifo.nex#L9)
+[Source `@std/fifo.nex:16`](../lib/fifo.nex#L16)
 
 ### `std::fifo::height`
 
@@ -1839,7 +1839,7 @@ pub fn enqueue<T>(queue: Queue<T>, value: T) -> Queue<T>
 pub fn height<T>(queue: Queue<T>) -> i64
 ```
 
-[Source `@std/fifo.nex:22`](../lib/fifo.nex#L22)
+[Source `@std/fifo.nex:41`](../lib/fifo.nex#L41)
 
 ### `std::fifo::is_empty`
 
@@ -1847,7 +1847,7 @@ pub fn height<T>(queue: Queue<T>) -> i64
 pub fn is_empty<T>(queue: Queue<T>) -> bool
 ```
 
-[Source `@std/fifo.nex:20`](../lib/fifo.nex#L20)
+[Source `@std/fifo.nex:35`](../lib/fifo.nex#L35)
 
 ### `std::fifo::items`
 
@@ -1855,7 +1855,7 @@ pub fn is_empty<T>(queue: Queue<T>) -> bool
 pub fn items<T>(queue: Queue<T>) -> list<T>
 ```
 
-[Source `@std/fifo.nex:21`](../lib/fifo.nex#L21)
+[Source `@std/fifo.nex:38`](../lib/fifo.nex#L38)
 
 ### `std::fifo::peek`
 
@@ -1863,7 +1863,7 @@ pub fn items<T>(queue: Queue<T>) -> list<T>
 pub fn peek<T>(queue: Queue<T>) -> result<T>
 ```
 
-[Source `@std/fifo.nex:15`](../lib/fifo.nex#L15)
+[Source `@std/fifo.nex:26`](../lib/fifo.nex#L26)
 
 ### `std::fifo::size`
 
@@ -1871,7 +1871,7 @@ pub fn peek<T>(queue: Queue<T>) -> result<T>
 pub fn size<T>(queue: Queue<T>) -> i64
 ```
 
-[Source `@std/fifo.nex:19`](../lib/fifo.nex#L19)
+[Source `@std/fifo.nex:32`](../lib/fifo.nex#L32)
 
 ### `std::fifo::validate`
 
@@ -1879,7 +1879,7 @@ pub fn size<T>(queue: Queue<T>) -> i64
 pub fn validate<T>(queue: Queue<T>) -> bool
 ```
 
-[Source `@std/fifo.nex:23`](../lib/fifo.nex#L23)
+[Source `@std/fifo.nex:44`](../lib/fifo.nex#L44)
 
 ## `std::file_io`
 
@@ -1891,7 +1891,7 @@ Import from `std/file_io.nex`.
 pub server fn write_all(output: file, data: bytes) -> result<i64> !{fs}
 ```
 
-[Source `@std/file_io.nex:18`](../lib/file_io.nex#L18)
+[Source `@std/file_io.nex:20`](../lib/file_io.nex#L20)
 
 ## `std::fixed_decimal`
 
@@ -1915,7 +1915,7 @@ A signed coefficient and a nonnegative scale in decimal places.
 coefficient: std::bigint::Int
 ```
 
-[Source `@std/fixed_decimal.nex:9`](../lib/fixed_decimal.nex#L9)
+[Source `@std/fixed_decimal.nex:10`](../lib/fixed_decimal.nex#L10)
 
 #### `std::fixed_decimal::Decimal::scale`
 
@@ -1923,7 +1923,7 @@ coefficient: std::bigint::Int
 scale: i64
 ```
 
-[Source `@std/fixed_decimal.nex:9`](../lib/fixed_decimal.nex#L9)
+[Source `@std/fixed_decimal.nex:11`](../lib/fixed_decimal.nex#L11)
 
 ### `std::fixed_decimal::Rounding`
 
@@ -1933,7 +1933,7 @@ pub enum Rounding
 
 Select truncation, nearest with ties to even, or nearest with ties away from zero.
 
-[Source `@std/fixed_decimal.nex:89`](../lib/fixed_decimal.nex#L89)
+[Source `@std/fixed_decimal.nex:109`](../lib/fixed_decimal.nex#L109)
 
 #### `std::fixed_decimal::Rounding::TowardZero`
 
@@ -1941,7 +1941,7 @@ Select truncation, nearest with ties to even, or nearest with ties away from zer
 TowardZero()
 ```
 
-[Source `@std/fixed_decimal.nex:89`](../lib/fixed_decimal.nex#L89)
+[Source `@std/fixed_decimal.nex:110`](../lib/fixed_decimal.nex#L110)
 
 #### `std::fixed_decimal::Rounding::HalfEven`
 
@@ -1949,7 +1949,7 @@ TowardZero()
 HalfEven()
 ```
 
-[Source `@std/fixed_decimal.nex:89`](../lib/fixed_decimal.nex#L89)
+[Source `@std/fixed_decimal.nex:111`](../lib/fixed_decimal.nex#L111)
 
 #### `std::fixed_decimal::Rounding::HalfAway`
 
@@ -1957,7 +1957,7 @@ HalfEven()
 HalfAway()
 ```
 
-[Source `@std/fixed_decimal.nex:89`](../lib/fixed_decimal.nex#L89)
+[Source `@std/fixed_decimal.nex:112`](../lib/fixed_decimal.nex#L112)
 
 ### `std::fixed_decimal::add`
 
@@ -1967,7 +1967,7 @@ pub fn add(left: Decimal, right: Decimal) -> result<Decimal>
 
 Add two decimals at the greater of their input scales.
 
-[Source `@std/fixed_decimal.nex:60`](../lib/fixed_decimal.nex#L60)
+[Source `@std/fixed_decimal.nex:81`](../lib/fixed_decimal.nex#L81)
 
 ### `std::fixed_decimal::compare`
 
@@ -1977,7 +1977,7 @@ pub fn compare(left: Decimal, right: Decimal) -> result<i64>
 
 Compare numeric values independently of their displayed scale.
 
-[Source `@std/fixed_decimal.nex:74`](../lib/fixed_decimal.nex#L74)
+[Source `@std/fixed_decimal.nex:95`](../lib/fixed_decimal.nex#L95)
 
 ### `std::fixed_decimal::divide`
 
@@ -1987,7 +1987,7 @@ pub fn divide(left: Decimal, right: Decimal, scale: i64, rounding: Rounding) -> 
 
 Divide at the requested scale with the selected rounding rule.
 
-[Source `@std/fixed_decimal.nex:92`](../lib/fixed_decimal.nex#L92)
+[Source `@std/fixed_decimal.nex:116`](../lib/fixed_decimal.nex#L116)
 
 ### `std::fixed_decimal::format`
 
@@ -1997,7 +1997,7 @@ pub fn format(value: Decimal) -> result<str>
 
 Format the value while keeping its trailing fractional zeroes.
 
-[Source `@std/fixed_decimal.nex:38`](../lib/fixed_decimal.nex#L38)
+[Source `@std/fixed_decimal.nex:48`](../lib/fixed_decimal.nex#L48)
 
 ### `std::fixed_decimal::multiply`
 
@@ -2007,7 +2007,7 @@ pub fn multiply(left: Decimal, right: Decimal) -> result<Decimal>
 
 Multiply the coefficients and add the input scales.
 
-[Source `@std/fixed_decimal.nex:80`](../lib/fixed_decimal.nex#L80)
+[Source `@std/fixed_decimal.nex:101`](../lib/fixed_decimal.nex#L101)
 
 ### `std::fixed_decimal::parse`
 
@@ -2017,7 +2017,7 @@ pub fn parse(value: str) -> result<Decimal>
 
 Parse a signed decimal without floating-point conversion, preserving its scale.
 
-[Source `@std/fixed_decimal.nex:12`](../lib/fixed_decimal.nex#L12)
+[Source `@std/fixed_decimal.nex:15`](../lib/fixed_decimal.nex#L15)
 
 ### `std::fixed_decimal::subtract`
 
@@ -2027,7 +2027,7 @@ pub fn subtract(left: Decimal, right: Decimal) -> result<Decimal>
 
 Subtract two decimals at the greater of their input scales.
 
-[Source `@std/fixed_decimal.nex:67`](../lib/fixed_decimal.nex#L67)
+[Source `@std/fixed_decimal.nex:88`](../lib/fixed_decimal.nex#L88)
 
 ## `std::float32`
 
@@ -2051,7 +2051,7 @@ A binary32 value held in an exactly representable f64. Use from_f64 to construct
 value: f64
 ```
 
-[Source `@std/float32.nex:7`](../lib/float32.nex#L7)
+[Source `@std/float32.nex:8`](../lib/float32.nex#L8)
 
 ### `std::float32::add`
 
@@ -2061,7 +2061,7 @@ pub fn add(left: F32, right: F32) -> result<F32>
 
 Round operands and the sum to binary32.
 
-[Source `@std/float32.nex:16`](../lib/float32.nex#L16)
+[Source `@std/float32.nex:22`](../lib/float32.nex#L22)
 
 ### `std::float32::divide`
 
@@ -2071,7 +2071,7 @@ pub fn divide(left: F32, right: F32) -> result<F32>
 
 Divide two binary32 values. Zero is reported as a recoverable error.
 
-[Source `@std/float32.nex:37`](../lib/float32.nex#L37)
+[Source `@std/float32.nex:43`](../lib/float32.nex#L43)
 
 ### `std::float32::from_f64`
 
@@ -2081,7 +2081,7 @@ pub fn from_f64(value: f64) -> result<F32>
 
 Round to finite binary32. Out-of-range inputs return E_FLOAT_RANGE.
 
-[Source `@std/float32.nex:10`](../lib/float32.nex#L10)
+[Source `@std/float32.nex:12`](../lib/float32.nex#L12)
 
 ### `std::float32::multiply`
 
@@ -2091,7 +2091,7 @@ pub fn multiply(left: F32, right: F32) -> result<F32>
 
 Round operands and the product to binary32.
 
-[Source `@std/float32.nex:30`](../lib/float32.nex#L30)
+[Source `@std/float32.nex:36`](../lib/float32.nex#L36)
 
 ### `std::float32::subtract`
 
@@ -2101,7 +2101,7 @@ pub fn subtract(left: F32, right: F32) -> result<F32>
 
 Round operands and the difference to binary32.
 
-[Source `@std/float32.nex:23`](../lib/float32.nex#L23)
+[Source `@std/float32.nex:29`](../lib/float32.nex#L29)
 
 ### `std::float32::to_f64`
 
@@ -2111,7 +2111,7 @@ pub fn to_f64(value: F32) -> result<f64>
 
 Read the canonical binary32 value as f64.
 
-[Source `@std/float32.nex:13`](../lib/float32.nex#L13)
+[Source `@std/float32.nex:17`](../lib/float32.nex#L17)
 
 ## `std::float_math`
 
@@ -2127,7 +2127,7 @@ pub fn cos(value: f64) -> result<f64>
 
 Cosine of an angle in radians.
 
-[Source `@std/float_math.nex:17`](../lib/float_math.nex#L17)
+[Source `@std/float_math.nex:25`](../lib/float_math.nex#L25)
 
 ### `std::float_math::exp`
 
@@ -2137,7 +2137,7 @@ pub fn exp(value: f64) -> result<f64>
 
 Exponential with base e.
 
-[Source `@std/float_math.nex:20`](../lib/float_math.nex#L20)
+[Source `@std/float_math.nex:30`](../lib/float_math.nex#L30)
 
 ### `std::float_math::log`
 
@@ -2147,7 +2147,7 @@ pub fn log(value: f64) -> result<f64>
 
 Natural logarithm of a strictly positive number.
 
-[Source `@std/float_math.nex:11`](../lib/float_math.nex#L11)
+[Source `@std/float_math.nex:15`](../lib/float_math.nex#L15)
 
 ### `std::float_math::round_f32`
 
@@ -2167,7 +2167,7 @@ pub fn sin(value: f64) -> result<f64>
 
 Sine of an angle in radians.
 
-[Source `@std/float_math.nex:14`](../lib/float_math.nex#L14)
+[Source `@std/float_math.nex:20`](../lib/float_math.nex#L20)
 
 ### `std::float_math::sqrt`
 
@@ -2177,7 +2177,7 @@ pub fn sqrt(value: f64) -> result<f64>
 
 Nonnegative square root.
 
-[Source `@std/float_math.nex:8`](../lib/float_math.nex#L8)
+[Source `@std/float_math.nex:10`](../lib/float_math.nex#L10)
 
 ## `std::fs`
 
@@ -2201,7 +2201,7 @@ Path relative to the scope root, entry kind, regular-file size and modification 
 path: str
 ```
 
-[Source `@std/fs.nex:8`](../lib/fs.nex#L8)
+[Source `@std/fs.nex:9`](../lib/fs.nex#L9)
 
 #### `std::fs::Entry::kind`
 
@@ -2209,7 +2209,7 @@ path: str
 kind: str
 ```
 
-[Source `@std/fs.nex:8`](../lib/fs.nex#L8)
+[Source `@std/fs.nex:10`](../lib/fs.nex#L10)
 
 #### `std::fs::Entry::size`
 
@@ -2217,7 +2217,7 @@ kind: str
 size: i64
 ```
 
-[Source `@std/fs.nex:8`](../lib/fs.nex#L8)
+[Source `@std/fs.nex:11`](../lib/fs.nex#L11)
 
 #### `std::fs::Entry::modified_unix_seconds`
 
@@ -2225,7 +2225,7 @@ size: i64
 modified_unix_seconds: i64
 ```
 
-[Source `@std/fs.nex:8`](../lib/fs.nex#L8)
+[Source `@std/fs.nex:12`](../lib/fs.nex#L12)
 
 ### `std::fs::glob`
 
@@ -2235,7 +2235,7 @@ pub server fn glob(value: str, depth: i64, scan_limit: i64) -> result<list<Entry
 
 Find paths below the filesystem root that match a portable glob. The scan budget applies before filtering.
 
-[Source `@std/fs.nex:39`](../lib/fs.nex#L39)
+[Source `@std/fs.nex:48`](../lib/fs.nex#L48)
 
 ### `std::fs::list_dir`
 
@@ -2245,7 +2245,7 @@ pub server fn list_dir(path: str, limit: i64) -> result<list<Entry>> !{fs}
 
 List immediate children in UTF-8 path order.
 
-[Source `@std/fs.nex:34`](../lib/fs.nex#L34)
+[Source `@std/fs.nex:43`](../lib/fs.nex#L43)
 
 ### `std::fs::mkdir`
 
@@ -2255,7 +2255,7 @@ pub server fn mkdir(path: str) -> result<bool> !{fs}
 
 Create one directory under FileScope. An existing directory returns false.
 
-[Source `@std/fs.nex:51`](../lib/fs.nex#L51)
+[Source `@std/fs.nex:62`](../lib/fs.nex#L62)
 
 ### `std::fs::remove_dir`
 
@@ -2265,7 +2265,7 @@ pub server fn remove_dir(path: str) -> result<bool> !{fs}
 
 Remove one empty directory. A missing directory returns false.
 
-[Source `@std/fs.nex:62`](../lib/fs.nex#L62)
+[Source `@std/fs.nex:77`](../lib/fs.nex#L77)
 
 ### `std::fs::remove_file`
 
@@ -2275,7 +2275,7 @@ pub server fn remove_file(path: str) -> result<bool> !{fs}
 
 Remove an ordinary file. A missing file returns false.
 
-[Source `@std/fs.nex:59`](../lib/fs.nex#L59)
+[Source `@std/fs.nex:72`](../lib/fs.nex#L72)
 
 ### `std::fs::rename`
 
@@ -2285,7 +2285,7 @@ pub server fn rename(source: str, destination: str) -> result<bool> !{fs}
 
 Move an entry within FileScope. An existing destination produces an error.
 
-[Source `@std/fs.nex:54`](../lib/fs.nex#L54)
+[Source `@std/fs.nex:67`](../lib/fs.nex#L67)
 
 ### `std::fs::stat`
 
@@ -2295,7 +2295,7 @@ pub server fn stat(path: str) -> result<Entry> !{fs}
 
 Read metadata for one path, including the kind of a symbolic link.
 
-[Source `@std/fs.nex:16`](../lib/fs.nex#L16)
+[Source `@std/fs.nex:21`](../lib/fs.nex#L21)
 
 ### `std::fs::temp_file`
 
@@ -2305,7 +2305,7 @@ pub server fn temp_file(directory: str) -> result<str> !{fs}
 
 Exclusively reserve an empty temporary file and return its root-relative path.
 
-[Source `@std/fs.nex:65`](../lib/fs.nex#L65)
+[Source `@std/fs.nex:82`](../lib/fs.nex#L82)
 
 ### `std::fs::walk`
 
@@ -2323,7 +2323,7 @@ Enumerate directory entries in UTF-8 path order without following symbolic links
 
 **Error `E_DIRECTORY_LIMIT`** The depth or entry budget was exceeded.
 
-[Source `@std/fs.nex:27`](../lib/fs.nex#L27)
+[Source `@std/fs.nex:32`](../lib/fs.nex#L32)
 
 ## `std::glob`
 
@@ -2339,7 +2339,7 @@ pub fn matches(pattern: str, value: str) -> result<bool>
 
 Match a path with * and ? within one component and ** across entire components.
 
-[Source `@std/glob.nex:33`](../lib/glob.nex#L33)
+[Source `@std/glob.nex:37`](../lib/glob.nex#L37)
 
 ## `std::hash`
 
@@ -2351,7 +2351,7 @@ Import from `std/hash.nex`.
 pub fn binary(value: bytes) -> i64
 ```
 
-[Source `@std/hash.nex:7`](../lib/hash.nex#L7)
+[Source `@std/hash.nex:14`](../lib/hash.nex#L14)
 
 ### `std::hash::boolean`
 
@@ -2359,7 +2359,7 @@ pub fn binary(value: bytes) -> i64
 pub fn boolean(value: bool) -> i64
 ```
 
-[Source `@std/hash.nex:6`](../lib/hash.nex#L6)
+[Source `@std/hash.nex:8`](../lib/hash.nex#L8)
 
 ### `std::hash::equal`
 
@@ -2367,7 +2367,7 @@ pub fn boolean(value: bool) -> i64
 pub fn equal<T>(left: T, right: T) -> bool
 ```
 
-[Source `@std/hash.nex:17`](../lib/hash.nex#L17)
+[Source `@std/hash.nex:26`](../lib/hash.nex#L26)
 
 ### `std::hash::integer`
 
@@ -2383,7 +2383,7 @@ pub fn integer(value: i64) -> i64
 pub fn text(value: str) -> i64
 ```
 
-[Source `@std/hash.nex:16`](../lib/hash.nex#L16)
+[Source `@std/hash.nex:23`](../lib/hash.nex#L23)
 
 ## `std::hash_map`
 
@@ -2395,7 +2395,7 @@ Import from `std/hash_map.nex`.
 pub struct Entry<K, V>
 ```
 
-[Source `@std/hash_map.nex:17`](../lib/hash_map.nex#L17)
+[Source `@std/hash_map.nex:21`](../lib/hash_map.nex#L21)
 
 #### `std::hash_map::Entry::key`
 
@@ -2403,7 +2403,7 @@ pub struct Entry<K, V>
 key: $std::hash_map::Entry::K
 ```
 
-[Source `@std/hash_map.nex:17`](../lib/hash_map.nex#L17)
+[Source `@std/hash_map.nex:22`](../lib/hash_map.nex#L22)
 
 #### `std::hash_map::Entry::value`
 
@@ -2411,7 +2411,7 @@ key: $std::hash_map::Entry::K
 value: $std::hash_map::Entry::V
 ```
 
-[Source `@std/hash_map.nex:17`](../lib/hash_map.nex#L17)
+[Source `@std/hash_map.nex:23`](../lib/hash_map.nex#L23)
 
 ### `std::hash_map::Item`
 
@@ -2427,7 +2427,7 @@ pub struct Item<K, V>
 hash: i64
 ```
 
-[Source `@std/hash_map.nex:5`](../lib/hash_map.nex#L5)
+[Source `@std/hash_map.nex:6`](../lib/hash_map.nex#L6)
 
 #### `std::hash_map::Item::key`
 
@@ -2435,7 +2435,7 @@ hash: i64
 key: $std::hash_map::Item::K
 ```
 
-[Source `@std/hash_map.nex:5`](../lib/hash_map.nex#L5)
+[Source `@std/hash_map.nex:7`](../lib/hash_map.nex#L7)
 
 #### `std::hash_map::Item::value`
 
@@ -2443,7 +2443,7 @@ key: $std::hash_map::Item::K
 value: $std::hash_map::Item::V
 ```
 
-[Source `@std/hash_map.nex:5`](../lib/hash_map.nex#L5)
+[Source `@std/hash_map.nex:8`](../lib/hash_map.nex#L8)
 
 ### `std::hash_map::Map`
 
@@ -2451,7 +2451,7 @@ value: $std::hash_map::Item::V
 pub struct Map<K, V>
 ```
 
-[Source `@std/hash_map.nex:12`](../lib/hash_map.nex#L12)
+[Source `@std/hash_map.nex:16`](../lib/hash_map.nex#L16)
 
 #### `std::hash_map::Map::root`
 
@@ -2459,7 +2459,7 @@ pub struct Map<K, V>
 root: list<std::hash_map::Node<$std::hash_map::Map::K,$std::hash_map::Map::V>>
 ```
 
-[Source `@std/hash_map.nex:13`](../lib/hash_map.nex#L13)
+[Source `@std/hash_map.nex:17`](../lib/hash_map.nex#L17)
 
 #### `std::hash_map::Map::hash`
 
@@ -2467,7 +2467,7 @@ root: list<std::hash_map::Node<$std::hash_map::Map::K,$std::hash_map::Map::V>>
 hash: fn($std::hash_map::Map::K)->i64
 ```
 
-[Source `@std/hash_map.nex:14`](../lib/hash_map.nex#L14)
+[Source `@std/hash_map.nex:18`](../lib/hash_map.nex#L18)
 
 #### `std::hash_map::Map::equal`
 
@@ -2475,7 +2475,7 @@ hash: fn($std::hash_map::Map::K)->i64
 equal: fn($std::hash_map::Map::K,$std::hash_map::Map::K)->bool
 ```
 
-[Source `@std/hash_map.nex:15`](../lib/hash_map.nex#L15)
+[Source `@std/hash_map.nex:19`](../lib/hash_map.nex#L19)
 
 ### `std::hash_map::Node`
 
@@ -2483,7 +2483,7 @@ equal: fn($std::hash_map::Map::K,$std::hash_map::Map::K)->bool
 pub struct Node<K, V>
 ```
 
-[Source `@std/hash_map.nex:6`](../lib/hash_map.nex#L6)
+[Source `@std/hash_map.nex:10`](../lib/hash_map.nex#L10)
 
 #### `std::hash_map::Node::items`
 
@@ -2491,7 +2491,7 @@ pub struct Node<K, V>
 items: list<std::hash_map::Item<$std::hash_map::Node::K,$std::hash_map::Node::V>>
 ```
 
-[Source `@std/hash_map.nex:7`](../lib/hash_map.nex#L7)
+[Source `@std/hash_map.nex:11`](../lib/hash_map.nex#L11)
 
 #### `std::hash_map::Node::slots`
 
@@ -2499,7 +2499,7 @@ items: list<std::hash_map::Item<$std::hash_map::Node::K,$std::hash_map::Node::V>
 slots: list<i64>
 ```
 
-[Source `@std/hash_map.nex:8`](../lib/hash_map.nex#L8)
+[Source `@std/hash_map.nex:12`](../lib/hash_map.nex#L12)
 
 #### `std::hash_map::Node::children`
 
@@ -2507,7 +2507,7 @@ slots: list<i64>
 children: list<std::hash_map::Node<$std::hash_map::Node::K,$std::hash_map::Node::V>>
 ```
 
-[Source `@std/hash_map.nex:9`](../lib/hash_map.nex#L9)
+[Source `@std/hash_map.nex:13`](../lib/hash_map.nex#L13)
 
 #### `std::hash_map::Node::count`
 
@@ -2515,7 +2515,7 @@ children: list<std::hash_map::Node<$std::hash_map::Node::K,$std::hash_map::Node:
 count: i64
 ```
 
-[Source `@std/hash_map.nex:10`](../lib/hash_map.nex#L10)
+[Source `@std/hash_map.nex:14`](../lib/hash_map.nex#L14)
 
 ### `std::hash_map::empty`
 
@@ -2523,7 +2523,7 @@ count: i64
 pub fn empty<K, V>(hash: fn(K) -> i64, equal: fn(K, K) -> bool) -> Map<K, V>
 ```
 
-[Source `@std/hash_map.nex:125`](../lib/hash_map.nex#L125)
+[Source `@std/hash_map.nex:188`](../lib/hash_map.nex#L188)
 
 ### `std::hash_map::entries`
 
@@ -2531,7 +2531,7 @@ pub fn empty<K, V>(hash: fn(K) -> i64, equal: fn(K, K) -> bool) -> Map<K, V>
 pub fn entries<K, V>(map: Map<K, V>) -> list<Entry<K, V>>
 ```
 
-[Source `@std/hash_map.nex:186`](../lib/hash_map.nex#L186)
+[Source `@std/hash_map.nex:270`](../lib/hash_map.nex#L270)
 
 ### `std::hash_map::get`
 
@@ -2539,7 +2539,7 @@ pub fn entries<K, V>(map: Map<K, V>) -> list<Entry<K, V>>
 pub fn get<K, V>(map: Map<K, V>, key: K) -> result<V>
 ```
 
-[Source `@std/hash_map.nex:134`](../lib/hash_map.nex#L134)
+[Source `@std/hash_map.nex:199`](../lib/hash_map.nex#L199)
 
 ### `std::hash_map::has`
 
@@ -2547,7 +2547,7 @@ pub fn get<K, V>(map: Map<K, V>, key: K) -> result<V>
 pub fn has<K, V>(map: Map<K, V>, key: K) -> bool
 ```
 
-[Source `@std/hash_map.nex:157`](../lib/hash_map.nex#L157)
+[Source `@std/hash_map.nex:228`](../lib/hash_map.nex#L228)
 
 ### `std::hash_map::height`
 
@@ -2555,7 +2555,7 @@ pub fn has<K, V>(map: Map<K, V>, key: K) -> bool
 pub fn height<K, V>(map: Map<K, V>) -> i64
 ```
 
-[Source `@std/hash_map.nex:211`](../lib/hash_map.nex#L211)
+[Source `@std/hash_map.nex:309`](../lib/hash_map.nex#L309)
 
 ### `std::hash_map::is_empty`
 
@@ -2563,7 +2563,7 @@ pub fn height<K, V>(map: Map<K, V>) -> i64
 pub fn is_empty<K, V>(map: Map<K, V>) -> bool
 ```
 
-[Source `@std/hash_map.nex:159`](../lib/hash_map.nex#L159)
+[Source `@std/hash_map.nex:237`](../lib/hash_map.nex#L237)
 
 ### `std::hash_map::keys`
 
@@ -2571,7 +2571,7 @@ pub fn is_empty<K, V>(map: Map<K, V>) -> bool
 pub fn keys<K, V>(map: Map<K, V>) -> list<K>
 ```
 
-[Source `@std/hash_map.nex:191`](../lib/hash_map.nex#L191)
+[Source `@std/hash_map.nex:279`](../lib/hash_map.nex#L279)
 
 ### `std::hash_map::put`
 
@@ -2579,7 +2579,7 @@ pub fn keys<K, V>(map: Map<K, V>) -> list<K>
 pub fn put<K, V>(map: Map<K, V>, key: K, value: V) -> Map<K, V>
 ```
 
-[Source `@std/hash_map.nex:126`](../lib/hash_map.nex#L126)
+[Source `@std/hash_map.nex:191`](../lib/hash_map.nex#L191)
 
 ### `std::hash_map::remove`
 
@@ -2587,7 +2587,7 @@ pub fn put<K, V>(map: Map<K, V>, key: K, value: V) -> Map<K, V>
 pub fn remove<K, V>(map: Map<K, V>, key: K) -> Map<K, V>
 ```
 
-[Source `@std/hash_map.nex:130`](../lib/hash_map.nex#L130)
+[Source `@std/hash_map.nex:195`](../lib/hash_map.nex#L195)
 
 ### `std::hash_map::size`
 
@@ -2595,7 +2595,7 @@ pub fn remove<K, V>(map: Map<K, V>, key: K) -> Map<K, V>
 pub fn size<K, V>(map: Map<K, V>) -> i64
 ```
 
-[Source `@std/hash_map.nex:158`](../lib/hash_map.nex#L158)
+[Source `@std/hash_map.nex:231`](../lib/hash_map.nex#L231)
 
 ### `std::hash_map::validate`
 
@@ -2603,7 +2603,7 @@ pub fn size<K, V>(map: Map<K, V>) -> i64
 pub fn validate<K, V>(map: Map<K, V>) -> bool
 ```
 
-[Source `@std/hash_map.nex:244`](../lib/hash_map.nex#L244)
+[Source `@std/hash_map.nex:374`](../lib/hash_map.nex#L374)
 
 ### `std::hash_map::values`
 
@@ -2611,7 +2611,7 @@ pub fn validate<K, V>(map: Map<K, V>) -> bool
 pub fn values<K, V>(map: Map<K, V>) -> list<V>
 ```
 
-[Source `@std/hash_map.nex:196`](../lib/hash_map.nex#L196)
+[Source `@std/hash_map.nex:288`](../lib/hash_map.nex#L288)
 
 ## `std::hash_set`
 
@@ -2631,7 +2631,7 @@ pub struct Set<T>
 table: std::hash_map::Map<$std::hash_set::Set::T,bool>
 ```
 
-[Source `@std/hash_set.nex:4`](../lib/hash_set.nex#L4)
+[Source `@std/hash_set.nex:5`](../lib/hash_set.nex#L5)
 
 ### `std::hash_set::add`
 
@@ -2639,7 +2639,7 @@ table: std::hash_map::Map<$std::hash_set::Set::T,bool>
 pub fn add<T>(set: Set<T>, value: T) -> Set<T>
 ```
 
-[Source `@std/hash_set.nex:6`](../lib/hash_set.nex#L6)
+[Source `@std/hash_set.nex:10`](../lib/hash_set.nex#L10)
 
 ### `std::hash_set::difference`
 
@@ -2647,7 +2647,7 @@ pub fn add<T>(set: Set<T>, value: T) -> Set<T>
 pub fn difference<T>(left: Set<T>, right: Set<T>) -> Set<T>
 ```
 
-[Source `@std/hash_set.nex:29`](../lib/hash_set.nex#L29)
+[Source `@std/hash_set.nex:57`](../lib/hash_set.nex#L57)
 
 ### `std::hash_set::empty`
 
@@ -2655,7 +2655,7 @@ pub fn difference<T>(left: Set<T>, right: Set<T>) -> Set<T>
 pub fn empty<T>(hash: fn(T) -> i64, equal: fn(T, T) -> bool) -> Set<T>
 ```
 
-[Source `@std/hash_set.nex:5`](../lib/hash_set.nex#L5)
+[Source `@std/hash_set.nex:7`](../lib/hash_set.nex#L7)
 
 ### `std::hash_set::has`
 
@@ -2663,7 +2663,7 @@ pub fn empty<T>(hash: fn(T) -> i64, equal: fn(T, T) -> bool) -> Set<T>
 pub fn has<T>(set: Set<T>, value: T) -> bool
 ```
 
-[Source `@std/hash_set.nex:8`](../lib/hash_set.nex#L8)
+[Source `@std/hash_set.nex:16`](../lib/hash_set.nex#L16)
 
 ### `std::hash_set::height`
 
@@ -2671,7 +2671,7 @@ pub fn has<T>(set: Set<T>, value: T) -> bool
 pub fn height<T>(set: Set<T>) -> i64
 ```
 
-[Source `@std/hash_set.nex:12`](../lib/hash_set.nex#L12)
+[Source `@std/hash_set.nex:28`](../lib/hash_set.nex#L28)
 
 ### `std::hash_set::intersection`
 
@@ -2679,7 +2679,7 @@ pub fn height<T>(set: Set<T>) -> i64
 pub fn intersection<T>(left: Set<T>, right: Set<T>) -> Set<T>
 ```
 
-[Source `@std/hash_set.nex:21`](../lib/hash_set.nex#L21)
+[Source `@std/hash_set.nex:44`](../lib/hash_set.nex#L44)
 
 ### `std::hash_set::is_empty`
 
@@ -2687,7 +2687,7 @@ pub fn intersection<T>(left: Set<T>, right: Set<T>) -> Set<T>
 pub fn is_empty<T>(set: Set<T>) -> bool
 ```
 
-[Source `@std/hash_set.nex:11`](../lib/hash_set.nex#L11)
+[Source `@std/hash_set.nex:25`](../lib/hash_set.nex#L25)
 
 ### `std::hash_set::items`
 
@@ -2695,7 +2695,7 @@ pub fn is_empty<T>(set: Set<T>) -> bool
 pub fn items<T>(set: Set<T>) -> list<T>
 ```
 
-[Source `@std/hash_set.nex:9`](../lib/hash_set.nex#L9)
+[Source `@std/hash_set.nex:19`](../lib/hash_set.nex#L19)
 
 ### `std::hash_set::remove`
 
@@ -2703,7 +2703,7 @@ pub fn items<T>(set: Set<T>) -> list<T>
 pub fn remove<T>(set: Set<T>, value: T) -> Set<T>
 ```
 
-[Source `@std/hash_set.nex:7`](../lib/hash_set.nex#L7)
+[Source `@std/hash_set.nex:13`](../lib/hash_set.nex#L13)
 
 ### `std::hash_set::size`
 
@@ -2711,7 +2711,7 @@ pub fn remove<T>(set: Set<T>, value: T) -> Set<T>
 pub fn size<T>(set: Set<T>) -> i64
 ```
 
-[Source `@std/hash_set.nex:10`](../lib/hash_set.nex#L10)
+[Source `@std/hash_set.nex:22`](../lib/hash_set.nex#L22)
 
 ### `std::hash_set::union`
 
@@ -2719,7 +2719,7 @@ pub fn size<T>(set: Set<T>) -> i64
 pub fn union<T>(left: Set<T>, right: Set<T>) -> Set<T>
 ```
 
-[Source `@std/hash_set.nex:14`](../lib/hash_set.nex#L14)
+[Source `@std/hash_set.nex:34`](../lib/hash_set.nex#L34)
 
 ### `std::hash_set::validate`
 
@@ -2727,7 +2727,7 @@ pub fn union<T>(left: Set<T>, right: Set<T>) -> Set<T>
 pub fn validate<T>(set: Set<T>) -> bool
 ```
 
-[Source `@std/hash_set.nex:13`](../lib/hash_set.nex#L13)
+[Source `@std/hash_set.nex:31`](../lib/hash_set.nex#L31)
 
 ## `std::heap`
 
@@ -2739,7 +2739,7 @@ Import from `std/heap.nex`.
 pub struct Heap<T>
 ```
 
-[Source `@std/heap.nex:7`](../lib/heap.nex#L7)
+[Source `@std/heap.nex:13`](../lib/heap.nex#L13)
 
 #### `std::heap::Heap::root`
 
@@ -2747,7 +2747,7 @@ pub struct Heap<T>
 root: list<std::heap::Node<$std::heap::Heap::T>>
 ```
 
-[Source `@std/heap.nex:7`](../lib/heap.nex#L7)
+[Source `@std/heap.nex:14`](../lib/heap.nex#L14)
 
 #### `std::heap::Heap::compare`
 
@@ -2755,7 +2755,7 @@ root: list<std::heap::Node<$std::heap::Heap::T>>
 compare: fn($std::heap::Heap::T,$std::heap::Heap::T)->i64
 ```
 
-[Source `@std/heap.nex:7`](../lib/heap.nex#L7)
+[Source `@std/heap.nex:15`](../lib/heap.nex#L15)
 
 ### `std::heap::Node`
 
@@ -2771,7 +2771,7 @@ pub struct Node<T>
 value: $std::heap::Node::T
 ```
 
-[Source `@std/heap.nex:6`](../lib/heap.nex#L6)
+[Source `@std/heap.nex:7`](../lib/heap.nex#L7)
 
 #### `std::heap::Node::left`
 
@@ -2779,7 +2779,7 @@ value: $std::heap::Node::T
 left: list<std::heap::Node<$std::heap::Node::T>>
 ```
 
-[Source `@std/heap.nex:6`](../lib/heap.nex#L6)
+[Source `@std/heap.nex:8`](../lib/heap.nex#L8)
 
 #### `std::heap::Node::right`
 
@@ -2787,7 +2787,7 @@ left: list<std::heap::Node<$std::heap::Node::T>>
 right: list<std::heap::Node<$std::heap::Node::T>>
 ```
 
-[Source `@std/heap.nex:6`](../lib/heap.nex#L6)
+[Source `@std/heap.nex:9`](../lib/heap.nex#L9)
 
 #### `std::heap::Node::rank`
 
@@ -2795,7 +2795,7 @@ right: list<std::heap::Node<$std::heap::Node::T>>
 rank: i64
 ```
 
-[Source `@std/heap.nex:6`](../lib/heap.nex#L6)
+[Source `@std/heap.nex:10`](../lib/heap.nex#L10)
 
 #### `std::heap::Node::count`
 
@@ -2803,7 +2803,7 @@ rank: i64
 count: i64
 ```
 
-[Source `@std/heap.nex:6`](../lib/heap.nex#L6)
+[Source `@std/heap.nex:11`](../lib/heap.nex#L11)
 
 ### `std::heap::Popped`
 
@@ -2811,7 +2811,7 @@ count: i64
 pub struct Popped<T>
 ```
 
-[Source `@std/heap.nex:8`](../lib/heap.nex#L8)
+[Source `@std/heap.nex:17`](../lib/heap.nex#L17)
 
 #### `std::heap::Popped::heap`
 
@@ -2819,7 +2819,7 @@ pub struct Popped<T>
 heap: std::heap::Heap<$std::heap::Popped::T>
 ```
 
-[Source `@std/heap.nex:8`](../lib/heap.nex#L8)
+[Source `@std/heap.nex:18`](../lib/heap.nex#L18)
 
 #### `std::heap::Popped::value`
 
@@ -2827,7 +2827,7 @@ heap: std::heap::Heap<$std::heap::Popped::T>
 value: $std::heap::Popped::T
 ```
 
-[Source `@std/heap.nex:8`](../lib/heap.nex#L8)
+[Source `@std/heap.nex:19`](../lib/heap.nex#L19)
 
 ### `std::heap::ascending`
 
@@ -2835,7 +2835,7 @@ value: $std::heap::Popped::T
 pub fn ascending<T: ordered>() -> Heap<T>
 ```
 
-[Source `@std/heap.nex:23`](../lib/heap.nex#L23)
+[Source `@std/heap.nex:56`](../lib/heap.nex#L56)
 
 ### `std::heap::descending`
 
@@ -2843,7 +2843,7 @@ pub fn ascending<T: ordered>() -> Heap<T>
 pub fn descending<T: ordered>() -> Heap<T>
 ```
 
-[Source `@std/heap.nex:26`](../lib/heap.nex#L26)
+[Source `@std/heap.nex:67`](../lib/heap.nex#L67)
 
 ### `std::heap::empty`
 
@@ -2851,7 +2851,7 @@ pub fn descending<T: ordered>() -> Heap<T>
 pub fn empty<T>(compare: fn(T, T) -> i64) -> Heap<T>
 ```
 
-[Source `@std/heap.nex:22`](../lib/heap.nex#L22)
+[Source `@std/heap.nex:53`](../lib/heap.nex#L53)
 
 ### `std::heap::is_empty`
 
@@ -2859,7 +2859,7 @@ pub fn empty<T>(compare: fn(T, T) -> i64) -> Heap<T>
 pub fn is_empty<T>(heap: Heap<T>) -> bool
 ```
 
-[Source `@std/heap.nex:30`](../lib/heap.nex#L30)
+[Source `@std/heap.nex:81`](../lib/heap.nex#L81)
 
 ### `std::heap::items`
 
@@ -2867,7 +2867,7 @@ pub fn is_empty<T>(heap: Heap<T>) -> bool
 pub fn items<T>(heap: Heap<T>) -> list<T>
 ```
 
-[Source `@std/heap.nex:49`](../lib/heap.nex#L49)
+[Source `@std/heap.nex:114`](../lib/heap.nex#L114)
 
 ### `std::heap::merge`
 
@@ -2875,7 +2875,7 @@ pub fn items<T>(heap: Heap<T>) -> list<T>
 pub fn merge<T>(left: Heap<T>, right: Heap<T>) -> Heap<T>
 ```
 
-[Source `@std/heap.nex:61`](../lib/heap.nex#L61)
+[Source `@std/heap.nex:136`](../lib/heap.nex#L136)
 
 ### `std::heap::peek`
 
@@ -2883,7 +2883,7 @@ pub fn merge<T>(left: Heap<T>, right: Heap<T>) -> Heap<T>
 pub fn peek<T>(heap: Heap<T>) -> result<T>
 ```
 
-[Source `@std/heap.nex:33`](../lib/heap.nex#L33)
+[Source `@std/heap.nex:90`](../lib/heap.nex#L90)
 
 ### `std::heap::pop`
 
@@ -2891,7 +2891,7 @@ pub fn peek<T>(heap: Heap<T>) -> result<T>
 pub fn pop<T>(heap: Heap<T>) -> result<Popped<T>>
 ```
 
-[Source `@std/heap.nex:37`](../lib/heap.nex#L37)
+[Source `@std/heap.nex:96`](../lib/heap.nex#L96)
 
 ### `std::heap::push_value`
 
@@ -2899,7 +2899,7 @@ pub fn pop<T>(heap: Heap<T>) -> result<Popped<T>>
 pub fn push_value<T>(heap: Heap<T>, value: T) -> Heap<T>
 ```
 
-[Source `@std/heap.nex:32`](../lib/heap.nex#L32)
+[Source `@std/heap.nex:87`](../lib/heap.nex#L87)
 
 ### `std::heap::rank`
 
@@ -2907,7 +2907,7 @@ pub fn push_value<T>(heap: Heap<T>, value: T) -> Heap<T>
 pub fn rank<T>(heap: Heap<T>) -> i64
 ```
 
-[Source `@std/heap.nex:31`](../lib/heap.nex#L31)
+[Source `@std/heap.nex:84`](../lib/heap.nex#L84)
 
 ### `std::heap::size`
 
@@ -2915,7 +2915,7 @@ pub fn rank<T>(heap: Heap<T>) -> i64
 pub fn size<T>(heap: Heap<T>) -> i64
 ```
 
-[Source `@std/heap.nex:29`](../lib/heap.nex#L29)
+[Source `@std/heap.nex:78`](../lib/heap.nex#L78)
 
 ### `std::heap::sorted`
 
@@ -2923,7 +2923,7 @@ pub fn size<T>(heap: Heap<T>) -> i64
 pub fn sorted<T>(heap: Heap<T>) -> list<T>
 ```
 
-[Source `@std/heap.nex:56`](../lib/heap.nex#L56)
+[Source `@std/heap.nex:127`](../lib/heap.nex#L127)
 
 ### `std::heap::validate`
 
@@ -2931,7 +2931,7 @@ pub fn sorted<T>(heap: Heap<T>) -> list<T>
 pub fn validate<T>(heap: Heap<T>) -> bool
 ```
 
-[Source `@std/heap.nex:69`](../lib/heap.nex#L69)
+[Source `@std/heap.nex:148`](../lib/heap.nex#L148)
 
 ## `std::http`
 
@@ -3007,7 +3007,7 @@ pub struct Response
 status: i64
 ```
 
-[Source `@std/http.nex:11`](../lib/http.nex#L11)
+[Source `@std/http.nex:12`](../lib/http.nex#L12)
 
 #### `std::http::Response::body`
 
@@ -3015,7 +3015,7 @@ status: i64
 body: str
 ```
 
-[Source `@std/http.nex:11`](../lib/http.nex#L11)
+[Source `@std/http.nex:13`](../lib/http.nex#L13)
 
 #### `std::http::Response::content_type`
 
@@ -3023,7 +3023,7 @@ body: str
 content_type: str
 ```
 
-[Source `@std/http.nex:11`](../lib/http.nex#L11)
+[Source `@std/http.nex:14`](../lib/http.nex#L14)
 
 ### `std::http::json_response`
 
@@ -3031,7 +3031,7 @@ content_type: str
 pub fn json_response(status: i64, encoded_body: str) -> Response
 ```
 
-[Source `@std/http.nex:13`](../lib/http.nex#L13)
+[Source `@std/http.nex:17`](../lib/http.nex#L17)
 
 ### `std::http::text_response`
 
@@ -3039,7 +3039,7 @@ pub fn json_response(status: i64, encoded_body: str) -> Response
 pub fn text_response(status: i64, body: str) -> Response
 ```
 
-[Source `@std/http.nex:16`](../lib/http.nex#L16)
+[Source `@std/http.nex:20`](../lib/http.nex#L20)
 
 ## `std::http_client`
 
@@ -3051,7 +3051,7 @@ Import from `std/http_client.nex`.
 pub struct Client
 ```
 
-[Source `@std/http_client.nex:9`](../lib/http_client.nex#L9)
+[Source `@std/http_client.nex:25`](../lib/http_client.nex#L25)
 
 #### `std::http_client::Client::send`
 
@@ -3059,7 +3059,7 @@ pub struct Client
 send: server fn(std::http_client::Request)->result<std::http_client::Response>!{ffi,task}
 ```
 
-[Source `@std/http_client.nex:9`](../lib/http_client.nex#L9)
+[Source `@std/http_client.nex:26`](../lib/http_client.nex#L26)
 
 ### `std::http_client::Header`
 
@@ -3075,7 +3075,7 @@ pub struct Header
 name: str
 ```
 
-[Source `@std/http_client.nex:3`](../lib/http_client.nex#L3)
+[Source `@std/http_client.nex:4`](../lib/http_client.nex#L4)
 
 #### `std::http_client::Header::value`
 
@@ -3083,7 +3083,7 @@ name: str
 value: bytes
 ```
 
-[Source `@std/http_client.nex:3`](../lib/http_client.nex#L3)
+[Source `@std/http_client.nex:5`](../lib/http_client.nex#L5)
 
 ### `std::http_client::Request`
 
@@ -3091,7 +3091,7 @@ value: bytes
 pub struct Request
 ```
 
-[Source `@std/http_client.nex:4`](../lib/http_client.nex#L4)
+[Source `@std/http_client.nex:7`](../lib/http_client.nex#L7)
 
 #### `std::http_client::Request::authority`
 
@@ -3099,7 +3099,7 @@ pub struct Request
 authority: str
 ```
 
-[Source `@std/http_client.nex:5`](../lib/http_client.nex#L5)
+[Source `@std/http_client.nex:8`](../lib/http_client.nex#L8)
 
 #### `std::http_client::Request::method`
 
@@ -3107,7 +3107,7 @@ authority: str
 method: str
 ```
 
-[Source `@std/http_client.nex:5`](../lib/http_client.nex#L5)
+[Source `@std/http_client.nex:9`](../lib/http_client.nex#L9)
 
 #### `std::http_client::Request::url`
 
@@ -3115,7 +3115,7 @@ method: str
 url: str
 ```
 
-[Source `@std/http_client.nex:5`](../lib/http_client.nex#L5)
+[Source `@std/http_client.nex:10`](../lib/http_client.nex#L10)
 
 #### `std::http_client::Request::headers`
 
@@ -3123,7 +3123,7 @@ url: str
 headers: list<std::http_client::Header>
 ```
 
-[Source `@std/http_client.nex:5`](../lib/http_client.nex#L5)
+[Source `@std/http_client.nex:11`](../lib/http_client.nex#L11)
 
 #### `std::http_client::Request::body`
 
@@ -3131,7 +3131,7 @@ headers: list<std::http_client::Header>
 body: bytes
 ```
 
-[Source `@std/http_client.nex:5`](../lib/http_client.nex#L5)
+[Source `@std/http_client.nex:12`](../lib/http_client.nex#L12)
 
 #### `std::http_client::Request::reply_limit`
 
@@ -3139,7 +3139,7 @@ body: bytes
 reply_limit: i64
 ```
 
-[Source `@std/http_client.nex:6`](../lib/http_client.nex#L6)
+[Source `@std/http_client.nex:13`](../lib/http_client.nex#L13)
 
 #### `std::http_client::Request::timeout_ms`
 
@@ -3147,7 +3147,7 @@ reply_limit: i64
 timeout_ms: i64
 ```
 
-[Source `@std/http_client.nex:6`](../lib/http_client.nex#L6)
+[Source `@std/http_client.nex:14`](../lib/http_client.nex#L14)
 
 #### `std::http_client::Request::redirect_limit`
 
@@ -3155,7 +3155,7 @@ timeout_ms: i64
 redirect_limit: i64
 ```
 
-[Source `@std/http_client.nex:6`](../lib/http_client.nex#L6)
+[Source `@std/http_client.nex:15`](../lib/http_client.nex#L15)
 
 #### `std::http_client::Request::protocol`
 
@@ -3163,7 +3163,7 @@ redirect_limit: i64
 protocol: str
 ```
 
-[Source `@std/http_client.nex:6`](../lib/http_client.nex#L6)
+[Source `@std/http_client.nex:16`](../lib/http_client.nex#L16)
 
 ### `std::http_client::Response`
 
@@ -3171,7 +3171,7 @@ protocol: str
 pub struct Response
 ```
 
-[Source `@std/http_client.nex:8`](../lib/http_client.nex#L8)
+[Source `@std/http_client.nex:18`](../lib/http_client.nex#L18)
 
 #### `std::http_client::Response::status`
 
@@ -3179,7 +3179,7 @@ pub struct Response
 status: i64
 ```
 
-[Source `@std/http_client.nex:8`](../lib/http_client.nex#L8)
+[Source `@std/http_client.nex:19`](../lib/http_client.nex#L19)
 
 #### `std::http_client::Response::headers`
 
@@ -3187,7 +3187,7 @@ status: i64
 headers: list<std::http_client::Header>
 ```
 
-[Source `@std/http_client.nex:8`](../lib/http_client.nex#L8)
+[Source `@std/http_client.nex:20`](../lib/http_client.nex#L20)
 
 #### `std::http_client::Response::body`
 
@@ -3195,7 +3195,7 @@ headers: list<std::http_client::Header>
 body: bytes
 ```
 
-[Source `@std/http_client.nex:8`](../lib/http_client.nex#L8)
+[Source `@std/http_client.nex:21`](../lib/http_client.nex#L21)
 
 #### `std::http_client::Response::protocol`
 
@@ -3203,7 +3203,7 @@ body: bytes
 protocol: str
 ```
 
-[Source `@std/http_client.nex:8`](../lib/http_client.nex#L8)
+[Source `@std/http_client.nex:22`](../lib/http_client.nex#L22)
 
 #### `std::http_client::Response::url`
 
@@ -3211,119 +3211,119 @@ protocol: str
 url: str
 ```
 
-[Source `@std/http_client.nex:8`](../lib/http_client.nex#L8)
+[Source `@std/http_client.nex:23`](../lib/http_client.nex#L23)
 
 ### `std::http_client::client_context`
 
 ```nex
-pub server fn client_context(send:server fn(Request)->result<Response> !{task,ffi})->Client
+pub server fn client_context(send: server fn(Request) -> result<Response> !{task, ffi}) -> Client
 ```
 
-[Source `@std/http_client.nex:10`](../lib/http_client.nex#L10)
+[Source `@std/http_client.nex:28`](../lib/http_client.nex#L28)
 
 ### `std::http_client::execute`
 
 ```nex
-pub server fn execute(ctx:Client,value:Request)->result<Response> !{task,ffi}
+pub server fn execute(ctx: Client, value: Request) -> result<Response> !{task, ffi}
 ```
 
-[Source `@std/http_client.nex:63`](../lib/http_client.nex#L63)
+[Source `@std/http_client.nex:166`](../lib/http_client.nex#L166)
 
 ### `std::http_client::get`
 
 ```nex
-pub server fn get(ctx:Client,authority:str,url:str,timeout_ms:i64)->result<Response> !{task,ffi}
+pub server fn get(ctx: Client, authority: str, url: str, timeout_ms: i64) -> result<Response> !{task, ffi}
 ```
 
-[Source `@std/http_client.nex:64`](../lib/http_client.nex#L64)
+[Source `@std/http_client.nex:170`](../lib/http_client.nex#L170)
 
 ### `std::http_client::get_json`
 
 ```nex
-pub server fn get_json<T:wire>(ctx:Client,authority:str,url:str,timeout_ms:i64)->result<T> !{task,ffi}
+pub server fn get_json<T: wire>(ctx: Client, authority: str, url: str, timeout_ms: i64) -> result<T> !{task, ffi}
 ```
 
-[Source `@std/http_client.nex:69`](../lib/http_client.nex#L69)
+[Source `@std/http_client.nex:189`](../lib/http_client.nex#L189)
 
 ### `std::http_client::header`
 
 ```nex
-pub fn header(name:str,value:str)->Header
+pub fn header(name: str, value: str) -> Header
 ```
 
-[Source `@std/http_client.nex:11`](../lib/http_client.nex#L11)
+[Source `@std/http_client.nex:31`](../lib/http_client.nex#L31)
 
 ### `std::http_client::json`
 
 ```nex
-pub fn json<T:wire>(value:Response)->result<T>
+pub fn json<T: wire>(value: Response) -> result<T>
 ```
 
-[Source `@std/http_client.nex:67`](../lib/http_client.nex#L67)
+[Source `@std/http_client.nex:179`](../lib/http_client.nex#L179)
 
 ### `std::http_client::limits`
 
 ```nex
-pub fn limits(value:Request,reply_limit:i64,redirect_limit:i64,protocol:str)->Request
+pub fn limits(value: Request, reply_limit: i64, redirect_limit: i64, protocol: str) -> Request
 ```
 
-[Source `@std/http_client.nex:18`](../lib/http_client.nex#L18)
+[Source `@std/http_client.nex:40`](../lib/http_client.nex#L40)
 
 ### `std::http_client::post`
 
 ```nex
-pub server fn post(ctx:Client,authority:str,url:str,body:bytes,timeout_ms:i64)->result<Response> !{task,ffi}
+pub server fn post(ctx: Client, authority: str, url: str, body: bytes, timeout_ms: i64) -> result<Response> !{task, ffi}
 ```
 
-[Source `@std/http_client.nex:65`](../lib/http_client.nex#L65)
+[Source `@std/http_client.nex:173`](../lib/http_client.nex#L173)
 
 ### `std::http_client::request`
 
 ```nex
-pub fn request(authority:str,method:str,url:str,body:bytes,timeout_ms:i64)->Request
-```
-
-[Source `@std/http_client.nex:12`](../lib/http_client.nex#L12)
-
-### `std::http_client::require_success`
-
-```nex
-pub fn require_success(value:Response)->result<Response>
-```
-
-[Source `@std/http_client.nex:68`](../lib/http_client.nex#L68)
-
-### `std::http_client::text`
-
-```nex
-pub fn text(value:Response)->result<str>
-```
-
-[Source `@std/http_client.nex:66`](../lib/http_client.nex#L66)
-
-### `std::http_client::url_component`
-
-```nex
-pub fn url_component(value:str)->str
-```
-
-[Source `@std/http_client.nex:29`](../lib/http_client.nex#L29)
-
-### `std::http_client::validate`
-
-```nex
-pub fn validate(value:Request)->result<bool>
+pub fn request(authority: str, method: str, url: str, body: bytes, timeout_ms: i64) -> Request
 ```
 
 [Source `@std/http_client.nex:34`](../lib/http_client.nex#L34)
 
+### `std::http_client::require_success`
+
+```nex
+pub fn require_success(value: Response) -> result<Response>
+```
+
+[Source `@std/http_client.nex:183`](../lib/http_client.nex#L183)
+
+### `std::http_client::text`
+
+```nex
+pub fn text(value: Response) -> result<str>
+```
+
+[Source `@std/http_client.nex:176`](../lib/http_client.nex#L176)
+
+### `std::http_client::url_component`
+
+```nex
+pub fn url_component(value: str) -> str
+```
+
+[Source `@std/http_client.nex:61`](../lib/http_client.nex#L61)
+
+### `std::http_client::validate`
+
+```nex
+pub fn validate(value: Request) -> result<bool>
+```
+
+[Source `@std/http_client.nex:77`](../lib/http_client.nex#L77)
+
 ### `std::http_client::with_header`
 
 ```nex
-pub fn with_header(value:Request,name:str,text:str)->Request
+pub fn with_header(value: Request, name: str, text: str) -> Request
 ```
 
-[Source `@std/http_client.nex:15`](../lib/http_client.nex#L15)
+[Source `@std/http_client.nex:37`](../lib/http_client.nex#L37)
 
 ## `std::http_files`
 
@@ -3335,7 +3335,7 @@ Import from `std/http_files.nex`.
 pub struct Event
 ```
 
-[Source `@std/http_files.nex:29`](../lib/http_files.nex#L29)
+[Source `@std/http_files.nex:32`](../lib/http_files.nex#L32)
 
 #### `std::http_files::Event::kind`
 
@@ -3343,7 +3343,7 @@ pub struct Event
 kind: str
 ```
 
-[Source `@std/http_files.nex:30`](../lib/http_files.nex#L30)
+[Source `@std/http_files.nex:33`](../lib/http_files.nex#L33)
 
 #### `std::http_files::Event::peer`
 
@@ -3351,7 +3351,7 @@ kind: str
 peer: str
 ```
 
-[Source `@std/http_files.nex:31`](../lib/http_files.nex#L31)
+[Source `@std/http_files.nex:34`](../lib/http_files.nex#L34)
 
 #### `std::http_files::Event::topic`
 
@@ -3359,7 +3359,7 @@ peer: str
 topic: str
 ```
 
-[Source `@std/http_files.nex:32`](../lib/http_files.nex#L32)
+[Source `@std/http_files.nex:35`](../lib/http_files.nex#L35)
 
 #### `std::http_files::Event::text`
 
@@ -3367,7 +3367,7 @@ topic: str
 text: str
 ```
 
-[Source `@std/http_files.nex:33`](../lib/http_files.nex#L33)
+[Source `@std/http_files.nex:36`](../lib/http_files.nex#L36)
 
 #### `std::http_files::Event::data`
 
@@ -3375,7 +3375,7 @@ text: str
 data: bytes
 ```
 
-[Source `@std/http_files.nex:34`](../lib/http_files.nex#L34)
+[Source `@std/http_files.nex:37`](../lib/http_files.nex#L37)
 
 #### `std::http_files::Event::binary`
 
@@ -3383,7 +3383,7 @@ data: bytes
 binary: bool
 ```
 
-[Source `@std/http_files.nex:35`](../lib/http_files.nex#L35)
+[Source `@std/http_files.nex:38`](../lib/http_files.nex#L38)
 
 #### `std::http_files::Event::job_id`
 
@@ -3391,7 +3391,7 @@ binary: bool
 job_id: str
 ```
 
-[Source `@std/http_files.nex:36`](../lib/http_files.nex#L36)
+[Source `@std/http_files.nex:39`](../lib/http_files.nex#L39)
 
 #### `std::http_files::Event::attempt`
 
@@ -3399,7 +3399,7 @@ job_id: str
 attempt: i64
 ```
 
-[Source `@std/http_files.nex:37`](../lib/http_files.nex#L37)
+[Source `@std/http_files.nex:40`](../lib/http_files.nex#L40)
 
 ### `std::http_files::Field`
 
@@ -3415,7 +3415,7 @@ pub struct Field
 name: str
 ```
 
-[Source `@std/http_files.nex:12`](../lib/http_files.nex#L12)
+[Source `@std/http_files.nex:13`](../lib/http_files.nex#L13)
 
 #### `std::http_files::Field::value`
 
@@ -3423,7 +3423,7 @@ name: str
 value: str
 ```
 
-[Source `@std/http_files.nex:12`](../lib/http_files.nex#L12)
+[Source `@std/http_files.nex:14`](../lib/http_files.nex#L14)
 
 ### `std::http_files::Job`
 
@@ -3431,7 +3431,7 @@ value: str
 pub struct Job
 ```
 
-[Source `@std/http_files.nex:22`](../lib/http_files.nex#L22)
+[Source `@std/http_files.nex:25`](../lib/http_files.nex#L25)
 
 #### `std::http_files::Job::id`
 
@@ -3439,7 +3439,7 @@ pub struct Job
 id: str
 ```
 
-[Source `@std/http_files.nex:23`](../lib/http_files.nex#L23)
+[Source `@std/http_files.nex:26`](../lib/http_files.nex#L26)
 
 #### `std::http_files::Job::state`
 
@@ -3447,7 +3447,7 @@ id: str
 state: str
 ```
 
-[Source `@std/http_files.nex:24`](../lib/http_files.nex#L24)
+[Source `@std/http_files.nex:27`](../lib/http_files.nex#L27)
 
 #### `std::http_files::Job::output`
 
@@ -3455,7 +3455,7 @@ state: str
 output: str
 ```
 
-[Source `@std/http_files.nex:25`](../lib/http_files.nex#L25)
+[Source `@std/http_files.nex:28`](../lib/http_files.nex#L28)
 
 #### `std::http_files::Job::error`
 
@@ -3463,7 +3463,7 @@ output: str
 error: str
 ```
 
-[Source `@std/http_files.nex:26`](../lib/http_files.nex#L26)
+[Source `@std/http_files.nex:29`](../lib/http_files.nex#L29)
 
 ### `std::http_files::Object`
 
@@ -3471,7 +3471,7 @@ error: str
 pub struct Object
 ```
 
-[Source `@std/http_files.nex:14`](../lib/http_files.nex#L14)
+[Source `@std/http_files.nex:17`](../lib/http_files.nex#L17)
 
 #### `std::http_files::Object::id`
 
@@ -3479,7 +3479,7 @@ pub struct Object
 id: str
 ```
 
-[Source `@std/http_files.nex:15`](../lib/http_files.nex#L15)
+[Source `@std/http_files.nex:18`](../lib/http_files.nex#L18)
 
 #### `std::http_files::Object::name`
 
@@ -3487,7 +3487,7 @@ id: str
 name: str
 ```
 
-[Source `@std/http_files.nex:16`](../lib/http_files.nex#L16)
+[Source `@std/http_files.nex:19`](../lib/http_files.nex#L19)
 
 #### `std::http_files::Object::content_type`
 
@@ -3495,7 +3495,7 @@ name: str
 content_type: str
 ```
 
-[Source `@std/http_files.nex:17`](../lib/http_files.nex#L17)
+[Source `@std/http_files.nex:20`](../lib/http_files.nex#L20)
 
 #### `std::http_files::Object::sha256`
 
@@ -3503,7 +3503,7 @@ content_type: str
 sha256: str
 ```
 
-[Source `@std/http_files.nex:18`](../lib/http_files.nex#L18)
+[Source `@std/http_files.nex:21`](../lib/http_files.nex#L21)
 
 #### `std::http_files::Object::size`
 
@@ -3511,7 +3511,7 @@ sha256: str
 size: i64
 ```
 
-[Source `@std/http_files.nex:19`](../lib/http_files.nex#L19)
+[Source `@std/http_files.nex:22`](../lib/http_files.nex#L22)
 
 ### `std::http_files::Part`
 
@@ -3577,7 +3577,7 @@ pub struct PublicObject
 
 Public file metadata with no ownership, digest or storage path.
 
-[Source `@std/http_files.nex:192`](../lib/http_files.nex#L192)
+[Source `@std/http_files.nex:197`](../lib/http_files.nex#L197)
 
 #### `std::http_files::PublicObject::id`
 
@@ -3585,7 +3585,7 @@ Public file metadata with no ownership, digest or storage path.
 id: str
 ```
 
-[Source `@std/http_files.nex:193`](../lib/http_files.nex#L193)
+[Source `@std/http_files.nex:198`](../lib/http_files.nex#L198)
 
 #### `std::http_files::PublicObject::name`
 
@@ -3593,7 +3593,7 @@ id: str
 name: str
 ```
 
-[Source `@std/http_files.nex:194`](../lib/http_files.nex#L194)
+[Source `@std/http_files.nex:199`](../lib/http_files.nex#L199)
 
 #### `std::http_files::PublicObject::content_type`
 
@@ -3601,7 +3601,7 @@ name: str
 content_type: str
 ```
 
-[Source `@std/http_files.nex:195`](../lib/http_files.nex#L195)
+[Source `@std/http_files.nex:200`](../lib/http_files.nex#L200)
 
 #### `std::http_files::PublicObject::size`
 
@@ -3609,7 +3609,7 @@ content_type: str
 size: i64
 ```
 
-[Source `@std/http_files.nex:196`](../lib/http_files.nex#L196)
+[Source `@std/http_files.nex:201`](../lib/http_files.nex#L201)
 
 ### `std::http_files::Request`
 
@@ -3617,7 +3617,7 @@ size: i64
 pub struct Request
 ```
 
-[Source `@std/http_files.nex:40`](../lib/http_files.nex#L40)
+[Source `@std/http_files.nex:43`](../lib/http_files.nex#L43)
 
 #### `std::http_files::Request::method`
 
@@ -3625,7 +3625,7 @@ pub struct Request
 method: str
 ```
 
-[Source `@std/http_files.nex:41`](../lib/http_files.nex#L41)
+[Source `@std/http_files.nex:44`](../lib/http_files.nex#L44)
 
 #### `std::http_files::Request::path`
 
@@ -3633,7 +3633,7 @@ method: str
 path: str
 ```
 
-[Source `@std/http_files.nex:42`](../lib/http_files.nex#L42)
+[Source `@std/http_files.nex:45`](../lib/http_files.nex#L45)
 
 #### `std::http_files::Request::query`
 
@@ -3641,7 +3641,7 @@ path: str
 query: str
 ```
 
-[Source `@std/http_files.nex:43`](../lib/http_files.nex#L43)
+[Source `@std/http_files.nex:46`](../lib/http_files.nex#L46)
 
 #### `std::http_files::Request::user`
 
@@ -3649,7 +3649,7 @@ query: str
 user: str
 ```
 
-[Source `@std/http_files.nex:44`](../lib/http_files.nex#L44)
+[Source `@std/http_files.nex:47`](../lib/http_files.nex#L47)
 
 #### `std::http_files::Request::request_id`
 
@@ -3657,7 +3657,7 @@ user: str
 request_id: str
 ```
 
-[Source `@std/http_files.nex:45`](../lib/http_files.nex#L45)
+[Source `@std/http_files.nex:48`](../lib/http_files.nex#L48)
 
 #### `std::http_files::Request::content_type`
 
@@ -3665,7 +3665,7 @@ request_id: str
 content_type: str
 ```
 
-[Source `@std/http_files.nex:46`](../lib/http_files.nex#L46)
+[Source `@std/http_files.nex:49`](../lib/http_files.nex#L49)
 
 #### `std::http_files::Request::parts`
 
@@ -3673,7 +3673,7 @@ content_type: str
 parts: list<std::http_files::Part>
 ```
 
-[Source `@std/http_files.nex:47`](../lib/http_files.nex#L47)
+[Source `@std/http_files.nex:50`](../lib/http_files.nex#L50)
 
 #### `std::http_files::Request::headers`
 
@@ -3681,7 +3681,7 @@ parts: list<std::http_files::Part>
 headers: list<std::http_files::Field>
 ```
 
-[Source `@std/http_files.nex:48`](../lib/http_files.nex#L48)
+[Source `@std/http_files.nex:51`](../lib/http_files.nex#L51)
 
 #### `std::http_files::Request::cookies`
 
@@ -3689,7 +3689,7 @@ headers: list<std::http_files::Field>
 cookies: list<std::http_files::Field>
 ```
 
-[Source `@std/http_files.nex:49`](../lib/http_files.nex#L49)
+[Source `@std/http_files.nex:52`](../lib/http_files.nex#L52)
 
 #### `std::http_files::Request::fields`
 
@@ -3697,7 +3697,7 @@ cookies: list<std::http_files::Field>
 fields: list<std::http_files::Field>
 ```
 
-[Source `@std/http_files.nex:50`](../lib/http_files.nex#L50)
+[Source `@std/http_files.nex:53`](../lib/http_files.nex#L53)
 
 #### `std::http_files::Request::csrf`
 
@@ -3705,7 +3705,7 @@ fields: list<std::http_files::Field>
 csrf: str
 ```
 
-[Source `@std/http_files.nex:51`](../lib/http_files.nex#L51)
+[Source `@std/http_files.nex:54`](../lib/http_files.nex#L54)
 
 #### `std::http_files::Request::objects`
 
@@ -3713,7 +3713,7 @@ csrf: str
 objects: list<std::http_files::Object>
 ```
 
-[Source `@std/http_files.nex:52`](../lib/http_files.nex#L52)
+[Source `@std/http_files.nex:55`](../lib/http_files.nex#L55)
 
 #### `std::http_files::Request::jobs`
 
@@ -3721,7 +3721,7 @@ objects: list<std::http_files::Object>
 jobs: list<std::http_files::Job>
 ```
 
-[Source `@std/http_files.nex:53`](../lib/http_files.nex#L53)
+[Source `@std/http_files.nex:56`](../lib/http_files.nex#L56)
 
 #### `std::http_files::Request::event`
 
@@ -3729,7 +3729,7 @@ jobs: list<std::http_files::Job>
 event: std::http_files::Event
 ```
 
-[Source `@std/http_files.nex:54`](../lib/http_files.nex#L54)
+[Source `@std/http_files.nex:57`](../lib/http_files.nex#L57)
 
 ### `std::http_files::Response`
 
@@ -3737,7 +3737,7 @@ event: std::http_files::Event
 pub struct Response
 ```
 
-[Source `@std/http_files.nex:57`](../lib/http_files.nex#L57)
+[Source `@std/http_files.nex:60`](../lib/http_files.nex#L60)
 
 #### `std::http_files::Response::status`
 
@@ -3745,7 +3745,7 @@ pub struct Response
 status: i64
 ```
 
-[Source `@std/http_files.nex:58`](../lib/http_files.nex#L58)
+[Source `@std/http_files.nex:61`](../lib/http_files.nex#L61)
 
 #### `std::http_files::Response::body`
 
@@ -3753,7 +3753,7 @@ status: i64
 body: str
 ```
 
-[Source `@std/http_files.nex:59`](../lib/http_files.nex#L59)
+[Source `@std/http_files.nex:62`](../lib/http_files.nex#L62)
 
 #### `std::http_files::Response::content_type`
 
@@ -3761,7 +3761,7 @@ body: str
 content_type: str
 ```
 
-[Source `@std/http_files.nex:60`](../lib/http_files.nex#L60)
+[Source `@std/http_files.nex:63`](../lib/http_files.nex#L63)
 
 #### `std::http_files::Response::action`
 
@@ -3769,7 +3769,7 @@ content_type: str
 action: i64
 ```
 
-[Source `@std/http_files.nex:61`](../lib/http_files.nex#L61)
+[Source `@std/http_files.nex:64`](../lib/http_files.nex#L64)
 
 #### `std::http_files::Response::object`
 
@@ -3777,7 +3777,7 @@ action: i64
 object: str
 ```
 
-[Source `@std/http_files.nex:62`](../lib/http_files.nex#L62)
+[Source `@std/http_files.nex:65`](../lib/http_files.nex#L65)
 
 #### `std::http_files::Response::location`
 
@@ -3785,7 +3785,7 @@ object: str
 location: str
 ```
 
-[Source `@std/http_files.nex:63`](../lib/http_files.nex#L63)
+[Source `@std/http_files.nex:66`](../lib/http_files.nex#L66)
 
 #### `std::http_files::Response::cookies`
 
@@ -3793,7 +3793,7 @@ location: str
 cookies: list<std::http_files::Field>
 ```
 
-[Source `@std/http_files.nex:64`](../lib/http_files.nex#L64)
+[Source `@std/http_files.nex:67`](../lib/http_files.nex#L67)
 
 #### `std::http_files::Response::data`
 
@@ -3801,7 +3801,7 @@ cookies: list<std::http_files::Field>
 data: bytes
 ```
 
-[Source `@std/http_files.nex:65`](../lib/http_files.nex#L65)
+[Source `@std/http_files.nex:68`](../lib/http_files.nex#L68)
 
 #### `std::http_files::Response::job_key`
 
@@ -3809,7 +3809,7 @@ data: bytes
 job_key: str
 ```
 
-[Source `@std/http_files.nex:66`](../lib/http_files.nex#L66)
+[Source `@std/http_files.nex:69`](../lib/http_files.nex#L69)
 
 ### `std::http_files::broadcast`
 
@@ -3817,7 +3817,7 @@ job_key: str
 pub fn broadcast(topic: str, message: str) -> Response
 ```
 
-[Source `@std/http_files.nex:126`](../lib/http_files.nex#L126)
+[Source `@std/http_files.nex:131`](../lib/http_files.nex#L131)
 
 ### `std::http_files::download`
 
@@ -3825,7 +3825,7 @@ pub fn broadcast(topic: str, message: str) -> Response
 pub fn download(id: str, content_type: str) -> Response
 ```
 
-[Source `@std/http_files.nex:90`](../lib/http_files.nex#L90)
+[Source `@std/http_files.nex:95`](../lib/http_files.nex#L95)
 
 ### `std::http_files::download_legacy`
 
@@ -3833,7 +3833,7 @@ pub fn download(id: str, content_type: str) -> Response
 pub fn download_legacy(name: str, content_type: str) -> Response
 ```
 
-[Source `@std/http_files.nex:94`](../lib/http_files.nex#L94)
+[Source `@std/http_files.nex:99`](../lib/http_files.nex#L99)
 
 ### `std::http_files::download_public`
 
@@ -3841,7 +3841,7 @@ pub fn download_legacy(name: str, content_type: str) -> Response
 pub fn download_public(id: str) -> Response
 ```
 
-[Source `@std/http_files.nex:162`](../lib/http_files.nex#L162)
+[Source `@std/http_files.nex:167`](../lib/http_files.nex#L167)
 
 ### `std::http_files::enqueue`
 
@@ -3849,7 +3849,7 @@ pub fn download_public(id: str) -> Response
 pub fn enqueue(name: str, key: str, payload: str) -> Response
 ```
 
-[Source `@std/http_files.nex:138`](../lib/http_files.nex#L138)
+[Source `@std/http_files.nex:143`](../lib/http_files.nex#L143)
 
 ### `std::http_files::field`
 
@@ -3857,7 +3857,7 @@ pub fn enqueue(name: str, key: str, payload: str) -> Response
 pub fn field(values: list<Field>, name: str) -> str
 ```
 
-[Source `@std/http_files.nex:69`](../lib/http_files.nex#L69)
+[Source `@std/http_files.nex:72`](../lib/http_files.nex#L72)
 
 ### `std::http_files::play_media`
 
@@ -3865,7 +3865,7 @@ pub fn field(values: list<Field>, name: str) -> str
 pub fn play_media(id: str) -> Response
 ```
 
-[Source `@std/http_files.nex:166`](../lib/http_files.nex#L166)
+[Source `@std/http_files.nex:171`](../lib/http_files.nex#L171)
 
 ### `std::http_files::play_public_media`
 
@@ -3873,7 +3873,7 @@ pub fn play_media(id: str) -> Response
 pub fn play_public_media(id: str) -> Response
 ```
 
-[Source `@std/http_files.nex:170`](../lib/http_files.nex#L170)
+[Source `@std/http_files.nex:175`](../lib/http_files.nex#L175)
 
 ### `std::http_files::prepare_public_video`
 
@@ -3883,7 +3883,7 @@ pub fn prepare_public_video(id: str) -> Response
 
 Stream a public MP4 or prepare a reusable browser MP4 from an AVI or MKV on GET.
 
-[Source `@std/http_files.nex:217`](../lib/http_files.nex#L217)
+[Source `@std/http_files.nex:222`](../lib/http_files.nex#L222)
 
 ### `std::http_files::public_by_id`
 
@@ -3893,7 +3893,7 @@ pub server fn public_by_id(id: str) -> result<PublicObject> !{db}
 
 Look up public metadata by ID. Private and missing files both return NOT_FOUND.
 
-[Source `@std/http_files.nex:205`](../lib/http_files.nex#L205)
+[Source `@std/http_files.nex:210`](../lib/http_files.nex#L210)
 
 ### `std::http_files::public_by_name`
 
@@ -3903,7 +3903,7 @@ pub server fn public_by_name(name: str) -> result<PublicObject> !{db}
 
 Match the exact public display name. For duplicates, return the entry with the smallest ID.
 
-[Source `@std/http_files.nex:211`](../lib/http_files.nex#L211)
+[Source `@std/http_files.nex:216`](../lib/http_files.nex#L216)
 
 ### `std::http_files::public_catalog`
 
@@ -3911,7 +3911,7 @@ Match the exact public display name. For duplicates, return the entry with the s
 pub fn public_catalog() -> Response
 ```
 
-[Source `@std/http_files.nex:150`](../lib/http_files.nex#L150)
+[Source `@std/http_files.nex:155`](../lib/http_files.nex#L155)
 
 ### `std::http_files::public_objects`
 
@@ -3921,7 +3921,7 @@ pub server fn public_objects(after: str) -> result<list<PublicObject>> !{db}
 
 Read up to 100 public files ordered by ID. Pass the last ID for the next page or "" for the first page.
 
-[Source `@std/http_files.nex:200`](../lib/http_files.nex#L200)
+[Source `@std/http_files.nex:205`](../lib/http_files.nex#L205)
 
 ### `std::http_files::public_thumbnail`
 
@@ -3931,7 +3931,7 @@ pub fn public_thumbnail(id: str) -> Response
 
 Serve a public JPEG or GIF, or prepare a reusable JPEG thumbnail from an AVI, MKV or MP4 on GET.
 
-[Source `@std/http_files.nex:227`](../lib/http_files.nex#L227)
+[Source `@std/http_files.nex:232`](../lib/http_files.nex#L232)
 
 ### `std::http_files::publish`
 
@@ -3939,7 +3939,7 @@ Serve a public JPEG or GIF, or prepare a reusable JPEG thumbnail from an AVI, MK
 pub fn publish(body: str, content_type: str) -> Response
 ```
 
-[Source `@std/http_files.nex:82`](../lib/http_files.nex#L82)
+[Source `@std/http_files.nex:87`](../lib/http_files.nex#L87)
 
 ### `std::http_files::publish_and_redirect`
 
@@ -3947,7 +3947,7 @@ pub fn publish(body: str, content_type: str) -> Response
 pub fn publish_and_redirect(location: str) -> Response
 ```
 
-[Source `@std/http_files.nex:86`](../lib/http_files.nex#L86)
+[Source `@std/http_files.nex:91`](../lib/http_files.nex#L91)
 
 ### `std::http_files::publish_public`
 
@@ -3955,7 +3955,7 @@ pub fn publish_and_redirect(location: str) -> Response
 pub fn publish_public(body: str, content_type: str) -> Response
 ```
 
-[Source `@std/http_files.nex:154`](../lib/http_files.nex#L154)
+[Source `@std/http_files.nex:159`](../lib/http_files.nex#L159)
 
 ### `std::http_files::publish_public_and_redirect`
 
@@ -3963,7 +3963,7 @@ pub fn publish_public(body: str, content_type: str) -> Response
 pub fn publish_public_and_redirect(location: str) -> Response
 ```
 
-[Source `@std/http_files.nex:158`](../lib/http_files.nex#L158)
+[Source `@std/http_files.nex:163`](../lib/http_files.nex#L163)
 
 ### `std::http_files::redirect`
 
@@ -3971,7 +3971,7 @@ pub fn publish_public_and_redirect(location: str) -> Response
 pub fn redirect(location: str) -> Response
 ```
 
-[Source `@std/http_files.nex:110`](../lib/http_files.nex#L110)
+[Source `@std/http_files.nex:115`](../lib/http_files.nex#L115)
 
 ### `std::http_files::remove`
 
@@ -3979,7 +3979,7 @@ pub fn redirect(location: str) -> Response
 pub fn remove(id: str) -> Response
 ```
 
-[Source `@std/http_files.nex:98`](../lib/http_files.nex#L98)
+[Source `@std/http_files.nex:103`](../lib/http_files.nex#L103)
 
 ### `std::http_files::remove_and_redirect`
 
@@ -3987,7 +3987,7 @@ pub fn remove(id: str) -> Response
 pub fn remove_and_redirect(id: str, location: str) -> Response
 ```
 
-[Source `@std/http_files.nex:102`](../lib/http_files.nex#L102)
+[Source `@std/http_files.nex:107`](../lib/http_files.nex#L107)
 
 ### `std::http_files::remove_many`
 
@@ -3995,7 +3995,7 @@ pub fn remove_and_redirect(id: str, location: str) -> Response
 pub fn remove_many(ids: list<str>) -> Response
 ```
 
-[Source `@std/http_files.nex:142`](../lib/http_files.nex#L142)
+[Source `@std/http_files.nex:147`](../lib/http_files.nex#L147)
 
 ### `std::http_files::remove_many_and_redirect`
 
@@ -4003,7 +4003,7 @@ pub fn remove_many(ids: list<str>) -> Response
 pub fn remove_many_and_redirect(ids: list<str>, location: str) -> Response
 ```
 
-[Source `@std/http_files.nex:146`](../lib/http_files.nex#L146)
+[Source `@std/http_files.nex:151`](../lib/http_files.nex#L151)
 
 ### `std::http_files::respond`
 
@@ -4011,7 +4011,7 @@ pub fn remove_many_and_redirect(ids: list<str>, location: str) -> Response
 pub fn respond(status: i64, body: str, content_type: str) -> Response
 ```
 
-[Source `@std/http_files.nex:78`](../lib/http_files.nex#L78)
+[Source `@std/http_files.nex:83`](../lib/http_files.nex#L83)
 
 ### `std::http_files::respond_bytes`
 
@@ -4021,7 +4021,7 @@ pub fn respond_bytes(status: i64, body: bytes, content_type: str) -> Response
 
 Return an ordinary HTTP body of up to 1 MiB with the supplied MIME type.
 
-[Source `@std/http_files.nex:222`](../lib/http_files.nex#L222)
+[Source `@std/http_files.nex:227`](../lib/http_files.nex#L227)
 
 ### `std::http_files::send_bytes`
 
@@ -4029,7 +4029,7 @@ Return an ordinary HTTP body of up to 1 MiB with the supplied MIME type.
 pub fn send_bytes(message: bytes) -> Response
 ```
 
-[Source `@std/http_files.nex:134`](../lib/http_files.nex#L134)
+[Source `@std/http_files.nex:139`](../lib/http_files.nex#L139)
 
 ### `std::http_files::send_text`
 
@@ -4037,7 +4037,7 @@ pub fn send_bytes(message: bytes) -> Response
 pub fn send_text(message: str) -> Response
 ```
 
-[Source `@std/http_files.nex:130`](../lib/http_files.nex#L130)
+[Source `@std/http_files.nex:135`](../lib/http_files.nex#L135)
 
 ### `std::http_files::set_public`
 
@@ -4045,7 +4045,7 @@ pub fn send_text(message: str) -> Response
 pub fn set_public(id: str, visible: bool) -> Response
 ```
 
-[Source `@std/http_files.nex:182`](../lib/http_files.nex#L182)
+[Source `@std/http_files.nex:187`](../lib/http_files.nex#L187)
 
 ### `std::http_files::sign_in`
 
@@ -4053,7 +4053,7 @@ pub fn set_public(id: str, visible: bool) -> Response
 pub fn sign_in(location: str) -> Response
 ```
 
-[Source `@std/http_files.nex:106`](../lib/http_files.nex#L106)
+[Source `@std/http_files.nex:111`](../lib/http_files.nex#L111)
 
 ### `std::http_files::subscribe`
 
@@ -4061,7 +4061,7 @@ pub fn sign_in(location: str) -> Response
 pub fn subscribe(topic: str) -> Response
 ```
 
-[Source `@std/http_files.nex:122`](../lib/http_files.nex#L122)
+[Source `@std/http_files.nex:127`](../lib/http_files.nex#L127)
 
 ### `std::http_files::thumbnail`
 
@@ -4069,7 +4069,7 @@ pub fn subscribe(topic: str) -> Response
 pub fn thumbnail(id: str) -> Response
 ```
 
-[Source `@std/http_files.nex:114`](../lib/http_files.nex#L114)
+[Source `@std/http_files.nex:119`](../lib/http_files.nex#L119)
 
 ### `std::http_files::transcode`
 
@@ -4077,7 +4077,7 @@ pub fn thumbnail(id: str) -> Response
 pub fn transcode(id: str) -> Response
 ```
 
-[Source `@std/http_files.nex:118`](../lib/http_files.nex#L118)
+[Source `@std/http_files.nex:123`](../lib/http_files.nex#L123)
 
 ### `std::http_files::transcode_audio`
 
@@ -4085,7 +4085,7 @@ pub fn transcode(id: str) -> Response
 pub fn transcode_audio(id: str) -> Response
 ```
 
-[Source `@std/http_files.nex:178`](../lib/http_files.nex#L178)
+[Source `@std/http_files.nex:183`](../lib/http_files.nex#L183)
 
 ### `std::http_files::transcode_video`
 
@@ -4093,7 +4093,7 @@ pub fn transcode_audio(id: str) -> Response
 pub fn transcode_video(id: str) -> Response
 ```
 
-[Source `@std/http_files.nex:174`](../lib/http_files.nex#L174)
+[Source `@std/http_files.nex:179`](../lib/http_files.nex#L179)
 
 ### `std::http_files::with_cookie`
 
@@ -4101,7 +4101,7 @@ pub fn transcode_video(id: str) -> Response
 pub fn with_cookie(response: Response, name: str, value: str) -> Response
 ```
 
-[Source `@std/http_files.nex:186`](../lib/http_files.nex#L186)
+[Source `@std/http_files.nex:191`](../lib/http_files.nex#L191)
 
 ## `std::http_stream`
 
@@ -4121,7 +4121,7 @@ pub server resource Body
 pub struct Chunk
 ```
 
-[Source `@std/http_stream.nex:10`](../lib/http_stream.nex#L10)
+[Source `@std/http_stream.nex:23`](../lib/http_stream.nex#L23)
 
 #### `std::http_stream::Chunk::data`
 
@@ -4129,7 +4129,7 @@ pub struct Chunk
 data: bytes
 ```
 
-[Source `@std/http_stream.nex:10`](../lib/http_stream.nex#L10)
+[Source `@std/http_stream.nex:24`](../lib/http_stream.nex#L24)
 
 #### `std::http_stream::Chunk::done`
 
@@ -4137,7 +4137,7 @@ data: bytes
 done: bool
 ```
 
-[Source `@std/http_stream.nex:10`](../lib/http_stream.nex#L10)
+[Source `@std/http_stream.nex:25`](../lib/http_stream.nex#L25)
 
 ### `std::http_stream::Client`
 
@@ -4145,7 +4145,7 @@ done: bool
 pub struct Client
 ```
 
-[Source `@std/http_stream.nex:11`](../lib/http_stream.nex#L11)
+[Source `@std/http_stream.nex:27`](../lib/http_stream.nex#L27)
 
 #### `std::http_stream::Client::open`
 
@@ -4153,7 +4153,7 @@ pub struct Client
 open: server fn(std::http_stream::Request)->result<std::http_stream::Response>!{ffi,task}
 ```
 
-[Source `@std/http_stream.nex:12`](../lib/http_stream.nex#L12)
+[Source `@std/http_stream.nex:28`](../lib/http_stream.nex#L28)
 
 #### `std::http_stream::Client::read`
 
@@ -4161,7 +4161,7 @@ open: server fn(std::http_stream::Request)->result<std::http_stream::Response>!{
 read: server fn(std::http_stream::Body,i64)->result<std::http_stream::Chunk>!{ffi,task}
 ```
 
-[Source `@std/http_stream.nex:13`](../lib/http_stream.nex#L13)
+[Source `@std/http_stream.nex:29`](../lib/http_stream.nex#L29)
 
 ### `std::http_stream::Request`
 
@@ -4185,7 +4185,7 @@ authority: str
 method: str
 ```
 
-[Source `@std/http_stream.nex:6`](../lib/http_stream.nex#L6)
+[Source `@std/http_stream.nex:7`](../lib/http_stream.nex#L7)
 
 #### `std::http_stream::Request::url`
 
@@ -4193,7 +4193,7 @@ method: str
 url: str
 ```
 
-[Source `@std/http_stream.nex:6`](../lib/http_stream.nex#L6)
+[Source `@std/http_stream.nex:8`](../lib/http_stream.nex#L8)
 
 #### `std::http_stream::Request::headers`
 
@@ -4201,7 +4201,7 @@ url: str
 headers: list<std::http_client::Header>
 ```
 
-[Source `@std/http_stream.nex:6`](../lib/http_stream.nex#L6)
+[Source `@std/http_stream.nex:9`](../lib/http_stream.nex#L9)
 
 #### `std::http_stream::Request::body`
 
@@ -4209,7 +4209,7 @@ headers: list<std::http_client::Header>
 body: bytes
 ```
 
-[Source `@std/http_stream.nex:6`](../lib/http_stream.nex#L6)
+[Source `@std/http_stream.nex:10`](../lib/http_stream.nex#L10)
 
 #### `std::http_stream::Request::total_limit`
 
@@ -4217,7 +4217,7 @@ body: bytes
 total_limit: i64
 ```
 
-[Source `@std/http_stream.nex:7`](../lib/http_stream.nex#L7)
+[Source `@std/http_stream.nex:11`](../lib/http_stream.nex#L11)
 
 #### `std::http_stream::Request::timeout_ms`
 
@@ -4225,7 +4225,7 @@ total_limit: i64
 timeout_ms: i64
 ```
 
-[Source `@std/http_stream.nex:7`](../lib/http_stream.nex#L7)
+[Source `@std/http_stream.nex:12`](../lib/http_stream.nex#L12)
 
 #### `std::http_stream::Request::redirect_limit`
 
@@ -4233,7 +4233,7 @@ timeout_ms: i64
 redirect_limit: i64
 ```
 
-[Source `@std/http_stream.nex:7`](../lib/http_stream.nex#L7)
+[Source `@std/http_stream.nex:13`](../lib/http_stream.nex#L13)
 
 #### `std::http_stream::Request::protocol`
 
@@ -4241,7 +4241,7 @@ redirect_limit: i64
 protocol: str
 ```
 
-[Source `@std/http_stream.nex:7`](../lib/http_stream.nex#L7)
+[Source `@std/http_stream.nex:14`](../lib/http_stream.nex#L14)
 
 ### `std::http_stream::Response`
 
@@ -4249,7 +4249,7 @@ protocol: str
 pub struct Response
 ```
 
-[Source `@std/http_stream.nex:9`](../lib/http_stream.nex#L9)
+[Source `@std/http_stream.nex:16`](../lib/http_stream.nex#L16)
 
 #### `std::http_stream::Response::status`
 
@@ -4257,7 +4257,7 @@ pub struct Response
 status: i64
 ```
 
-[Source `@std/http_stream.nex:9`](../lib/http_stream.nex#L9)
+[Source `@std/http_stream.nex:17`](../lib/http_stream.nex#L17)
 
 #### `std::http_stream::Response::headers`
 
@@ -4265,7 +4265,7 @@ status: i64
 headers: list<std::http_client::Header>
 ```
 
-[Source `@std/http_stream.nex:9`](../lib/http_stream.nex#L9)
+[Source `@std/http_stream.nex:18`](../lib/http_stream.nex#L18)
 
 #### `std::http_stream::Response::body`
 
@@ -4273,7 +4273,7 @@ headers: list<std::http_client::Header>
 body: std::http_stream::Body
 ```
 
-[Source `@std/http_stream.nex:9`](../lib/http_stream.nex#L9)
+[Source `@std/http_stream.nex:19`](../lib/http_stream.nex#L19)
 
 #### `std::http_stream::Response::protocol`
 
@@ -4281,7 +4281,7 @@ body: std::http_stream::Body
 protocol: str
 ```
 
-[Source `@std/http_stream.nex:9`](../lib/http_stream.nex#L9)
+[Source `@std/http_stream.nex:20`](../lib/http_stream.nex#L20)
 
 #### `std::http_stream::Response::url`
 
@@ -4289,71 +4289,71 @@ protocol: str
 url: str
 ```
 
-[Source `@std/http_stream.nex:9`](../lib/http_stream.nex#L9)
+[Source `@std/http_stream.nex:21`](../lib/http_stream.nex#L21)
 
 ### `std::http_stream::client_context`
 
 ```nex
-pub server fn client_context(open:server fn(Request)->result<Response> !{task,ffi},read:server fn(Body,i64)->result<Chunk> !{task,ffi})->Client
+pub server fn client_context(open: server fn(Request) -> result<Response> !{task, ffi}, read: server fn(Body, i64) -> result<Chunk> !{task, ffi}) -> Client
 ```
 
-[Source `@std/http_stream.nex:15`](../lib/http_stream.nex#L15)
+[Source `@std/http_stream.nex:31`](../lib/http_stream.nex#L31)
 
 ### `std::http_stream::close`
 
 ```nex
-pub server fn close(body:Body)->bool !{task,ffi}
+pub server fn close(body: Body) -> bool !{task, ffi}
 ```
 
-[Source `@std/http_stream.nex:28`](../lib/http_stream.nex#L28)
+[Source `@std/http_stream.nex:59`](../lib/http_stream.nex#L59)
 
 ### `std::http_stream::download`
 
 ```nex
-pub server fn download(ctx:Client,value:Request,path:str)->result<i64> !{task,ffi,fs}
+pub server fn download(ctx: Client, value: Request, path: str) -> result<i64> !{task, ffi, fs}
 ```
 
-[Source `@std/http_stream.nex:29`](../lib/http_stream.nex#L29)
+[Source `@std/http_stream.nex:62`](../lib/http_stream.nex#L62)
 
 ### `std::http_stream::get`
 
 ```nex
-pub server fn get(ctx:Client,authority:str,url:str,total_limit:i64,timeout_ms:i64)->result<Response> !{task,ffi}
+pub server fn get(ctx: Client, authority: str, url: str, total_limit: i64, timeout_ms: i64) -> result<Response> !{task, ffi}
 ```
 
-[Source `@std/http_stream.nex:22`](../lib/http_stream.nex#L22)
+[Source `@std/http_stream.nex:47`](../lib/http_stream.nex#L47)
 
 ### `std::http_stream::open`
 
 ```nex
-pub server fn open(ctx:Client,value:Request)->result<Response> !{task,ffi}
+pub server fn open(ctx: Client, value: Request) -> result<Response> !{task, ffi}
 ```
 
-[Source `@std/http_stream.nex:21`](../lib/http_stream.nex#L21)
+[Source `@std/http_stream.nex:43`](../lib/http_stream.nex#L43)
 
 ### `std::http_stream::read`
 
 ```nex
-pub server fn read(ctx:Client,body:Body,maximum:i64)->result<Chunk> !{task,ffi}
+pub server fn read(ctx: Client, body: Body, maximum: i64) -> result<Chunk> !{task, ffi}
 ```
 
-[Source `@std/http_stream.nex:23`](../lib/http_stream.nex#L23)
+[Source `@std/http_stream.nex:50`](../lib/http_stream.nex#L50)
 
 ### `std::http_stream::request`
 
 ```nex
-pub fn request(authority:str,method:str,url:str,body:bytes,total_limit:i64,timeout_ms:i64)->Request
+pub fn request(authority: str, method: str, url: str, body: bytes, total_limit: i64, timeout_ms: i64) -> Request
 ```
 
-[Source `@std/http_stream.nex:16`](../lib/http_stream.nex#L16)
+[Source `@std/http_stream.nex:34`](../lib/http_stream.nex#L34)
 
 ### `std::http_stream::validate`
 
 ```nex
-pub fn validate(value:Request)->result<bool>
+pub fn validate(value: Request) -> result<bool>
 ```
 
-[Source `@std/http_stream.nex:17`](../lib/http_stream.nex#L17)
+[Source `@std/http_stream.nex:37`](../lib/http_stream.nex#L37)
 
 ## `std::insertion_ordered_map`
 
@@ -4365,7 +4365,7 @@ Import from `std/insertion_ordered_map.nex`.
 pub struct Binding<K, V>
 ```
 
-[Source `@std/insertion_ordered_map.nex:6`](../lib/insertion_ordered_map.nex#L6)
+[Source `@std/insertion_ordered_map.nex:9`](../lib/insertion_ordered_map.nex#L9)
 
 #### `std::insertion_ordered_map::Binding::position`
 
@@ -4373,7 +4373,7 @@ pub struct Binding<K, V>
 position: i64
 ```
 
-[Source `@std/insertion_ordered_map.nex:6`](../lib/insertion_ordered_map.nex#L6)
+[Source `@std/insertion_ordered_map.nex:10`](../lib/insertion_ordered_map.nex#L10)
 
 #### `std::insertion_ordered_map::Binding::entry`
 
@@ -4381,7 +4381,7 @@ position: i64
 entry: std::insertion_ordered_map::Entry<$std::insertion_ordered_map::Binding::K,$std::insertion_ordered_map::Binding::V>
 ```
 
-[Source `@std/insertion_ordered_map.nex:6`](../lib/insertion_ordered_map.nex#L6)
+[Source `@std/insertion_ordered_map.nex:11`](../lib/insertion_ordered_map.nex#L11)
 
 ### `std::insertion_ordered_map::Entry`
 
@@ -4397,7 +4397,7 @@ pub struct Entry<K, V>
 key: $std::insertion_ordered_map::Entry::K
 ```
 
-[Source `@std/insertion_ordered_map.nex:5`](../lib/insertion_ordered_map.nex#L5)
+[Source `@std/insertion_ordered_map.nex:6`](../lib/insertion_ordered_map.nex#L6)
 
 #### `std::insertion_ordered_map::Entry::value`
 
@@ -4405,7 +4405,7 @@ key: $std::insertion_ordered_map::Entry::K
 value: $std::insertion_ordered_map::Entry::V
 ```
 
-[Source `@std/insertion_ordered_map.nex:5`](../lib/insertion_ordered_map.nex#L5)
+[Source `@std/insertion_ordered_map.nex:7`](../lib/insertion_ordered_map.nex#L7)
 
 ### `std::insertion_ordered_map::Map`
 
@@ -4413,7 +4413,7 @@ value: $std::insertion_ordered_map::Entry::V
 pub struct Map<K, V>
 ```
 
-[Source `@std/insertion_ordered_map.nex:7`](../lib/insertion_ordered_map.nex#L7)
+[Source `@std/insertion_ordered_map.nex:13`](../lib/insertion_ordered_map.nex#L13)
 
 #### `std::insertion_ordered_map::Map::by_key`
 
@@ -4421,7 +4421,7 @@ pub struct Map<K, V>
 by_key: std::hash_map::Map<$std::insertion_ordered_map::Map::K,std::insertion_ordered_map::Binding<$std::insertion_ordered_map::Map::K,$std::insertion_ordered_map::Map::V>>
 ```
 
-[Source `@std/insertion_ordered_map.nex:8`](../lib/insertion_ordered_map.nex#L8)
+[Source `@std/insertion_ordered_map.nex:14`](../lib/insertion_ordered_map.nex#L14)
 
 #### `std::insertion_ordered_map::Map::by_position`
 
@@ -4429,7 +4429,7 @@ by_key: std::hash_map::Map<$std::insertion_ordered_map::Map::K,std::insertion_or
 by_position: std::ordered_map::Map<i64,std::insertion_ordered_map::Entry<$std::insertion_ordered_map::Map::K,$std::insertion_ordered_map::Map::V>>
 ```
 
-[Source `@std/insertion_ordered_map.nex:9`](../lib/insertion_ordered_map.nex#L9)
+[Source `@std/insertion_ordered_map.nex:15`](../lib/insertion_ordered_map.nex#L15)
 
 #### `std::insertion_ordered_map::Map::next_position`
 
@@ -4437,7 +4437,7 @@ by_position: std::ordered_map::Map<i64,std::insertion_ordered_map::Entry<$std::i
 next_position: i64
 ```
 
-[Source `@std/insertion_ordered_map.nex:10`](../lib/insertion_ordered_map.nex#L10)
+[Source `@std/insertion_ordered_map.nex:16`](../lib/insertion_ordered_map.nex#L16)
 
 ### `std::insertion_ordered_map::empty`
 
@@ -4445,7 +4445,7 @@ next_position: i64
 pub fn empty<K, V>(hash: fn(K) -> i64, equal: fn(K, K) -> bool) -> Map<K, V>
 ```
 
-[Source `@std/insertion_ordered_map.nex:18`](../lib/insertion_ordered_map.nex#L18)
+[Source `@std/insertion_ordered_map.nex:28`](../lib/insertion_ordered_map.nex#L28)
 
 ### `std::insertion_ordered_map::entries`
 
@@ -4453,7 +4453,7 @@ pub fn empty<K, V>(hash: fn(K) -> i64, equal: fn(K, K) -> bool) -> Map<K, V>
 pub fn entries<K, V>(map: Map<K, V>) -> list<Entry<K, V>>
 ```
 
-[Source `@std/insertion_ordered_map.nex:31`](../lib/insertion_ordered_map.nex#L31)
+[Source `@std/insertion_ordered_map.nex:49`](../lib/insertion_ordered_map.nex#L49)
 
 ### `std::insertion_ordered_map::get`
 
@@ -4461,7 +4461,7 @@ pub fn entries<K, V>(map: Map<K, V>) -> list<Entry<K, V>>
 pub fn get<K, V>(map: Map<K, V>, key: K) -> result<V>
 ```
 
-[Source `@std/insertion_ordered_map.nex:26`](../lib/insertion_ordered_map.nex#L26)
+[Source `@std/insertion_ordered_map.nex:42`](../lib/insertion_ordered_map.nex#L42)
 
 ### `std::insertion_ordered_map::has`
 
@@ -4469,7 +4469,7 @@ pub fn get<K, V>(map: Map<K, V>, key: K) -> result<V>
 pub fn has<K, V>(map: Map<K, V>, key: K) -> bool
 ```
 
-[Source `@std/insertion_ordered_map.nex:25`](../lib/insertion_ordered_map.nex#L25)
+[Source `@std/insertion_ordered_map.nex:39`](../lib/insertion_ordered_map.nex#L39)
 
 ### `std::insertion_ordered_map::is_empty`
 
@@ -4477,7 +4477,7 @@ pub fn has<K, V>(map: Map<K, V>, key: K) -> bool
 pub fn is_empty<K, V>(map: Map<K, V>) -> bool
 ```
 
-[Source `@std/insertion_ordered_map.nex:24`](../lib/insertion_ordered_map.nex#L24)
+[Source `@std/insertion_ordered_map.nex:36`](../lib/insertion_ordered_map.nex#L36)
 
 ### `std::insertion_ordered_map::keys`
 
@@ -4485,7 +4485,7 @@ pub fn is_empty<K, V>(map: Map<K, V>) -> bool
 pub fn keys<K, V>(map: Map<K, V>) -> list<K>
 ```
 
-[Source `@std/insertion_ordered_map.nex:32`](../lib/insertion_ordered_map.nex#L32)
+[Source `@std/insertion_ordered_map.nex:52`](../lib/insertion_ordered_map.nex#L52)
 
 ### `std::insertion_ordered_map::put`
 
@@ -4493,7 +4493,7 @@ pub fn keys<K, V>(map: Map<K, V>) -> list<K>
 pub fn put<K, V>(map: Map<K, V>, key: K, value: V) -> Map<K, V>
 ```
 
-[Source `@std/insertion_ordered_map.nex:53`](../lib/insertion_ordered_map.nex#L53)
+[Source `@std/insertion_ordered_map.nex:80`](../lib/insertion_ordered_map.nex#L80)
 
 ### `std::insertion_ordered_map::remove`
 
@@ -4501,7 +4501,7 @@ pub fn put<K, V>(map: Map<K, V>, key: K, value: V) -> Map<K, V>
 pub fn remove<K, V>(map: Map<K, V>, key: K) -> Map<K, V>
 ```
 
-[Source `@std/insertion_ordered_map.nex:66`](../lib/insertion_ordered_map.nex#L66)
+[Source `@std/insertion_ordered_map.nex:93`](../lib/insertion_ordered_map.nex#L93)
 
 ### `std::insertion_ordered_map::size`
 
@@ -4509,7 +4509,7 @@ pub fn remove<K, V>(map: Map<K, V>, key: K) -> Map<K, V>
 pub fn size<K, V>(map: Map<K, V>) -> i64
 ```
 
-[Source `@std/insertion_ordered_map.nex:23`](../lib/insertion_ordered_map.nex#L23)
+[Source `@std/insertion_ordered_map.nex:33`](../lib/insertion_ordered_map.nex#L33)
 
 ### `std::insertion_ordered_map::values`
 
@@ -4517,7 +4517,7 @@ pub fn size<K, V>(map: Map<K, V>) -> i64
 pub fn values<K, V>(map: Map<K, V>) -> list<V>
 ```
 
-[Source `@std/insertion_ordered_map.nex:35`](../lib/insertion_ordered_map.nex#L35)
+[Source `@std/insertion_ordered_map.nex:57`](../lib/insertion_ordered_map.nex#L57)
 
 ## `std::integers`
 
@@ -4533,7 +4533,7 @@ pub struct U64
 
 An unsigned 64-bit value stored as two unsigned 32-bit words.
 
-[Source `@std/integers.nex:10`](../lib/integers.nex#L10)
+[Source `@std/integers.nex:17`](../lib/integers.nex#L17)
 
 #### `std::integers::U64::high`
 
@@ -4541,7 +4541,7 @@ An unsigned 64-bit value stored as two unsigned 32-bit words.
 high: i64
 ```
 
-[Source `@std/integers.nex:10`](../lib/integers.nex#L10)
+[Source `@std/integers.nex:18`](../lib/integers.nex#L18)
 
 #### `std::integers::U64::low`
 
@@ -4549,7 +4549,7 @@ high: i64
 low: i64
 ```
 
-[Source `@std/integers.nex:10`](../lib/integers.nex#L10)
+[Source `@std/integers.nex:19`](../lib/integers.nex#L19)
 
 ### `std::integers::Width`
 
@@ -4567,7 +4567,7 @@ Signed and unsigned integer widths below 64 bits.
 I8()
 ```
 
-[Source `@std/integers.nex:7`](../lib/integers.nex#L7)
+[Source `@std/integers.nex:8`](../lib/integers.nex#L8)
 
 #### `std::integers::Width::I16`
 
@@ -4575,7 +4575,7 @@ I8()
 I16()
 ```
 
-[Source `@std/integers.nex:7`](../lib/integers.nex#L7)
+[Source `@std/integers.nex:9`](../lib/integers.nex#L9)
 
 #### `std::integers::Width::I32`
 
@@ -4583,7 +4583,7 @@ I16()
 I32()
 ```
 
-[Source `@std/integers.nex:7`](../lib/integers.nex#L7)
+[Source `@std/integers.nex:10`](../lib/integers.nex#L10)
 
 #### `std::integers::Width::U8`
 
@@ -4591,7 +4591,7 @@ I32()
 U8()
 ```
 
-[Source `@std/integers.nex:7`](../lib/integers.nex#L7)
+[Source `@std/integers.nex:11`](../lib/integers.nex#L11)
 
 #### `std::integers::Width::U16`
 
@@ -4599,7 +4599,7 @@ U8()
 U16()
 ```
 
-[Source `@std/integers.nex:7`](../lib/integers.nex#L7)
+[Source `@std/integers.nex:12`](../lib/integers.nex#L12)
 
 #### `std::integers::Width::U32`
 
@@ -4607,7 +4607,7 @@ U16()
 U32()
 ```
 
-[Source `@std/integers.nex:7`](../lib/integers.nex#L7)
+[Source `@std/integers.nex:13`](../lib/integers.nex#L13)
 
 ### `std::integers::add`
 
@@ -4617,7 +4617,7 @@ pub fn add(width: Width, left: i64, right: i64) -> result<i64>
 
 Add operands and return a range error if either operand or the result does not fit.
 
-[Source `@std/integers.nex:34`](../lib/integers.nex#L34)
+[Source `@std/integers.nex:51`](../lib/integers.nex#L51)
 
 ### `std::integers::add_u64`
 
@@ -4627,7 +4627,7 @@ pub fn add_u64(left: U64, right: U64) -> result<U64>
 
 Add two full-range unsigned 64-bit values, rejecting overflow.
 
-[Source `@std/integers.nex:100`](../lib/integers.nex#L100)
+[Source `@std/integers.nex:123`](../lib/integers.nex#L123)
 
 ### `std::integers::divide`
 
@@ -4637,7 +4637,7 @@ pub fn divide(width: Width, left: i64, right: i64) -> result<i64>
 
 Divide toward zero. Division by zero and an out-of-range quotient return errors.
 
-[Source `@std/integers.nex:58`](../lib/integers.nex#L58)
+[Source `@std/integers.nex:75`](../lib/integers.nex#L75)
 
 ### `std::integers::format_u64`
 
@@ -4647,7 +4647,7 @@ pub fn format_u64(value: U64) -> result<str>
 
 Format an unsigned 64-bit integer exactly in decimal.
 
-[Source `@std/integers.nex:89`](../lib/integers.nex#L89)
+[Source `@std/integers.nex:112`](../lib/integers.nex#L112)
 
 ### `std::integers::multiply`
 
@@ -4657,7 +4657,7 @@ pub fn multiply(width: Width, left: i64, right: i64) -> result<i64>
 
 Multiply operands with range checking, including unsigned 32-bit overflow.
 
-[Source `@std/integers.nex:48`](../lib/integers.nex#L48)
+[Source `@std/integers.nex:65`](../lib/integers.nex#L65)
 
 ### `std::integers::narrow`
 
@@ -4667,7 +4667,7 @@ pub fn narrow(width: Width, value: i64) -> result<i64>
 
 Check that a value fits the selected width.
 
-[Source `@std/integers.nex:26`](../lib/integers.nex#L26)
+[Source `@std/integers.nex:43`](../lib/integers.nex#L43)
 
 ### `std::integers::parse_u64`
 
@@ -4677,7 +4677,7 @@ pub fn parse_u64(text: str) -> result<U64>
 
 Parse the entire unsigned 64-bit decimal range.
 
-[Source `@std/integers.nex:73`](../lib/integers.nex#L73)
+[Source `@std/integers.nex:92`](../lib/integers.nex#L92)
 
 ### `std::integers::subtract`
 
@@ -4687,7 +4687,7 @@ pub fn subtract(width: Width, left: i64, right: i64) -> result<i64>
 
 Subtract operands with range checking.
 
-[Source `@std/integers.nex:41`](../lib/integers.nex#L41)
+[Source `@std/integers.nex:58`](../lib/integers.nex#L58)
 
 ### `std::integers::subtract_u64`
 
@@ -4697,7 +4697,7 @@ pub fn subtract_u64(left: U64, right: U64) -> result<U64>
 
 Subtract two full-range unsigned 64-bit values, rejecting underflow.
 
-[Source `@std/integers.nex:108`](../lib/integers.nex#L108)
+[Source `@std/integers.nex:131`](../lib/integers.nex#L131)
 
 ### `std::integers::u64`
 
@@ -4707,7 +4707,7 @@ pub fn u64(high: i64, low: i64) -> result<U64>
 
 Construct an unsigned 64-bit value from its two words.
 
-[Source `@std/integers.nex:66`](../lib/integers.nex#L66)
+[Source `@std/integers.nex:85`](../lib/integers.nex#L85)
 
 ## `std::java_int`
 
@@ -4719,7 +4719,7 @@ Import from `std/java_int.nex`.
 pub struct ArithmeticError
 ```
 
-[Source `@std/java_int.nex:6`](../lib/java_int.nex#L6)
+[Source `@std/java_int.nex:8`](../lib/java_int.nex#L8)
 
 #### `std::java_int::ArithmeticError::operation`
 
@@ -4727,7 +4727,7 @@ pub struct ArithmeticError
 operation: str
 ```
 
-[Source `@std/java_int.nex:6`](../lib/java_int.nex#L6)
+[Source `@std/java_int.nex:9`](../lib/java_int.nex#L9)
 
 ### `std::java_int::Int32`
 
@@ -4743,7 +4743,7 @@ pub struct Int32
 value: i64
 ```
 
-[Source `@std/java_int.nex:5`](../lib/java_int.nex#L5)
+[Source `@std/java_int.nex:6`](../lib/java_int.nex#L6)
 
 ### `std::java_int::add`
 
@@ -4751,7 +4751,7 @@ value: i64
 pub fn add(left: Int32, right: Int32) -> Int32
 ```
 
-[Source `@std/java_int.nex:19`](../lib/java_int.nex#L19)
+[Source `@std/java_int.nex:29`](../lib/java_int.nex#L29)
 
 ### `std::java_int::bit_and`
 
@@ -4759,7 +4759,7 @@ pub fn add(left: Int32, right: Int32) -> Int32
 pub fn bit_and(left: Int32, right: Int32) -> Int32
 ```
 
-[Source `@std/java_int.nex:52`](../lib/java_int.nex#L52)
+[Source `@std/java_int.nex:93`](../lib/java_int.nex#L93)
 
 ### `std::java_int::bit_not`
 
@@ -4767,7 +4767,7 @@ pub fn bit_and(left: Int32, right: Int32) -> Int32
 pub fn bit_not(value: Int32) -> Int32
 ```
 
-[Source `@std/java_int.nex:55`](../lib/java_int.nex#L55)
+[Source `@std/java_int.nex:102`](../lib/java_int.nex#L102)
 
 ### `std::java_int::bit_or`
 
@@ -4775,7 +4775,7 @@ pub fn bit_not(value: Int32) -> Int32
 pub fn bit_or(left: Int32, right: Int32) -> Int32
 ```
 
-[Source `@std/java_int.nex:53`](../lib/java_int.nex#L53)
+[Source `@std/java_int.nex:96`](../lib/java_int.nex#L96)
 
 ### `std::java_int::bit_xor`
 
@@ -4783,7 +4783,7 @@ pub fn bit_or(left: Int32, right: Int32) -> Int32
 pub fn bit_xor(left: Int32, right: Int32) -> Int32
 ```
 
-[Source `@std/java_int.nex:54`](../lib/java_int.nex#L54)
+[Source `@std/java_int.nex:99`](../lib/java_int.nex#L99)
 
 ### `std::java_int::divide`
 
@@ -4791,7 +4791,7 @@ pub fn bit_xor(left: Int32, right: Int32) -> Int32
 pub fn divide(left: Int32, right: Int32) -> Int32 !{throw}
 ```
 
-[Source `@std/java_int.nex:23`](../lib/java_int.nex#L23)
+[Source `@std/java_int.nex:41`](../lib/java_int.nex#L41)
 
 ### `std::java_int::from_i64`
 
@@ -4799,7 +4799,7 @@ pub fn divide(left: Int32, right: Int32) -> Int32 !{throw}
 pub fn from_i64(value: i64) -> Int32
 ```
 
-[Source `@std/java_int.nex:12`](../lib/java_int.nex#L12)
+[Source `@std/java_int.nex:16`](../lib/java_int.nex#L16)
 
 ### `std::java_int::multiply`
 
@@ -4807,7 +4807,7 @@ pub fn from_i64(value: i64) -> Int32
 pub fn multiply(left: Int32, right: Int32) -> Int32
 ```
 
-[Source `@std/java_int.nex:21`](../lib/java_int.nex#L21)
+[Source `@std/java_int.nex:35`](../lib/java_int.nex#L35)
 
 ### `std::java_int::narrow_byte`
 
@@ -4815,7 +4815,7 @@ pub fn multiply(left: Int32, right: Int32) -> Int32
 pub fn narrow_byte(value: Int32) -> Int32
 ```
 
-[Source `@std/java_int.nex:75`](../lib/java_int.nex#L75)
+[Source `@std/java_int.nex:132`](../lib/java_int.nex#L132)
 
 ### `std::java_int::narrow_char`
 
@@ -4823,7 +4823,7 @@ pub fn narrow_byte(value: Int32) -> Int32
 pub fn narrow_char(value: Int32) -> Int32
 ```
 
-[Source `@std/java_int.nex:85`](../lib/java_int.nex#L85)
+[Source `@std/java_int.nex:146`](../lib/java_int.nex#L146)
 
 ### `std::java_int::narrow_short`
 
@@ -4831,7 +4831,7 @@ pub fn narrow_char(value: Int32) -> Int32
 pub fn narrow_short(value: Int32) -> Int32
 ```
 
-[Source `@std/java_int.nex:80`](../lib/java_int.nex#L80)
+[Source `@std/java_int.nex:139`](../lib/java_int.nex#L139)
 
 ### `std::java_int::negate`
 
@@ -4839,7 +4839,7 @@ pub fn narrow_short(value: Int32) -> Int32
 pub fn negate(value: Int32) -> Int32
 ```
 
-[Source `@std/java_int.nex:22`](../lib/java_int.nex#L22)
+[Source `@std/java_int.nex:38`](../lib/java_int.nex#L38)
 
 ### `std::java_int::remainder`
 
@@ -4847,7 +4847,7 @@ pub fn negate(value: Int32) -> Int32
 pub fn remainder(left: Int32, right: Int32) -> Int32 !{throw}
 ```
 
-[Source `@std/java_int.nex:28`](../lib/java_int.nex#L28)
+[Source `@std/java_int.nex:49`](../lib/java_int.nex#L49)
 
 ### `std::java_int::shift_left`
 
@@ -4855,7 +4855,7 @@ pub fn remainder(left: Int32, right: Int32) -> Int32 !{throw}
 pub fn shift_left(value: Int32, distance: i64) -> Int32
 ```
 
-[Source `@std/java_int.nex:63`](../lib/java_int.nex#L63)
+[Source `@std/java_int.nex:117`](../lib/java_int.nex#L117)
 
 ### `std::java_int::shift_right`
 
@@ -4863,7 +4863,7 @@ pub fn shift_left(value: Int32, distance: i64) -> Int32
 pub fn shift_right(value: Int32, distance: i64) -> Int32
 ```
 
-[Source `@std/java_int.nex:66`](../lib/java_int.nex#L66)
+[Source `@std/java_int.nex:120`](../lib/java_int.nex#L120)
 
 ### `std::java_int::subtract`
 
@@ -4871,7 +4871,7 @@ pub fn shift_right(value: Int32, distance: i64) -> Int32
 pub fn subtract(left: Int32, right: Int32) -> Int32
 ```
 
-[Source `@std/java_int.nex:20`](../lib/java_int.nex#L20)
+[Source `@std/java_int.nex:32`](../lib/java_int.nex#L32)
 
 ### `std::java_int::to_i64`
 
@@ -4879,7 +4879,7 @@ pub fn subtract(left: Int32, right: Int32) -> Int32
 pub fn to_i64(value: Int32) -> i64
 ```
 
-[Source `@std/java_int.nex:18`](../lib/java_int.nex#L18)
+[Source `@std/java_int.nex:26`](../lib/java_int.nex#L26)
 
 ### `std::java_int::unsigned_shift_right`
 
@@ -4887,7 +4887,7 @@ pub fn to_i64(value: Int32) -> i64
 pub fn unsigned_shift_right(value: Int32, distance: i64) -> Int32
 ```
 
-[Source `@std/java_int.nex:72`](../lib/java_int.nex#L72)
+[Source `@std/java_int.nex:129`](../lib/java_int.nex#L129)
 
 ## `std::java_long`
 
@@ -4899,7 +4899,7 @@ Import from `std/java_long.nex`.
 pub struct ArithmeticError
 ```
 
-[Source `@std/java_long.nex:6`](../lib/java_long.nex#L6)
+[Source `@std/java_long.nex:8`](../lib/java_long.nex#L8)
 
 #### `std::java_long::ArithmeticError::operation`
 
@@ -4907,7 +4907,7 @@ pub struct ArithmeticError
 operation: str
 ```
 
-[Source `@std/java_long.nex:6`](../lib/java_long.nex#L6)
+[Source `@std/java_long.nex:9`](../lib/java_long.nex#L9)
 
 ### `std::java_long::Int64`
 
@@ -4923,7 +4923,7 @@ pub struct Int64
 value: i64
 ```
 
-[Source `@std/java_long.nex:5`](../lib/java_long.nex#L5)
+[Source `@std/java_long.nex:6`](../lib/java_long.nex#L6)
 
 ### `std::java_long::add`
 
@@ -4931,7 +4931,7 @@ value: i64
 pub fn add(left: Int64, right: Int64) -> Int64
 ```
 
-[Source `@std/java_long.nex:16`](../lib/java_long.nex#L16)
+[Source `@std/java_long.nex:34`](../lib/java_long.nex#L34)
 
 ### `std::java_long::bit_and`
 
@@ -4939,7 +4939,7 @@ pub fn add(left: Int64, right: Int64) -> Int64
 pub fn bit_and(left: Int64, right: Int64) -> Int64
 ```
 
-[Source `@std/java_long.nex:73`](../lib/java_long.nex#L73)
+[Source `@std/java_long.nex:116`](../lib/java_long.nex#L116)
 
 ### `std::java_long::bit_not`
 
@@ -4947,7 +4947,7 @@ pub fn bit_and(left: Int64, right: Int64) -> Int64
 pub fn bit_not(value: Int64) -> Int64
 ```
 
-[Source `@std/java_long.nex:82`](../lib/java_long.nex#L82)
+[Source `@std/java_long.nex:125`](../lib/java_long.nex#L125)
 
 ### `std::java_long::bit_or`
 
@@ -4955,7 +4955,7 @@ pub fn bit_not(value: Int64) -> Int64
 pub fn bit_or(left: Int64, right: Int64) -> Int64
 ```
 
-[Source `@std/java_long.nex:76`](../lib/java_long.nex#L76)
+[Source `@std/java_long.nex:119`](../lib/java_long.nex#L119)
 
 ### `std::java_long::bit_xor`
 
@@ -4963,7 +4963,7 @@ pub fn bit_or(left: Int64, right: Int64) -> Int64
 pub fn bit_xor(left: Int64, right: Int64) -> Int64
 ```
 
-[Source `@std/java_long.nex:79`](../lib/java_long.nex#L79)
+[Source `@std/java_long.nex:122`](../lib/java_long.nex#L122)
 
 ### `std::java_long::compare`
 
@@ -4971,7 +4971,7 @@ pub fn bit_xor(left: Int64, right: Int64) -> Int64
 pub fn compare(left: Int64, right: Int64) -> i64
 ```
 
-[Source `@std/java_long.nex:109`](../lib/java_long.nex#L109)
+[Source `@std/java_long.nex:171`](../lib/java_long.nex#L171)
 
 ### `std::java_long::divide`
 
@@ -4979,7 +4979,7 @@ pub fn compare(left: Int64, right: Int64) -> i64
 pub fn divide(left: Int64, right: Int64) -> Int64 !{throw}
 ```
 
-[Source `@std/java_long.nex:63`](../lib/java_long.nex#L63)
+[Source `@std/java_long.nex:98`](../lib/java_long.nex#L98)
 
 ### `std::java_long::from_i64`
 
@@ -4987,7 +4987,7 @@ pub fn divide(left: Int64, right: Int64) -> Int64 !{throw}
 pub fn from_i64(value: i64) -> Int64
 ```
 
-[Source `@std/java_long.nex:8`](../lib/java_long.nex#L8)
+[Source `@std/java_long.nex:12`](../lib/java_long.nex#L12)
 
 ### `std::java_long::from_int`
 
@@ -4995,7 +4995,7 @@ pub fn from_i64(value: i64) -> Int64
 pub fn from_int(value: ints::Int32) -> Int64
 ```
 
-[Source `@std/java_long.nex:10`](../lib/java_long.nex#L10)
+[Source `@std/java_long.nex:18`](../lib/java_long.nex#L18)
 
 ### `std::java_long::multiply`
 
@@ -5003,7 +5003,7 @@ pub fn from_int(value: ints::Int32) -> Int64
 pub fn multiply(left: Int64, right: Int64) -> Int64
 ```
 
-[Source `@std/java_long.nex:51`](../lib/java_long.nex#L51)
+[Source `@std/java_long.nex:83`](../lib/java_long.nex#L83)
 
 ### `std::java_long::narrow_byte`
 
@@ -5011,7 +5011,7 @@ pub fn multiply(left: Int64, right: Int64) -> Int64
 pub fn narrow_byte(value: Int64) -> ints::Int32
 ```
 
-[Source `@std/java_long.nex:12`](../lib/java_long.nex#L12)
+[Source `@std/java_long.nex:24`](../lib/java_long.nex#L24)
 
 ### `std::java_long::narrow_char`
 
@@ -5019,7 +5019,7 @@ pub fn narrow_byte(value: Int64) -> ints::Int32
 pub fn narrow_char(value: Int64) -> ints::Int32
 ```
 
-[Source `@std/java_long.nex:14`](../lib/java_long.nex#L14)
+[Source `@std/java_long.nex:30`](../lib/java_long.nex#L30)
 
 ### `std::java_long::narrow_int`
 
@@ -5027,7 +5027,7 @@ pub fn narrow_char(value: Int64) -> ints::Int32
 pub fn narrow_int(value: Int64) -> ints::Int32
 ```
 
-[Source `@std/java_long.nex:11`](../lib/java_long.nex#L11)
+[Source `@std/java_long.nex:21`](../lib/java_long.nex#L21)
 
 ### `std::java_long::narrow_short`
 
@@ -5035,7 +5035,7 @@ pub fn narrow_int(value: Int64) -> ints::Int32
 pub fn narrow_short(value: Int64) -> ints::Int32
 ```
 
-[Source `@std/java_long.nex:13`](../lib/java_long.nex#L13)
+[Source `@std/java_long.nex:27`](../lib/java_long.nex#L27)
 
 ### `std::java_long::negate`
 
@@ -5043,7 +5043,7 @@ pub fn narrow_short(value: Int64) -> ints::Int32
 pub fn negate(value: Int64) -> Int64
 ```
 
-[Source `@std/java_long.nex:26`](../lib/java_long.nex#L26)
+[Source `@std/java_long.nex:45`](../lib/java_long.nex#L45)
 
 ### `std::java_long::remainder`
 
@@ -5051,7 +5051,7 @@ pub fn negate(value: Int64) -> Int64
 pub fn remainder(left: Int64, right: Int64) -> Int64 !{throw}
 ```
 
-[Source `@std/java_long.nex:68`](../lib/java_long.nex#L68)
+[Source `@std/java_long.nex:107`](../lib/java_long.nex#L107)
 
 ### `std::java_long::shift_left`
 
@@ -5059,7 +5059,7 @@ pub fn remainder(left: Int64, right: Int64) -> Int64 !{throw}
 pub fn shift_left(value: Int64, amount: i64) -> Int64
 ```
 
-[Source `@std/java_long.nex:88`](../lib/java_long.nex#L88)
+[Source `@std/java_long.nex:135`](../lib/java_long.nex#L135)
 
 ### `std::java_long::shift_right`
 
@@ -5067,7 +5067,7 @@ pub fn shift_left(value: Int64, amount: i64) -> Int64
 pub fn shift_right(value: Int64, amount: i64) -> Int64
 ```
 
-[Source `@std/java_long.nex:95`](../lib/java_long.nex#L95)
+[Source `@std/java_long.nex:147`](../lib/java_long.nex#L147)
 
 ### `std::java_long::subtract`
 
@@ -5075,7 +5075,7 @@ pub fn shift_right(value: Int64, amount: i64) -> Int64
 pub fn subtract(left: Int64, right: Int64) -> Int64
 ```
 
-[Source `@std/java_long.nex:30`](../lib/java_long.nex#L30)
+[Source `@std/java_long.nex:51`](../lib/java_long.nex#L51)
 
 ### `std::java_long::to_i64`
 
@@ -5083,7 +5083,7 @@ pub fn subtract(left: Int64, right: Int64) -> Int64
 pub fn to_i64(value: Int64) -> i64
 ```
 
-[Source `@std/java_long.nex:9`](../lib/java_long.nex#L9)
+[Source `@std/java_long.nex:15`](../lib/java_long.nex#L15)
 
 ### `std::java_long::unsigned_shift_right`
 
@@ -5091,7 +5091,7 @@ pub fn to_i64(value: Int64) -> i64
 pub fn unsigned_shift_right(value: Int64, amount: i64) -> Int64
 ```
 
-[Source `@std/java_long.nex:102`](../lib/java_long.nex#L102)
+[Source `@std/java_long.nex:159`](../lib/java_long.nex#L159)
 
 ## `std::lifo`
 
@@ -5111,7 +5111,7 @@ pub struct Node<T>
 value: $std::lifo::Node::T
 ```
 
-[Source `@std/lifo.nex:5`](../lib/lifo.nex#L5)
+[Source `@std/lifo.nex:6`](../lib/lifo.nex#L6)
 
 #### `std::lifo::Node::next`
 
@@ -5119,7 +5119,7 @@ value: $std::lifo::Node::T
 next: list<std::lifo::Node<$std::lifo::Node::T>>
 ```
 
-[Source `@std/lifo.nex:5`](../lib/lifo.nex#L5)
+[Source `@std/lifo.nex:7`](../lib/lifo.nex#L7)
 
 #### `std::lifo::Node::count`
 
@@ -5127,7 +5127,7 @@ next: list<std::lifo::Node<$std::lifo::Node::T>>
 count: i64
 ```
 
-[Source `@std/lifo.nex:5`](../lib/lifo.nex#L5)
+[Source `@std/lifo.nex:8`](../lib/lifo.nex#L8)
 
 ### `std::lifo::Popped`
 
@@ -5135,7 +5135,7 @@ count: i64
 pub struct Popped<T>
 ```
 
-[Source `@std/lifo.nex:7`](../lib/lifo.nex#L7)
+[Source `@std/lifo.nex:13`](../lib/lifo.nex#L13)
 
 #### `std::lifo::Popped::stack`
 
@@ -5143,7 +5143,7 @@ pub struct Popped<T>
 stack: std::lifo::Stack<$std::lifo::Popped::T>
 ```
 
-[Source `@std/lifo.nex:7`](../lib/lifo.nex#L7)
+[Source `@std/lifo.nex:14`](../lib/lifo.nex#L14)
 
 #### `std::lifo::Popped::value`
 
@@ -5151,7 +5151,7 @@ stack: std::lifo::Stack<$std::lifo::Popped::T>
 value: $std::lifo::Popped::T
 ```
 
-[Source `@std/lifo.nex:7`](../lib/lifo.nex#L7)
+[Source `@std/lifo.nex:15`](../lib/lifo.nex#L15)
 
 ### `std::lifo::Stack`
 
@@ -5159,7 +5159,7 @@ value: $std::lifo::Popped::T
 pub struct Stack<T>
 ```
 
-[Source `@std/lifo.nex:6`](../lib/lifo.nex#L6)
+[Source `@std/lifo.nex:10`](../lib/lifo.nex#L10)
 
 #### `std::lifo::Stack::root`
 
@@ -5167,7 +5167,7 @@ pub struct Stack<T>
 root: list<std::lifo::Node<$std::lifo::Stack::T>>
 ```
 
-[Source `@std/lifo.nex:6`](../lib/lifo.nex#L6)
+[Source `@std/lifo.nex:11`](../lib/lifo.nex#L11)
 
 ### `std::lifo::empty`
 
@@ -5175,7 +5175,7 @@ root: list<std::lifo::Node<$std::lifo::Stack::T>>
 pub fn empty<T>() -> Stack<T>
 ```
 
-[Source `@std/lifo.nex:8`](../lib/lifo.nex#L8)
+[Source `@std/lifo.nex:17`](../lib/lifo.nex#L17)
 
 ### `std::lifo::is_empty`
 
@@ -5183,7 +5183,7 @@ pub fn empty<T>() -> Stack<T>
 pub fn is_empty<T>(stack: Stack<T>) -> bool
 ```
 
-[Source `@std/lifo.nex:10`](../lib/lifo.nex#L10)
+[Source `@std/lifo.nex:26`](../lib/lifo.nex#L26)
 
 ### `std::lifo::items`
 
@@ -5191,7 +5191,7 @@ pub fn is_empty<T>(stack: Stack<T>) -> bool
 pub fn items<T>(stack: Stack<T>) -> list<T>
 ```
 
-[Source `@std/lifo.nex:21`](../lib/lifo.nex#L21)
+[Source `@std/lifo.nex:45`](../lib/lifo.nex#L45)
 
 ### `std::lifo::peek`
 
@@ -5199,7 +5199,7 @@ pub fn items<T>(stack: Stack<T>) -> list<T>
 pub fn peek<T>(stack: Stack<T>) -> result<T>
 ```
 
-[Source `@std/lifo.nex:12`](../lib/lifo.nex#L12)
+[Source `@std/lifo.nex:32`](../lib/lifo.nex#L32)
 
 ### `std::lifo::pop`
 
@@ -5207,7 +5207,7 @@ pub fn peek<T>(stack: Stack<T>) -> result<T>
 pub fn pop<T>(stack: Stack<T>) -> result<Popped<T>>
 ```
 
-[Source `@std/lifo.nex:16`](../lib/lifo.nex#L16)
+[Source `@std/lifo.nex:38`](../lib/lifo.nex#L38)
 
 ### `std::lifo::push_value`
 
@@ -5215,7 +5215,7 @@ pub fn pop<T>(stack: Stack<T>) -> result<Popped<T>>
 pub fn push_value<T>(stack: Stack<T>, value: T) -> Stack<T>
 ```
 
-[Source `@std/lifo.nex:11`](../lib/lifo.nex#L11)
+[Source `@std/lifo.nex:29`](../lib/lifo.nex#L29)
 
 ### `std::lifo::size`
 
@@ -5223,7 +5223,7 @@ pub fn push_value<T>(stack: Stack<T>, value: T) -> Stack<T>
 pub fn size<T>(stack: Stack<T>) -> i64
 ```
 
-[Source `@std/lifo.nex:9`](../lib/lifo.nex#L9)
+[Source `@std/lifo.nex:20`](../lib/lifo.nex#L20)
 
 ### `std::lifo::validate`
 
@@ -5231,7 +5231,7 @@ pub fn size<T>(stack: Stack<T>) -> i64
 pub fn validate<T>(stack: Stack<T>) -> bool
 ```
 
-[Source `@std/lifo.nex:26`](../lib/lifo.nex#L26)
+[Source `@std/lifo.nex:54`](../lib/lifo.nex#L54)
 
 ## `std::lists`
 
@@ -5331,7 +5331,7 @@ pub struct Event
 
 A timestamp, severity label, message and fields.
 
-[Source `@std/log.nex:11`](../lib/log.nex#L11)
+[Source `@std/log.nex:19`](../lib/log.nex#L19)
 
 #### `std::log::Event::timestamp`
 
@@ -5339,7 +5339,7 @@ A timestamp, severity label, message and fields.
 timestamp: str
 ```
 
-[Source `@std/log.nex:11`](../lib/log.nex#L11)
+[Source `@std/log.nex:20`](../lib/log.nex#L20)
 
 #### `std::log::Event::level`
 
@@ -5347,7 +5347,7 @@ timestamp: str
 level: str
 ```
 
-[Source `@std/log.nex:11`](../lib/log.nex#L11)
+[Source `@std/log.nex:21`](../lib/log.nex#L21)
 
 #### `std::log::Event::message`
 
@@ -5355,7 +5355,7 @@ level: str
 message: str
 ```
 
-[Source `@std/log.nex:11`](../lib/log.nex#L11)
+[Source `@std/log.nex:22`](../lib/log.nex#L22)
 
 #### `std::log::Event::fields`
 
@@ -5363,7 +5363,7 @@ message: str
 fields: list<std::log::Field>
 ```
 
-[Source `@std/log.nex:11`](../lib/log.nex#L11)
+[Source `@std/log.nex:23`](../lib/log.nex#L23)
 
 ### `std::log::Field`
 
@@ -5373,7 +5373,7 @@ pub struct Field
 
 A named text field attached to an event.
 
-[Source `@std/log.nex:9`](../lib/log.nex#L9)
+[Source `@std/log.nex:14`](../lib/log.nex#L14)
 
 #### `std::log::Field::name`
 
@@ -5381,7 +5381,7 @@ A named text field attached to an event.
 name: str
 ```
 
-[Source `@std/log.nex:9`](../lib/log.nex#L9)
+[Source `@std/log.nex:15`](../lib/log.nex#L15)
 
 #### `std::log::Field::value`
 
@@ -5389,7 +5389,7 @@ name: str
 value: str
 ```
 
-[Source `@std/log.nex:9`](../lib/log.nex#L9)
+[Source `@std/log.nex:16`](../lib/log.nex#L16)
 
 ### `std::log::Level`
 
@@ -5407,7 +5407,7 @@ The severity of an event.
 Debug()
 ```
 
-[Source `@std/log.nex:7`](../lib/log.nex#L7)
+[Source `@std/log.nex:8`](../lib/log.nex#L8)
 
 #### `std::log::Level::Info`
 
@@ -5415,7 +5415,7 @@ Debug()
 Info()
 ```
 
-[Source `@std/log.nex:7`](../lib/log.nex#L7)
+[Source `@std/log.nex:9`](../lib/log.nex#L9)
 
 #### `std::log::Level::Warning`
 
@@ -5423,7 +5423,7 @@ Info()
 Warning()
 ```
 
-[Source `@std/log.nex:7`](../lib/log.nex#L7)
+[Source `@std/log.nex:10`](../lib/log.nex#L10)
 
 #### `std::log::Level::Error`
 
@@ -5431,7 +5431,7 @@ Warning()
 Error()
 ```
 
-[Source `@std/log.nex:7`](../lib/log.nex#L7)
+[Source `@std/log.nex:11`](../lib/log.nex#L11)
 
 ### `std::log::event`
 
@@ -5441,7 +5441,7 @@ pub fn event(at: time::Instant, level: Level, message: str, fields: list<Field>)
 
 Build a structured event from an explicit timestamp.
 
-[Source `@std/log.nex:14`](../lib/log.nex#L14)
+[Source `@std/log.nex:27`](../lib/log.nex#L27)
 
 ### `std::log::json`
 
@@ -5451,7 +5451,7 @@ pub fn json(value: Event) -> str
 
 Encode an event as JSON using the typed wire format.
 
-[Source `@std/log.nex:25`](../lib/log.nex#L25)
+[Source `@std/log.nex:38`](../lib/log.nex#L38)
 
 ### `std::log::write`
 
@@ -5461,7 +5461,7 @@ pub fn write(level: Level, message: str, fields: list<Field>) -> result<bool> !{
 
 Sample the current UTC time and print one JSON event to standard output.
 
-[Source `@std/log.nex:28`](../lib/log.nex#L28)
+[Source `@std/log.nex:43`](../lib/log.nex#L43)
 
 ## `std::map`
 
@@ -5521,7 +5521,7 @@ pub fn empty<K, V>() -> Map<K, V>
 pub fn get<K, V>(map: Map<K, V>, key: K) -> result<V>
 ```
 
-[Source `@std/map.nex:34`](../lib/map.nex#L34)
+[Source `@std/map.nex:40`](../lib/map.nex#L40)
 
 ### `std::map::has`
 
@@ -5529,7 +5529,7 @@ pub fn get<K, V>(map: Map<K, V>, key: K) -> result<V>
 pub fn has<K, V>(map: Map<K, V>, key: K) -> bool
 ```
 
-[Source `@std/map.nex:46`](../lib/map.nex#L46)
+[Source `@std/map.nex:52`](../lib/map.nex#L52)
 
 ### `std::map::keys`
 
@@ -5537,7 +5537,7 @@ pub fn has<K, V>(map: Map<K, V>, key: K) -> bool
 pub fn keys<K, V>(map: Map<K, V>) -> list<K>
 ```
 
-[Source `@std/map.nex:50`](../lib/map.nex#L50)
+[Source `@std/map.nex:56`](../lib/map.nex#L56)
 
 ### `std::map::put`
 
@@ -5553,7 +5553,7 @@ pub fn put<K, V>(map: Map<K, V>, key: K, value: V) -> Map<K, V>
 pub fn remove<K, V>(map: Map<K, V>, key: K) -> Map<K, V>
 ```
 
-[Source `@std/map.nex:28`](../lib/map.nex#L28)
+[Source `@std/map.nex:30`](../lib/map.nex#L30)
 
 ### `std::map::size`
 
@@ -5561,7 +5561,7 @@ pub fn remove<K, V>(map: Map<K, V>, key: K) -> Map<K, V>
 pub fn size<K, V>(map: Map<K, V>) -> i64
 ```
 
-[Source `@std/map.nex:58`](../lib/map.nex#L58)
+[Source `@std/map.nex:68`](../lib/map.nex#L68)
 
 ### `std::map::values`
 
@@ -5569,7 +5569,7 @@ pub fn size<K, V>(map: Map<K, V>) -> i64
 pub fn values<K, V>(map: Map<K, V>) -> list<V>
 ```
 
-[Source `@std/map.nex:54`](../lib/map.nex#L54)
+[Source `@std/map.nex:62`](../lib/map.nex#L62)
 
 ## `std::math`
 
@@ -5581,15 +5581,15 @@ Import from `std/math.nex`.
 pub fn abs(value: i64) -> i64
 ```
 
-[Source `@std/math.nex:18`](../lib/math.nex#L18)
+[Source `@std/math.nex:22`](../lib/math.nex#L22)
 
 ### `std::math::ceil_div`
 
 ```nex
-pub fn ceil_div(value:i64, divisor:i64)->i64
+pub fn ceil_div(value: i64, divisor: i64) -> i64
 ```
 
-[Source `@std/math.nex:33`](../lib/math.nex#L33)
+[Source `@std/math.nex:45`](../lib/math.nex#L45)
 
 ### `std::math::clamp`
 
@@ -5597,31 +5597,31 @@ pub fn ceil_div(value:i64, divisor:i64)->i64
 pub fn clamp(value: i64, lower: i64, upper: i64) -> i64
 ```
 
-[Source `@std/math.nex:13`](../lib/math.nex#L13)
+[Source `@std/math.nex:17`](../lib/math.nex#L17)
 
 ### `std::math::floor_div`
 
 ```nex
-pub fn floor_div(value:i64, divisor:i64)->i64
+pub fn floor_div(value: i64, divisor: i64) -> i64
 ```
 
-[Source `@std/math.nex:28`](../lib/math.nex#L28)
+[Source `@std/math.nex:38`](../lib/math.nex#L38)
 
 ### `std::math::gcd`
 
 ```nex
-pub fn gcd(a:i64, b:i64)->result<i64>
+pub fn gcd(a: i64, b: i64) -> result<i64>
 ```
 
-[Source `@std/math.nex:50`](../lib/math.nex#L50)
+[Source `@std/math.nex:68`](../lib/math.nex#L68)
 
 ### `std::math::lcm`
 
 ```nex
-pub fn lcm(a:i64, b:i64)->result<i64>
+pub fn lcm(a: i64, b: i64) -> result<i64>
 ```
 
-[Source `@std/math.nex:67`](../lib/math.nex#L67)
+[Source `@std/math.nex:91`](../lib/math.nex#L91)
 
 ### `std::math::max`
 
@@ -5629,7 +5629,7 @@ pub fn lcm(a:i64, b:i64)->result<i64>
 pub fn max(a: i64, b: i64) -> i64
 ```
 
-[Source `@std/math.nex:8`](../lib/math.nex#L8)
+[Source `@std/math.nex:10`](../lib/math.nex#L10)
 
 ### `std::math::min`
 
@@ -5642,18 +5642,18 @@ pub fn min(a: i64, b: i64) -> i64
 ### `std::math::pow_i64`
 
 ```nex
-pub fn pow_i64(base:i64, exponent:i64)->i64
+pub fn pow_i64(base: i64, exponent: i64) -> i64
 ```
 
-[Source `@std/math.nex:38`](../lib/math.nex#L38)
+[Source `@std/math.nex:52`](../lib/math.nex#L52)
 
 ### `std::math::sign`
 
 ```nex
-pub fn sign(value:i64)->i64
+pub fn sign(value: i64) -> i64
 ```
 
-[Source `@std/math.nex:23`](../lib/math.nex#L23)
+[Source `@std/math.nex:29`](../lib/math.nex#L29)
 
 ## `std::model`
 
@@ -5665,7 +5665,7 @@ Import from `std/model.nex`.
 pub struct Context
 ```
 
-[Source `@std/model.nex:13`](../lib/model.nex#L13)
+[Source `@std/model.nex:59`](../lib/model.nex#L59)
 
 #### `std::model::Context::devices`
 
@@ -5673,7 +5673,7 @@ pub struct Context
 devices: list<std::model::Device>
 ```
 
-[Source `@std/model.nex:13`](../lib/model.nex#L13)
+[Source `@std/model.nex:60`](../lib/model.nex#L60)
 
 #### `std::model::Context::invoke`
 
@@ -5681,7 +5681,7 @@ devices: list<std::model::Device>
 invoke: server fn(std::model::Request,std::model::Device)->result<std::model::Response>!{ffi}
 ```
 
-[Source `@std/model.nex:13`](../lib/model.nex#L13)
+[Source `@std/model.nex:61`](../lib/model.nex#L61)
 
 ### `std::model::DType`
 
@@ -5697,7 +5697,7 @@ pub enum DType
 F32()
 ```
 
-[Source `@std/model.nex:5`](../lib/model.nex#L5)
+[Source `@std/model.nex:6`](../lib/model.nex#L6)
 
 #### `std::model::DType::U8`
 
@@ -5705,7 +5705,7 @@ F32()
 U8()
 ```
 
-[Source `@std/model.nex:5`](../lib/model.nex#L5)
+[Source `@std/model.nex:7`](../lib/model.nex#L7)
 
 #### `std::model::DType::I8`
 
@@ -5713,7 +5713,7 @@ U8()
 I8()
 ```
 
-[Source `@std/model.nex:5`](../lib/model.nex#L5)
+[Source `@std/model.nex:8`](../lib/model.nex#L8)
 
 #### `std::model::DType::I32`
 
@@ -5721,7 +5721,7 @@ I8()
 I32()
 ```
 
-[Source `@std/model.nex:5`](../lib/model.nex#L5)
+[Source `@std/model.nex:9`](../lib/model.nex#L9)
 
 ### `std::model::Device`
 
@@ -5729,7 +5729,7 @@ I32()
 pub struct Device
 ```
 
-[Source `@std/model.nex:10`](../lib/model.nex#L10)
+[Source `@std/model.nex:33`](../lib/model.nex#L33)
 
 #### `std::model::Device::kind`
 
@@ -5737,7 +5737,7 @@ pub struct Device
 kind: std::compute::Kind
 ```
 
-[Source `@std/model.nex:10`](../lib/model.nex#L10)
+[Source `@std/model.nex:34`](../lib/model.nex#L34)
 
 #### `std::model::Device::id`
 
@@ -5745,7 +5745,7 @@ kind: std::compute::Kind
 id: str
 ```
 
-[Source `@std/model.nex:10`](../lib/model.nex#L10)
+[Source `@std/model.nex:35`](../lib/model.nex#L35)
 
 #### `std::model::Device::provider`
 
@@ -5753,7 +5753,7 @@ id: str
 provider: str
 ```
 
-[Source `@std/model.nex:10`](../lib/model.nex#L10)
+[Source `@std/model.nex:36`](../lib/model.nex#L36)
 
 #### `std::model::Device::version`
 
@@ -5761,7 +5761,7 @@ provider: str
 version: str
 ```
 
-[Source `@std/model.nex:10`](../lib/model.nex#L10)
+[Source `@std/model.nex:37`](../lib/model.nex#L37)
 
 #### `std::model::Device::provenance`
 
@@ -5769,7 +5769,7 @@ version: str
 provenance: str
 ```
 
-[Source `@std/model.nex:10`](../lib/model.nex#L10)
+[Source `@std/model.nex:38`](../lib/model.nex#L38)
 
 #### `std::model::Device::models`
 
@@ -5777,7 +5777,7 @@ provenance: str
 models: list<std::model::Model>
 ```
 
-[Source `@std/model.nex:10`](../lib/model.nex#L10)
+[Source `@std/model.nex:39`](../lib/model.nex#L39)
 
 ### `std::model::Model`
 
@@ -5785,7 +5785,7 @@ models: list<std::model::Model>
 pub struct Model
 ```
 
-[Source `@std/model.nex:9`](../lib/model.nex#L9)
+[Source `@std/model.nex:26`](../lib/model.nex#L26)
 
 #### `std::model::Model::id`
 
@@ -5793,7 +5793,7 @@ pub struct Model
 id: str
 ```
 
-[Source `@std/model.nex:9`](../lib/model.nex#L9)
+[Source `@std/model.nex:27`](../lib/model.nex#L27)
 
 #### `std::model::Model::sha256`
 
@@ -5801,7 +5801,7 @@ id: str
 sha256: str
 ```
 
-[Source `@std/model.nex:9`](../lib/model.nex#L9)
+[Source `@std/model.nex:28`](../lib/model.nex#L28)
 
 #### `std::model::Model::precision`
 
@@ -5809,7 +5809,7 @@ sha256: str
 precision: std::model::Precision
 ```
 
-[Source `@std/model.nex:9`](../lib/model.nex#L9)
+[Source `@std/model.nex:29`](../lib/model.nex#L29)
 
 #### `std::model::Model::inputs`
 
@@ -5817,7 +5817,7 @@ precision: std::model::Precision
 inputs: list<std::model::Port>
 ```
 
-[Source `@std/model.nex:9`](../lib/model.nex#L9)
+[Source `@std/model.nex:30`](../lib/model.nex#L30)
 
 #### `std::model::Model::outputs`
 
@@ -5825,7 +5825,7 @@ inputs: list<std::model::Port>
 outputs: list<std::model::Port>
 ```
 
-[Source `@std/model.nex:9`](../lib/model.nex#L9)
+[Source `@std/model.nex:31`](../lib/model.nex#L31)
 
 ### `std::model::Port`
 
@@ -5833,7 +5833,7 @@ outputs: list<std::model::Port>
 pub struct Port
 ```
 
-[Source `@std/model.nex:6`](../lib/model.nex#L6)
+[Source `@std/model.nex:11`](../lib/model.nex#L11)
 
 #### `std::model::Port::name`
 
@@ -5841,7 +5841,7 @@ pub struct Port
 name: str
 ```
 
-[Source `@std/model.nex:6`](../lib/model.nex#L6)
+[Source `@std/model.nex:12`](../lib/model.nex#L12)
 
 #### `std::model::Port::dtype`
 
@@ -5849,7 +5849,7 @@ name: str
 dtype: std::model::DType
 ```
 
-[Source `@std/model.nex:6`](../lib/model.nex#L6)
+[Source `@std/model.nex:13`](../lib/model.nex#L13)
 
 #### `std::model::Port::shape`
 
@@ -5857,7 +5857,7 @@ dtype: std::model::DType
 shape: list<i64>
 ```
 
-[Source `@std/model.nex:6`](../lib/model.nex#L6)
+[Source `@std/model.nex:14`](../lib/model.nex#L14)
 
 ### `std::model::Precision`
 
@@ -5865,7 +5865,7 @@ shape: list<i64>
 pub enum Precision
 ```
 
-[Source `@std/model.nex:8`](../lib/model.nex#L8)
+[Source `@std/model.nex:22`](../lib/model.nex#L22)
 
 #### `std::model::Precision::MatchCPU`
 
@@ -5873,7 +5873,7 @@ pub enum Precision
 MatchCPU()
 ```
 
-[Source `@std/model.nex:8`](../lib/model.nex#L8)
+[Source `@std/model.nex:23`](../lib/model.nex#L23)
 
 #### `std::model::Precision::Vendor`
 
@@ -5881,7 +5881,7 @@ MatchCPU()
 Vendor()
 ```
 
-[Source `@std/model.nex:8`](../lib/model.nex#L8)
+[Source `@std/model.nex:24`](../lib/model.nex#L24)
 
 ### `std::model::Request`
 
@@ -5889,7 +5889,7 @@ Vendor()
 pub struct Request
 ```
 
-[Source `@std/model.nex:11`](../lib/model.nex#L11)
+[Source `@std/model.nex:41`](../lib/model.nex#L41)
 
 #### `std::model::Request::version`
 
@@ -5897,7 +5897,7 @@ pub struct Request
 version: i64
 ```
 
-[Source `@std/model.nex:11`](../lib/model.nex#L11)
+[Source `@std/model.nex:42`](../lib/model.nex#L42)
 
 #### `std::model::Request::id`
 
@@ -5905,7 +5905,7 @@ version: i64
 id: str
 ```
 
-[Source `@std/model.nex:11`](../lib/model.nex#L11)
+[Source `@std/model.nex:43`](../lib/model.nex#L43)
 
 #### `std::model::Request::model`
 
@@ -5913,7 +5913,7 @@ id: str
 model: std::model::Model
 ```
 
-[Source `@std/model.nex:11`](../lib/model.nex#L11)
+[Source `@std/model.nex:44`](../lib/model.nex#L44)
 
 #### `std::model::Request::inputs`
 
@@ -5921,7 +5921,7 @@ model: std::model::Model
 inputs: list<std::model::Tensor>
 ```
 
-[Source `@std/model.nex:11`](../lib/model.nex#L11)
+[Source `@std/model.nex:45`](../lib/model.nex#L45)
 
 #### `std::model::Request::device`
 
@@ -5929,7 +5929,7 @@ inputs: list<std::model::Tensor>
 device: std::compute::Selection
 ```
 
-[Source `@std/model.nex:11`](../lib/model.nex#L11)
+[Source `@std/model.nex:46`](../lib/model.nex#L46)
 
 #### `std::model::Request::fallback`
 
@@ -5937,7 +5937,7 @@ device: std::compute::Selection
 fallback: std::compute::Fallback
 ```
 
-[Source `@std/model.nex:11`](../lib/model.nex#L11)
+[Source `@std/model.nex:47`](../lib/model.nex#L47)
 
 ### `std::model::Response`
 
@@ -5945,7 +5945,7 @@ fallback: std::compute::Fallback
 pub struct Response
 ```
 
-[Source `@std/model.nex:12`](../lib/model.nex#L12)
+[Source `@std/model.nex:49`](../lib/model.nex#L49)
 
 #### `std::model::Response::version`
 
@@ -5953,7 +5953,7 @@ pub struct Response
 version: i64
 ```
 
-[Source `@std/model.nex:12`](../lib/model.nex#L12)
+[Source `@std/model.nex:50`](../lib/model.nex#L50)
 
 #### `std::model::Response::id`
 
@@ -5961,7 +5961,7 @@ version: i64
 id: str
 ```
 
-[Source `@std/model.nex:12`](../lib/model.nex#L12)
+[Source `@std/model.nex:51`](../lib/model.nex#L51)
 
 #### `std::model::Response::model_sha256`
 
@@ -5969,7 +5969,7 @@ id: str
 model_sha256: str
 ```
 
-[Source `@std/model.nex:12`](../lib/model.nex#L12)
+[Source `@std/model.nex:52`](../lib/model.nex#L52)
 
 #### `std::model::Response::precision`
 
@@ -5977,7 +5977,7 @@ model_sha256: str
 precision: std::model::Precision
 ```
 
-[Source `@std/model.nex:12`](../lib/model.nex#L12)
+[Source `@std/model.nex:53`](../lib/model.nex#L53)
 
 #### `std::model::Response::outputs`
 
@@ -5985,7 +5985,7 @@ precision: std::model::Precision
 outputs: list<std::model::Tensor>
 ```
 
-[Source `@std/model.nex:12`](../lib/model.nex#L12)
+[Source `@std/model.nex:54`](../lib/model.nex#L54)
 
 #### `std::model::Response::device`
 
@@ -5993,7 +5993,7 @@ outputs: list<std::model::Tensor>
 device: std::model::Device
 ```
 
-[Source `@std/model.nex:12`](../lib/model.nex#L12)
+[Source `@std/model.nex:55`](../lib/model.nex#L55)
 
 #### `std::model::Response::fallback_used`
 
@@ -6001,7 +6001,7 @@ device: std::model::Device
 fallback_used: bool
 ```
 
-[Source `@std/model.nex:12`](../lib/model.nex#L12)
+[Source `@std/model.nex:56`](../lib/model.nex#L56)
 
 #### `std::model::Response::fallback_reason`
 
@@ -6009,7 +6009,7 @@ fallback_used: bool
 fallback_reason: str
 ```
 
-[Source `@std/model.nex:12`](../lib/model.nex#L12)
+[Source `@std/model.nex:57`](../lib/model.nex#L57)
 
 ### `std::model::Tensor`
 
@@ -6017,7 +6017,7 @@ fallback_reason: str
 pub struct Tensor
 ```
 
-[Source `@std/model.nex:7`](../lib/model.nex#L7)
+[Source `@std/model.nex:16`](../lib/model.nex#L16)
 
 #### `std::model::Tensor::name`
 
@@ -6025,7 +6025,7 @@ pub struct Tensor
 name: str
 ```
 
-[Source `@std/model.nex:7`](../lib/model.nex#L7)
+[Source `@std/model.nex:17`](../lib/model.nex#L17)
 
 #### `std::model::Tensor::dtype`
 
@@ -6033,7 +6033,7 @@ name: str
 dtype: std::model::DType
 ```
 
-[Source `@std/model.nex:7`](../lib/model.nex#L7)
+[Source `@std/model.nex:18`](../lib/model.nex#L18)
 
 #### `std::model::Tensor::shape`
 
@@ -6041,7 +6041,7 @@ dtype: std::model::DType
 shape: list<i64>
 ```
 
-[Source `@std/model.nex:7`](../lib/model.nex#L7)
+[Source `@std/model.nex:19`](../lib/model.nex#L19)
 
 #### `std::model::Tensor::data`
 
@@ -6049,135 +6049,135 @@ shape: list<i64>
 data: bytes
 ```
 
-[Source `@std/model.nex:7`](../lib/model.nex#L7)
+[Source `@std/model.nex:20`](../lib/model.nex#L20)
 
 ### `std::model::context`
 
 ```nex
-pub server fn context(devices:list<Device>,invoke:server fn(Request,Device)->result<Response> !{ffi})->result<Context>
+pub server fn context(devices: list<Device>, invoke: server fn(Request, Device) -> result<Response> !{ffi}) -> result<Context>
 ```
 
-[Source `@std/model.nex:67`](../lib/model.nex#L67)
+[Source `@std/model.nex:227`](../lib/model.nex#L227)
 
 ### `std::model::elements`
 
 ```nex
-pub fn elements(shape:list<i64>)->result<i64>
+pub fn elements(shape: list<i64>) -> result<i64>
 ```
 
-[Source `@std/model.nex:25`](../lib/model.nex#L25)
+[Source `@std/model.nex:101`](../lib/model.nex#L101)
 
 ### `std::model::execute`
 
 ```nex
-pub server fn execute(ctx:Context,request:Request)->result<Response> !{ffi}
+pub server fn execute(ctx: Context, request: Request) -> result<Response> !{ffi}
 ```
 
-[Source `@std/model.nex:89`](../lib/model.nex#L89)
+[Source `@std/model.nex:300`](../lib/model.nex#L300)
 
 ### `std::model::from_exact_i32`
 
 ```nex
-pub fn from_exact_i32(name:str,shape:list<i64>,values:list<i64>)->result<Tensor>
+pub fn from_exact_i32(name: str, shape: list<i64>, values: list<i64>) -> result<Tensor>
 ```
 
-[Source `@std/model.nex:99`](../lib/model.nex#L99)
+[Source `@std/model.nex:319`](../lib/model.nex#L319)
 
 ### `std::model::is_sha256`
 
 ```nex
-pub fn is_sha256(value:str)->bool
+pub fn is_sha256(value: str) -> bool
 ```
 
-[Source `@std/model.nex:20`](../lib/model.nex#L20)
+[Source `@std/model.nex:78`](../lib/model.nex#L78)
 
 ### `std::model::on`
 
 ```nex
-pub fn on(value:Request,device:c::Selection,fallback:c::Fallback)->Request
+pub fn on(value: Request, device: c::Selection, fallback: c::Fallback) -> Request
 ```
 
-[Source `@std/model.nex:57`](../lib/model.nex#L57)
+[Source `@std/model.nex:195`](../lib/model.nex#L195)
 
 ### `std::model::request`
 
 ```nex
-pub fn request(id:str,model:Model,inputs:list<Tensor>,device:c::Selection,fallback:c::Fallback)->Request
+pub fn request(id: str, model: Model, inputs: list<Tensor>, device: c::Selection, fallback: c::Fallback) -> Request
 ```
 
-[Source `@std/model.nex:56`](../lib/model.nex#L56)
+[Source `@std/model.nex:192`](../lib/model.nex#L192)
 
 ### `std::model::size`
 
 ```nex
-pub fn size(port:Port)->result<i64>
+pub fn size(port: Port) -> result<i64>
 ```
 
-[Source `@std/model.nex:29`](../lib/model.nex#L29)
+[Source `@std/model.nex:117`](../lib/model.nex#L117)
 
 ### `std::model::tensor`
 
 ```nex
-pub fn tensor(name:str,dtype:DType,shape:list<i64>,data:bytes)->result<Tensor>
+pub fn tensor(name: str, dtype: DType, shape: list<i64>, data: bytes) -> result<Tensor>
 ```
 
-[Source `@std/model.nex:41`](../lib/model.nex#L41)
+[Source `@std/model.nex:140`](../lib/model.nex#L140)
 
 ### `std::model::to_exact_i32`
 
 ```nex
-pub fn to_exact_i32(value:Tensor)->result<list<i64>>
+pub fn to_exact_i32(value: Tensor) -> result<list<i64>>
 ```
 
-[Source `@std/model.nex:109`](../lib/model.nex#L109)
+[Source `@std/model.nex:363`](../lib/model.nex#L363)
 
 ### `std::model::validate_device`
 
 ```nex
-pub fn validate_device(value:Device)->result<Device>
+pub fn validate_device(value: Device) -> result<Device>
 ```
 
-[Source `@std/model.nex:63`](../lib/model.nex#L63)
+[Source `@std/model.nex:209`](../lib/model.nex#L209)
 
 ### `std::model::validate_model`
 
 ```nex
-pub fn validate_model(value:Model)->result<Model>
+pub fn validate_model(value: Model) -> result<Model>
 ```
 
-[Source `@std/model.nex:46`](../lib/model.nex#L46)
+[Source `@std/model.nex:166`](../lib/model.nex#L166)
 
 ### `std::model::validate_request`
 
 ```nex
-pub fn validate_request(value:Request)->result<Request>
+pub fn validate_request(value: Request) -> result<Request>
 ```
 
-[Source `@std/model.nex:58`](../lib/model.nex#L58)
+[Source `@std/model.nex:198`](../lib/model.nex#L198)
 
 ### `std::model::validate_response`
 
 ```nex
-pub fn validate_response(request:Request,device:Device,value:Response)->result<Response>
+pub fn validate_response(request: Request, device: Device, value: Response) -> result<Response>
 ```
 
-[Source `@std/model.nex:77`](../lib/model.nex#L77)
+[Source `@std/model.nex:276`](../lib/model.nex#L276)
 
 ### `std::model::validate_tensor`
 
 ```nex
-pub fn validate_tensor(value:Tensor)->result<Tensor>
+pub fn validate_tensor(value: Tensor) -> result<Tensor>
 ```
 
-[Source `@std/model.nex:33`](../lib/model.nex#L33)
+[Source `@std/model.nex:124`](../lib/model.nex#L124)
 
 ### `std::model::width`
 
 ```nex
-pub fn width(dtype:DType)->i64
+pub fn width(dtype: DType) -> i64
 ```
 
-[Source `@std/model.nex:24`](../lib/model.nex#L24)
+[Source `@std/model.nex:93`](../lib/model.nex#L93)
 
 ## `std::net`
 
@@ -6269,7 +6269,7 @@ pub struct Response
 id: str
 ```
 
-[Source `@std/net.nex:15`](../lib/net.nex#L15)
+[Source `@std/net.nex:16`](../lib/net.nex#L16)
 
 #### `std::net::Response::status`
 
@@ -6277,7 +6277,7 @@ id: str
 status: i64
 ```
 
-[Source `@std/net.nex:15`](../lib/net.nex#L15)
+[Source `@std/net.nex:17`](../lib/net.nex#L17)
 
 #### `std::net::Response::body`
 
@@ -6285,7 +6285,7 @@ status: i64
 body: result<str>
 ```
 
-[Source `@std/net.nex:15`](../lib/net.nex#L15)
+[Source `@std/net.nex:18`](../lib/net.nex#L18)
 
 ### `std::net::TypedPayload`
 
@@ -6293,7 +6293,7 @@ body: result<str>
 pub struct TypedPayload
 ```
 
-[Source `@std/net.nex:16`](../lib/net.nex#L16)
+[Source `@std/net.nex:20`](../lib/net.nex#L20)
 
 #### `std::net::TypedPayload::body`
 
@@ -6301,7 +6301,7 @@ pub struct TypedPayload
 body: str
 ```
 
-[Source `@std/net.nex:16`](../lib/net.nex#L16)
+[Source `@std/net.nex:21`](../lib/net.nex#L21)
 
 #### `std::net::TypedPayload::schema`
 
@@ -6309,7 +6309,7 @@ body: str
 schema: str
 ```
 
-[Source `@std/net.nex:16`](../lib/net.nex#L16)
+[Source `@std/net.nex:22`](../lib/net.nex#L22)
 
 ### `std::net::cancel`
 
@@ -6317,7 +6317,7 @@ schema: str
 pub fn cancel(id: str) -> Command
 ```
 
-[Source `@std/net.nex:24`](../lib/net.nex#L24)
+[Source `@std/net.nex:31`](../lib/net.nex#L31)
 
 ### `std::net::cancel_all`
 
@@ -6325,7 +6325,7 @@ pub fn cancel(id: str) -> Command
 pub fn cancel_all() -> Command
 ```
 
-[Source `@std/net.nex:25`](../lib/net.nex#L25)
+[Source `@std/net.nex:34`](../lib/net.nex#L34)
 
 ### `std::net::request`
 
@@ -6333,7 +6333,7 @@ pub fn cancel_all() -> Command
 pub fn request(id: str, method: str, path: str, body: str, token: str, action: str, timeout_ms: i64) -> Command
 ```
 
-[Source `@std/net.nex:18`](../lib/net.nex#L18)
+[Source `@std/net.nex:25`](../lib/net.nex#L25)
 
 ### `std::net::response`
 
@@ -6341,7 +6341,7 @@ pub fn request(id: str, method: str, path: str, body: str, token: str, action: s
 pub fn response(event: web::Event) -> result<Response>
 ```
 
-[Source `@std/net.nex:26`](../lib/net.nex#L26)
+[Source `@std/net.nex:37`](../lib/net.nex#L37)
 
 ### `std::net::typed_request`
 
@@ -6349,7 +6349,7 @@ pub fn response(event: web::Event) -> result<Response>
 pub fn typed_request(id: str, method: str, path: str, body: str, token: str, action: str, timeout_ms: i64, schema: str) -> Command
 ```
 
-[Source `@std/net.nex:21`](../lib/net.nex#L21)
+[Source `@std/net.nex:28`](../lib/net.nex#L28)
 
 ## `std::option`
 
@@ -6373,7 +6373,7 @@ Either an absent value or one value of type T.
 None()
 ```
 
-[Source `@std/option.nex:5`](../lib/option.nex#L5)
+[Source `@std/option.nex:6`](../lib/option.nex#L6)
 
 #### `std::option::Option::Some`
 
@@ -6381,17 +6381,17 @@ None()
 Some(value: $std::option::Option::T)
 ```
 
-[Source `@std/option.nex:5`](../lib/option.nex#L5)
+[Source `@std/option.nex:7`](../lib/option.nex#L7)
 
 ### `std::option::and_then`
 
 ```nex
-pub fn and_then<T,U>(value: Option<T>, transform: fn(T) -> Option<U> !{? E}) -> Option<U> !{? E}
+pub fn and_then<T, U>(value: Option<T>, transform: fn(T) -> Option<U> !{? E}) -> Option<U> !{? E}
 ```
 
 Apply a function that may itself produce an absent value.
 
-[Source `@std/option.nex:23`](../lib/option.nex#L23)
+[Source `@std/option.nex:35`](../lib/option.nex#L35)
 
 ### `std::option::is_some`
 
@@ -6401,17 +6401,17 @@ pub fn is_some<T>(value: Option<T>) -> bool
 
 Whether the option supplies a value.
 
-[Source `@std/option.nex:8`](../lib/option.nex#L8)
+[Source `@std/option.nex:11`](../lib/option.nex#L11)
 
 ### `std::option::map`
 
 ```nex
-pub fn map<T,U>(value: Option<T>, transform: fn(T) -> U !{? E}) -> Option<U> !{? E}
+pub fn map<T, U>(value: Option<T>, transform: fn(T) -> U !{? E}) -> Option<U> !{? E}
 ```
 
 Apply a function to a present value.
 
-[Source `@std/option.nex:18`](../lib/option.nex#L18)
+[Source `@std/option.nex:27`](../lib/option.nex#L27)
 
 ### `std::option::to_result`
 
@@ -6421,7 +6421,7 @@ pub fn to_result<T>(value: Option<T>, code: str, message: str) -> result<T>
 
 Convert an absent value into a recoverable error.
 
-[Source `@std/option.nex:28`](../lib/option.nex#L28)
+[Source `@std/option.nex:43`](../lib/option.nex#L43)
 
 ### `std::option::value_or`
 
@@ -6431,7 +6431,7 @@ pub fn value_or<T>(value: Option<T>, fallback: T) -> T
 
 Return the present value or the caller-supplied fallback.
 
-[Source `@std/option.nex:13`](../lib/option.nex#L13)
+[Source `@std/option.nex:19`](../lib/option.nex#L19)
 
 ## `std::ordered_map`
 
@@ -6451,7 +6451,7 @@ pub struct Entry<K, V>
 key: $std::ordered_map::Entry::K
 ```
 
-[Source `@std/ordered_map.nex:17`](../lib/ordered_map.nex#L17)
+[Source `@std/ordered_map.nex:18`](../lib/ordered_map.nex#L18)
 
 #### `std::ordered_map::Entry::value`
 
@@ -6459,7 +6459,7 @@ key: $std::ordered_map::Entry::K
 value: $std::ordered_map::Entry::V
 ```
 
-[Source `@std/ordered_map.nex:17`](../lib/ordered_map.nex#L17)
+[Source `@std/ordered_map.nex:19`](../lib/ordered_map.nex#L19)
 
 ### `std::ordered_map::Map`
 
@@ -6547,7 +6547,7 @@ count: i64
 pub fn empty<K, V>(compare: fn(K, K) -> i64) -> Map<K, V>
 ```
 
-[Source `@std/ordered_map.nex:90`](../lib/ordered_map.nex#L90)
+[Source `@std/ordered_map.nex:122`](../lib/ordered_map.nex#L122)
 
 ### `std::ordered_map::entries`
 
@@ -6555,7 +6555,7 @@ pub fn empty<K, V>(compare: fn(K, K) -> i64) -> Map<K, V>
 pub fn entries<K, V>(map: Map<K, V>) -> list<Entry<K, V>>
 ```
 
-[Source `@std/ordered_map.nex:126`](../lib/ordered_map.nex#L126)
+[Source `@std/ordered_map.nex:174`](../lib/ordered_map.nex#L174)
 
 ### `std::ordered_map::get`
 
@@ -6563,7 +6563,7 @@ pub fn entries<K, V>(map: Map<K, V>) -> list<Entry<K, V>>
 pub fn get<K, V>(map: Map<K, V>, key: K) -> result<V>
 ```
 
-[Source `@std/ordered_map.nex:97`](../lib/ordered_map.nex#L97)
+[Source `@std/ordered_map.nex:131`](../lib/ordered_map.nex#L131)
 
 ### `std::ordered_map::has`
 
@@ -6571,7 +6571,7 @@ pub fn get<K, V>(map: Map<K, V>, key: K) -> result<V>
 pub fn has<K, V>(map: Map<K, V>, key: K) -> bool
 ```
 
-[Source `@std/ordered_map.nex:107`](../lib/ordered_map.nex#L107)
+[Source `@std/ordered_map.nex:147`](../lib/ordered_map.nex#L147)
 
 ### `std::ordered_map::height`
 
@@ -6579,7 +6579,7 @@ pub fn has<K, V>(map: Map<K, V>, key: K) -> bool
 pub fn height<K, V>(map: Map<K, V>) -> i64
 ```
 
-[Source `@std/ordered_map.nex:110`](../lib/ordered_map.nex#L110)
+[Source `@std/ordered_map.nex:156`](../lib/ordered_map.nex#L156)
 
 ### `std::ordered_map::is_empty`
 
@@ -6587,7 +6587,7 @@ pub fn height<K, V>(map: Map<K, V>) -> i64
 pub fn is_empty<K, V>(map: Map<K, V>) -> bool
 ```
 
-[Source `@std/ordered_map.nex:109`](../lib/ordered_map.nex#L109)
+[Source `@std/ordered_map.nex:153`](../lib/ordered_map.nex#L153)
 
 ### `std::ordered_map::keys`
 
@@ -6595,7 +6595,7 @@ pub fn is_empty<K, V>(map: Map<K, V>) -> bool
 pub fn keys<K, V>(map: Map<K, V>) -> list<K>
 ```
 
-[Source `@std/ordered_map.nex:132`](../lib/ordered_map.nex#L132)
+[Source `@std/ordered_map.nex:184`](../lib/ordered_map.nex#L184)
 
 ### `std::ordered_map::put`
 
@@ -6603,7 +6603,7 @@ pub fn keys<K, V>(map: Map<K, V>) -> list<K>
 pub fn put<K, V>(map: Map<K, V>, key: K, value: V) -> Map<K, V>
 ```
 
-[Source `@std/ordered_map.nex:91`](../lib/ordered_map.nex#L91)
+[Source `@std/ordered_map.nex:125`](../lib/ordered_map.nex#L125)
 
 ### `std::ordered_map::remove`
 
@@ -6611,7 +6611,7 @@ pub fn put<K, V>(map: Map<K, V>, key: K, value: V) -> Map<K, V>
 pub fn remove<K, V>(map: Map<K, V>, key: K) -> Map<K, V>
 ```
 
-[Source `@std/ordered_map.nex:94`](../lib/ordered_map.nex#L94)
+[Source `@std/ordered_map.nex:128`](../lib/ordered_map.nex#L128)
 
 ### `std::ordered_map::size`
 
@@ -6619,7 +6619,7 @@ pub fn remove<K, V>(map: Map<K, V>, key: K) -> Map<K, V>
 pub fn size<K, V>(map: Map<K, V>) -> i64
 ```
 
-[Source `@std/ordered_map.nex:108`](../lib/ordered_map.nex#L108)
+[Source `@std/ordered_map.nex:150`](../lib/ordered_map.nex#L150)
 
 ### `std::ordered_map::validate`
 
@@ -6627,7 +6627,7 @@ pub fn size<K, V>(map: Map<K, V>) -> i64
 pub fn validate<K, V>(map: Map<K, V>) -> bool
 ```
 
-[Source `@std/ordered_map.nex:168`](../lib/ordered_map.nex#L168)
+[Source `@std/ordered_map.nex:254`](../lib/ordered_map.nex#L254)
 
 ### `std::ordered_map::values`
 
@@ -6635,7 +6635,7 @@ pub fn validate<K, V>(map: Map<K, V>) -> bool
 pub fn values<K, V>(map: Map<K, V>) -> list<V>
 ```
 
-[Source `@std/ordered_map.nex:138`](../lib/ordered_map.nex#L138)
+[Source `@std/ordered_map.nex:194`](../lib/ordered_map.nex#L194)
 
 ## `std::ordered_set`
 
@@ -6655,7 +6655,7 @@ pub struct Set<T>
 tree: std::ordered_map::Map<$std::ordered_set::Set::T,bool>
 ```
 
-[Source `@std/ordered_set.nex:4`](../lib/ordered_set.nex#L4)
+[Source `@std/ordered_set.nex:5`](../lib/ordered_set.nex#L5)
 
 ### `std::ordered_set::add`
 
@@ -6663,7 +6663,7 @@ tree: std::ordered_map::Map<$std::ordered_set::Set::T,bool>
 pub fn add<T>(set: Set<T>, value: T) -> Set<T>
 ```
 
-[Source `@std/ordered_set.nex:6`](../lib/ordered_set.nex#L6)
+[Source `@std/ordered_set.nex:10`](../lib/ordered_set.nex#L10)
 
 ### `std::ordered_set::difference`
 
@@ -6671,7 +6671,7 @@ pub fn add<T>(set: Set<T>, value: T) -> Set<T>
 pub fn difference<T>(left: Set<T>, right: Set<T>) -> Set<T>
 ```
 
-[Source `@std/ordered_set.nex:32`](../lib/ordered_set.nex#L32)
+[Source `@std/ordered_set.nex:57`](../lib/ordered_set.nex#L57)
 
 ### `std::ordered_set::empty`
 
@@ -6679,7 +6679,7 @@ pub fn difference<T>(left: Set<T>, right: Set<T>) -> Set<T>
 pub fn empty<T>(compare: fn(T, T) -> i64) -> Set<T>
 ```
 
-[Source `@std/ordered_set.nex:5`](../lib/ordered_set.nex#L5)
+[Source `@std/ordered_set.nex:7`](../lib/ordered_set.nex#L7)
 
 ### `std::ordered_set::has`
 
@@ -6687,7 +6687,7 @@ pub fn empty<T>(compare: fn(T, T) -> i64) -> Set<T>
 pub fn has<T>(set: Set<T>, value: T) -> bool
 ```
 
-[Source `@std/ordered_set.nex:8`](../lib/ordered_set.nex#L8)
+[Source `@std/ordered_set.nex:16`](../lib/ordered_set.nex#L16)
 
 ### `std::ordered_set::height`
 
@@ -6695,7 +6695,7 @@ pub fn has<T>(set: Set<T>, value: T) -> bool
 pub fn height<T>(set: Set<T>) -> i64
 ```
 
-[Source `@std/ordered_set.nex:12`](../lib/ordered_set.nex#L12)
+[Source `@std/ordered_set.nex:28`](../lib/ordered_set.nex#L28)
 
 ### `std::ordered_set::intersection`
 
@@ -6703,7 +6703,7 @@ pub fn height<T>(set: Set<T>) -> i64
 pub fn intersection<T>(left: Set<T>, right: Set<T>) -> Set<T>
 ```
 
-[Source `@std/ordered_set.nex:21`](../lib/ordered_set.nex#L21)
+[Source `@std/ordered_set.nex:44`](../lib/ordered_set.nex#L44)
 
 ### `std::ordered_set::is_empty`
 
@@ -6711,7 +6711,7 @@ pub fn intersection<T>(left: Set<T>, right: Set<T>) -> Set<T>
 pub fn is_empty<T>(set: Set<T>) -> bool
 ```
 
-[Source `@std/ordered_set.nex:11`](../lib/ordered_set.nex#L11)
+[Source `@std/ordered_set.nex:25`](../lib/ordered_set.nex#L25)
 
 ### `std::ordered_set::items`
 
@@ -6719,7 +6719,7 @@ pub fn is_empty<T>(set: Set<T>) -> bool
 pub fn items<T>(set: Set<T>) -> list<T>
 ```
 
-[Source `@std/ordered_set.nex:9`](../lib/ordered_set.nex#L9)
+[Source `@std/ordered_set.nex:19`](../lib/ordered_set.nex#L19)
 
 ### `std::ordered_set::remove`
 
@@ -6727,7 +6727,7 @@ pub fn items<T>(set: Set<T>) -> list<T>
 pub fn remove<T>(set: Set<T>, value: T) -> Set<T>
 ```
 
-[Source `@std/ordered_set.nex:7`](../lib/ordered_set.nex#L7)
+[Source `@std/ordered_set.nex:13`](../lib/ordered_set.nex#L13)
 
 ### `std::ordered_set::size`
 
@@ -6735,7 +6735,7 @@ pub fn remove<T>(set: Set<T>, value: T) -> Set<T>
 pub fn size<T>(set: Set<T>) -> i64
 ```
 
-[Source `@std/ordered_set.nex:10`](../lib/ordered_set.nex#L10)
+[Source `@std/ordered_set.nex:22`](../lib/ordered_set.nex#L22)
 
 ### `std::ordered_set::union`
 
@@ -6743,7 +6743,7 @@ pub fn size<T>(set: Set<T>) -> i64
 pub fn union<T>(left: Set<T>, right: Set<T>) -> Set<T>
 ```
 
-[Source `@std/ordered_set.nex:14`](../lib/ordered_set.nex#L14)
+[Source `@std/ordered_set.nex:34`](../lib/ordered_set.nex#L34)
 
 ### `std::ordered_set::validate`
 
@@ -6751,7 +6751,7 @@ pub fn union<T>(left: Set<T>, right: Set<T>) -> Set<T>
 pub fn validate<T>(set: Set<T>) -> bool
 ```
 
-[Source `@std/ordered_set.nex:13`](../lib/ordered_set.nex#L13)
+[Source `@std/ordered_set.nex:31`](../lib/ordered_set.nex#L31)
 
 ## `std::path`
 
@@ -6767,7 +6767,7 @@ pub fn basename(value: str) -> result<str>
 
 Return the last component after lexical normalization.
 
-[Source `@std/path.nex:46`](../lib/path.nex#L46)
+[Source `@std/path.nex:59`](../lib/path.nex#L59)
 
 ### `std::path::dirname`
 
@@ -6777,7 +6777,7 @@ pub fn dirname(value: str) -> result<str>
 
 Return the normalized parent path.
 
-[Source `@std/path.nex:54`](../lib/path.nex#L54)
+[Source `@std/path.nex:69`](../lib/path.nex#L69)
 
 ### `std::path::extension`
 
@@ -6787,7 +6787,7 @@ pub fn extension(value: str) -> result<str>
 
 Return the final extension with its dot. A leading dot alone does not create an extension.
 
-[Source `@std/path.nex:64`](../lib/path.nex#L64)
+[Source `@std/path.nex:87`](../lib/path.nex#L87)
 
 ### `std::path::is_absolute`
 
@@ -6807,7 +6807,7 @@ pub fn join(parent: str, child: str) -> result<str>
 
 Join two path fragments and normalize them. A rooted child selects its own root.
 
-[Source `@std/path.nex:40`](../lib/path.nex#L40)
+[Source `@std/path.nex:51`](../lib/path.nex#L51)
 
 ### `std::path::normalize`
 
@@ -6925,7 +6925,7 @@ pub server resource Child
 
 A running child and its three bounded operating-system streams.
 
-[Source `@std/process.nex:25`](../lib/process.nex#L25)
+[Source `@std/process.nex:29`](../lib/process.nex#L29)
 
 ### `std::process::Output`
 
@@ -6943,7 +6943,7 @@ An exit code and separate byte buffers for standard output and standard error.
 exit_code: i64
 ```
 
-[Source `@std/process.nex:7`](../lib/process.nex#L7)
+[Source `@std/process.nex:8`](../lib/process.nex#L8)
 
 #### `std::process::Output::stdout`
 
@@ -6951,7 +6951,7 @@ exit_code: i64
 stdout: bytes
 ```
 
-[Source `@std/process.nex:7`](../lib/process.nex#L7)
+[Source `@std/process.nex:9`](../lib/process.nex#L9)
 
 #### `std::process::Output::stderr`
 
@@ -6959,7 +6959,7 @@ stdout: bytes
 stderr: bytes
 ```
 
-[Source `@std/process.nex:7`](../lib/process.nex#L7)
+[Source `@std/process.nex:10`](../lib/process.nex#L10)
 
 ### `std::process::OutputChunk`
 
@@ -6969,7 +6969,7 @@ pub struct OutputChunk
 
 A chunk from stdout or stderr. Done marks EOF on both streams.
 
-[Source `@std/process.nex:28`](../lib/process.nex#L28)
+[Source `@std/process.nex:32`](../lib/process.nex#L32)
 
 #### `std::process::OutputChunk::data`
 
@@ -6977,7 +6977,7 @@ A chunk from stdout or stderr. Done marks EOF on both streams.
 data: bytes
 ```
 
-[Source `@std/process.nex:28`](../lib/process.nex#L28)
+[Source `@std/process.nex:33`](../lib/process.nex#L33)
 
 #### `std::process::OutputChunk::stderr_stream`
 
@@ -6985,7 +6985,7 @@ data: bytes
 stderr_stream: bool
 ```
 
-[Source `@std/process.nex:28`](../lib/process.nex#L28)
+[Source `@std/process.nex:34`](../lib/process.nex#L34)
 
 #### `std::process::OutputChunk::done`
 
@@ -6993,7 +6993,7 @@ stderr_stream: bool
 done: bool
 ```
 
-[Source `@std/process.nex:28`](../lib/process.nex#L28)
+[Source `@std/process.nex:35`](../lib/process.nex#L35)
 
 ### `std::process::Supervisor`
 
@@ -7003,7 +7003,7 @@ pub struct Supervisor
 
 Callbacks for an operator-prepared streaming process provider.
 
-[Source `@std/process.nex:31`](../lib/process.nex#L31)
+[Source `@std/process.nex:39`](../lib/process.nex#L39)
 
 #### `std::process::Supervisor::launch`
 
@@ -7011,7 +7011,7 @@ Callbacks for an operator-prepared streaming process provider.
 launch: server fn(str,list<str>)->result<std::process::Child>!{ffi,task}
 ```
 
-[Source `@std/process.nex:32`](../lib/process.nex#L32)
+[Source `@std/process.nex:40`](../lib/process.nex#L40)
 
 #### `std::process::Supervisor::read`
 
@@ -7019,7 +7019,7 @@ launch: server fn(str,list<str>)->result<std::process::Child>!{ffi,task}
 read: server fn(std::process::Child,bool,i64,i64)->result<bytes>!{ffi,task}
 ```
 
-[Source `@std/process.nex:33`](../lib/process.nex#L33)
+[Source `@std/process.nex:41`](../lib/process.nex#L41)
 
 #### `std::process::Supervisor::read_output`
 
@@ -7027,7 +7027,7 @@ read: server fn(std::process::Child,bool,i64,i64)->result<bytes>!{ffi,task}
 read_output: server fn(std::process::Child,i64,i64)->result<std::process::OutputChunk>!{ffi,task}
 ```
 
-[Source `@std/process.nex:34`](../lib/process.nex#L34)
+[Source `@std/process.nex:42`](../lib/process.nex#L42)
 
 #### `std::process::Supervisor::write`
 
@@ -7035,7 +7035,7 @@ read_output: server fn(std::process::Child,i64,i64)->result<std::process::Output
 write: server fn(std::process::Child,bytes,i64)->result<i64>!{ffi,task}
 ```
 
-[Source `@std/process.nex:35`](../lib/process.nex#L35)
+[Source `@std/process.nex:43`](../lib/process.nex#L43)
 
 #### `std::process::Supervisor::close_input`
 
@@ -7043,7 +7043,7 @@ write: server fn(std::process::Child,bytes,i64)->result<i64>!{ffi,task}
 close_input: server fn(std::process::Child,i64)->result<bool>!{ffi,task}
 ```
 
-[Source `@std/process.nex:36`](../lib/process.nex#L36)
+[Source `@std/process.nex:44`](../lib/process.nex#L44)
 
 #### `std::process::Supervisor::wait`
 
@@ -7051,47 +7051,47 @@ close_input: server fn(std::process::Child,i64)->result<bool>!{ffi,task}
 wait: server fn(std::process::Child,bool,i64)->result<i64>!{ffi,task}
 ```
 
-[Source `@std/process.nex:37`](../lib/process.nex#L37)
+[Source `@std/process.nex:45`](../lib/process.nex#L45)
 
 ### `std::process::close`
 
 ```nex
-pub server fn close(child: Child) -> bool !{task,ffi}
+pub server fn close(child: Child) -> bool !{task, ffi}
 ```
 
 Release the child resource. Its destructor terminates a still-running child.
 
-[Source `@std/process.nex:76`](../lib/process.nex#L76)
+[Source `@std/process.nex:84`](../lib/process.nex#L84)
 
 ### `std::process::close_input`
 
 ```nex
-pub server fn close_input(supervisor: Supervisor, child: Child, timeout_ms: i64) -> result<bool> !{task,ffi}
+pub server fn close_input(supervisor: Supervisor, child: Child, timeout_ms: i64) -> result<bool> !{task, ffi}
 ```
 
 Close stdin so the child observes EOF.
 
-[Source `@std/process.nex:61`](../lib/process.nex#L61)
+[Source `@std/process.nex:69`](../lib/process.nex#L69)
 
 ### `std::process::read`
 
 ```nex
-pub server fn read(supervisor: Supervisor, child: Child, stderr_stream: bool, maximum: i64, timeout_ms: i64) -> result<bytes> !{task,ffi}
+pub server fn read(supervisor: Supervisor, child: Child, stderr_stream: bool, maximum: i64, timeout_ms: i64) -> result<bytes> !{task, ffi}
 ```
 
 Read at most maximum bytes from stdout or stderr. Empty bytes indicate EOF.
 
-[Source `@std/process.nex:46`](../lib/process.nex#L46)
+[Source `@std/process.nex:54`](../lib/process.nex#L54)
 
 ### `std::process::read_output`
 
 ```nex
-pub server fn read_output(supervisor: Supervisor, child: Child, maximum: i64, timeout_ms: i64) -> result<OutputChunk> !{task,ffi}
+pub server fn read_output(supervisor: Supervisor, child: Child, maximum: i64, timeout_ms: i64) -> result<OutputChunk> !{task, ffi}
 ```
 
 Read whichever output stream is ready using a single I/O worker.
 
-[Source `@std/process.nex:51`](../lib/process.nex#L51)
+[Source `@std/process.nex:59`](../lib/process.nex#L59)
 
 ### `std::process::run`
 
@@ -7115,47 +7115,47 @@ Run a granted executable directly with literal arguments.
 
 **Error `E_PROCESS_OUTPUT`** The child exceeded the output limit.
 
-[Source `@std/process.nex:18`](../lib/process.nex#L18)
+[Source `@std/process.nex:22`](../lib/process.nex#L22)
 
 ### `std::process::start`
 
 ```nex
-pub server fn start(supervisor: Supervisor, tool: str, arguments: list<str>) -> result<Child> !{task,ffi}
+pub server fn start(supervisor: Supervisor, tool: str, arguments: list<str>) -> result<Child> !{task, ffi}
 ```
 
 Start an explicitly granted executable with literal arguments.
 
-[Source `@std/process.nex:41`](../lib/process.nex#L41)
+[Source `@std/process.nex:49`](../lib/process.nex#L49)
 
 ### `std::process::stop`
 
 ```nex
-pub server fn stop(supervisor: Supervisor, child: Child, timeout_ms: i64) -> result<i64> !{task,ffi}
+pub server fn stop(supervisor: Supervisor, child: Child, timeout_ms: i64) -> result<i64> !{task, ffi}
 ```
 
 Terminate the child process group, reap the child and return its exit status.
 
-[Source `@std/process.nex:71`](../lib/process.nex#L71)
+[Source `@std/process.nex:79`](../lib/process.nex#L79)
 
 ### `std::process::wait`
 
 ```nex
-pub server fn wait(supervisor: Supervisor, child: Child, timeout_ms: i64) -> result<i64> !{task,ffi}
+pub server fn wait(supervisor: Supervisor, child: Child, timeout_ms: i64) -> result<i64> !{task, ffi}
 ```
 
 Wait for the child's exit status after draining its output.
 
-[Source `@std/process.nex:66`](../lib/process.nex#L66)
+[Source `@std/process.nex:74`](../lib/process.nex#L74)
 
 ### `std::process::write`
 
 ```nex
-pub server fn write(supervisor: Supervisor, child: Child, data: bytes, timeout_ms: i64) -> result<i64> !{task,ffi}
+pub server fn write(supervisor: Supervisor, child: Child, data: bytes, timeout_ms: i64) -> result<i64> !{task, ffi}
 ```
 
 Write to stdin and return the number of bytes accepted. A write may be partial.
 
-[Source `@std/process.nex:56`](../lib/process.nex#L56)
+[Source `@std/process.nex:64`](../lib/process.nex#L64)
 
 ## `std::queue`
 
@@ -7297,7 +7297,7 @@ A half-open range in Unicode scalar indices. Both endpoints are -1 for an unmatc
 start: i64
 ```
 
-[Source `@std/regex.nex:5`](../lib/regex.nex#L5)
+[Source `@std/regex.nex:6`](../lib/regex.nex#L6)
 
 #### `std::regex::Span::end`
 
@@ -7305,7 +7305,7 @@ start: i64
 end: i64
 ```
 
-[Source `@std/regex.nex:5`](../lib/regex.nex#L5)
+[Source `@std/regex.nex:7`](../lib/regex.nex#L7)
 
 ### `std::regex::fullmatch`
 
@@ -7315,7 +7315,7 @@ pub server fn fullmatch(pattern: str, value: str) -> result<bool>
 
 Test whether the pattern matches the entire string.
 
-[Source `@std/regex.nex:15`](../lib/regex.nex#L15)
+[Source `@std/regex.nex:20`](../lib/regex.nex#L20)
 
 ### `std::regex::search`
 
@@ -7325,7 +7325,7 @@ pub server fn search(pattern: str, value: str) -> result<list<Span>>
 
 Find the first match and return its span followed by the numbered capture spans. An empty list means no match.
 
-[Source `@std/regex.nex:9`](../lib/regex.nex#L9)
+[Source `@std/regex.nex:12`](../lib/regex.nex#L12)
 
 ## `std::sequence`
 
@@ -7345,7 +7345,7 @@ pub struct Node<T>
 value: $std::sequence::Node::T
 ```
 
-[Source `@std/sequence.nex:5`](../lib/sequence.nex#L5)
+[Source `@std/sequence.nex:6`](../lib/sequence.nex#L6)
 
 #### `std::sequence::Node::left`
 
@@ -7353,7 +7353,7 @@ value: $std::sequence::Node::T
 left: list<std::sequence::Node<$std::sequence::Node::T>>
 ```
 
-[Source `@std/sequence.nex:5`](../lib/sequence.nex#L5)
+[Source `@std/sequence.nex:7`](../lib/sequence.nex#L7)
 
 #### `std::sequence::Node::right`
 
@@ -7361,7 +7361,7 @@ left: list<std::sequence::Node<$std::sequence::Node::T>>
 right: list<std::sequence::Node<$std::sequence::Node::T>>
 ```
 
-[Source `@std/sequence.nex:5`](../lib/sequence.nex#L5)
+[Source `@std/sequence.nex:8`](../lib/sequence.nex#L8)
 
 #### `std::sequence::Node::height`
 
@@ -7369,7 +7369,7 @@ right: list<std::sequence::Node<$std::sequence::Node::T>>
 height: i64
 ```
 
-[Source `@std/sequence.nex:5`](../lib/sequence.nex#L5)
+[Source `@std/sequence.nex:9`](../lib/sequence.nex#L9)
 
 #### `std::sequence::Node::count`
 
@@ -7377,7 +7377,7 @@ height: i64
 count: i64
 ```
 
-[Source `@std/sequence.nex:5`](../lib/sequence.nex#L5)
+[Source `@std/sequence.nex:10`](../lib/sequence.nex#L10)
 
 ### `std::sequence::Popped`
 
@@ -7385,7 +7385,7 @@ count: i64
 pub struct Popped<T>
 ```
 
-[Source `@std/sequence.nex:7`](../lib/sequence.nex#L7)
+[Source `@std/sequence.nex:15`](../lib/sequence.nex#L15)
 
 #### `std::sequence::Popped::sequence`
 
@@ -7393,7 +7393,7 @@ pub struct Popped<T>
 sequence: std::sequence::Sequence<$std::sequence::Popped::T>
 ```
 
-[Source `@std/sequence.nex:7`](../lib/sequence.nex#L7)
+[Source `@std/sequence.nex:16`](../lib/sequence.nex#L16)
 
 #### `std::sequence::Popped::value`
 
@@ -7401,7 +7401,7 @@ sequence: std::sequence::Sequence<$std::sequence::Popped::T>
 value: $std::sequence::Popped::T
 ```
 
-[Source `@std/sequence.nex:7`](../lib/sequence.nex#L7)
+[Source `@std/sequence.nex:17`](../lib/sequence.nex#L17)
 
 ### `std::sequence::Sequence`
 
@@ -7409,7 +7409,7 @@ value: $std::sequence::Popped::T
 pub struct Sequence<T>
 ```
 
-[Source `@std/sequence.nex:6`](../lib/sequence.nex#L6)
+[Source `@std/sequence.nex:12`](../lib/sequence.nex#L12)
 
 #### `std::sequence::Sequence::root`
 
@@ -7417,7 +7417,7 @@ pub struct Sequence<T>
 root: list<std::sequence::Node<$std::sequence::Sequence::T>>
 ```
 
-[Source `@std/sequence.nex:6`](../lib/sequence.nex#L6)
+[Source `@std/sequence.nex:13`](../lib/sequence.nex#L13)
 
 ### `std::sequence::empty`
 
@@ -7425,7 +7425,7 @@ root: list<std::sequence::Node<$std::sequence::Sequence::T>>
 pub fn empty<T>() -> Sequence<T>
 ```
 
-[Source `@std/sequence.nex:77`](../lib/sequence.nex#L77)
+[Source `@std/sequence.nex:109`](../lib/sequence.nex#L109)
 
 ### `std::sequence::get`
 
@@ -7433,7 +7433,7 @@ pub fn empty<T>() -> Sequence<T>
 pub fn get<T>(sequence: Sequence<T>, index: i64) -> result<T>
 ```
 
-[Source `@std/sequence.nex:105`](../lib/sequence.nex#L105)
+[Source `@std/sequence.nex:161`](../lib/sequence.nex#L161)
 
 ### `std::sequence::height`
 
@@ -7441,7 +7441,7 @@ pub fn get<T>(sequence: Sequence<T>, index: i64) -> result<T>
 pub fn height<T>(sequence: Sequence<T>) -> i64
 ```
 
-[Source `@std/sequence.nex:80`](../lib/sequence.nex#L80)
+[Source `@std/sequence.nex:118`](../lib/sequence.nex#L118)
 
 ### `std::sequence::is_empty`
 
@@ -7449,7 +7449,7 @@ pub fn height<T>(sequence: Sequence<T>) -> i64
 pub fn is_empty<T>(sequence: Sequence<T>) -> bool
 ```
 
-[Source `@std/sequence.nex:79`](../lib/sequence.nex#L79)
+[Source `@std/sequence.nex:115`](../lib/sequence.nex#L115)
 
 ### `std::sequence::items`
 
@@ -7457,7 +7457,7 @@ pub fn is_empty<T>(sequence: Sequence<T>) -> bool
 pub fn items<T>(sequence: Sequence<T>) -> list<T>
 ```
 
-[Source `@std/sequence.nex:128`](../lib/sequence.nex#L128)
+[Source `@std/sequence.nex:200`](../lib/sequence.nex#L200)
 
 ### `std::sequence::peek_back`
 
@@ -7465,7 +7465,7 @@ pub fn items<T>(sequence: Sequence<T>) -> list<T>
 pub fn peek_back<T>(sequence: Sequence<T>) -> result<T>
 ```
 
-[Source `@std/sequence.nex:89`](../lib/sequence.nex#L89)
+[Source `@std/sequence.nex:137`](../lib/sequence.nex#L137)
 
 ### `std::sequence::peek_front`
 
@@ -7473,7 +7473,7 @@ pub fn peek_back<T>(sequence: Sequence<T>) -> result<T>
 pub fn peek_front<T>(sequence: Sequence<T>) -> result<T>
 ```
 
-[Source `@std/sequence.nex:83`](../lib/sequence.nex#L83)
+[Source `@std/sequence.nex:127`](../lib/sequence.nex#L127)
 
 ### `std::sequence::pop_back`
 
@@ -7481,7 +7481,7 @@ pub fn peek_front<T>(sequence: Sequence<T>) -> result<T>
 pub fn pop_back<T>(sequence: Sequence<T>) -> result<Popped<T>>
 ```
 
-[Source `@std/sequence.nex:100`](../lib/sequence.nex#L100)
+[Source `@std/sequence.nex:154`](../lib/sequence.nex#L154)
 
 ### `std::sequence::pop_front`
 
@@ -7489,7 +7489,7 @@ pub fn pop_back<T>(sequence: Sequence<T>) -> result<Popped<T>>
 pub fn pop_front<T>(sequence: Sequence<T>) -> result<Popped<T>>
 ```
 
-[Source `@std/sequence.nex:95`](../lib/sequence.nex#L95)
+[Source `@std/sequence.nex:147`](../lib/sequence.nex#L147)
 
 ### `std::sequence::push_back`
 
@@ -7497,7 +7497,7 @@ pub fn pop_front<T>(sequence: Sequence<T>) -> result<Popped<T>>
 pub fn push_back<T>(sequence: Sequence<T>, value: T) -> Sequence<T>
 ```
 
-[Source `@std/sequence.nex:82`](../lib/sequence.nex#L82)
+[Source `@std/sequence.nex:124`](../lib/sequence.nex#L124)
 
 ### `std::sequence::push_front`
 
@@ -7505,7 +7505,7 @@ pub fn push_back<T>(sequence: Sequence<T>, value: T) -> Sequence<T>
 pub fn push_front<T>(sequence: Sequence<T>, value: T) -> Sequence<T>
 ```
 
-[Source `@std/sequence.nex:81`](../lib/sequence.nex#L81)
+[Source `@std/sequence.nex:121`](../lib/sequence.nex#L121)
 
 ### `std::sequence::replace`
 
@@ -7513,7 +7513,7 @@ pub fn push_front<T>(sequence: Sequence<T>, value: T) -> Sequence<T>
 pub fn replace<T>(sequence: Sequence<T>, index: i64, value: T) -> result<Sequence<T>>
 ```
 
-[Source `@std/sequence.nex:117`](../lib/sequence.nex#L117)
+[Source `@std/sequence.nex:182`](../lib/sequence.nex#L182)
 
 ### `std::sequence::size`
 
@@ -7521,7 +7521,7 @@ pub fn replace<T>(sequence: Sequence<T>, index: i64, value: T) -> result<Sequenc
 pub fn size<T>(sequence: Sequence<T>) -> i64
 ```
 
-[Source `@std/sequence.nex:78`](../lib/sequence.nex#L78)
+[Source `@std/sequence.nex:112`](../lib/sequence.nex#L112)
 
 ### `std::sequence::validate`
 
@@ -7529,7 +7529,7 @@ pub fn size<T>(sequence: Sequence<T>) -> i64
 pub fn validate<T>(sequence: Sequence<T>) -> bool
 ```
 
-[Source `@std/sequence.nex:147`](../lib/sequence.nex#L147)
+[Source `@std/sequence.nex:242`](../lib/sequence.nex#L242)
 
 ## `std::set`
 
@@ -7565,7 +7565,7 @@ pub fn add<T>(set: Set<T>, value: T) -> Set<T>
 pub fn difference<T>(left: Set<T>, right: Set<T>) -> Set<T>
 ```
 
-[Source `@std/set.nex:63`](../lib/set.nex#L63)
+[Source `@std/set.nex:67`](../lib/set.nex#L67)
 
 ### `std::set::empty`
 
@@ -7589,7 +7589,7 @@ pub fn has<T>(set: Set<T>, value: T) -> bool
 pub fn intersection<T>(left: Set<T>, right: Set<T>) -> Set<T>
 ```
 
-[Source `@std/set.nex:51`](../lib/set.nex#L51)
+[Source `@std/set.nex:55`](../lib/set.nex#L55)
 
 ### `std::set::items`
 
@@ -7597,7 +7597,7 @@ pub fn intersection<T>(left: Set<T>, right: Set<T>) -> Set<T>
 pub fn items<T>(set: Set<T>) -> list<T>
 ```
 
-[Source `@std/set.nex:75`](../lib/set.nex#L75)
+[Source `@std/set.nex:79`](../lib/set.nex#L79)
 
 ### `std::set::remove`
 
@@ -7613,7 +7613,7 @@ pub fn remove<T>(set: Set<T>, value: T) -> Set<T>
 pub fn size<T>(set: Set<T>) -> i64
 ```
 
-[Source `@std/set.nex:79`](../lib/set.nex#L79)
+[Source `@std/set.nex:83`](../lib/set.nex#L83)
 
 ### `std::set::union`
 
@@ -7621,7 +7621,7 @@ pub fn size<T>(set: Set<T>) -> i64
 pub fn union<T>(left: Set<T>, right: Set<T>) -> Set<T>
 ```
 
-[Source `@std/set.nex:41`](../lib/set.nex#L41)
+[Source `@std/set.nex:45`](../lib/set.nex#L45)
 
 ## `std::sql`
 
@@ -7637,7 +7637,7 @@ pub struct Column
 
 The SQL result alias and its value.
 
-[Source `@std/sql.nex:8`](../lib/sql.nex#L8)
+[Source `@std/sql.nex:15`](../lib/sql.nex#L15)
 
 #### `std::sql::Column::name`
 
@@ -7645,7 +7645,7 @@ The SQL result alias and its value.
 name: str
 ```
 
-[Source `@std/sql.nex:8`](../lib/sql.nex#L8)
+[Source `@std/sql.nex:16`](../lib/sql.nex#L16)
 
 #### `std::sql::Column::value`
 
@@ -7653,7 +7653,7 @@ name: str
 value: std::sql::Value
 ```
 
-[Source `@std/sql.nex:8`](../lib/sql.nex#L8)
+[Source `@std/sql.nex:17`](../lib/sql.nex#L17)
 
 ### `std::sql::Cursor`
 
@@ -7663,7 +7663,7 @@ pub server resource Cursor
 
 An incremental reader holding a read-only database snapshot.
 
-[Source `@std/sql.nex:137`](../lib/sql.nex#L137)
+[Source `@std/sql.nex:157`](../lib/sql.nex#L157)
 
 ### `std::sql::Database`
 
@@ -7673,7 +7673,7 @@ pub enum Database
 
 Select the host-configured SQLite or PostgreSQL database.
 
-[Source `@std/sql.nex:131`](../lib/sql.nex#L131)
+[Source `@std/sql.nex:148`](../lib/sql.nex#L148)
 
 #### `std::sql::Database::SQLite`
 
@@ -7681,7 +7681,7 @@ Select the host-configured SQLite or PostgreSQL database.
 SQLite()
 ```
 
-[Source `@std/sql.nex:131`](../lib/sql.nex#L131)
+[Source `@std/sql.nex:149`](../lib/sql.nex#L149)
 
 #### `std::sql::Database::PostgreSQL`
 
@@ -7689,7 +7689,7 @@ SQLite()
 PostgreSQL()
 ```
 
-[Source `@std/sql.nex:131`](../lib/sql.nex#L131)
+[Source `@std/sql.nex:150`](../lib/sql.nex#L150)
 
 ### `std::sql::Transaction`
 
@@ -7699,7 +7699,7 @@ pub server resource Transaction
 
 A database transaction owned by the current structured task scope.
 
-[Source `@std/sql.nex:134`](../lib/sql.nex#L134)
+[Source `@std/sql.nex:154`](../lib/sql.nex#L154)
 
 ### `std::sql::Value`
 
@@ -7717,7 +7717,7 @@ SQL NULL, boolean, integer, real, UTF-8 text or binary data.
 Null()
 ```
 
-[Source `@std/sql.nex:5`](../lib/sql.nex#L5)
+[Source `@std/sql.nex:6`](../lib/sql.nex#L6)
 
 #### `std::sql::Value::Boolean`
 
@@ -7725,7 +7725,7 @@ Null()
 Boolean(value: bool)
 ```
 
-[Source `@std/sql.nex:5`](../lib/sql.nex#L5)
+[Source `@std/sql.nex:7`](../lib/sql.nex#L7)
 
 #### `std::sql::Value::Integer`
 
@@ -7733,7 +7733,7 @@ Boolean(value: bool)
 Integer(value: i64)
 ```
 
-[Source `@std/sql.nex:5`](../lib/sql.nex#L5)
+[Source `@std/sql.nex:8`](../lib/sql.nex#L8)
 
 #### `std::sql::Value::Real`
 
@@ -7741,7 +7741,7 @@ Integer(value: i64)
 Real(value: f64)
 ```
 
-[Source `@std/sql.nex:5`](../lib/sql.nex#L5)
+[Source `@std/sql.nex:9`](../lib/sql.nex#L9)
 
 #### `std::sql::Value::Text`
 
@@ -7749,7 +7749,7 @@ Real(value: f64)
 Text(value: str)
 ```
 
-[Source `@std/sql.nex:5`](../lib/sql.nex#L5)
+[Source `@std/sql.nex:10`](../lib/sql.nex#L10)
 
 #### `std::sql::Value::Blob`
 
@@ -7757,17 +7757,17 @@ Text(value: str)
 Blob(value: bytes)
 ```
 
-[Source `@std/sql.nex:5`](../lib/sql.nex#L5)
+[Source `@std/sql.nex:11`](../lib/sql.nex#L11)
 
 ### `std::sql::begin`
 
 ```nex
-pub server fn begin(database: Database, timeout_ms: i64) -> result<Transaction> !{task,db}
+pub server fn begin(database: Database, timeout_ms: i64) -> result<Transaction> !{task, db}
 ```
 
 Begin a read-write transaction. Ownership cleanup rolls back an unfinished transaction.
 
-[Source `@std/sql.nex:160`](../lib/sql.nex#L160)
+[Source `@std/sql.nex:180`](../lib/sql.nex#L180)
 
 ### `std::sql::blob`
 
@@ -7777,7 +7777,7 @@ pub fn blob(row: list<Column>, name: str) -> result<bytes>
 
 Read an arbitrary binary column.
 
-[Source `@std/sql.nex:64`](../lib/sql.nex#L64)
+[Source `@std/sql.nex:78`](../lib/sql.nex#L78)
 
 ### `std::sql::boolean`
 
@@ -7787,17 +7787,17 @@ pub fn boolean(row: list<Column>, name: str) -> result<bool>
 
 Read a boolean column. SQLite represents booleans as integers 0 and 1.
 
-[Source `@std/sql.nex:44`](../lib/sql.nex#L44)
+[Source `@std/sql.nex:58`](../lib/sql.nex#L58)
 
 ### `std::sql::close_cursor`
 
 ```nex
-pub server fn close_cursor(cursor: Cursor, timeout_ms: i64) -> result<bool> !{task,db}
+pub server fn close_cursor(cursor: Cursor, timeout_ms: i64) -> result<bool> !{task, db}
 ```
 
 Release a cursor early. Its task scope also releases abandoned cursors.
 
-[Source `@std/sql.nex:195`](../lib/sql.nex#L195)
+[Source `@std/sql.nex:215`](../lib/sql.nex#L215)
 
 ### `std::sql::column`
 
@@ -7807,27 +7807,27 @@ pub fn column(row: list<Column>, name: str) -> result<Value>
 
 Find one unambiguously named column in a row.
 
-[Source `@std/sql.nex:11`](../lib/sql.nex#L11)
+[Source `@std/sql.nex:21`](../lib/sql.nex#L21)
 
 ### `std::sql::commit`
 
 ```nex
-pub server fn commit(transaction: Transaction, timeout_ms: i64) -> result<bool> !{task,db}
+pub server fn commit(transaction: Transaction, timeout_ms: i64) -> result<bool> !{task, db}
 ```
 
 Commit and release the transaction.
 
-[Source `@std/sql.nex:175`](../lib/sql.nex#L175)
+[Source `@std/sql.nex:195`](../lib/sql.nex#L195)
 
 ### `std::sql::cursor_next`
 
 ```nex
-pub server fn cursor_next(cursor: Cursor, maximum: i64, timeout_ms: i64) -> result<list<list<Column>>> !{task,db}
+pub server fn cursor_next(cursor: Cursor, maximum: i64, timeout_ms: i64) -> result<list<list<Column>>> !{task, db}
 ```
 
 Read 1..128 rows at a time. An empty list marks the end of the stream.
 
-[Source `@std/sql.nex:190`](../lib/sql.nex#L190)
+[Source `@std/sql.nex:210`](../lib/sql.nex#L210)
 
 ### `std::sql::decode_rows`
 
@@ -7837,7 +7837,7 @@ pub fn decode_rows<T>(rows: list<list<Column>>, decode: fn(list<Column>) -> resu
 
 Convert each row using an explicitly typed decoder.
 
-[Source `@std/sql.nex:79`](../lib/sql.nex#L79)
+[Source `@std/sql.nex:96`](../lib/sql.nex#L96)
 
 ### `std::sql::integer`
 
@@ -7847,7 +7847,7 @@ pub fn integer(row: list<Column>, name: str) -> result<i64>
 
 Read an integer column without converting strings or real numbers.
 
-[Source `@std/sql.nex:26`](../lib/sql.nex#L26)
+[Source `@std/sql.nex:40`](../lib/sql.nex#L40)
 
 ### `std::sql::is_null`
 
@@ -7857,17 +7857,17 @@ pub fn is_null(row: list<Column>, name: str) -> result<bool>
 
 Test whether the named column is SQL NULL.
 
-[Source `@std/sql.nex:73`](../lib/sql.nex#L73)
+[Source `@std/sql.nex:87`](../lib/sql.nex#L87)
 
 ### `std::sql::open_cursor`
 
 ```nex
-pub server fn open_cursor(database: Database, statement: str, params: list<Value>, timeout_ms: i64) -> result<Cursor> !{task,db}
+pub server fn open_cursor(database: Database, statement: str, params: list<Value>, timeout_ms: i64) -> result<Cursor> !{task, db}
 ```
 
 Start one parameterized read-only query and retain its incremental reader.
 
-[Source `@std/sql.nex:185`](../lib/sql.nex#L185)
+[Source `@std/sql.nex:205`](../lib/sql.nex#L205)
 
 ### `std::sql::postgres_execute`
 
@@ -7877,17 +7877,17 @@ pub server fn postgres_execute(statement: str, params: list<Value>) -> result<i6
 
 Execute one PostgreSQL statement with $1, $2, ... parameters.
 
-[Source `@std/sql.nex:106`](../lib/sql.nex#L106)
+[Source `@std/sql.nex:123`](../lib/sql.nex#L123)
 
 ### `std::sql::postgres_execute_async`
 
 ```nex
-pub server fn postgres_execute_async(statement: str, params: list<Value>, timeout_ms: i64) -> result<i64> !{task,db}
+pub server fn postgres_execute_async(statement: str, params: list<Value>, timeout_ms: i64) -> result<i64> !{task, db}
 ```
 
 Execute one PostgreSQL write outside the scheduler thread.
 
-[Source `@std/sql.nex:145`](../lib/sql.nex#L145)
+[Source `@std/sql.nex:165`](../lib/sql.nex#L165)
 
 ### `std::sql::postgres_migrate`
 
@@ -7897,17 +7897,17 @@ pub server fn postgres_migrate(version: i64, statements: list<str>) -> result<bo
 
 Apply one numbered PostgreSQL migration atomically. An already applied identical migration returns false.
 
-[Source `@std/sql.nex:116`](../lib/sql.nex#L116)
+[Source `@std/sql.nex:133`](../lib/sql.nex#L133)
 
 ### `std::sql::postgres_migrate_async`
 
 ```nex
-pub server fn postgres_migrate_async(version: i64, statements: list<str>, timeout_ms: i64) -> result<bool> !{task,db}
+pub server fn postgres_migrate_async(version: i64, statements: list<str>, timeout_ms: i64) -> result<bool> !{task, db}
 ```
 
 Apply an atomic PostgreSQL migration outside the scheduler thread.
 
-[Source `@std/sql.nex:155`](../lib/sql.nex#L155)
+[Source `@std/sql.nex:175`](../lib/sql.nex#L175)
 
 ### `std::sql::postgres_query`
 
@@ -7917,17 +7917,17 @@ pub server fn postgres_query(statement: str, params: list<Value>) -> result<list
 
 Run one PostgreSQL statement in a read-only transaction.
 
-[Source `@std/sql.nex:111`](../lib/sql.nex#L111)
+[Source `@std/sql.nex:128`](../lib/sql.nex#L128)
 
 ### `std::sql::postgres_query_async`
 
 ```nex
-pub server fn postgres_query_async(statement: str, params: list<Value>, timeout_ms: i64) -> result<list<list<Column>>> !{task,db}
+pub server fn postgres_query_async(statement: str, params: list<Value>, timeout_ms: i64) -> result<list<list<Column>>> !{task, db}
 ```
 
 Run one read-only PostgreSQL query on the task I/O pool, with a deadline in milliseconds.
 
-[Source `@std/sql.nex:126`](../lib/sql.nex#L126)
+[Source `@std/sql.nex:143`](../lib/sql.nex#L143)
 
 ### `std::sql::real`
 
@@ -7937,17 +7937,17 @@ pub fn real(row: list<Column>, name: str) -> result<f64>
 
 Read a finite real column.
 
-[Source `@std/sql.nex:35`](../lib/sql.nex#L35)
+[Source `@std/sql.nex:49`](../lib/sql.nex#L49)
 
 ### `std::sql::rollback`
 
 ```nex
-pub server fn rollback(transaction: Transaction, timeout_ms: i64) -> result<bool> !{task,db}
+pub server fn rollback(transaction: Transaction, timeout_ms: i64) -> result<bool> !{task, db}
 ```
 
 Roll back and release the transaction.
 
-[Source `@std/sql.nex:180`](../lib/sql.nex#L180)
+[Source `@std/sql.nex:200`](../lib/sql.nex#L200)
 
 ### `std::sql::sqlite_execute`
 
@@ -7957,17 +7957,17 @@ pub server fn sqlite_execute(statement: str, params: list<Value>) -> result<i64>
 
 Execute one SQLite statement with positional ? parameters. Return the affected row count.
 
-[Source `@std/sql.nex:91`](../lib/sql.nex#L91)
+[Source `@std/sql.nex:108`](../lib/sql.nex#L108)
 
 ### `std::sql::sqlite_execute_async`
 
 ```nex
-pub server fn sqlite_execute_async(statement: str, params: list<Value>, timeout_ms: i64) -> result<i64> !{task,db}
+pub server fn sqlite_execute_async(statement: str, params: list<Value>, timeout_ms: i64) -> result<i64> !{task, db}
 ```
 
 Execute one SQLite write outside the scheduler thread.
 
-[Source `@std/sql.nex:140`](../lib/sql.nex#L140)
+[Source `@std/sql.nex:160`](../lib/sql.nex#L160)
 
 ### `std::sql::sqlite_migrate`
 
@@ -7977,17 +7977,17 @@ pub server fn sqlite_migrate(version: i64, statements: list<str>) -> result<bool
 
 Apply one numbered SQLite migration atomically. An already applied identical migration returns false.
 
-[Source `@std/sql.nex:101`](../lib/sql.nex#L101)
+[Source `@std/sql.nex:118`](../lib/sql.nex#L118)
 
 ### `std::sql::sqlite_migrate_async`
 
 ```nex
-pub server fn sqlite_migrate_async(version: i64, statements: list<str>, timeout_ms: i64) -> result<bool> !{task,db}
+pub server fn sqlite_migrate_async(version: i64, statements: list<str>, timeout_ms: i64) -> result<bool> !{task, db}
 ```
 
 Apply an atomic SQLite migration outside the scheduler thread.
 
-[Source `@std/sql.nex:150`](../lib/sql.nex#L150)
+[Source `@std/sql.nex:170`](../lib/sql.nex#L170)
 
 ### `std::sql::sqlite_query`
 
@@ -7997,17 +7997,17 @@ pub server fn sqlite_query(statement: str, params: list<Value>) -> result<list<l
 
 Run one read-only SQLite statement with positional ? parameters.
 
-[Source `@std/sql.nex:96`](../lib/sql.nex#L96)
+[Source `@std/sql.nex:113`](../lib/sql.nex#L113)
 
 ### `std::sql::sqlite_query_async`
 
 ```nex
-pub server fn sqlite_query_async(statement: str, params: list<Value>, timeout_ms: i64) -> result<list<list<Column>>> !{task,db}
+pub server fn sqlite_query_async(statement: str, params: list<Value>, timeout_ms: i64) -> result<list<list<Column>>> !{task, db}
 ```
 
 Run one read-only SQLite query on the task I/O pool, with a deadline in milliseconds.
 
-[Source `@std/sql.nex:121`](../lib/sql.nex#L121)
+[Source `@std/sql.nex:138`](../lib/sql.nex#L138)
 
 ### `std::sql::text`
 
@@ -8017,27 +8017,27 @@ pub fn text(row: list<Column>, name: str) -> result<str>
 
 Read a UTF-8 text column.
 
-[Source `@std/sql.nex:55`](../lib/sql.nex#L55)
+[Source `@std/sql.nex:69`](../lib/sql.nex#L69)
 
 ### `std::sql::tx_execute`
 
 ```nex
-pub server fn tx_execute(transaction: Transaction, statement: str, params: list<Value>, timeout_ms: i64) -> result<i64> !{task,db}
+pub server fn tx_execute(transaction: Transaction, statement: str, params: list<Value>, timeout_ms: i64) -> result<i64> !{task, db}
 ```
 
 Apply one statement within the transaction. An execution failure aborts the transaction.
 
-[Source `@std/sql.nex:170`](../lib/sql.nex#L170)
+[Source `@std/sql.nex:190`](../lib/sql.nex#L190)
 
 ### `std::sql::tx_query`
 
 ```nex
-pub server fn tx_query(transaction: Transaction, statement: str, params: list<Value>, timeout_ms: i64) -> result<list<list<Column>>> !{task,db}
+pub server fn tx_query(transaction: Transaction, statement: str, params: list<Value>, timeout_ms: i64) -> result<list<list<Column>>> !{task, db}
 ```
 
 Query on the connection retained by the transaction, including its own writes.
 
-[Source `@std/sql.nex:165`](../lib/sql.nex#L165)
+[Source `@std/sql.nex:185`](../lib/sql.nex#L185)
 
 ## `std::stack`
 
@@ -8141,7 +8141,7 @@ Import from `std/tcp.nex`.
 pub struct Client
 ```
 
-[Source `@std/tcp.nex:4`](../lib/tcp.nex#L4)
+[Source `@std/tcp.nex:9`](../lib/tcp.nex#L9)
 
 #### `std::tcp::Client::exchange`
 
@@ -8149,7 +8149,7 @@ pub struct Client
 exchange: server fn(std::tcp::Request)->result<bytes>!{ffi,task}
 ```
 
-[Source `@std/tcp.nex:4`](../lib/tcp.nex#L4)
+[Source `@std/tcp.nex:10`](../lib/tcp.nex#L10)
 
 ### `std::tcp::Request`
 
@@ -8165,7 +8165,7 @@ pub struct Request
 endpoint: str
 ```
 
-[Source `@std/tcp.nex:3`](../lib/tcp.nex#L3)
+[Source `@std/tcp.nex:4`](../lib/tcp.nex#L4)
 
 #### `std::tcp::Request::body`
 
@@ -8173,7 +8173,7 @@ endpoint: str
 body: bytes
 ```
 
-[Source `@std/tcp.nex:3`](../lib/tcp.nex#L3)
+[Source `@std/tcp.nex:5`](../lib/tcp.nex#L5)
 
 #### `std::tcp::Request::reply_limit`
 
@@ -8181,7 +8181,7 @@ body: bytes
 reply_limit: i64
 ```
 
-[Source `@std/tcp.nex:3`](../lib/tcp.nex#L3)
+[Source `@std/tcp.nex:6`](../lib/tcp.nex#L6)
 
 #### `std::tcp::Request::timeout_ms`
 
@@ -8189,39 +8189,39 @@ reply_limit: i64
 timeout_ms: i64
 ```
 
-[Source `@std/tcp.nex:3`](../lib/tcp.nex#L3)
+[Source `@std/tcp.nex:7`](../lib/tcp.nex#L7)
 
 ### `std::tcp::client_context`
 
 ```nex
-pub server fn client_context(exchange:server fn(Request)->result<bytes> !{task,ffi})->Client
+pub server fn client_context(exchange: server fn(Request) -> result<bytes> !{task, ffi}) -> Client
 ```
 
-[Source `@std/tcp.nex:8`](../lib/tcp.nex#L8)
+[Source `@std/tcp.nex:15`](../lib/tcp.nex#L15)
 
 ### `std::tcp::execute`
 
 ```nex
-pub server fn execute(value:Client,request:Request)->result<bytes> !{task,ffi}
+pub server fn execute(value: Client, request: Request) -> result<bytes> !{task, ffi}
 ```
 
-[Source `@std/tcp.nex:22`](../lib/tcp.nex#L22)
+[Source `@std/tcp.nex:39`](../lib/tcp.nex#L39)
 
 ### `std::tcp::request`
 
 ```nex
-pub fn request(endpoint:str,body:bytes,reply_limit:i64,timeout_ms:i64)->Request
+pub fn request(endpoint: str, body: bytes, reply_limit: i64, timeout_ms: i64) -> Request
 ```
 
-[Source `@std/tcp.nex:11`](../lib/tcp.nex#L11)
+[Source `@std/tcp.nex:18`](../lib/tcp.nex#L18)
 
 ### `std::tcp::validate`
 
 ```nex
-pub fn validate(value:Request)->result<bool>
+pub fn validate(value: Request) -> result<bool>
 ```
 
-[Source `@std/tcp.nex:14`](../lib/tcp.nex#L14)
+[Source `@std/tcp.nex:21`](../lib/tcp.nex#L21)
 
 ## `std::text`
 
@@ -8233,15 +8233,15 @@ Import from `std/text.nex`.
 pub fn ends_with(value: str, suffix: str) -> bool
 ```
 
-[Source `@std/text.nex:8`](../lib/text.nex#L8)
+[Source `@std/text.nex:10`](../lib/text.nex#L10)
 
 ### `std::text::find`
 
 ```nex
-pub fn find(value:str, needle:str)->i64
+pub fn find(value: str, needle: str) -> i64
 ```
 
-[Source `@std/text.nex:101`](../lib/text.nex#L101)
+[Source `@std/text.nex:143`](../lib/text.nex#L143)
 
 ### `std::text::join`
 
@@ -8249,23 +8249,23 @@ pub fn find(value:str, needle:str)->i64
 pub fn join(values: list<str>, separator: str) -> str
 ```
 
-[Source `@std/text.nex:21`](../lib/text.nex#L21)
+[Source `@std/text.nex:29`](../lib/text.nex#L29)
 
 ### `std::text::replace`
 
 ```nex
-pub fn replace(value:str, needle:str, replacement:str)->str
+pub fn replace(value: str, needle: str, replacement: str) -> str
 ```
 
-[Source `@std/text.nex:141`](../lib/text.nex#L141)
+[Source `@std/text.nex:197`](../lib/text.nex#L197)
 
 ### `std::text::split`
 
 ```nex
-pub fn split(value:str, separator:str)->list<str>
+pub fn split(value: str, separator: str) -> list<str>
 ```
 
-[Source `@std/text.nex:127`](../lib/text.nex#L127)
+[Source `@std/text.nex:181`](../lib/text.nex#L181)
 
 ### `std::text::starts_with`
 
@@ -8278,10 +8278,10 @@ pub fn starts_with(value: str, prefix: str) -> bool
 ### `std::text::trim`
 
 ```nex
-pub fn trim(value:str)->str
+pub fn trim(value: str) -> str
 ```
 
-[Source `@std/text.nex:162`](../lib/text.nex#L162)
+[Source `@std/text.nex:224`](../lib/text.nex#L224)
 
 ## `std::time`
 
@@ -8297,7 +8297,7 @@ pub struct Civil
 
 A calendar date and clock time interpreted with an explicit offset.
 
-[Source `@std/time.nex:9`](../lib/time.nex#L9)
+[Source `@std/time.nex:16`](../lib/time.nex#L16)
 
 #### `std::time::Civil::date`
 
@@ -8305,7 +8305,7 @@ A calendar date and clock time interpreted with an explicit offset.
 date: std::time::Date
 ```
 
-[Source `@std/time.nex:9`](../lib/time.nex#L9)
+[Source `@std/time.nex:17`](../lib/time.nex#L17)
 
 #### `std::time::Civil::hour`
 
@@ -8313,7 +8313,7 @@ date: std::time::Date
 hour: i64
 ```
 
-[Source `@std/time.nex:9`](../lib/time.nex#L9)
+[Source `@std/time.nex:18`](../lib/time.nex#L18)
 
 #### `std::time::Civil::minute`
 
@@ -8321,7 +8321,7 @@ hour: i64
 minute: i64
 ```
 
-[Source `@std/time.nex:9`](../lib/time.nex#L9)
+[Source `@std/time.nex:19`](../lib/time.nex#L19)
 
 #### `std::time::Civil::second`
 
@@ -8329,7 +8329,7 @@ minute: i64
 second: i64
 ```
 
-[Source `@std/time.nex:9`](../lib/time.nex#L9)
+[Source `@std/time.nex:20`](../lib/time.nex#L20)
 
 #### `std::time::Civil::nanoseconds`
 
@@ -8337,7 +8337,7 @@ second: i64
 nanoseconds: i64
 ```
 
-[Source `@std/time.nex:9`](../lib/time.nex#L9)
+[Source `@std/time.nex:21`](../lib/time.nex#L21)
 
 ### `std::time::Date`
 
@@ -8347,7 +8347,7 @@ pub struct Date
 
 A Gregorian calendar date in years 0000 through 9999.
 
-[Source `@std/time.nex:7`](../lib/time.nex#L7)
+[Source `@std/time.nex:10`](../lib/time.nex#L10)
 
 #### `std::time::Date::year`
 
@@ -8355,7 +8355,7 @@ A Gregorian calendar date in years 0000 through 9999.
 year: i64
 ```
 
-[Source `@std/time.nex:7`](../lib/time.nex#L7)
+[Source `@std/time.nex:11`](../lib/time.nex#L11)
 
 #### `std::time::Date::month`
 
@@ -8363,7 +8363,7 @@ year: i64
 month: i64
 ```
 
-[Source `@std/time.nex:7`](../lib/time.nex#L7)
+[Source `@std/time.nex:12`](../lib/time.nex#L12)
 
 #### `std::time::Date::day`
 
@@ -8371,7 +8371,7 @@ month: i64
 day: i64
 ```
 
-[Source `@std/time.nex:7`](../lib/time.nex#L7)
+[Source `@std/time.nex:13`](../lib/time.nex#L13)
 
 ### `std::time::Instant`
 
@@ -8389,7 +8389,7 @@ An instant on the Unix timescale. Nanoseconds are a fraction from zero through 9
 seconds: i64
 ```
 
-[Source `@std/time.nex:5`](../lib/time.nex#L5)
+[Source `@std/time.nex:6`](../lib/time.nex#L6)
 
 #### `std::time::Instant::nanoseconds`
 
@@ -8397,7 +8397,7 @@ seconds: i64
 nanoseconds: i64
 ```
 
-[Source `@std/time.nex:5`](../lib/time.nex#L5)
+[Source `@std/time.nex:7`](../lib/time.nex#L7)
 
 ### `std::time::Tick`
 
@@ -8407,7 +8407,7 @@ pub struct Tick
 
 A monotonic reading. Compare readings from the same process or browser context.
 
-[Source `@std/time.nex:11`](../lib/time.nex#L11)
+[Source `@std/time.nex:24`](../lib/time.nex#L24)
 
 #### `std::time::Tick::nanoseconds`
 
@@ -8415,7 +8415,7 @@ A monotonic reading. Compare readings from the same process or browser context.
 nanoseconds: i64
 ```
 
-[Source `@std/time.nex:11`](../lib/time.nex#L11)
+[Source `@std/time.nex:25`](../lib/time.nex#L25)
 
 ### `std::time::at_offset`
 
@@ -8425,7 +8425,7 @@ pub fn at_offset(value: Instant, offset_seconds: i64) -> result<Civil>
 
 Convert an instant to calendar fields at an offset given in seconds east of UTC.
 
-[Source `@std/time.nex:81`](../lib/time.nex#L81)
+[Source `@std/time.nex:105`](../lib/time.nex#L105)
 
 ### `std::time::date_from_unix_days`
 
@@ -8435,7 +8435,7 @@ pub fn date_from_unix_days(days: i64) -> result<Date>
 
 Convert the number of days since the Unix epoch to a Gregorian date.
 
-[Source `@std/time.nex:49`](../lib/time.nex#L49)
+[Source `@std/time.nex:69`](../lib/time.nex#L69)
 
 ### `std::time::elapsed`
 
@@ -8453,7 +8453,7 @@ Measure elapsed time using two ticks from the same process or browser context.
 
 **Error `E_CLOCK_ORDER`** The ticks are negative or supplied out of order.
 
-[Source `@std/time.nex:220`](../lib/time.nex#L220)
+[Source `@std/time.nex:272`](../lib/time.nex#L272)
 
 ### `std::time::format_date`
 
@@ -8463,7 +8463,7 @@ pub fn format_date(value: Date) -> result<str>
 
 Format a Gregorian date as YYYY-MM-DD.
 
-[Source `@std/time.nex:173`](../lib/time.nex#L173)
+[Source `@std/time.nex:216`](../lib/time.nex#L216)
 
 ### `std::time::format_iso8601`
 
@@ -8473,7 +8473,7 @@ pub fn format_iso8601(value: Instant, offset_seconds: i64) -> result<str>
 
 Format an instant at the given whole-minute UTC offset. A zero offset is written as Z.
 
-[Source `@std/time.nex:179`](../lib/time.nex#L179)
+[Source `@std/time.nex:222`](../lib/time.nex#L222)
 
 ### `std::time::format_utc`
 
@@ -8483,7 +8483,7 @@ pub fn format_utc(value: Instant) -> result<str>
 
 Format an instant in UTC with a trailing Z.
 
-[Source `@std/time.nex:198`](../lib/time.nex#L198)
+[Source `@std/time.nex:250`](../lib/time.nex#L250)
 
 ### `std::time::from_offset`
 
@@ -8493,7 +8493,7 @@ pub fn from_offset(value: Civil, offset_seconds: i64) -> result<Instant>
 
 Interpret a civil time at a UTC offset given in seconds east of UTC.
 
-[Source `@std/time.nex:68`](../lib/time.nex#L68)
+[Source `@std/time.nex:93`](../lib/time.nex#L93)
 
 ### `std::time::monotonic`
 
@@ -8503,7 +8503,7 @@ pub fn monotonic() -> Tick !{io}
 
 Sample the host monotonic clock in nanosecond units.
 
-[Source `@std/time.nex:210`](../lib/time.nex#L210)
+[Source `@std/time.nex:262`](../lib/time.nex#L262)
 
 ### `std::time::now_utc`
 
@@ -8513,7 +8513,7 @@ pub fn now_utc() -> Instant !{io}
 
 Sample the system wall clock in UTC with millisecond precision.
 
-[Source `@std/time.nex:203`](../lib/time.nex#L203)
+[Source `@std/time.nex:255`](../lib/time.nex#L255)
 
 ### `std::time::parse_date`
 
@@ -8523,7 +8523,7 @@ pub fn parse_date(value: str) -> result<Date>
 
 Parse four-digit Gregorian dates in YYYY-MM-DD form.
 
-[Source `@std/time.nex:115`](../lib/time.nex#L115)
+[Source `@std/time.nex:142`](../lib/time.nex#L142)
 
 ### `std::time::parse_iso8601`
 
@@ -8545,7 +8545,7 @@ Parse a timestamp with seconds and an explicit UTC offset.
 
 **Error `E_TIME_OFFSET`** The UTC offset is invalid.
 
-[Source `@std/time.nex:143`](../lib/time.nex#L143)
+[Source `@std/time.nex:178`](../lib/time.nex#L178)
 
 ### `std::time::unix_days`
 
@@ -8555,7 +8555,7 @@ pub fn unix_days(value: Date) -> result<i64>
 
 Count calendar days from 1970-01-01. Pre-epoch dates return negative values.
 
-[Source `@std/time.nex:32`](../lib/time.nex#L32)
+[Source `@std/time.nex:53`](../lib/time.nex#L53)
 
 ## `std::time_format`
 
@@ -8601,7 +8601,7 @@ An offset change at a Unix second. The offset is expressed in seconds east of UT
 second: i64
 ```
 
-[Source `@std/time_zone.nex:7`](../lib/time_zone.nex#L7)
+[Source `@std/time_zone.nex:8`](../lib/time_zone.nex#L8)
 
 #### `std::time_zone::Transition::offset`
 
@@ -8609,7 +8609,7 @@ second: i64
 offset: i64
 ```
 
-[Source `@std/time_zone.nex:7`](../lib/time_zone.nex#L7)
+[Source `@std/time_zone.nex:9`](../lib/time_zone.nex#L9)
 
 ### `std::time_zone::Zone`
 
@@ -8619,7 +8619,7 @@ pub struct Zone
 
 A named zone containing an initial offset and an ordered transition table.
 
-[Source `@std/time_zone.nex:9`](../lib/time_zone.nex#L9)
+[Source `@std/time_zone.nex:12`](../lib/time_zone.nex#L12)
 
 #### `std::time_zone::Zone::name`
 
@@ -8627,7 +8627,7 @@ A named zone containing an initial offset and an ordered transition table.
 name: str
 ```
 
-[Source `@std/time_zone.nex:9`](../lib/time_zone.nex#L9)
+[Source `@std/time_zone.nex:13`](../lib/time_zone.nex#L13)
 
 #### `std::time_zone::Zone::initial_offset`
 
@@ -8635,7 +8635,7 @@ name: str
 initial_offset: i64
 ```
 
-[Source `@std/time_zone.nex:9`](../lib/time_zone.nex#L9)
+[Source `@std/time_zone.nex:14`](../lib/time_zone.nex#L14)
 
 #### `std::time_zone::Zone::transitions`
 
@@ -8643,7 +8643,7 @@ initial_offset: i64
 transitions: list<std::time_zone::Transition>
 ```
 
-[Source `@std/time_zone.nex:9`](../lib/time_zone.nex#L9)
+[Source `@std/time_zone.nex:15`](../lib/time_zone.nex#L15)
 
 #### `std::time_zone::Zone::fixed_future`
 
@@ -8651,7 +8651,7 @@ transitions: list<std::time_zone::Transition>
 fixed_future: bool
 ```
 
-[Source `@std/time_zone.nex:9`](../lib/time_zone.nex#L9)
+[Source `@std/time_zone.nex:16`](../lib/time_zone.nex#L16)
 
 ### `std::time_zone::fixed_offset`
 
@@ -8661,7 +8661,7 @@ pub fn fixed_offset(name: str, offset_seconds: i64) -> result<Zone>
 
 Create a fixed-offset zone with a display name.
 
-[Source `@std/time_zone.nex:130`](../lib/time_zone.nex#L130)
+[Source `@std/time_zone.nex:175`](../lib/time_zone.nex#L175)
 
 ### `std::time_zone::format_iana`
 
@@ -8671,7 +8671,7 @@ pub server fn format_iana(name: str, value: time::Instant) -> result<str>
 
 Format an instant at the whole-minute offset for a named IANA zone.
 
-[Source `@std/time_zone.nex:177`](../lib/time_zone.nex#L177)
+[Source `@std/time_zone.nex:227`](../lib/time_zone.nex#L227)
 
 ### `std::time_zone::format_iso8601`
 
@@ -8681,7 +8681,7 @@ pub fn format_iso8601(zone: Zone, value: time::Instant) -> result<str>
 
 Format local time at the whole-minute offset selected from the supplied zone.
 
-[Source `@std/time_zone.nex:160`](../lib/time_zone.nex#L160)
+[Source `@std/time_zone.nex:210`](../lib/time_zone.nex#L210)
 
 ### `std::time_zone::iana_local`
 
@@ -8691,7 +8691,7 @@ pub server fn iana_local(name: str, value: time::Instant) -> result<time::Civil>
 
 Convert an instant to local calendar fields in a named IANA zone.
 
-[Source `@std/time_zone.nex:171`](../lib/time_zone.nex#L171)
+[Source `@std/time_zone.nex:221`](../lib/time_zone.nex#L221)
 
 ### `std::time_zone::iana_offset`
 
@@ -8701,7 +8701,7 @@ pub server fn iana_offset(name: str, value: time::Instant) -> result<i64>
 
 Use the native ICU database to find the offset in seconds east of UTC for a named IANA zone.
 
-[Source `@std/time_zone.nex:166`](../lib/time_zone.nex#L166)
+[Source `@std/time_zone.nex:216`](../lib/time_zone.nex#L216)
 
 ### `std::time_zone::load_tzif`
 
@@ -8711,7 +8711,7 @@ pub server fn load_tzif(name: str, path: str) -> result<Zone> !{fs}
 
 Read a TZif file within the configured filesystem scope.
 
-[Source `@std/time_zone.nex:121`](../lib/time_zone.nex#L121)
+[Source `@std/time_zone.nex:164`](../lib/time_zone.nex#L164)
 
 ### `std::time_zone::local_time`
 
@@ -8721,7 +8721,7 @@ pub fn local_time(zone: Zone, value: time::Instant) -> result<time::Civil>
 
 Convert an instant to local calendar fields with the supplied zone.
 
-[Source `@std/time_zone.nex:154`](../lib/time_zone.nex#L154)
+[Source `@std/time_zone.nex:204`](../lib/time_zone.nex#L204)
 
 ### `std::time_zone::offset_at`
 
@@ -8731,7 +8731,7 @@ pub fn offset_at(zone: Zone, value: time::Instant) -> result<i64>
 
 Find the offset in seconds east of UTC using the supplied transition table.
 
-[Source `@std/time_zone.nex:138`](../lib/time_zone.nex#L138)
+[Source `@std/time_zone.nex:183`](../lib/time_zone.nex#L183)
 
 ### `std::time_zone::parse_tzif`
 
@@ -8741,7 +8741,7 @@ pub fn parse_tzif(name: str, data: bytes) -> result<Zone>
 
 Read explicit TZif time-zone transitions from a byte buffer.
 
-[Source `@std/time_zone.nex:92`](../lib/time_zone.nex#L92)
+[Source `@std/time_zone.nex:128`](../lib/time_zone.nex#L128)
 
 ### `std::time_zone::utc`
 
@@ -8751,7 +8751,7 @@ pub fn utc() -> Zone
 
 Create a zone with a constant zero offset.
 
-[Source `@std/time_zone.nex:127`](../lib/time_zone.nex#L127)
+[Source `@std/time_zone.nex:170`](../lib/time_zone.nex#L170)
 
 ## `std::toml`
 
@@ -8819,7 +8819,7 @@ pub server fn v4() -> result<str> !{io}
 
 Generate a UUIDv4 using operating-system random bytes.
 
-[Source `@std/uuid.nex:21`](../lib/uuid.nex#L21)
+[Source `@std/uuid.nex:25`](../lib/uuid.nex#L25)
 
 ### `std::uuid::v4_from_bytes`
 
@@ -8849,7 +8849,7 @@ pub struct Attribute
 name: str
 ```
 
-[Source `@std/web.nex:3`](../lib/web.nex#L3)
+[Source `@std/web.nex:4`](../lib/web.nex#L4)
 
 #### `std::web::Attribute::value`
 
@@ -8857,7 +8857,7 @@ name: str
 value: str
 ```
 
-[Source `@std/web.nex:3`](../lib/web.nex#L3)
+[Source `@std/web.nex:5`](../lib/web.nex#L5)
 
 ### `std::web::Binding`
 
@@ -8865,7 +8865,7 @@ value: str
 pub struct Binding
 ```
 
-[Source `@std/web.nex:4`](../lib/web.nex#L4)
+[Source `@std/web.nex:7`](../lib/web.nex#L7)
 
 #### `std::web::Binding::event`
 
@@ -8873,7 +8873,7 @@ pub struct Binding
 event: str
 ```
 
-[Source `@std/web.nex:4`](../lib/web.nex#L4)
+[Source `@std/web.nex:8`](../lib/web.nex#L8)
 
 #### `std::web::Binding::action`
 
@@ -8881,7 +8881,7 @@ event: str
 action: str
 ```
 
-[Source `@std/web.nex:4`](../lib/web.nex#L4)
+[Source `@std/web.nex:9`](../lib/web.nex#L9)
 
 ### `std::web::Event`
 
@@ -8889,7 +8889,7 @@ action: str
 pub struct Event
 ```
 
-[Source `@std/web.nex:5`](../lib/web.nex#L5)
+[Source `@std/web.nex:11`](../lib/web.nex#L11)
 
 #### `std::web::Event::name`
 
@@ -8897,7 +8897,7 @@ pub struct Event
 name: str
 ```
 
-[Source `@std/web.nex:5`](../lib/web.nex#L5)
+[Source `@std/web.nex:12`](../lib/web.nex#L12)
 
 #### `std::web::Event::value`
 
@@ -8905,7 +8905,7 @@ name: str
 value: str
 ```
 
-[Source `@std/web.nex:5`](../lib/web.nex#L5)
+[Source `@std/web.nex:13`](../lib/web.nex#L13)
 
 #### `std::web::Event::path`
 
@@ -8913,7 +8913,7 @@ value: str
 path: str
 ```
 
-[Source `@std/web.nex:5`](../lib/web.nex#L5)
+[Source `@std/web.nex:14`](../lib/web.nex#L14)
 
 ### `std::web::View`
 
@@ -8921,7 +8921,7 @@ path: str
 pub struct View
 ```
 
-[Source `@std/web.nex:6`](../lib/web.nex#L6)
+[Source `@std/web.nex:16`](../lib/web.nex#L16)
 
 #### `std::web::View::tag`
 
@@ -8929,7 +8929,7 @@ pub struct View
 tag: str
 ```
 
-[Source `@std/web.nex:7`](../lib/web.nex#L7)
+[Source `@std/web.nex:17`](../lib/web.nex#L17)
 
 #### `std::web::View::text`
 
@@ -8937,7 +8937,7 @@ tag: str
 text: str
 ```
 
-[Source `@std/web.nex:8`](../lib/web.nex#L8)
+[Source `@std/web.nex:18`](../lib/web.nex#L18)
 
 #### `std::web::View::attributes`
 
@@ -8945,7 +8945,7 @@ text: str
 attributes: list<std::web::Attribute>
 ```
 
-[Source `@std/web.nex:9`](../lib/web.nex#L9)
+[Source `@std/web.nex:19`](../lib/web.nex#L19)
 
 #### `std::web::View::events`
 
@@ -8953,7 +8953,7 @@ attributes: list<std::web::Attribute>
 events: list<std::web::Binding>
 ```
 
-[Source `@std/web.nex:10`](../lib/web.nex#L10)
+[Source `@std/web.nex:20`](../lib/web.nex#L20)
 
 #### `std::web::View::children`
 
@@ -8961,7 +8961,7 @@ events: list<std::web::Binding>
 children: list<std::web::View>
 ```
 
-[Source `@std/web.nex:11`](../lib/web.nex#L11)
+[Source `@std/web.nex:21`](../lib/web.nex#L21)
 
 ### `std::web::attr`
 
@@ -8969,7 +8969,7 @@ children: list<std::web::View>
 pub fn attr(name: str, value: str) -> Attribute
 ```
 
-[Source `@std/web.nex:14`](../lib/web.nex#L14)
+[Source `@std/web.nex:24`](../lib/web.nex#L24)
 
 ### `std::web::button`
 
@@ -8977,7 +8977,7 @@ pub fn attr(name: str, value: str) -> Attribute
 pub fn button(label: str, action: str) -> View
 ```
 
-[Source `@std/web.nex:20`](../lib/web.nex#L20)
+[Source `@std/web.nex:36`](../lib/web.nex#L36)
 
 ### `std::web::element`
 
@@ -8985,7 +8985,7 @@ pub fn button(label: str, action: str) -> View
 pub fn element(tag: str, attributes: list<Attribute>, events: list<Binding>, children: list<View>) -> View
 ```
 
-[Source `@std/web.nex:17`](../lib/web.nex#L17)
+[Source `@std/web.nex:33`](../lib/web.nex#L33)
 
 ### `std::web::input`
 
@@ -8993,7 +8993,7 @@ pub fn element(tag: str, attributes: list<Attribute>, events: list<Binding>, chi
 pub fn input(id: str, value: str, action: str) -> View
 ```
 
-[Source `@std/web.nex:26`](../lib/web.nex#L26)
+[Source `@std/web.nex:42`](../lib/web.nex#L42)
 
 ### `std::web::link`
 
@@ -9001,7 +9001,7 @@ pub fn input(id: str, value: str, action: str) -> View
 pub fn link(label: str, path: str) -> View
 ```
 
-[Source `@std/web.nex:23`](../lib/web.nex#L23)
+[Source `@std/web.nex:39`](../lib/web.nex#L39)
 
 ### `std::web::on`
 
@@ -9009,7 +9009,7 @@ pub fn link(label: str, path: str) -> View
 pub fn on(event: str, action: str) -> Binding
 ```
 
-[Source `@std/web.nex:15`](../lib/web.nex#L15)
+[Source `@std/web.nex:27`](../lib/web.nex#L27)
 
 ### `std::web::text`
 
@@ -9017,7 +9017,7 @@ pub fn on(event: str, action: str) -> Binding
 pub fn text(value: str) -> View
 ```
 
-[Source `@std/web.nex:16`](../lib/web.nex#L16)
+[Source `@std/web.nex:30`](../lib/web.nex#L30)
 
 ## `std::worker`
 
@@ -9045,7 +9045,7 @@ kind: str
 id: str
 ```
 
-[Source `@std/worker.nex:6`](../lib/worker.nex#L6)
+[Source `@std/worker.nex:7`](../lib/worker.nex#L7)
 
 #### `std::worker::Command::input`
 
@@ -9053,7 +9053,7 @@ id: str
 input: result<$std::worker::Command::T>
 ```
 
-[Source `@std/worker.nex:6`](../lib/worker.nex#L6)
+[Source `@std/worker.nex:8`](../lib/worker.nex#L8)
 
 #### `std::worker::Command::action`
 
@@ -9061,7 +9061,7 @@ input: result<$std::worker::Command::T>
 action: str
 ```
 
-[Source `@std/worker.nex:6`](../lib/worker.nex#L6)
+[Source `@std/worker.nex:9`](../lib/worker.nex#L9)
 
 #### `std::worker::Command::timeout_ms`
 
@@ -9069,7 +9069,7 @@ action: str
 timeout_ms: i64
 ```
 
-[Source `@std/worker.nex:6`](../lib/worker.nex#L6)
+[Source `@std/worker.nex:10`](../lib/worker.nex#L10)
 
 ### `std::worker::Response`
 
@@ -9077,7 +9077,7 @@ timeout_ms: i64
 pub struct Response<T: wire>
 ```
 
-[Source `@std/worker.nex:8`](../lib/worker.nex#L8)
+[Source `@std/worker.nex:12`](../lib/worker.nex#L12)
 
 #### `std::worker::Response::id`
 
@@ -9085,7 +9085,7 @@ pub struct Response<T: wire>
 id: str
 ```
 
-[Source `@std/worker.nex:8`](../lib/worker.nex#L8)
+[Source `@std/worker.nex:13`](../lib/worker.nex#L13)
 
 #### `std::worker::Response::value`
 
@@ -9093,7 +9093,7 @@ id: str
 value: result<$std::worker::Response::T>
 ```
 
-[Source `@std/worker.nex:8`](../lib/worker.nex#L8)
+[Source `@std/worker.nex:14`](../lib/worker.nex#L14)
 
 ### `std::worker::cancel`
 
@@ -9101,7 +9101,7 @@ value: result<$std::worker::Response::T>
 pub fn cancel<T: wire>(id: str) -> Command<T>
 ```
 
-[Source `@std/worker.nex:12`](../lib/worker.nex#L12)
+[Source `@std/worker.nex:19`](../lib/worker.nex#L19)
 
 ### `std::worker::cancel_all`
 
@@ -9109,7 +9109,7 @@ pub fn cancel<T: wire>(id: str) -> Command<T>
 pub fn cancel_all<T: wire>() -> Command<T>
 ```
 
-[Source `@std/worker.nex:15`](../lib/worker.nex#L15)
+[Source `@std/worker.nex:22`](../lib/worker.nex#L22)
 
 ### `std::worker::request`
 
@@ -9117,7 +9117,7 @@ pub fn cancel_all<T: wire>() -> Command<T>
 pub fn request<T: wire>(id: str, input: T, action: str, timeout_ms: i64) -> Command<T>
 ```
 
-[Source `@std/worker.nex:9`](../lib/worker.nex#L9)
+[Source `@std/worker.nex:16`](../lib/worker.nex#L16)
 
 ### `std::worker::response`
 
@@ -9125,7 +9125,7 @@ pub fn request<T: wire>(id: str, input: T, action: str, timeout_ms: i64) -> Comm
 pub fn response<T: wire>(event: web::Event) -> result<Response<T>>
 ```
 
-[Source `@std/worker.nex:18`](../lib/worker.nex#L18)
+[Source `@std/worker.nex:25`](../lib/worker.nex#L25)
 
 ## `std::xml`
 
@@ -9149,7 +9149,7 @@ A start, end, attribute or text event in document order.
 kind: str
 ```
 
-[Source `@std/xml.nex:5`](../lib/xml.nex#L5)
+[Source `@std/xml.nex:6`](../lib/xml.nex#L6)
 
 #### `std::xml::Event::name`
 
@@ -9157,7 +9157,7 @@ kind: str
 name: str
 ```
 
-[Source `@std/xml.nex:5`](../lib/xml.nex#L5)
+[Source `@std/xml.nex:7`](../lib/xml.nex#L7)
 
 #### `std::xml::Event::value`
 
@@ -9165,7 +9165,7 @@ name: str
 value: str
 ```
 
-[Source `@std/xml.nex:5`](../lib/xml.nex#L5)
+[Source `@std/xml.nex:8`](../lib/xml.nex#L8)
 
 ### `std::xml::parse`
 
@@ -9175,4 +9175,4 @@ pub server fn parse(value: str, event_limit: i64) -> result<list<Event>>
 
 Parse XML into ordered events. Document type declarations are outside this API.
 
-[Source `@std/xml.nex:8`](../lib/xml.nex#L8)
+[Source `@std/xml.nex:12`](../lib/xml.nex#L12)

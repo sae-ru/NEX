@@ -209,7 +209,7 @@ rejected = [
         .replace('return State(state.count+1);', 'return state;').replace('str(state.count)', '"held"'), 'E_TASK_LIFETIME', '0.30'),
 ]
 for language in ['0.28', '0.29']:
-    rejected.append(('retained-' + language, plain.replace('TASK_EFFECT', '!{task}').replace('TASK_YIELD', 'task_yield();'), 'E_TASK_UNIMPLEMENTED', language))
+    rejected.append(('retained-' + language, plain.replace('TASK_EFFECT', '!{task}').replace('TASK_YIELD', 'task_yield();'), 'E_LANGUAGE_VERSION', language))
 for name, code, error, language in rejected:
     folder = project(name, code, language)
     result = cli('web-reject', ['web', '--directory', folder / 'rejected'], folder, 1)

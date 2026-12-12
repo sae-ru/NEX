@@ -1,0 +1,180 @@
+/// Named IANA zones, fixed offsets, and portable TZif transition data.
+module std::time_zone;
+
+import "./time.nex" as time;
+
+/// An offset change at a Unix second. The offset is expressed in seconds east of UTC.
+pub struct Transition { second: i64; offset: i64; }
+/// A named zone containing an initial offset and an ordered transition table.
+pub struct Zone { name: str; initial_offset: i64; transitions: list<Transition>; fixed_future: bool; }
+
+struct Header { version: i64; utc_count: i64; standard_count: i64; leaps: i64; times: i64; types: i64; chars: i64; }
+struct Block { header: Header; start: i64; width: i64; }
+
+// Start the accumulator with a signed first octet for signed 32/64-bit fields.
+fn integer(data: bytes, start: i64, width: i64, signed: bool) -> i64 {
+  var value: i64 = data[start];
+  if signed && value >= 128 { value = value - 256; }
+  var i: i64 = 1;
+  while i < width {
+    value = value * 256 + data[start + i];
+    i = i + 1;
+  }
+  return value;
+}
+
+fn header(data: bytes, start: i64) -> result<Header> {
+  if start > len(data) - 44 || data[start] != 84 || data[start + 1] != 90 ||
+     data[start + 2] != 105 || data[start + 3] != 102 {
+    return err("E_TZIF", "expected a complete TZif header");
+  }
+  let version: i64 = data[start + 4];
+  if version != 0 && version != 50 && version != 51 && version != 52 {
+    return err("E_TZIF", "unknown TZif version");
+  }
+  let fields: Header = Header(version, integer(data, start + 20, 4, false), integer(data, start + 24, 4, false),
+                              integer(data, start + 28, 4, false), integer(data, start + 32, 4, false),
+                              integer(data, start + 36, 4, false), integer(data, start + 40, 4, false));
+  if fields.types < 1 || fields.types > 256 || fields.times > 8192 || fields.chars < 1 || fields.chars > 65536 ||
+     fields.leaps > 1024 || (fields.utc_count != 0 && fields.utc_count != fields.types) ||
+     (fields.standard_count != 0 && fields.standard_count != fields.types) {
+    return err("E_TZIF", "invalid TZif section sizes");
+  }
+  return ok(fields);
+}
+
+fn block_size(value: Header, width: i64) -> i64 {
+  return (width + 1) * value.times + value.types * 6 + value.chars +
+         (width + 4) * value.leaps + value.utc_count + value.standard_count;
+}
+
+fn zone_block(data: bytes) -> result<Block> {
+  let first: Header = header(data, 0)?;
+  let first_end: i64 = 44 + block_size(first, 4);
+  if first_end > len(data) { return err("E_TZIF", "truncated TZif data block"); }
+  if first.version == 0 {
+    if first_end != len(data) { return err("E_TZIF", "unexpected bytes after TZif v1"); }
+    return ok(Block(first, 44, 4));
+  }
+  let second: Header = header(data, first_end)?;
+  if first.version != second.version { return err("E_TZIF", "TZif headers disagree on version"); }
+  let start: i64 = first_end + 44;
+  let end: i64 = start + block_size(second, 8);
+  if end > len(data) - 2 || data[end] != 10 || data[len(data) - 1] != 10 {
+    return err("E_TZIF", "truncated TZif data or footer");
+  }
+  return ok(Block(second, start, 8));
+}
+
+// A footer containing only a designation and its numeric offset is fixed.
+fn fixed_footer(data: bytes, begin: i64) -> bool {
+  let end: i64 = len(data) - 1;
+  if begin >= end { return false; }
+  var pos: i64 = begin;
+  if data[pos] == 60 {
+    pos = pos + 1;
+    while pos < end && data[pos] != 62 { pos = pos + 1; }
+    if pos == end { return false; }
+    pos = pos + 1;
+  } else {
+    while pos < end && ((data[pos] >= 65 && data[pos] <= 90) || (data[pos] >= 97 && data[pos] <= 122)) {
+      pos = pos + 1;
+    }
+  }
+  if pos == begin || pos == end { return false; }
+  if data[pos] == 43 || data[pos] == 45 { pos = pos + 1; }
+  let start: i64 = pos;
+  while pos < end && ((data[pos] >= 48 && data[pos] <= 57) || data[pos] == 58) { pos = pos + 1; }
+  return pos == end && pos > start;
+}
+
+/// Read explicit TZif time-zone transitions from a byte buffer.
+pub fn parse_tzif(name: str, data: bytes) -> result<Zone> {
+  if len(name) == 0 || len(name) > 255 { return err("E_TIME_ZONE", "invalid time zone name"); }
+  let block: Block = zone_block(data)?;
+  let counts: Header = block.header;
+  if counts.leaps != 0 { return err("E_TZIF", "use TZif data on the Unix timescale"); }
+  let index_start: i64 = block.start + block.width * counts.times;
+  let types_start: i64 = index_start + counts.times;
+  var transitions: list<Transition> = [];
+  var i: i64 = 0;
+  while i < counts.times {
+    let second: i64 = integer(data, block.start + i * block.width, block.width, true);
+    let index: i64 = data[index_start + i];
+    if index >= counts.types || (i > 0 && transitions[i - 1].second >= second) {
+      return err("E_TZIF", "invalid transition type or order");
+    }
+    let offset: i64 = integer(data, types_start + index * 6, 4, true);
+    if offset <= -86400 || offset >= 86400 { return err("E_TZIF", "UTC offset outside supported range"); }
+    transitions = push(transitions, Transition(second, offset));
+    i = i + 1;
+  }
+  let initial: i64 = integer(data, types_start, 4, true);
+  if initial <= -86400 || initial >= 86400 { return err("E_TZIF", "initial UTC offset outside supported range"); }
+  let end: i64 = block.start + block_size(counts, block.width);
+  let fixed: bool = counts.times == 0 && counts.types == 1 ||
+                    counts.version != 0 && fixed_footer(data, end + 1);
+  return ok(Zone(name, initial, transitions, fixed));
+}
+
+/// Read a TZif file within the configured filesystem scope.
+pub server fn load_tzif(name: str, path: str) -> result<Zone> !{fs} {
+  let data: bytes = file_read_bytes(path)?;
+  return parse_tzif(name, data);
+}
+
+/// Create a zone with a constant zero offset.
+pub fn utc() -> Zone { return Zone("UTC", 0, [], true); }
+
+/// Create a fixed-offset zone with a display name.
+pub fn fixed_offset(name: str, offset_seconds: i64) -> result<Zone> {
+  if len(name) == 0 || offset_seconds <= -86400 || offset_seconds >= 86400 {
+    return err("E_TIME_ZONE", "invalid fixed time zone");
+  }
+  return ok(Zone(name, offset_seconds, [], true));
+}
+
+/// Find the offset in seconds east of UTC using the supplied transition table.
+pub fn offset_at(zone: Zone, value: time::Instant) -> result<i64> {
+  var first: i64 = 0;
+  var last: i64 = len(zone.transitions);
+  if !zone.fixed_future && (last == 0 || value.seconds > zone.transitions[last - 1].second) {
+    return err("E_TZIF_RANGE", "instant exceeds the explicit transitions in this zone");
+  }
+  while first < last {
+    let middle: i64 = first + (last - first) / 2;
+    if zone.transitions[middle].second <= value.seconds { first = middle + 1; }
+    else { last = middle; }
+  }
+  if first == 0 { return ok(zone.initial_offset); }
+  return ok(zone.transitions[first - 1].offset);
+}
+
+/// Convert an instant to local calendar fields with the supplied zone.
+pub fn local_time(zone: Zone, value: time::Instant) -> result<time::Civil> {
+  let offset: i64 = offset_at(zone, value)?;
+  return time::at_offset(value, offset);
+}
+
+/// Format local time at the whole-minute offset selected from the supplied zone.
+pub fn format_iso8601(zone: Zone, value: time::Instant) -> result<str> {
+  let offset: i64 = offset_at(zone, value)?;
+  return time::format_iso8601(value, offset);
+}
+
+/// Use the native ICU database to find the offset in seconds east of UTC for a named IANA zone.
+pub server fn iana_offset(name: str, value: time::Instant) -> result<i64> {
+  return named_zone_offset(name, value.seconds);
+}
+
+/// Convert an instant to local calendar fields in a named IANA zone.
+pub server fn iana_local(name: str, value: time::Instant) -> result<time::Civil> {
+  let offset: i64 = iana_offset(name, value)?;
+  return time::at_offset(value, offset);
+}
+
+/// Format an instant at the whole-minute offset for a named IANA zone.
+pub server fn format_iana(name: str, value: time::Instant) -> result<str> {
+  let offset: i64 = iana_offset(name, value)?;
+  return time::format_iso8601(value, offset);
+}

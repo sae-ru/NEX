@@ -132,7 +132,7 @@ def main():
     def check_case(name, body, kernels, errors, quota=None, code=None, gate=0, timeout=30000):
         directory = out / name
         directory.mkdir()
-        (directory / "nex.json").write_text(json.dumps({"schema": "nex.project/1", "language": "0.28", "entry": "main.nex", "libraries": {"std": str(project / "stdlib")}}) + "\n")
+        (directory / "nex.json").write_text(json.dumps({"schema": "nex.project/1", "language": "0.30", "entry": "main.nex", "libraries": {"std": str(project / "stdlib")}}) + "\n")
         (directory / "main.nex").write_text(prefix + "\nserver fn main()->unit !{task,ffi,io,throw}{" + body + "print(42);}\n")
         catalogue = json.loads((project / "foreign.json").read_bytes())
         catalogue["libraries"]["gpu"]["directory"] = str(project / "bundle")

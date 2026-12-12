@@ -55,7 +55,8 @@ std::set<std::string> validate(const Program &p,const std::string &entry){
    if(s->kind==Stmt::Finally)throw Error("E_WASM_TYPE","finally is not supported by the scalar Wasm backend",s->span);
    if((s->kind==Stmt::Let||s->kind==Stmt::Var)&&!scalar(s->type))
     throw Error("E_WASM_TYPE","scalar Wasm locals must be i64, f64 or bool",s->span);
-   expression(s->expr);childBlocks(s,block);
+   expression(s->expr);
+   if(s->kind!=Stmt::Match)childBlocks(s,block);
   }};
   block(f.body);
   for(const auto &dependency:f.dependencies)function(p.function(dependency));

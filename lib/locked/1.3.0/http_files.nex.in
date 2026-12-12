@@ -1,0 +1,189 @@
+module std::http_files;
+
+pub struct Part {
+  field: str;
+  filename: str;
+  content_type: str;
+  staged_path: str;
+  id: str;
+  size: i64;
+}
+
+pub struct Field { name: str; value: str; }
+
+pub struct Object {
+  id: str;
+  name: str;
+  content_type: str;
+  sha256: str;
+  size: i64;
+}
+
+pub struct Job {
+  id: str;
+  state: str;
+  output: str;
+  error: str;
+}
+
+pub struct Event {
+  kind: str;
+  peer: str;
+  topic: str;
+  text: str;
+  data: bytes;
+  binary: bool;
+  job_id: str;
+  attempt: i64;
+}
+
+pub struct Request {
+  method: str;
+  path: str;
+  query: str;
+  user: str;
+  request_id: str;
+  content_type: str;
+  parts: list<Part>;
+  headers: list<Field>;
+  cookies: list<Field>;
+  fields: list<Field>;
+  csrf: str;
+  objects: list<Object>;
+  jobs: list<Job>;
+  event: Event;
+}
+
+pub struct Response {
+  status: i64;
+  body: str;
+  content_type: str;
+  action: i64;
+  object: str;
+  location: str;
+  cookies: list<Field>;
+  data: bytes;
+  job_key: str;
+}
+
+pub fn field(values: list<Field>, name: str) -> str {
+  var i: i64 = 0;
+  while i < len(values) {
+    if values[i].name == name { return values[i].value; }
+    i = i + 1;
+  }
+  return "";
+}
+
+pub fn respond(status: i64, body: str, content_type: str) -> Response {
+  return Response(status, body, content_type, 0, "", "", [], utf8_bytes(""), "");
+}
+
+pub fn publish(body: str, content_type: str) -> Response {
+  return Response(201, body, content_type, 1, "", "", [], utf8_bytes(""), "");
+}
+
+pub fn publish_and_redirect(location: str) -> Response {
+  return Response(303, "", "text/plain", 1, "", location, [], utf8_bytes(""), "");
+}
+
+pub fn download(id: str, content_type: str) -> Response {
+  return Response(200, "", content_type, 2, id, "", [], utf8_bytes(""), "");
+}
+
+pub fn download_legacy(name: str, content_type: str) -> Response {
+  return Response(200, "", content_type, 3, name, "", [], utf8_bytes(""), "");
+}
+
+pub fn remove(id: str) -> Response {
+  return Response(204, "", "application/octet-stream", 4, id, "", [], utf8_bytes(""), "");
+}
+
+pub fn remove_and_redirect(id: str, location: str) -> Response {
+  return Response(303, "", "text/plain", 4, id, location, [], utf8_bytes(""), "");
+}
+
+pub fn sign_in(location: str) -> Response {
+  return Response(303, "", "text/plain", 5, "", location, [], utf8_bytes(""), "");
+}
+
+pub fn redirect(location: str) -> Response {
+  return Response(303, "", "text/plain", 0, "", location, [], utf8_bytes(""), "");
+}
+
+pub fn thumbnail(id: str) -> Response {
+  return Response(202, "", "application/json", 6, id, "", [], utf8_bytes(""), "");
+}
+
+pub fn transcode(id: str) -> Response {
+  return Response(202, "", "application/json", 7, id, "", [], utf8_bytes(""), "");
+}
+
+pub fn subscribe(topic: str) -> Response {
+  return Response(200, "", "text/plain", 8, topic, "", [], utf8_bytes(""), "");
+}
+
+pub fn broadcast(topic: str, message: str) -> Response {
+  return Response(202, message, "text/plain", 9, topic, "", [], utf8_bytes(""), "");
+}
+
+pub fn send_text(message: str) -> Response {
+  return Response(200, message, "text/plain", 10, "", "", [], utf8_bytes(""), "");
+}
+
+pub fn send_bytes(message: bytes) -> Response {
+  return Response(200, "", "application/octet-stream", 11, "", "", [], message, "");
+}
+
+pub fn enqueue(name: str, key: str, payload: str) -> Response {
+  return Response(202, payload, "application/json", 12, name, "", [], utf8_bytes(""), key);
+}
+
+pub fn remove_many(ids: list<str>) -> Response {
+  return Response(204, encode_json(ids), "application/json", 13, "", "", [], utf8_bytes(""), "");
+}
+
+pub fn remove_many_and_redirect(ids: list<str>, location: str) -> Response {
+  return Response(303, encode_json(ids), "text/plain", 13, "", location, [], utf8_bytes(""), "");
+}
+
+pub fn public_catalog() -> Response {
+  return Response(200, "", "application/json", 14, "", "", [], utf8_bytes(""), "");
+}
+
+pub fn publish_public(body: str, content_type: str) -> Response {
+  return Response(201, body, content_type, 15, "", "", [], utf8_bytes(""), "");
+}
+
+pub fn publish_public_and_redirect(location: str) -> Response {
+  return Response(303, "", "text/plain", 15, "", location, [], utf8_bytes(""), "");
+}
+
+pub fn download_public(id: str) -> Response {
+  return Response(200, "", "application/octet-stream", 16, id, "", [], utf8_bytes(""), "");
+}
+
+pub fn play_media(id: str) -> Response {
+  return Response(200, "", "application/octet-stream", 17, id, "", [], utf8_bytes(""), "");
+}
+
+pub fn play_public_media(id: str) -> Response {
+  return Response(200, "", "application/octet-stream", 18, id, "", [], utf8_bytes(""), "");
+}
+
+pub fn transcode_video(id: str) -> Response {
+  return Response(202, "", "application/json", 19, id, "", [], utf8_bytes(""), "");
+}
+
+pub fn transcode_audio(id: str) -> Response {
+  return Response(202, "", "application/json", 20, id, "", [], utf8_bytes(""), "");
+}
+
+pub fn set_public(id: str, visible: bool) -> Response {
+  return Response(204, str(visible), "text/plain", 21, id, "", [], utf8_bytes(""), "");
+}
+
+pub fn with_cookie(response: Response, name: str, value: str) -> Response {
+  return Response(response.status, response.body, response.content_type,
+    response.action, response.object, response.location, push(response.cookies, Field(name, value)), response.data, response.job_key);
+}

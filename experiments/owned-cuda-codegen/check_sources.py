@@ -59,7 +59,7 @@ def main():
         for name, body, arity, result in fixtures:
             project = out / (name + "-source")
             project.mkdir()
-            write(project / "nex.json", {"schema": "nex.project/1", "language": "0.28", "entry": "main.nex"})
+            write(project / "nex.json", {"schema": "nex.project/1", "language": "0.30", "entry": "main.nex"})
             (project / "main.nex").write_text("module scalar_source;\n" + body + "\n", encoding="utf-8")
             prepare(name, project)
             prepared = out / (name + "-prepared")
@@ -74,7 +74,7 @@ def main():
         prepare("wrong-frontend", out / "match-source", wrong, "failure")
         rejected = out / "unsupported-source"
         rejected.mkdir()
-        write(rejected / "nex.json", {"schema": "nex.project/1", "language": "0.28", "entry": "main.nex"})
+        write(rejected / "nex.json", {"schema": "nex.project/1", "language": "0.30", "entry": "main.nex"})
         (rejected / "main.nex").write_text("module unsupported;pub fn transform(x:list<i64>)->list<i64>{return x;}\n")
         prepare("unsupported", rejected, expected="failure")
         for name in ["wrong-frontend", "unsupported"]:

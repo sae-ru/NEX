@@ -54,7 +54,7 @@ def main():
     verifier = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(verifier)
     prep = json.loads((project / "preparation/report.json").read_bytes())
-    assert prep["ok"] and prep["compiler_sha256"] == sha(compiler) and prep["source_language"] == "0.28"
+    assert prep["ok"] and prep["compiler_sha256"] == sha(compiler) and prep["source_language"] == "0.30"
     assert prep["kernel_sha256"] == sha(project / "generation/kernel.cu")
     assert prep["emission_sha256"] == sha(project / "generation/report.json")
     if not args.host_unavailable_control:

@@ -114,6 +114,7 @@ template<class Units> void bindValueName(const Units &units,const std::map<std::
 }
 class Loader {
   bool strictResults=false;
+  const llvm::json::Object *lockedDependencies=nullptr;
   fs::path root;bool frozen,captureNames,captureDetails,taskPrototype,privateExceptions;SourceLanguage sourceVersion;std::string entry;size_t capturedNames=0;
   std::map<std::string,std::string> overlays;
   std::map<std::string,std::string> texts;
@@ -131,7 +132,20 @@ class Loader {
     if(key.starts_with("@std/")){
       relative=key.substr(5);
       if(packages.contains("std"))base=packages.at("std");
-      else return resourceFile("lib/"+relative);
+      else {
+        fs::path current=resourceFile("lib/"+relative);
+        // Keep the exact published bytes for a locked SDK import. Never
+        // redirect an explicit package, an editor overlay or an unlocked load.
+        if(lockedDependencies && sourceVersion==SourceLanguage::References030 &&
+           relative.find('/')==std::string::npos && !overlays.contains(current.string())){
+          if(auto pin=lockedDependencies->getObject(key)){
+            auto retained=current.parent_path()/"locked"/"1.3.0"/(relative+".in");
+            if(fs::is_regular_file(retained) && pin->getString("source_hash")==hash(readFile(retained.string())))
+              return retained;
+          }
+        }
+        return current;
+      }
     }else if(key.starts_with("@pkg/")){
       auto slash=key.find('/',5);auto name=key.substr(5,slash-5);relative=key.substr(slash+1);
       if(!packages.contains(name))throw Error("E_IMPORT_PACKAGE","package '"+name+"' is not configured in nex.json libraries");base=packages.at(name);
@@ -254,7 +268,8 @@ public:
       }
     }
   }
-  Program run(bool validate=true){
+  Program run(bool validate=true,const llvm::json::Object *dependencies=nullptr){
+    lockedDependencies=dependencies;
     std::string phase="load";bool complete=false;
     try{
     safeKey(entry);if(entry.starts_with("@"))throw Error("E_BUNDLE","entry must be a project source path");visit(entry);
@@ -320,12 +335,17 @@ Program loadVersionedProgram(const std::string &entry,const std::string &root,So
   (void)programLanguage(language);
   auto base=std::filesystem::weakly_canonical(root);auto path=std::filesystem::weakly_canonical(entry);
   if(!inside(path,base))throw Error("E_IMPORT_PATH","entry is outside the project root");
-  auto p=Loader(base,path.lexically_relative(base).generic_string(),false,{},overlays,editorNames,editorDetails,language!=SourceLanguage::Language018,language,language).run();
   auto lock=base/"nex.lock.json";
+  llvm::json::Value locked=nullptr;
+  const llvm::json::Object *expected=nullptr;
   if(enforceLock&&std::filesystem::is_regular_file(lock)){
-    auto locked=decoded(readFile(lock.string()));auto object=locked.getAsObject();
+    locked=decoded(readFile(lock.string()));auto object=locked.getAsObject();
     if(!object||object->getString("schema")!="nex.lock/1"||object->getString("language")!=programLanguage(language)||!object->getObject("dependencies"))throw Error("E_LOCK","dependency lock format/version differs; review dependencies and run nex lock");
-    auto current=dependencyLock(p);auto expected=object->getObject("dependencies");
+    expected=object->getObject("dependencies");
+  }
+  auto p=Loader(base,path.lexically_relative(base).generic_string(),false,{},overlays,editorNames,editorDetails,language!=SourceLanguage::Language018,language,language).run(true,expected);
+  if(expected){
+    auto current=dependencyLock(p);
     for(const auto &[key,value]:*current.getAsObject()->getObject("dependencies"))if(!expected->get(key)||*expected->get(key)!=value)throw Error("E_LOCK","loaded package sources differ from nex.lock.json; review dependencies and run nex lock");
   }
   return p;

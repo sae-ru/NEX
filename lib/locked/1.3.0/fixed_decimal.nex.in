@@ -1,0 +1,114 @@
+/// Exact decimal arithmetic with explicit scales and rounding.
+module std::fixed_decimal;
+
+import "./bigint.nex" as big;
+import "./text.nex" as text;
+
+// The scale is kept explicitly so trailing fractional zeroes survive formatting.
+/// A signed coefficient and a nonnegative scale in decimal places.
+pub struct Decimal { coefficient: big::Int; scale: i64; }
+
+/// Parse a signed decimal without floating-point conversion, preserving its scale.
+pub fn parse(value: str) -> result<Decimal> {
+  let parts: list<str> = text::split(value, ".");
+  if len(parts) == 1 { return ok(Decimal(big::parse(value)?, 0)); }
+  if len(parts) != 2 || len(parts[0]) == 0 || parts[0] == "-" || parts[0] == "+" ||
+     len(parts[1]) == 0 || len(parts[1]) > 1024 {
+    return err("E_DECIMAL_FORMAT", "expected an integer part and 1–1024 fractional digits");
+  }
+  return ok(Decimal(big::parse(parts[0] + parts[1])?, len(parts[1])));
+}
+
+fn power10(exponent: i64) -> result<big::Int> {
+  if exponent < 0 || exponent > 2048 { return err("E_DECIMAL_SCALE", "decimal scale outside supported range"); }
+  let zeroes: list<str> = list(exponent, fn(i: i64) -> str { return "0"; });
+  return big::parse("1" + text::join(zeroes, ""));
+}
+
+fn scaled(value: Decimal, scale: i64) -> result<big::Int> {
+  if value.scale < 0 || value.scale > 1024 || scale < value.scale || scale > 1024 {
+    return err("E_DECIMAL_SCALE", "expected decimal scale in 0..1024");
+  }
+  if scale == value.scale { return ok(big::add(value.coefficient, big::zero())?); }
+  let factor: big::Int = power10(scale - value.scale)?;
+  return big::multiply(value.coefficient, factor);
+}
+
+/// Format the value while keeping its trailing fractional zeroes.
+pub fn format(value: Decimal) -> result<str> {
+  if value.scale < 0 || value.scale > 1024 { return err("E_DECIMAL_SCALE", "expected decimal scale in 0..1024"); }
+  let displayed: str = big::format(value.coefficient)?;
+  if value.scale == 0 { return ok(displayed); }
+  var digits: str = displayed;
+  var sign: str = "";
+  if value.coefficient.negative { digits = slice(displayed, 1, len(displayed) - 1); sign = "-"; }
+  let padding: i64 = value.scale + 1 - len(digits);
+  if padding > 0 {
+    let zeroes: list<str> = list(padding, fn(i: i64) -> str { return "0"; });
+    digits = text::join(zeroes, "") + digits;
+  }
+  let whole: i64 = len(digits) - value.scale;
+  return ok(sign + slice(digits, 0, whole) + "." + slice(digits, whole, value.scale));
+}
+
+fn common_scale(left: Decimal, right: Decimal) -> i64 {
+  if left.scale > right.scale { return left.scale; }
+  return right.scale;
+}
+
+/// Add two decimals at the greater of their input scales.
+pub fn add(left: Decimal, right: Decimal) -> result<Decimal> {
+  let scale: i64 = common_scale(left, right);
+  let coefficient: big::Int = big::add(scaled(left, scale)?, scaled(right, scale)?)?;
+  return ok(Decimal(coefficient, scale));
+}
+
+/// Subtract two decimals at the greater of their input scales.
+pub fn subtract(left: Decimal, right: Decimal) -> result<Decimal> {
+  let scale: i64 = common_scale(left, right);
+  let coefficient: big::Int = big::subtract(scaled(left, scale)?, scaled(right, scale)?)?;
+  return ok(Decimal(coefficient, scale));
+}
+
+/// Compare numeric values independently of their displayed scale.
+pub fn compare(left: Decimal, right: Decimal) -> result<i64> {
+  let scale: i64 = common_scale(left, right);
+  return big::compare(scaled(left, scale)?, scaled(right, scale)?);
+}
+
+/// Multiply the coefficients and add the input scales.
+pub fn multiply(left: Decimal, right: Decimal) -> result<Decimal> {
+  if left.scale < 0 || left.scale > 1024 || right.scale < 0 || right.scale > 1024 ||
+     left.scale + right.scale > 1024 {
+    return err("E_DECIMAL_SCALE", "multiplication exceeds supported decimal scale");
+  }
+  return ok(Decimal(big::multiply(left.coefficient, right.coefficient)?, left.scale + right.scale));
+}
+
+/// Select truncation, nearest with ties to even, or nearest with ties away from zero.
+pub enum Rounding { TowardZero; HalfEven; HalfAway; }
+
+/// Divide at the requested scale with the selected rounding rule.
+pub fn divide(left: Decimal, right: Decimal, scale: i64, rounding: Rounding) -> result<Decimal> {
+  if left.scale < 0 || left.scale > 1024 || right.scale < 0 || right.scale > 1024 || scale < 0 || scale > 1024 {
+    return err("E_DECIMAL_SCALE", "expected decimal scale in 0..1024");
+  }
+  var numerator: big::Int = left.coefficient;
+  var denominator: big::Int = right.coefficient;
+  let exponent: i64 = scale + right.scale - left.scale;
+  if exponent > 0 { numerator = big::multiply(numerator, power10(exponent)?)?; }
+  if exponent < 0 { denominator = big::multiply(denominator, power10(0 - exponent)?)?; }
+  let quotient: big::Division = big::divide(numerator, denominator)?;
+  if rounding == Rounding::TowardZero() || len(quotient.remainder.limbs) == 0 {
+    return ok(Decimal(quotient.quotient, scale));
+  }
+  let remainder: big::Int = big::Int(false, quotient.remainder.limbs);
+  let divisor: big::Int = big::Int(false, denominator.limbs);
+  let order: i64 = big::compare(remainder, big::subtract(divisor, remainder)?)?;
+  let odd: bool = len(quotient.quotient.limbs) > 0 && quotient.quotient.limbs[0] % 2 != 0;
+  if order < 0 || order == 0 && rounding == Rounding::HalfEven() && !odd {
+    return ok(Decimal(quotient.quotient, scale));
+  }
+  let increment: big::Int = big::Int(numerator.negative != denominator.negative, [1]);
+  return ok(Decimal(big::add(quotient.quotient, increment)?, scale));
+}

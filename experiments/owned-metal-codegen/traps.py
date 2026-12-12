@@ -72,7 +72,7 @@ def main():
 
     def project(directory, text, stdlib=None):
         directory.mkdir()
-        configuration = {"schema": "nex.project/1", "language": "0.28", "entry": "main.nex"}
+        configuration = {"schema": "nex.project/1", "language": "0.30", "entry": "main.nex"}
         if stdlib:
             configuration["libraries"] = {"std": str(stdlib)}
         (directory / "nex.json").write_text(json.dumps(configuration) + "\n")

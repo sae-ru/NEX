@@ -62,10 +62,24 @@ fn negative()->unit{
             connection.executescript(raw.decode())
             connection.execute('PRAGMA user_version='+str(metadata['user_version']))
         before=h.database_rows(self.root/'.nex/graph.db')[1]
-        self.assertEqual(self.cli('check')['revision'],metadata['revision'])
+        self.assertEqual(self.cli('check',ok=False)['code'],'E_LANGUAGE_VERSION')
+        plan=self.cli('migrate','--kind','plan')
+        self.assertTrue(plan['graph_read_only'] and plan['origin_verified'] and plan['target_valid'])
+        self.assertEqual(plan['origin_revision'],metadata['revision'])
+        self.assertEqual(plan['origin_language'],metadata['language'])
+        self.assertEqual(plan['target_language'],h.CURRENT_LANGUAGE)
         after=h.database_rows(self.root/'.nex/graph.db')[1]
         for table in ['node_ids','declaration_ids','revisions','identity_revisions']:
             self.assertIn(table,before);self.assertEqual(before[table],after[table],table)
+        reviewed=self.root/'candidate.json'
+        reviewed.write_text(json.dumps(plan['candidate']))
+        migrated=self.cli('migrate','--candidate',reviewed,'--expected-revision',metadata['revision'])
+        self.assertTrue(migrated['candidate_used'])
+        self.assertEqual(migrated['revision'],plan['target_revision'])
+        self.assertEqual(self.cli('check')['revision'],migrated['revision'])
+        current=h.database_rows(self.root/'.nex/graph.db')[1]
+        for table in ['node_ids','declaration_ids','revisions','identity_revisions']:
+            self.assertLessEqual(set(before[table]),set(current[table]),table)
 
     def agreement(self,source,expected,steps='1000000'):
         self.source(source)

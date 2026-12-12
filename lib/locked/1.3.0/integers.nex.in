@@ -1,0 +1,113 @@
+/// Checked conversion and arithmetic for fixed-width integer values.
+module std::integers;
+
+import "./bigint.nex" as big;
+
+/// Signed and unsigned integer widths below 64 bits.
+pub enum Width { I8; I16; I32; U8; U16; U32; }
+
+/// An unsigned 64-bit value stored as two unsigned 32-bit words.
+pub struct U64 { high: i64; low: i64; }
+
+fn minimum(width: Width) -> i64 {
+  return match width {
+    Width::I8() => -128, Width::I16() => -32768, Width::I32() => -2147483648, _ => 0
+  };
+}
+
+fn maximum(width: Width) -> i64 {
+  return match width {
+    Width::I8() => 127, Width::I16() => 32767, Width::I32() => 2147483647,
+    Width::U8() => 255, Width::U16() => 65535, Width::U32() => 4294967295
+  };
+}
+
+/// Check that a value fits the selected width.
+pub fn narrow(width: Width, value: i64) -> result<i64> {
+  if value < minimum(width) || value > maximum(width) {
+    return err("E_RANGE", "integer is outside the selected width");
+  }
+  return ok(value);
+}
+
+/// Add operands and return a range error if either operand or the result does not fit.
+pub fn add(width: Width, left: i64, right: i64) -> result<i64> {
+  let a: i64 = narrow(width, left)?;
+  let b: i64 = narrow(width, right)?;
+  return narrow(width, a + b);
+}
+
+/// Subtract operands with range checking.
+pub fn subtract(width: Width, left: i64, right: i64) -> result<i64> {
+  let a: i64 = narrow(width, left)?;
+  let b: i64 = narrow(width, right)?;
+  return narrow(width, a - b);
+}
+
+/// Multiply operands with range checking, including unsigned 32-bit overflow.
+pub fn multiply(width: Width, left: i64, right: i64) -> result<i64> {
+  let a: i64 = narrow(width, left)?;
+  let b: i64 = narrow(width, right)?;
+  if width == Width::U32() && b != 0 && a > 4294967295 / b {
+    return err("E_RANGE", "integer is outside the selected width");
+  }
+  return narrow(width, a * b);
+}
+
+/// Divide toward zero. Division by zero and an out-of-range quotient return errors.
+pub fn divide(width: Width, left: i64, right: i64) -> result<i64> {
+  let a: i64 = narrow(width, left)?;
+  let b: i64 = narrow(width, right)?;
+  if b == 0 { return err("E_DIV_ZERO", "integer division by zero"); }
+  return narrow(width, a / b);
+}
+
+/// Construct an unsigned 64-bit value from its two words.
+pub fn u64(high: i64, low: i64) -> result<U64> {
+  let a: i64 = narrow(Width::U32(), high)?;
+  let b: i64 = narrow(Width::U32(), low)?;
+  return ok(U64(a, b));
+}
+
+/// Parse the entire unsigned 64-bit decimal range.
+pub fn parse_u64(text: str) -> result<U64> {
+  let input: bytes = utf8_bytes(text);
+  if len(input) < 1 || len(input) > 20 { return err("E_RANGE", "u64 requires 1..20 decimal digits"); }
+  var value: U64 = U64(0, 0);
+  var i: i64 = 0;
+  while i < len(input) {
+    let digit: i64 = input[i] - 48;
+    if digit < 0 || digit > 9 { return err("E_INTEGER_FORMAT", "expected an ASCII digit"); }
+    let low: i64 = value.low * 10 + digit;
+    value = u64(value.high * 10 + low / 4294967296, low % 4294967296)?;
+    i = i + 1;
+  }
+  return ok(value);
+}
+
+/// Format an unsigned 64-bit integer exactly in decimal.
+pub fn format_u64(value: U64) -> result<str> {
+  let valid: U64 = u64(value.high, value.low)?;
+  let high: big::Int = big::parse(str(valid.high))?;
+  let low: big::Int = big::parse(str(valid.low))?;
+  let base: big::Int = big::parse("4294967296")?;
+  let shifted: big::Int = big::multiply(high, base)?;
+  let total: big::Int = big::add(shifted, low)?;
+  return big::format(total);
+}
+
+/// Add two full-range unsigned 64-bit values, rejecting overflow.
+pub fn add_u64(left: U64, right: U64) -> result<U64> {
+  let a: U64 = u64(left.high, left.low)?;
+  let b: U64 = u64(right.high, right.low)?;
+  let low: i64 = a.low + b.low;
+  return u64(a.high + b.high + low / 4294967296, low % 4294967296);
+}
+
+/// Subtract two full-range unsigned 64-bit values, rejecting underflow.
+pub fn subtract_u64(left: U64, right: U64) -> result<U64> {
+  let a: U64 = u64(left.high, left.low)?;
+  let b: U64 = u64(right.high, right.low)?;
+  if a.low < b.low { return u64(a.high - b.high - 1, a.low + 4294967296 - b.low); }
+  return u64(a.high - b.high, a.low - b.low);
+}

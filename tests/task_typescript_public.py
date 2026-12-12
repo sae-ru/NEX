@@ -150,21 +150,29 @@ try:
         assert 'function*' not in (folder/'src/program.ts').read_text()
         path = out/(example+'-task.nex')
         target = 'client fn initial() -> State {' if example == 'web' else 'client fn worker_compute(input: Input) -> Output {'
-        # Keep the adapter rejection independent of the examples' pure tests
+        # Keep the adapter check independent of the examples' pure tests
         # calling the entry whose effect is deliberately changed here.
         task_text = text.split('client test fn', 1)[0]
+        assert task_text.count(target) == 1
         path.write_text(task_text.replace(target, target[:-1]+'!{task}{task_yield();', 1), newline="\n")
+        folder = out/(example+'-task-ui')
+        emitted = emit(path, folder, 'ui')
+        assert emitted['language'] == '0.30'
+        assert (folder/'src/nex-task-runtime.ts').is_file()
         if example == 'web':
-            emit(path, out/(example+'-task-ui'), 'ui', code='E_TASK_UNIMPLEMENTED')
+            assert 'function*' in (folder/'src/program.ts').read_text()
+            assert (folder/'src/nex-managed-application.ts').is_file()
         else:
-            folder = out/(example+'-task-ui')
-            emit(path, folder, 'ui')
             assert 'function*' not in (folder/'src/program.ts').read_text()
-            assert (folder/'src/nex-task-runtime.ts').is_file()
             assert 'task.runTypedSourceErrors(task.call(' in (folder/'src/worker-program.ts').read_text()
     path = out/'task-state.nex'
     path.write_text('module task_state;import "std/web.nex" as web;struct State{callback:fn()->i64 !{task};}client fn title()->str{return "pending";}client fn initial()->State{return State(fn()->i64 !{task}{task_yield();return 42;});}client fn update(state:State,event:web::Event)->State{return state;}client fn view(state:State)->web::View{return web::text("ready");}', newline="\n")
-    emit(path, out/'task-state-ui', 'ui', code='E_TASK_UNIMPLEMENTED')
+    folder = out/'task-state-ui'
+    emitted = emit(path, folder, 'ui')
+    assert emitted['language'] == '0.30'
+    assert (folder/'src/nex-managed-application.ts').is_file()
+    assert (folder/'src/nex-managed-task-runtime.ts').is_file()
+    assert 'function*' in (folder/'src/program.ts').read_text()
 
     # This optional gate compiles ordinary public019 programs and runs the same
     # checked tests through native, AST and the production TypeScript CLI path.

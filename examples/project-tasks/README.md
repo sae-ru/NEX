@@ -1,6 +1,8 @@
 # Project task example
 
-Toolchain 0.151.1 / language 0.27. Requires `project_architecture_tasks` and
+The project uses source language 0.30. The `language` field in `task.json`
+identifies the [acceptance protocol](../../docs/tasks.md) at version 0.28.
+Requires `project_architecture_tasks` and
 `project_task_packages` from the selected compiler.
 The app consumes a real shared core library and one shared runtime.
 

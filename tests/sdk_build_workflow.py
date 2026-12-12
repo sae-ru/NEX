@@ -32,7 +32,9 @@ class Workflow(unittest.TestCase):
             resources = prefix / 'share/nex'
             installed = {path.relative_to(resources).as_posix() for path in resources.rglob('*') if path.is_file()}
             expected = set(distribution.namelist()) - {'README.md'}
-            self.assertEqual(installed, expected)
+            claude = '.claude-plugin/marketplace.json'
+            self.assertEqual(installed, expected | {claude})
+            self.assertEqual((resources / claude).read_bytes(), (ROOT / claude).read_bytes())
             for name in expected:
                 self.assertEqual((resources / name).read_bytes(), distribution.read(name), name)
 
@@ -118,7 +120,8 @@ class Workflow(unittest.TestCase):
     def test_combined_build_packages_the_committed_plugin_and_records_both_outputs(self):
         with tempfile.TemporaryDirectory(prefix='nex SDK and plugins ') as temporary:
             root = Path(temporary); source, config, git = self.fixture(root)
-            for name in ('tools/package_codex_plugin.py', '.agents/plugins/marketplace.json', 'docs/codex-plugin-install.md'):
+            for name in ('tools/package_codex_plugin.py', '.agents/plugins/marketplace.json',
+                         '.claude-plugin/marketplace.json', 'docs/codex-plugin-install.md'):
                 file = source / name
                 file.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(ROOT / name, file)

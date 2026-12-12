@@ -20,6 +20,22 @@ class QuickReference(h.ToolchainCase):
     run_child=helpers.StandardLibrary.run_child
     strict_ts=helpers.StandardLibrary.strict_ts
 
+    def test_installed_transfer_repair_requires_matching_source_and_executed_targets(self):
+        proof = sdk.exercise_source_syntax(self.cli, h.REPO, self.root, browser=True)
+        files = {name: hashlib.sha256((h.REPO / name).read_bytes()).hexdigest()
+                 for name in ('examples/source-syntax/main.nex', 'examples/source-syntax/nex.json')}
+        report = {'resource_hashes': files, 'evidence': {'browser_build': True, 'source_syntax': proof}}
+        sdk.validate_source_syntax(report)
+        for key, value in [('targets', ['native']), ('repaired', None), ('stdout', '0\n'),
+                           ('revision', ''), ('files', {}), ('files', dict.fromkeys(files, '0' * 64))]:
+            changed = copy.deepcopy(report)
+            changed['evidence']['source_syntax'][key] = value
+            with self.subTest(rejected=key), self.assertRaises(RuntimeError):
+                sdk.validate_source_syntax(changed)
+        del report['evidence']['source_syntax']
+        with self.assertRaises(RuntimeError):
+            sdk.validate_source_syntax(report)
+
     def test_source_task_guide_uses_real_syntax_and_current_backend_behavior(self):
         guide=self.cli('guide','--kind','tasks-runtime')
         prefix=guide['text'].split('<!-- bounded-source-task-entry-end -->')[0]

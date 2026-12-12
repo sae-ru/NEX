@@ -5,7 +5,12 @@ from pathlib import Path
 import re
 import sys
 
-EXAMPLE_FILES=('client.nex','server.nex','model.nex','nex.json','README.md','.gitignore')
+LEGACY_EXAMPLE_FILES=('client.nex','server.nex','model.nex','nex.json','README.md','.gitignore')
+EXAMPLE_FILES=(*LEGACY_EXAMPLE_FILES,
+               'postgres_migrate.nex','postgres_worker.nex','server_postgres.nex',
+               'gateway/README.md','gateway/app.py','gateway/requirements.in',
+               'gateway/requirements.txt','gateway/templates/board.html',
+               '.vscode/settings.json','.vscode/tasks.json')
 RESOURCES=('tools/sdk_workboard.py','tests/workboard_application.py','tests/workboard_controller.mjs',
            'tests/host_fixture.py','docs/task-storage.md',
            'runtime/nex_store.cpp','runtime/store_runtime.cpp','runtime/nex_io.h','runtime/http_main.cpp',
@@ -69,7 +74,12 @@ def validate(report):
             all(digest(value.get(k)) for k in ('compiler_build','descriptor_hash','application_report_sha256')),
             'compiler/report identity differs')
     pins=value.get('resource_sha256',{})
-    require(isinstance(pins,dict) and set(pins)==set(RESOURCES) and
+    # Previously completed SDK reports pinned the original six application files.
+    legacy='version' in report and tuple(map(int,report['version'].split('.')))<(1,4,0)
+    files=LEGACY_EXAMPLE_FILES if legacy else EXAMPLE_FILES
+    required={name for name in RESOURCES if not name.startswith('examples/workboard/')}
+    required.update('examples/workboard/'+name for name in files)
+    require(isinstance(pins,dict) and set(pins)==required and
             all(digest(v) and report.get('resource_hashes',{}).get(k)==v for k,v in pins.items()),
             'resource identities differ')
     browser=report.get('evidence',{}).get('browser_build')
@@ -78,7 +88,7 @@ def validate(report):
     require(isinstance(proof,dict) and proof.get('schema')=='nex.workboard-application/1' and proof.get('ok') is True and
             proof.get('compiler_sha256')==value['compiler_sha256'] and proof.get('source_language')=='0.30' and
             proof.get('harness_sha256')==pins['tests/workboard_application.py'],'application identity differs')
-    require(proof.get('source_files')=={name:pins['examples/workboard/'+name] for name in EXAMPLE_FILES},
+    require(proof.get('source_files')=={name:pins['examples/workboard/'+name] for name in files},
             'copied application inputs differ')
     require(proof.get('browser_UI_qualified') is False and proof.get('portable_SDK_qualified') is False and
             proof.get('complete_objective') is False and value.get('complete_SDK_workflow_claimed') is False,

@@ -147,7 +147,8 @@ JSON inspectCheckedExpression(const std::string &path,const Object &m,const JSON
       for(auto arm:e->arms)for(auto statement:arm->body)statements.emplace_back(statement,depth+1);
     }else{
       auto [s,depth]=statements.back();statements.pop_back();if(depth>128)throw Error("E_DEBUG_LIMIT","expression AST exceeds its depth budget",s->span);
-      if(s->expr)pending.emplace_back(s->expr,depth+1);childBlocks(s,[&](const auto &body){for(auto child:body)statements.emplace_back(child,depth+1);});
+      if(s->expr)pending.emplace_back(s->expr,depth+1);
+      if(s->kind!=Stmt::Match)childBlocks(s,[&](const auto &body){for(auto child:body)statements.emplace_back(child,depth+1);});
     }
   }
   frontendPhase="bind";if(!privateSource||!p.units.empty())bindExpression(p,name,expression);frontendPhase="check";type=checkExpression(p,name,expression,types);

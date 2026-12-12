@@ -11,10 +11,11 @@ LEGACY_FILES=('lib/text.nex','lib/list.nex','lib/math.nex','lib/map.nex','lib/se
 SDK_1_0_FILES=(*LEGACY_FILES,'lib/insertion_ordered_map.nex')
 STREAM_FILES=('lib/csv.nex','lib/decimal.nex','lib/file_io.nex')
 SDK_1_1_FILES=(*SDK_1_0_FILES,*STREAM_FILES)
-EVERYDAY_FILES=tuple(f'lib/{name}.nex' for name in (
+EVERYDAY_1_1=tuple(f'lib/{name}.nex' for name in (
     'archive','bigint','fixed_decimal','fs','glob','log','path','process','random',
     'regex','time','time_zone','toml','unicode','uuid','xml',
 ))
+EVERYDAY_FILES=(*EVERYDAY_1_1,'lib/time_format.nex')
 APPLICATION_FILES=tuple(f'lib/{name}.nex' for name in (
     'async_io','buffer','cli','float32','float_math','integers','option','sql',
 ))
@@ -40,23 +41,30 @@ def has_stream_library(toolchain):
     return tuple(map(int, toolchain.split('.'))) >= (1, 1, 0)
 
 
-def resource_names(include_streams=True,include_everyday=False,include_application=False):
+def everyday_files(toolchain):
+    # The 1.1 archives predate the ISO-8601 module introduced in SDK 1.2.
+    if toolchain is not None and tuple(map(int, toolchain.split('.'))) < (1, 2, 0):
+        return EVERYDAY_1_1
+    return EVERYDAY_FILES
+
+
+def resource_names(include_streams=True,include_everyday=False,include_application=False,*,toolchain=None):
     examples=[*('examples/stdlib/'+name for name in ('main.nex','nex.json','nex.lock.json')),
         *('examples/'+example+'/'+name for example,_,programs in CONTAINER_EXAMPLES.values()
             for name in sorted(example_files(programs)))]
     files=SDK_1_1_FILES if include_streams else SDK_1_0_FILES
-    return (*files,*(EVERYDAY_FILES if include_everyday else ()),*(APPLICATION_FILES if include_application else ()),*examples)
+    return (*files,*(everyday_files(toolchain) if include_everyday else ()),*(APPLICATION_FILES if include_application else ()),*examples)
 
 
 def require(condition,message):
     if not condition:raise RuntimeError(message)
 
 
-def resource_pins(resources,capability,include_streams=True):
+def resource_pins(resources,capability,include_streams=True,*,toolchain=None):
     modules=capability.get('modules',{})
     files=SDK_1_1_FILES if include_streams else SDK_1_0_FILES
     if set(modules).intersection(Path(name).stem for name in EVERYDAY_FILES):
-        files=(*files,*EVERYDAY_FILES)
+        files=(*files,*everyday_files(toolchain))
     if set(modules).intersection(Path(name).stem for name in APPLICATION_FILES):
         files=(*files,*APPLICATION_FILES)
     require(set(modules)=={Path(name).stem for name in files},'standard library module set differs')
@@ -106,7 +114,7 @@ def exercise(*,cli,run,compiler,resources,root,browser):
     require(value.get('status')=='checked_source_modules' and value.get('source_language_changed') is False,
         'standard library capability differs')
     streams=has_stream_library(capability['toolchain'])
-    pins=resource_pins(resources,value,streams)
+    pins=resource_pins(resources,value,streams,toolchain=capability['toolchain'])
     directory=root/'standard-library'
     shutil.copytree(resources/'examples/stdlib',directory,ignore=shutil.ignore_patterns('.nex','dist'))
     source_hashes={path.relative_to(directory).as_posix():hashlib.sha256(path.read_bytes()).hexdigest()
@@ -170,7 +178,11 @@ def validate(report):
             'SDK library evidence omits application library pins')
     require(application or not set(APPLICATION_FILES).intersection(inventory),
             'SDK library evidence omits expanded application library pins')
-    expected_files=FILES if application else (*SDK_1_1_FILES,*EVERYDAY_FILES) if everyday else SDK_1_1_FILES if current else (LEGACY_FILES if legacy else SDK_1_0_FILES)
+    expected_files=SDK_1_1_FILES if current else (LEGACY_FILES if legacy else SDK_1_0_FILES)
+    if everyday:
+        expected_files=(*expected_files,*everyday_files(proof['toolchain']))
+    if application:
+        expected_files=(*expected_files,*APPLICATION_FILES)
     require(isinstance(pins,dict) and set(pins)==set(expected_files) and
         all(isinstance(digest,str) and re.fullmatch('[0-9a-f]{64}',digest) and inventory.get(name)==digest
             for name,digest in pins.items()),'SDK compiled standard-library pins differ')

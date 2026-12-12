@@ -121,8 +121,16 @@ server fn main()->unit!{ffi,io}{BODY}
    def repair(match):
     word=match.group();return 'legacy_'+word if word in ('resource_close','resource_is_open') else word
    candidate['files']={file:TOKENS.sub(repair,text) for file,text in candidate['files'].items()}
-   path=project/'reviewed.graph.json';_write(path,{'schema':'nex.graph/2','language':'0.20','revision':data['head'],'source':candidate['files'][candidate['entry']],'bundle':candidate});args=[path]
+   plan=cli('migrate','--kind','plan',cwd=project)
+   reviewed=plan['candidate']
+   _require(plan['origin_verified'] and plan['graph_read_only'] and not plan['target_valid']
+            and plan['target_diagnostic']['code']=='E_DUPLICATE' and _state(database)==before
+            and reviewed['origin_revision']==data['head'] and reviewed['sources']==selected['bundle']
+            and reviewed['target_language']==language,'resource migration plan differs from the retained source')
+   reviewed['sources']=candidate
+   path=project/'reviewed-candidate.json';_write(path,reviewed);args=['--candidate',path]
   changed=cli('migrate',*args,'--expected-revision',data['head'],cwd=project)
+  if args:_require(changed['candidate_used'],'resource migration ignored the reviewed repair')
   _require(changed['origin_verified'] and changed['origin_language']=='0.20' and changed['language']==feature['language'],'origin or migration target differs')
   after=_state(database);_retained(before,after,changed['revision'])
   cli('migrate','--revision','HEAD',cwd=project)

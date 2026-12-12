@@ -240,7 +240,7 @@ def freeze(output, *, compiler, cpp, weights, lm_home, runtime, pilot=False):
     env = dict(os.environ, NEX_RESOURCE_DIR=str(ROOT))
     def info(args): return a.decode(subprocess.check_output(list(map(str,args)),env=env,timeout=30))
     descriptor = info([compiler,'describe','--json']); index = info([compiler,'describe','--kind','index','--json'])
-    if index.get('language') != '0.28': raise ValueError('selected compiler must advertise0.28')
+    if index.get('language') != '0.30': raise ValueError('selected compiler must advertise 0.30')
     doctor = info([compiler,'doctor','--json'])
     output.mkdir(parents=True,exist_ok=False)
     (output/'weights.json').write_bytes(Path(weights).read_bytes())

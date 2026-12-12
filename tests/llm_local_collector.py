@@ -312,10 +312,10 @@ class Version2Collection(unittest.TestCase):
             cpp=root/'clang++';cpp.write_bytes(b'synthetic native compiler')
             lm=root/'lm';(lm/'bin').mkdir(parents=True);(lm/'bin/lms').write_bytes(b'synthetic lms')
             weights=root/'weights.json';v2.acceptance.save(weights,{'files':[{'path':'synthetic-Q8_0.gguf','sha256':'a'*64}]})
-            identity={'language':'0.28','compiler_build':'synthetic-build','descriptor_hash':'synthetic-descriptor','fields':[]}
+            identity={'language':'0.30','compiler_build':'synthetic-build','descriptor_hash':'synthetic-descriptor','fields':[]}
             descriptor={'project_languages':['0.28','0.29','0.30']}
             def info(argv,**kwargs):
-                if 'doctor' in argv:return json.dumps({'version':'0.280.1'}).encode()
+                if 'doctor' in argv:return json.dumps({'version':'1.4.0'}).encode()
                 return json.dumps(identity if '--kind' in argv else descriptor).encode()
             compiled={'compiler_sha256':v2.engine.sha(compiler),'identity':identity,
                 'guides':{kind:{'text':(ROOT/name).read_text(encoding='utf-8')}for kind,name in
@@ -366,7 +366,7 @@ class Version3Collection(unittest.TestCase):
                        'hash':hashlib.sha256((ROOT/path).read_bytes()).hexdigest()}
                 for kind,path in v3.references.GUIDE_PATHS.items()}
         return {'schema':'nex.llm-compiled-references/3','compiler_sha256':compiler_hash,
-            'identity':{'language':'0.28','compiler_build':'synthetic-v3',
+            'identity':{'language':'0.30','compiler_build':'synthetic-v3',
                         'descriptor_hash':'synthetic-descriptor','fields':[]},
             'guides':guides,'document_paths':v3.references.GUIDE_PATHS,'explanations':{}}
 
@@ -454,7 +454,7 @@ class Version3Collection(unittest.TestCase):
                 {'path':'synthetic-Q8_0.gguf','sha256':'a'*64}]})
             compiled=self.compiled(v3.engine.sha(compiler));identity=compiled['identity']
             def info(argv,**kwargs):
-                if 'doctor' in argv:return json.dumps({'version':'0.280.1'}).encode()
+                if 'doctor' in argv:return json.dumps({'version':'1.4.0'}).encode()
                 return json.dumps(identity if '--kind' in argv else {'project_languages':['0.28','0.29','0.30']}).encode()
             output=root/'new-freeze'
             with patch.object(v3.engine,'host_facts',return_value={'runtime':'synthetic','files':[]}), \

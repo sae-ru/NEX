@@ -124,9 +124,11 @@ class Numbers(harness.ToolchainCase):
         self.source(fixture['source']);self.historical_store('0.10-intrinsic')
         self.cli('migrate',ok=False);history=self.cli('history')
         self.assertEqual(history['head'],fixture['revision']);self.assertEqual(len(history['revisions']),1)
-        repaired=copy.deepcopy(fixture['graph']);source=fixture['source'].replace('as_f64','legacy_float')
-        repaired['source']=source;repaired['bundle']['files']['main.nex']=source
-        patch=self.root/'repair.json';patch.write_text(json.dumps(repaired), newline="\n");self.cli('migrate',patch)
+        repaired=self.cli('migrate','--kind','plan')['candidate']
+        self.assertEqual(repaired['sources'],fixture['graph']['bundle'])
+        repaired['sources']['files']['main.nex']=fixture['source'].replace('as_f64','legacy_float')
+        patch=self.root/'repair.json';patch.write_text(json.dumps(repaired), newline="\n")
+        self.assertTrue(self.cli('migrate','--candidate',patch,'--expected-revision',history['head'])['candidate_used'])
         self.assertEqual(self.cli('run','--revision','HEAD')['stdout'],'42\n')
         old=self.root/'old';self.cli('export','--revision',fixture['revision'],'--directory',old)
         self.assertEqual((old/'main.nex').read_text(),fixture['source'])

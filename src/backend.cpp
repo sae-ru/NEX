@@ -2542,7 +2542,10 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
     for(auto arg:e->args)inspect(arg);
     for(auto arm:e->arms)inspectBlock(arm->body);
   };
-  inspectBlock=[&](const auto &body){for(auto s:body){inspect(s->expr);childBlocks(s,inspectBlock);}};
+  inspectBlock=[&](const auto &body){for(auto s:body){
+    inspect(s->expr);
+    if(s->kind!=Stmt::Match)childBlocks(s,inspectBlock);
+  }};
   for(const auto &f:p.functions)if(names.contains(f.name))inspectBlock(f.body);
   for(const auto &f:p.functions)if(names.contains(f.name)&&usesParallelMap(f))parallel=true;
   for(const auto &library:options.libraries)parallel|=library.parallelCalls;

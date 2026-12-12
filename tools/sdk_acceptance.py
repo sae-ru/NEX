@@ -132,6 +132,63 @@ def require(condition, message):
         raise RuntimeError(message)
 
 
+def exercise_source_syntax(cli, resources, root, browser):
+    """Exercise the installed 1.4 transfer example, editing a private copy only."""
+    project = root / 'transfer-example'
+    project.mkdir()
+    hashes = {}
+    for name in ('nex.json', 'main.nex'):
+        relative = 'examples/source-syntax/' + name
+        data = (resources / relative).read_bytes()
+        hashes[relative] = hashlib.sha256(data).hexdigest()
+        (project / name).write_bytes(data)
+    policy = cli('describe', '--field', 'source_syntax')['value']['unused_results']
+    require(policy['manifest'] == 'strict_results' and policy['init_default'] is True and
+            json.loads((project / 'nex.json').read_text(encoding='utf-8')).get('strict_results') is True,
+            'SDK strict result policy differs from the transfer example')
+    source = project / 'main.nex'
+    original = source.read_bytes()
+    broken = original.replace(b'payment.cents', b'payment.cnts', 1)
+    require(broken != original, 'missing transfer field for the SDK repair check')
+    source.write_bytes(broken)
+    preview = cli('fix', '--all', cwd=project)
+    require(preview['applied'] is False and source.read_bytes() == broken and
+            [edit['diagnostic']['code'] for edit in preview['edits']] == ['E_FIELD'],
+            'SDK repair preview changed the file or missed the field typo')
+    applied = cli('fix', '--all', '--apply', cwd=project)
+    require(applied['applied'] is True and applied['edits'] == preview['edits'] and
+            applied['source_hash'] == preview['candidate_hash'] and source.read_bytes() == original,
+            'SDK repair failed to restore the installed source exactly')
+    require(cli('check', '--strict', cwd=project)['revision'] == applied['revision'],
+            'SDK repair and strict check disagree on the revision')
+    stdout = cli('eval', cwd=project)['stdout']
+    require(stdout == '1485\n', 'SDK transfer evaluation differs')
+    targets = ['native', 'web'] if browser else ['native']
+    for target in targets:
+        flags = ['--target', 'web'] if target == 'web' else []
+        result = cli('test', *flags, cwd=project, timeout=240)
+        require(result['ok'] is True and any(case['name'] == 'transfers::totals' and
+                case['ok'] is True and case.get(target) is True for case in result['tests']),
+                'SDK transfer test did not execute on ' + target)
+    return {'files': hashes, 'repaired': 'E_FIELD', 'revision': applied['revision'],
+            'stdout': stdout, 'targets': targets}
+
+
+def validate_source_syntax(report):
+    evidence = report.get('evidence', {})
+    result = evidence.get('source_syntax')
+    browser = evidence.get('browser_build')
+    require(isinstance(result, dict) and type(browser) is bool and
+            result.get('targets') == (['native', 'web'] if browser else ['native']) and
+            result.get('repaired') == 'E_FIELD' and result.get('stdout') == '1485\n' and
+            isinstance(result.get('revision'), str) and re.fullmatch('[0-9a-f]{64}', result['revision']) and
+            isinstance(result.get('files'), dict) and
+            set(result['files']) == {'examples/source-syntax/main.nex', 'examples/source-syntax/nex.json'} and
+            all(isinstance(digest, str) and re.fullmatch('[0-9a-f]{64}', digest) and
+                report.get('resource_hashes', {}).get(path) == digest for path, digest in result['files'].items()),
+            'SDK transfer repair, execution or resource hashes differ')
+
+
 def exercise_bounded_language_entry(*, cli, run, compiler, resources, root, browser):
     """Actual bounded-entry sub-workflow, also usable by focused source controls.
 
@@ -421,7 +478,8 @@ def language_resource_inventory(resources, resource_names, language, include_std
         streams=sdk_version is None or sdk_stdlib.has_stream_library(sdk_version)
         everyday=any((resources/path).is_file() for path in sdk_stdlib.EVERYDAY_FILES)
         application=any((resources/path).is_file() for path in sdk_stdlib.APPLICATION_FILES)
-        names.extend(path for path in sdk_stdlib.resource_names(streams,everyday,application) if path not in names)
+        names.extend(path for path in sdk_stdlib.resource_names(streams,everyday,application,toolchain=sdk_version)
+                     if path not in names)
     if language in ('0.27','0.28','0.30'):
         names.extend(path for _, path in TYPED_SOURCE_RESOURCE_PINS if path not in names)
     if language in ('0.28','0.30'):
@@ -1327,6 +1385,8 @@ def validate_completed_report(report, *, expected_network_profile='full'):
     if report.get('version') is not None and doctor_version is not None:
         require(report['version']==doctor_version,'SDK acceptance version identities differ')
     version = (doctor_version or report.get('version', '0.0.0')).split('.')
+    if len(version)==3 and all(part.isascii() and part.isdigit() for part in version) and tuple(map(int,version))>=(1,4,0):
+        validate_source_syntax(report)
     if len(version)==3 and all(part.isascii() and part.isdigit() for part in version) and tuple(map(int,version))>=(0,280,0):
         sdk_workboard.validate(report)
     if len(version)==3 and all(part.isascii() and part.isdigit() for part in version) and tuple(map(int,version))>=(0,279,0):
@@ -2233,6 +2293,8 @@ test fn examples() -> unit {
         state['descriptor'] = descriptor
         inventory = {}
         resource_names = [*pack['documents'].values(), *pack['examples'].values()]
+        if tuple(map(int, doctor['version'].split('.'))) >= (1, 4, 0):
+            resource_names.append('examples/source-syntax/nex.json')
         source_errors = descriptor.get('source_exceptions', {})
         if source_errors.get('handler_filters'):
             origin = source_errors['handler_migration_fixture']
@@ -2309,6 +2371,10 @@ test fn examples() -> unit {
         cli('test', cwd=directory)
         cli('run', cwd=directory)
         version = tuple(map(int, report['version'].split('.')))
+        if version >= (1, 4, 0):
+            require(json.loads((directory / 'nex.json').read_text(encoding='utf-8')).get('strict_results') is True,
+                    'SDK init did not enable strict results')
+            report['evidence']['source_syntax'] = exercise_source_syntax(cli, resources, root, args.browser)
         if version >= (0, 166, 0):
             report['evidence']['bounded_language_entry'] = exercise_bounded_language_entry(
                 cli=cli, run=run, compiler=compiler, resources=resources, root=root, browser=args.browser)
@@ -4147,8 +4213,10 @@ pub server fn read()->result<str>!{task,fs}{return file_read_text("unused");}
     def graph_queries():
         project = root / 'graph-query-workflow'
         project.mkdir()
-        (project / 'nex.json').write_text(json.dumps({'schema': 'nex.project/1',
+        manifest = project / 'nex.json'
+        manifest.write_text(json.dumps({'schema': 'nex.project/1',
             'language': report['doctor']['language'], 'entry': 'main.nex'}))
+        current_manifest = manifest.read_bytes()
         source = project / 'main.nex'
         original = ('module sdk_query;fn leaf()->i64{return 40;}'
             'fn middle()->i64{return leaf()+2;}fn main()->unit!{io}{print(middle());}')
@@ -4180,13 +4248,19 @@ pub server fn read()->result<str>!{task,fs}{return file_read_text("unused");}
         context = cli('context', '--symbol', found['nodes'][0]['symbol'], '--revision', revision, cwd=project)
         require('return 40' in context['source'], 'query followup read another declaration')
         source.unlink()
-        (project / 'nex.json').write_text(json.dumps({'language': '0.14', 'entry': 'main.nex'}))
+        manifest.write_text(json.dumps({'language': '0.14', 'entry': 'main.nex'}))
         require(cli('search', '--query', 'leaf', '--field', 'symbol', '--revision', revision, cwd=project) == found and
                 cli('subgraph', '--symbol', 'main', '--depth', '2', '--revision', revision, cwd=project) == graph and
                 cli('changes', cwd=project) == changes, 'query depended on physical source or changed graph history')
         patch = project / 'discovered-repair.json'
         patch.write_text(json.dumps({'expected_revision': revision, 'expected_source_hash': found['source_hash'],
             'replacements': [{'name': found['nodes'][0]['symbol'], 'source': 'fn leaf()->i64{return 41;}'}]}))
+        # Archived reads ignore stale metadata. A write must respect the current project policy.
+        if tuple(map(int, report['version'].split('.'))) >= (1, 4, 0):
+            denied = cli('apply', '--patch', patch, cwd=project, expected_success=False)
+            require(denied.get('code') == 'E_LANGUAGE_VERSION' and cli('changes', cwd=project) == changes,
+                    'stale project policy did not reject the repair without changing history')
+        manifest.write_bytes(current_manifest)
         after = cli('apply', '--patch', patch, cwd=project)['revision']
         require(cli('eval', '--revision', after, cwd=project)['stdout'] == '43\n' and
                 cli('run', '--revision', after, cwd=project)['stdout'] == '43\n' and not source.exists(),

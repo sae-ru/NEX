@@ -219,8 +219,13 @@ client test fn browser_test()->unit{let file:fn(i64)->i64=fn(n:i64)->i64{return 
         for key,source in bundle['files'].items():
             for name in names:source=re.sub(r'\b'+name+r'\b','LegacyFile' if name=='file' else 'legacy_'+name,source)
             bundle['files'][key]=source
-        candidate=self.root/'repair.json';candidate.write_text(json.dumps({'schema':'nex.graph/2','language':'0.13','revision':old,'bundle':bundle}), newline="\n")
-        current=self.cli('migrate',candidate);self.assertEqual(current['language'],harness.CURRENT_LANGUAGE)
+        reviewed=self.cli('migrate','--kind','plan')['candidate']
+        self.assertEqual(reviewed['sources'],json.loads(original))
+        reviewed['sources']=bundle
+        candidate=self.root/'repair.json';candidate.write_text(json.dumps(reviewed), newline="\n")
+        current=self.cli('migrate','--candidate',candidate,'--expected-revision',old)
+        self.assertTrue(current['candidate_used'])
+        self.assertEqual(current['language'],harness.CURRENT_LANGUAGE)
         self.assertEqual(self.cli('run','--revision','HEAD')['stdout'],fixture['stdout']);self.cli('test','--revision','HEAD','--target','web')
         with sqlite_connection(self.root/'.nex/graph.db') as db:
             self.assertEqual(db.execute('SELECT source FROM revisions WHERE hash=?',(old,)).fetchone()[0],original)

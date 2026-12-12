@@ -275,10 +275,13 @@ class MigrationChecks:
         with sqlite_connection(public/'.nex/graph.db') as db: db.executescript(sql_bytes.decode())
         for name, content in physical.items(): (public/name).write_bytes(content)
         start = database_state(public/'.nex/graph.db')
-        reviewed = copy.deepcopy(original); reviewed['source'] = repaired; reviewed['bundle'] = candidate
-        path = self.output/'reviewed-current-from018.graph.json'; write_json(path, reviewed)
-        migrated = self.cli('public-current-reviewed018', 'migrate', path, cwd=public)
-        assert migrated['revision'] == selected and migrated['origin_verified']
+        revision = original['revision']
+        reviewed = self.cli('public-current-plan018', 'migrate', '--revision', revision, '--kind', 'plan', cwd=public)['candidate']
+        assert reviewed['sources'] == original['bundle'] and candidate['files'][candidate['entry']] == repaired
+        reviewed['sources'] = candidate
+        path = self.output/'reviewed-current-from018.json'; write_json(path, reviewed)
+        migrated = self.cli('public-current-reviewed018', 'migrate', '--revision', revision, '--candidate', path, cwd=public)
+        assert migrated['revision'] == selected and migrated['origin_verified'] and migrated['candidate_used']
         assert migrated['origin_language'] == OLD_LANGUAGE and migrated['language'] == language
         retained_rows(start, database_state(public/'.nex/graph.db'), selected)
         self.checks.append('retained019_remains_explicit_and_public_current_recheck_preserves018_019_history')

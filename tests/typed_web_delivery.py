@@ -162,14 +162,14 @@ def agreement_cases():
  old_projection=golden['web_projection'];projection=new['web_projection']
  assert projection.keys()==old_projection.keys()
  assert all(projection[key]==old_projection[key] for key in ['schema','language','revision'])
- assert projection['files'].keys()==old_projection['files'].keys()
- # Retained source/map identities remain exact. Shared runtime fixes and the
- # current TypeScript library target are compiler resources, not archived026
- # source. Pin these two assets to this run's actual checked production build;
- # all other original149 asset hashes must remain unchanged.
+ # The compiler now ships the browser binding contract and its empty adapter
+ # with every web app. Pin shared assets to the checked production build and
+ # keep the original source, map and all other SDK149 hashes exact.
+ added={'src/binding-contract.ts','src/browser-bindings.ts'}
+ assert projection['files'].keys()==old_projection['files'].keys()|added
  current=json.loads((output/'pure/plan.stdout').read_text())['components'][0]['web_projection']
- current_assets={'src/nex-task-runtime.ts','tsconfig.json'}
- changed=[name for name in projection['files'] if projection['files'][name]!=old_projection['files'][name]]
+ current_assets=added|{'src/nex-task-runtime.ts','src/nex-runtime.ts','src/renderer.tsx','tsconfig.json','vite.config.js'}
+ changed=[name for name in projection['files'] if projection['files'][name]!=old_projection['files'].get(name)]
  assert set(changed)<=current_assets
  for name in projection['files']:
   expected=current['files'][name] if name in current_assets else old_projection['files'][name]

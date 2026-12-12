@@ -301,6 +301,33 @@ class SourceCompatibilityHost(unittest.TestCase):
             import sdk_compatibility
         self.compat = sdk_compatibility
 
+    def test_nested_example_projects_get_independent_copies(self):
+        import sdk_compat_examples as examples
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / 'examples'
+            projects = ('bytes-construction', 'bytes-construction/effects', 'bytes-construction/tasks')
+            for name in projects:
+                project = source / name
+                project.mkdir(parents=True)
+                (project / 'nex.json').write_text('{"language":"0.30","entry":"main.nex"}')
+                (project / 'main.nex').write_text(name)
+            copies = set()
+
+            def observe(nex, project, name, build, cache, origin):
+                self.assertEqual((project / 'main.nex').read_text(), name)
+                self.assertFalse(any(p == project or p in project.parents or project in p.parents for p in copies))
+                copies.add(project)
+                (project / 'main.nex').write_text('changed in one copy')
+                return [{'entry': 'main.nex', 'source_checked': True}]
+
+            with mock.patch.object(examples, 'observe', observe), mock.patch.object(examples, 'PUBLISHED_02801', set()):
+                report = examples.check_examples('old', 'new', source, root / 'work')
+            self.assertTrue(report['ok'], report)
+            self.assertEqual(len(copies), 2 * len(projects))
+            for name in projects:
+                self.assertEqual((source / name / 'main.nex').read_text(), name)
+
     def test_1x_stdlib_preserves_the_insertion_ordered_map_even_with_an_older_baseline(self):
         from sdk_compat_stdlib import API_1_0, BASELINE, check_1x, compatible
         stable = json.loads(API_1_0.read_bytes())
@@ -1086,6 +1113,23 @@ class DistributionWorkflow(unittest.TestCase):
 
     def test_workboard_accepts_explicit_generation_and_production_scopes(self):
         for browser in [False,True]:acceptance.sdk_workboard.validate(self.workboard_report(browser))
+
+    def test_workboard_inventory_tracks_every_shipped_application_file(self):
+        module=acceptance.sdk_workboard
+        example=Path(__file__).resolve().parents[1]/'examples/workboard'
+        files={p.relative_to(example).as_posix() for p in example.rglob('*') if p.is_file()
+               and not {'.nex','var','node_modules','__pycache__'}.intersection(p.relative_to(example).parts)}
+        self.assertEqual(set(module.EXAMPLE_FILES),files)
+        legacy=self.workboard_report()
+        legacy['version']='1.3.0'
+        board=legacy['evidence']['workboard']
+        for name in files-set(module.LEGACY_EXAMPLE_FILES):
+            board['application']['source_files'].pop(name)
+            board['resource_sha256'].pop('examples/workboard/'+name)
+        module.validate(legacy)
+        legacy['version']='1.4.0'
+        with self.assertRaisesRegex(RuntimeError,'resource identities differ'):
+            module.validate(legacy)
 
     def test_workboard_requires_resources_compiler_profiles_and_clean_servers(self):
         for edit in [lambda r:r['resource_hashes'].pop('tests/workboard_controller.mjs'),

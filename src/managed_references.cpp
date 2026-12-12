@@ -31,7 +31,12 @@ bool usesManagedReferences(const Program &program,const std::set<std::string> &e
     for(const auto &capture:function.captures)if(containsManagedReference(program,capture.type))return true;
     bool local=false;std::function<void(E)> expression;std::function<void(const std::vector<S>&)> block;
     expression=[&](E value){if(value){local|=containsManagedReference(program,value->type);for(auto argument:value->args)expression(argument);for(auto arm:value->arms)block(arm->body);}};
-    block=[&](const auto &statements){for(auto statement:statements){local|=containsManagedReference(program,statement->type);expression(statement->expr);childBlocks(statement,block);}};
+    block=[&](const auto &statements){for(auto statement:statements){
+      local|=containsManagedReference(program,statement->type);
+      expression(statement->expr);
+      // A statement match owns its arm bodies through the expression above.
+      if(statement->kind!=Stmt::Match)childBlocks(statement,block);
+    }};
     block(function.body);if(local)return true;
     for(const auto &dependency:function.dependencies)if(visit(program.function(dependency)))return true;
     return false;

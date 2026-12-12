@@ -32,7 +32,7 @@ def main():
         (out/(label+'.stdout')).write_bytes(value.stdout);(out/(label+'.stderr')).write_bytes(value.stderr);row['exit_code']=value.returncode;save()
         assert value.returncode==expected,(label,value.stdout[-3000:],value.stderr[-3000:]);return value
     try:
-        fixture=out/'fixture';fixture.mkdir();(fixture/'nex.json').write_text(json.dumps({'schema':'nex.project/1','language':'0.28','entry':'main.nex'})+'\n')
+        fixture=out/'fixture';fixture.mkdir();(fixture/'nex.json').write_text(json.dumps({'schema':'nex.project/1','language':'0.30','entry':'main.nex'})+'\n')
         (fixture/'main.nex').write_text('module float_source;pub fn transform(x:f64,y:f64)->f64{return x/y;}\n')
         project=out/'prepared'
         run('prepare',[sys.executable,'-B',source/'prepare.py','--compiler',compiler,'--resources',resources,'--emitter',emitter,'--frontend-archive',frontend,'--source-project',fixture,'--symbol','transform','--source-only','--output',project])

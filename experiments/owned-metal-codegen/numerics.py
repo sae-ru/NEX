@@ -65,7 +65,7 @@ def main():
         directory.mkdir()
         cpu = directory / "source"
         cpu.mkdir()
-        (cpu / "nex.json").write_text(json.dumps({"schema": "nex.project/1", "language": "0.28", "entry": "main.nex"}) + "\n")
+        (cpu / "nex.json").write_text(json.dumps({"schema": "nex.project/1", "language": "0.30", "entry": "main.nex"}) + "\n")
         (cpu / "main.nex").write_text("module generated_gpu;\n" + text + "\nfn main()->unit{}\n")
         project = directory / "provider"
         run(name + "-prepare", [sys.executable, "-B", source / "prepare.py", "--sdk", sdk, "--source-project", cpu, "--symbol", "transform", "--output", project, "--cxx", cxx], directory)
@@ -79,7 +79,7 @@ def main():
     def compare(name, directory, project, metadata, text, body, kernels, errors):
         caller = directory / "caller"
         caller.mkdir()
-        (caller / "nex.json").write_text(json.dumps({"schema": "nex.project/1", "language": "0.28", "entry": "main.nex", "libraries": {"std": str(project / "stdlib")}}) + "\n")
+        (caller / "nex.json").write_text(json.dumps({"schema": "nex.project/1", "language": "0.30", "entry": "main.nex", "libraries": {"std": str(project / "stdlib")}}) + "\n")
         prefix = (project / "main.nex").read_text().split("server fn main()->unit")[0]
         (caller / "main.nex").write_text(prefix + "\n" + lifetime.HELPERS.split("server fn owned_output")[0] + "\n" + text + "\nserver fn main()->unit !{task,ffi,io,throw}{" + body + "print(42);}\n")
         foreign = project / "foreign.json"

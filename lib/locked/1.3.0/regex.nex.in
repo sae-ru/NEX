@@ -1,0 +1,17 @@
+/// Unicode regular expressions using the native ICU engine.
+module std::regex;
+
+/// A half-open range in Unicode scalar indices. Both endpoints are -1 for an unmatched capture.
+pub struct Span { start: i64; end: i64; }
+
+// The first span covers the whole match. Then come the numbered capture groups.
+/// Find the first match and return its span followed by the numbered capture spans. An empty list means no match.
+pub server fn search(pattern: str, value: str) -> result<list<Span>> {
+  let pairs: list<i64> = regex_search(pattern, value)?;
+  return ok(list(len(pairs) / 2, fn(i: i64) -> Span { return Span(pairs[2 * i], pairs[2 * i + 1]); }));
+}
+
+/// Test whether the pattern matches the entire string.
+pub server fn fullmatch(pattern: str, value: str) -> result<bool> {
+  return regex_fullmatch(pattern, value);
+}

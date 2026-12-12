@@ -27,7 +27,7 @@ def add(name, language, initial, solution, other=None):
     prefix = {'nex': 'module candidate;\n', 'cpp': CPP, 'python': PY}[language]
     start, correct = {file: prefix + initial.strip() + '\n'}, {file: prefix + solution.strip() + '\n'}
     if language == 'nex':
-        manifest = json.dumps({'schema': 'nex.project/1', 'language': '0.28', 'entry': file}) + '\n'
+        manifest = json.dumps({'schema': 'nex.project/1', 'language': '0.30', 'entry': file}) + '\n'
         start['nex.json'] = correct['nex.json'] = manifest
     for path, values in (other or {}).items():
         start[path], correct[path] = values

@@ -230,7 +230,7 @@ server fn owned_output(session:d::Session,a:bytes,b:bytes,count:i64)->d::Buffer 
         for name, (body, kernels, errors, quota, code, timeout, pending) in cases.items():
             directory = out / name
             directory.mkdir()
-            (directory / "nex.json").write_text(json.dumps({"schema": "nex.project/1", "language": "0.28", "entry": "main.nex", "libraries": {"std": str(project / "stdlib")}}) + "\n", encoding="utf-8")
+            (directory / "nex.json").write_text(json.dumps({"schema": "nex.project/1", "language": "0.30", "entry": "main.nex", "libraries": {"std": str(project / "stdlib")}}) + "\n", encoding="utf-8")
             (directory / "main.nex").write_text(prefix + "\nserver fn main()->unit !{task,ffi,io,throw}{" + body + "print(42);}\n", encoding="utf-8")
             checked = json.loads(run(name + "-check", [compiler, "check", "--json"], directory).stdout)
             row = {"name": name, "checked_revision": checked["revision"], "expected_kernels_per_backend": kernels, "expected_failed_kernels_per_backend": errors,

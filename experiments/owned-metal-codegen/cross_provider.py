@@ -44,7 +44,7 @@ def main():
   return {'buffers_released':len(released),'worker_retired':True,'kernel_or_reader_started':False}
  try:
   for name,body in cases.items():
-   directory=out/name;directory.mkdir();(directory/'nex.json').write_text(json.dumps({'schema':'nex.project/1','language':'0.28','entry':'main.nex','libraries':{'std':str(project/'stdlib')}})+'\n')
+   directory=out/name;directory.mkdir();(directory/'nex.json').write_text(json.dumps({'schema':'nex.project/1','language':'0.30','entry':'main.nex','libraries':{'std':str(project/'stdlib')}})+'\n')
    (directory/'main.nex').write_text(prefix+'\nserver fn main()->unit !{task,ffi,io,throw}{'+body+'print(42);}')
    config=json.loads((project/'foreign.json').read_bytes());config['module_limit']=2;config['libraries']['gpu']['directory']=str(project/'bundle');config['libraries']['other']=grant
    catalogue=directory/'foreign.json';catalogue.write_text(json.dumps(config,indent=2)+'\n');run(name+'-check',[compiler,'check','--json'],directory)

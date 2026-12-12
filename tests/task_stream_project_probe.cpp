@@ -31,7 +31,8 @@ int main(int argc,char **argv){try{
   auto value=llvm::json::parse(readFile(text("capture")));if(!value)throw Error("E_JSON",llvm::toString(value.takeError()));
   if(o.getBoolean("public_api").value_or(false)){
    auto language=value->getAsObject()->getString("language");
-   if(language=="0.28")sourceLanguage=SourceLanguage::Contracts028;
+   if(language=="0.30")sourceLanguage=SourceLanguage::References030;
+   else if(language=="0.28")sourceLanguage=SourceLanguage::Contracts028;
    else if(language=="0.29")sourceLanguage=SourceLanguage::Contracts029;
    else if(language=="0.27")sourceLanguage=SourceLanguage::TypedErrors027;
    else if(language=="0.26")sourceLanguage=SourceLanguage::ExceptionHandlers026;

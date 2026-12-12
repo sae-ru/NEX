@@ -53,7 +53,7 @@ def main():
         fixture.mkdir()
         assert sha(source / "fixture.nex") == verifier.FIXTURE_SHA256
         (fixture / "main.nex").write_bytes((source / "fixture.nex").read_bytes())
-        (fixture / "nex.json").write_text(json.dumps({"schema": "nex.project/1", "language": "0.28", "entry": "main.nex"}) + "\n")
+        (fixture / "nex.json").write_text(json.dumps({"schema": "nex.project/1", "language": "0.30", "entry": "main.nex"}) + "\n")
         project = out / "prepared"
         run("prepare", [sys.executable, "-B", source / "prepare.py", "--compiler", compiler, "--resources", resources,
             "--emitter", emitter, "--frontend-archive", frontend, "--source-project", fixture, "--symbol", "transform", "--source-only", "--acceptance-gate", "--output", project])

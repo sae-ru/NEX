@@ -155,11 +155,14 @@ server fn main()->unit!{fs}{
         self.assertEqual(json.loads((old/'nex.json').read_text())['language'],'0.17');self.assertEqual(json.loads((new/'nex.json').read_text())['language'],harness.CURRENT_LANGUAGE)
         self.assertEqual((old/'main.nex').read_text(),(new/'main.nex').read_text())
         self.assertEqual(self.cli('graph','--revision',fixture['reserved_revision'],ok=False)['code'],'E_LANGUAGE_VERSION')
-        repaired=copy.deepcopy(fixture['reserved_graph'])
+        origin=fixture['reserved_revision']
+        repaired=self.cli('migrate','--revision',origin,'--kind','plan')['candidate']
         source=fixture['reserved_source'].replace('parallel_map','legacy_map')
-        repaired['source']=source;repaired['bundle']['files']['main.nex']=source
+        repaired['sources']['files']['main.nex']=source
         patch=self.root/'repair.json';patch.write_text(json.dumps(repaired), newline="\n");stable=harness.database_rows(database)
-        self.cli('migrate',patch);after=harness.database_rows(database)
+        applied=self.cli('migrate','--revision',origin,'--candidate',patch,'--expected-revision',current)
+        self.assertTrue(applied['candidate_used'])
+        after=harness.database_rows(database)
         for name,rows in stable[1].items():
             if name!='head':self.assertLessEqual(set(map(repr,rows)),set(map(repr,after[1][name])),name)
         self.assertEqual(self.cli('eval','--revision','HEAD')['value'],42)

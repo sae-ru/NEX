@@ -84,10 +84,13 @@ class ResourceMigrationChecks(MigrationChecks):
      return 'legacy_'+word
     fixed['files']={file:TOKENS.sub(repair,text) for file,text in fixed['files'].items()}
     assert len(repairs)==4 and '"resource_close and resource_is_open"' in fixed['files']['main.nex']
-    candidate=project/'reviewed-candidate.graph.json'
-    write_json(candidate,{'schema':'nex.graph/2','revision':metadata['head'],'language':'0.20','source':fixed['files'][fixed['entry']],'bundle':fixed})
+    candidate=project/'reviewed-candidate.json'
+    reviewed=self.cli(name+'-plan','migrate','--kind','plan',cwd=project)['candidate']
+    assert reviewed['sources']==original and reviewed['origin_revision']==metadata['head']
+    reviewed['sources']=fixed
+    write_json(candidate,reviewed)
     write_json(project/'reviewed-token-repairs.json',repairs)
-    arguments=['migrate',candidate]
+    arguments=['migrate','--candidate',candidate]
    else:arguments=['migrate']
    migrated=self.cli(name+'-migrate',*arguments,'--expected-revision',metadata['head'],cwd=project)
    current=migrated['revision']

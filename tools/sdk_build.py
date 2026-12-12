@@ -150,7 +150,8 @@ def plan(config, source, output, *, with_plugins=False):
               'release_qualification': False}
     if with_plugins:
         plugin_inputs = {'tools/package_codex_plugin.py', 'plugins/nex/plugin.json',
-                         '.agents/plugins/marketplace.json', 'docs/codex-plugin-install.md'}
+                         '.agents/plugins/marketplace.json', '.claude-plugin/marketplace.json',
+                         'docs/codex-plugin-install.md'}
         if not plugin_inputs <= set(tracked):
             raise ValueError('committed source lacks the plugin packaging inputs')
         plugin = decode(git(source, 'show', commit + ':plugins/nex/plugin.json'))

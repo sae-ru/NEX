@@ -472,7 +472,11 @@ public:
     if(p.sourceLanguage==SourceLanguage::SourceExceptions025Prototype&&!exceptionPrototype)throw Error("E_EXCEPTION_BACKEND","private source exceptions require the dedicated experimental TypeScript emitter");
     if(!privateSource){for(const auto &f:p.functions)for(const auto &o:operationTree(p,f))if(o.ast)sites[o.ast]=o.site;return;}
     size_t sequence=0;std::function<void(E)> expression;std::function<void(const std::vector<S>&)> body;
-    body=[&](const auto &statements){for(auto s:statements){sites.try_emplace(s.get(),"private-"+std::to_string(++sequence));expression(s->expr);childBlocks(s,body);}};
+    body=[&](const auto &statements){for(auto s:statements){
+      sites.try_emplace(s.get(),"private-"+std::to_string(++sequence));
+      expression(s->expr);
+      if(s->kind!=Stmt::Match)childBlocks(s,body);
+    }};
     expression=[&](E e){if(!e)return;sites.try_emplace(e.get(),"private-"+std::to_string(++sequence));for(auto a:e->args)expression(a);for(auto arm:e->arms)body(arm->body);};
     for(const auto &f:p.functions)body(f.body);
   }

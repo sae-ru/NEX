@@ -76,6 +76,8 @@ find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
 message(STATUS "NEX uses LLVM ${LLVM_PACKAGE_VERSION} and MLIR at ${MLIR_DIR}")
 
 file(GLOB_RECURSE NEX_COMPILER_FILES CONFIGURE_DEPENDS "src/*.cpp" "src/*.h" "include/*.h" "runtime/*.cpp" "runtime/*.c" "runtime/*.h" "runtime/*.hpp" "runtime/*.manifest")
+file(GLOB NEX_LOCKED_STDLIB CONFIGURE_DEPENDS "lib/locked/1.3.0/*.nex.in")
+list(APPEND NEX_COMPILER_FILES ${NEX_LOCKED_STDLIB})
 list(APPEND NEX_COMPILER_FILES "${CMAKE_CURRENT_SOURCE_DIR}/tools/windows/nex.manifest" "${CMAKE_CURRENT_SOURCE_DIR}/tools/windows/nex.rc.in")
 list(APPEND NEX_COMPILER_FILES "${CMAKE_CURRENT_SOURCE_DIR}/lib/text.nex"
   "${CMAKE_CURRENT_SOURCE_DIR}/lib/list.nex" "${CMAKE_CURRENT_SOURCE_DIR}/lib/math.nex"

@@ -50,10 +50,11 @@ client test fn correct()->unit{assert(initial()==42);}''', newline="\n")
         shutil.copytree(harness.REPO/'examples/project-tasks',example,ignore=shutil.ignore_patterns('.nex'))
         contract=json.loads((example/'task.json').read_text())
         metadata=json.loads((example/'nex.json').read_text())
-        self.assertEqual(contract['language'],metadata['language'])
-        self.assertEqual(contract['language'],harness.CURRENT_LANGUAGE)
+        self.assertEqual(metadata['language'],harness.CURRENT_LANGUAGE)
+        self.assertEqual(contract['language'],'0.28')  # Independent acceptance protocol.
         scaffold=self.cli('task','nex.build.json','--kind','init','--component','app',
             '--configuration','debug',cwd=example,timeout=120)
+        self.assertEqual(contract['language'],scaffold['language'])
         self.assertEqual(contract['programs'],scaffold['programs'])
         self.assertEqual([c['tests'] for c in contract['checks'] if c['kind']=='test'],
             [c['tests'] for c in scaffold['checks'] if c['kind']=='test'])

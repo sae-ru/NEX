@@ -86,7 +86,7 @@ def main():
     stdlib.mkdir()
     for name in ["compute.nex", "device.nex"]:
         shutil.copyfile(resources / "lib" / name, stdlib / name)
-    write(out / "nex.json", {"schema": "nex.project/1", "language": "0.28", "entry": "main.nex", "libraries": {"std": "./stdlib"}})
+    write(out / "nex.json", {"schema": "nex.project/1", "language": "0.30", "entry": "main.nex", "libraries": {"std": "./stdlib"}})
     template = (source / "main.nex.in").read_text().replace("@INDEX@", str(args.index)).replace("@ARGUMENTS@", str(len(generated["parameter_types"]))).replace("@ROOT_HASH@", root_hash)
     (out / "main.nex").write_text(template.replace("@PIN@", "0" * 64))
     run("check-template", [compiler, "check", "--json"])

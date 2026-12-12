@@ -2,7 +2,7 @@
 
 Status: **prepared host controls, local collector and scoped macOS isolation;
 task observations require their own frozen campaign evidence**. Applies to NEX
-language0.28. The [catalogue](tasks.json) contains ten language-neutral tasks
+language 0.30. The [catalogue](tasks.json) contains ten language-neutral tasks
 based on pinned learning examples. Those files establish provenance; they are
 not measured model candidates. [Preparation and executable acceptance](README.md)
 now cover all30 starting bundles,32 visible and29 host-only cases. The

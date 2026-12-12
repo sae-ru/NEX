@@ -153,7 +153,7 @@ def main():
         if args.toolchain:
             doctor_command += ["--toolchain", args.toolchain.resolve(strict=True)]
         doctor = json.loads(run("doctor", doctor_command))
-        assert index["language"] == "0.28" and doctor["language"] == "0.28"
+        assert index["language"] == "0.30" and doctor["language"] == "0.30"
         assert descriptor["source_resources"]["source_task_bridge"]
         assert descriptor["resource_regions"]["dependency_graph"]["C_table_parent_creation"]
         assert descriptor["foreign_trap_reporting"]["C_table_prefix"] == "NEX_FFI_V1_TRAP_SIZE"
@@ -179,7 +179,7 @@ def main():
             functions = generated["function_map"]
             assert generated["functions"] == {row["name"]: row["hash"] for row in functions}
         write(generation / "report.json", generated)
-        assert generated["ok"] and generated["language"] == "0.28" and generated["input_layout"] == "columns"
+        assert generated["ok"] and generated["language"] == "0.30" and generated["input_layout"] == "columns"
         assert generated["kernel"] == "nex_generated_cuda_map"
         assert not generated["driver_initialized"] and not generated["device_executed"]
         assert generated["shader_sha256"] == sha(generation / "kernel.cu")
@@ -196,7 +196,7 @@ def main():
         (out / "stdlib").mkdir()
         for name in ["compute.nex", "device.nex"]:
             shutil.copyfile(resources / "lib" / name, out / "stdlib" / name)
-        write(out / "nex.json", {"schema": "nex.project/1", "language": "0.28", "entry": "main.nex", "libraries": {"std": "./stdlib"}})
+        write(out / "nex.json", {"schema": "nex.project/1", "language": "0.30", "entry": "main.nex", "libraries": {"std": "./stdlib"}})
         value_abi = generated.get("value_abi")
         list_values = bool(value_abi and "list_capacity" in value_abi)
         byte_values = bool(value_abi and "byte_capacity" in value_abi)
@@ -266,7 +266,7 @@ def main():
         report = {"schema": "nex.experimental-owned-CUDA-codegen-preparation/1", "ok": True,
             "experimental": True, "compiler_sha256": pins["compiler"], "emitter_sha256": pins.get("emitter", pins["compiler"]),
             "frontend_archive_sha256": pins.get("frontend"), "emitter": "standalone" if emitter else "public_checked_AST",
-            "emission_schema": generated["schema"], "compiler_build": index["compiler_build"], "descriptor_hash": index["descriptor_hash"], "compiler_index": index, "source_language": "0.28",
+            "emission_schema": generated["schema"], "compiler_build": index["compiler_build"], "descriptor_hash": index["descriptor_hash"], "compiler_index": index, "source_language": "0.30",
             "source_revision": generated["revision"], "emission_sha256": sha(generation / "report.json"),
             "kernel_sha256": generated["shader_sha256"], "root": generated["entry"], "root_hash": root_hash,
             "functions": generated["functions"], "parameter_types": generated["parameter_types"], "result_type": generated["result_type"],

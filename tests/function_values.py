@@ -90,9 +90,12 @@ fn main()->unit!{io}{print(choose(ok(Maybe::Some(42))));}
         self.assertEqual(history['head'],old['revision'])
         self.assertEqual(len(history['revisions']),1)
         fixed=fixture['source'].replace('serialize<T>','serialize<T:wire>')
-        graph=copy.deepcopy(fixture['graph']);graph['source']=fixed;graph['bundle']['files']['main.nex']=fixed
-        repair=self.root/'repair.json';repair.write_text(json.dumps(graph), newline="\n")
-        current=self.cli('migrate',repair)
+        reviewed=self.cli('migrate','--kind','plan')['candidate']
+        self.assertEqual(reviewed['sources'],fixture['graph']['bundle'])
+        reviewed['sources']['files']['main.nex']=fixed
+        repair=self.root/'repair.json';repair.write_text(json.dumps(reviewed), newline="\n")
+        current=self.cli('migrate','--candidate',repair,'--expected-revision',old['revision'])
+        self.assertTrue(current['candidate_used'])
         self.assertEqual(current['language'],harness.CURRENT_LANGUAGE)
         self.assertEqual({r['language'] for r in self.cli('history')['revisions']},{'0.9',harness.CURRENT_LANGUAGE})
         self.assertEqual(self.cli('run','--revision','HEAD')['stdout'],'"42"\n')

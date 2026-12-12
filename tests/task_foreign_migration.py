@@ -105,6 +105,11 @@ class PublicMigrationChecks(MigrationChecks):
   invalid=project/'invalid-target.graph.json'
   write_json(invalid,{'schema':'nex.graph/2','language':'0.21','revision':row['revision'],'bundle':candidate})
   rejected=self.cli('invalid-current-target','migrate',invalid,cwd=project,ok=False)
+  assert rejected['code']=='E_REVISION' and database_state(database)==before
+  plan=self.cli('invalid-target-plan','migrate','--kind','plan','--revision',row['revision'],cwd=project)
+  reviewed=plan['candidate'];reviewed['sources']=candidate
+  invalid_candidate=project/'invalid-target.candidate.json';write_json(invalid_candidate,reviewed)
+  rejected=self.cli('invalid-reviewed-target','migrate','--revision',row['revision'],'--candidate',invalid_candidate,cwd=project,ok=False)
   assert rejected['code']=='E_PARSE' and database_state(database)==before
   # An exported graph authenticates its one supplied origin, not an absent full DB history.
   fresh=self.output/'exported-origin';fresh.mkdir();write_json(fresh/'nex.json',{'schema':'nex.project/1','language':self.current_language,'entry':'main.nex'})
