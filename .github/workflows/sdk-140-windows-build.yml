@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          ref: a2426156401fe9958f3de39df20caeaf902d4818
+          ref: 14b61fd55ebc0650ce4356124206849a9e0b0600
           path: nex-main
       - name: Build and restore the Windows SDK
         shell: pwsh

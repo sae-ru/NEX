@@ -11,7 +11,7 @@ import tarfile
 import urllib.request
 
 source, work, output = (Path(x).resolve() for x in sys.argv[1:])
-revision = "a2426156401fe9958f3de39df20caeaf902d4818"
+revision = "14b61fd55ebc0650ce4356124206849a9e0b0600"
 baseline_hash = "d211e69900f4d8f83ef83886f3d92e8acbef162d63a608d0bcf54a52e0722c61"
 old_name = "nex-sdk-1.3.0-windows-x86_64.tar.gz"
 name = "nex-sdk-1.4.0-windows-x86_64"
