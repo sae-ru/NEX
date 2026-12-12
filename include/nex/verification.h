@@ -1,6 +1,10 @@
 #pragma once
 #include "nex/language.h"
 namespace nex {
+// Bounds for generated test data only, independent of runtime value limits.
+inline constexpr int boundaryMaxString = 4096, boundaryMaxList = 256;
+inline constexpr unsigned boundaryMaxDepth = 12, boundaryMaxNodes = 16384;
+inline constexpr unsigned boundaryMaxCases = 160, boundaryMaxCaseBytes = 524288;
 struct VerificationOptions {
   std::string symbol,directory;
   unsigned solverTimeoutMs=2000,resourceLimit=1000000,totalTimeoutSeconds=30;

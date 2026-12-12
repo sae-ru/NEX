@@ -149,18 +149,53 @@ The input project keeps its original source. Ordinary source synchronization
 can save that source to the graph, but the generated test is never saved
 to the original HEAD.
 
-The generator accepts a pure, non-generic project function with at least one
-source clause and one to eight parameters of type `i64` or `bool`. It solves
-the supported scalar `requires` expressions with checked arithmetic and
-short-circuiting. It probes extrema, −1, 0, 1, both boolean values and up
-to eight reachable integer comparisons at equality and one unit on either
-side. Each sample satisfies all preconditions. For `fee`, the distinct
-inputs are 0, 1, 9999 and 10000. Impossible preconditions, unsupported
-precondition expressions and exhausted precondition solver limits produce
-`E_CONTRACT`.
+Select a pure, non-generic project function with at least one source
+contract and one to eight parameters. Run
+`nex describe --field source_syntax.boundary_tests --json` on the compiler
+that will generate the tests. In builds with aggregate input support, the
+following types compose recursively.
 
-The generator then explores scalar paths through the body, including
-`if`, guarded integer and boolean `match` arms, and pure calls. It searches
+| Input | Probes when permitted by `requires` |
+| --- | --- |
+| `i64` and `bool` | Feasible extrema, −1, 0, 1 and both truth values |
+| `str` | Empty text, one and two Unicode scalars, feasible length extrema and their neighbours, a quote, NUL, 🌍 and U+10FFFF |
+| `list<T>` | Empty, singleton and two-element lists, feasible length extrema and their neighbours, element boundaries, equal and distinct pairs |
+| Concrete structure | Each field in declaration order, including imported structures and concrete generic instantiations |
+
+For example, `nex contract --kind boundaries --symbol transfers::net --json`
+generates `Transfer` values with integer amounts in `0..10000` and string
+fields. The JSON report represents an `i64` as a decimal string, a list as
+an array and a structure as an object. Generated NEX calls use the declared
+types to distinguish integer literals from quoted text. Structure constructors
+must be visible in the selected module.
+
+The solver checks all `requires` clauses with checked arithmetic, defined
+indexing and short-circuit evaluation. It understands `len`, fields, nested
+indices including expressions like `xs[len(xs)-1]`, and equality against
+literals. A guard like `len(xs)==0 || xs[0].points>=0` allows the empty case.
+An unguarded read of `xs[0]` excludes it. Equality between two independent
+symbolic collections, arbitrary string operations and unsupported precondition
+calls produce `E_CONTRACT`. Lists must have concrete element types. Enums,
+resources, `result<T>` and `f64` are outside the input set.
+
+Generation probes the first element recursively. Conditions can constrain
+any index. Unobserved positions use defaults such as zero, false, empty
+containers or the character `a`. The solver also probes reachable comparisons
+at equality and one unit on either side, within a budget of 24 edge probes.
+For `fee` the distinct inputs are 0, 1, 9999 and 10000.
+
+Read `input_limits` in the report. Each string is bounded to 4,096 Unicode
+scalars and each list to 256 elements. The generator allows 12 levels of
+nesting, 256 type nodes across parameters, 16,384 value nodes per case and
+160 distinct cases totalling at most 512 KiB of compact input JSON.
+These are sampling limits. A maximum under these bounds can be smaller than
+the largest value allowed by the program. Impossible preconditions, a missing
+feasible value within the bounds or an exhausted precondition budget produce
+`E_CONTRACT` before any test project is exported.
+
+The generator then explores supported paths through the body, including
+`if`, guarded scalar `match` arms, string patterns, field reads, bounds checks
+and pure calls. It searches
 for inputs that violate assertions, checked arithmetic or postconditions.
 For example, if the body returns the wrong value only at `n == 5000`, an
 `ensures(r => r == n)` clause can yield a counterexample at 5000 even
@@ -171,7 +206,10 @@ location. Its input also appears in the deduplicated `cases`. The generator
 attempts at most 32 branch probes and 64 checks for violations. Loop sampling
 follows up to four iterations. Loops, unsupported bodies and exhausted body
 budgets set `body_analysis.status` to `partial` and preserve available cases.
-The report counts the probes actually completed.
+The report counts the probes actually completed. A function returning
+`result<str>` can still receive boundary inputs when its result is outside
+symbolic body analysis. Execute the generated test to run its postconditions.
+The scalar proof subset of `nex verify` is unchanged.
 
 An `explored` status and an empty counterexample list do not prove correctness.
 The generator checks the test source without executing it. Run `test_argv`

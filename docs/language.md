@@ -942,6 +942,9 @@ Builtin names cannot be redefined. Named calls use a callable local when present
 Use `nex test --show-values --json` to opt into bounded failure operands
 and `nex contract --kind boundaries --symbol NAME --json` to generate
 [boundary tests](source-contracts.md#boundary-tests) in a separate source projection.
+The generator accepts concrete lists and structures composed of `i64`, `bool`,
+`str` and nested values of these types. Its input size limits apply only to
+test generation. Discover them with `nex describe --field source_syntax.boundary_tests --json`.
 
 The interpreter has a configurable step budget (default 1,000,000) and a call depth limit of 256. These are evaluation resource limits and are not native program limits. Native programs currently use the host process stack.
 

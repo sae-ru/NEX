@@ -243,10 +243,134 @@ test fn combined()->unit{
         xs = {int(row['x']) for row in self.cli(*command)['cases']}
         self.assertTrue({0, 25} <= xs and all(0 <= x <= 25 for x in xs))
         for signature in ['(n:i64)->i64 requires(n<0 && n>0){return n;}',
-                          '(n:i64)->i64 {return n;}', '(s:str)->i64 requires(len(s)>0){return 1;}',
+                          '(n:i64)->i64 {return n;}', '(s:bytes)->i64 requires(len(s)>0){return 1;}',
                           '(n:i64)->i64 !{io} requires(n>0){print(n);return 1;}']:
             self.source('module m; fn f'+signature)
             self.assertEqual(self.cli(*command, ok=False)['code'], 'E_CONTRACT')
+
+    def test_boundary_strings_and_escaping(self):
+        command = ('contract', '--kind', 'boundaries', '--symbol', 'm::f')
+        self.source('''module m;
+fn f(s:str)->str requires(len(s) <= 5 && (len(s)==0 || s[0] != "X"))
+  ensures(r => r==s) {return s;}
+''')
+        target = self.root / 'text'
+        report = self.cli(*command, '--directory', target)
+        values = {row['s'] for row in report['cases']}
+        self.assertTrue({'', '"', '\x00', '🌍', '\U0010ffff'} <= values)
+        self.assertTrue({0,1,4,5} <= {len(s) for s in values})
+        self.assertTrue(all(len(s) <= 5 and not s.startswith('X') for s in values))
+        self.assertEqual(report['counterexamples'], [])
+        self.assertEqual(report['body_analysis']['status'], 'explored')
+        self.agree(target, report['test_symbol'])
+
+        self.source(r'module m;fn f(s:str)->i64 requires(s=="\"\\\n🌍" && len(s)==4) {return len(s);}')
+        exact = self.cli(*command)
+        self.assertEqual(exact['cases'], [{'s': '"\\\n🌍'}])
+        self.assertNotIn('\n🌍', exact['source'])
+
+    def test_boundary_nested_structs_and_lists(self):
+        (self.root/'models.nex').write_text(
+            'module model; pub struct Score {label:str; value:i64;} '
+            'pub struct Batch<T> {entries:list<T>; ready:bool;}', encoding='utf-8')
+        text = '''module m;
+import "./models.nex" as lib;
+struct Request {batch:lib::Batch<lib::Score>;}
+fn valid(xs:list<lib::Score>)->bool {
+  return len(xs) == 0 || (xs[0].value >= 0 && xs[0].value <= 1000 &&
+    xs[0].value != 42 && len(xs[0].label) > 0 && len(xs[0].label) <= 3);
+}
+fn f(x:Request)->i64
+  requires(len(x.batch.entries) <= 5 && valid(x.batch.entries))
+  requires(!x.batch.ready || len(x.batch.entries)>0)
+  ensures(n => n == len(x.batch.entries)) {return len(x.batch.entries);}
+'''
+        self.source(text)
+        command = ('contract','--kind','boundaries','--symbol','m::f')
+        output = self.root / 'nested'
+        report = self.cli(*command, '--directory', output)
+        self.assertEqual(self.file.read_text(), text)
+        batches = [row['x']['batch'] for row in report['cases']]
+        self.assertEqual({b['ready'] for b in batches}, {True,False})
+        self.assertTrue({0,1,4,5} <= {len(b['entries']) for b in batches})
+        first = [b['entries'][0] for b in batches if b['entries']]
+        self.assertTrue({0,1,41,43,999,1000} <= {int(v['value']) for v in first})
+        self.assertTrue(all(1 <= len(v['label']) <= 3 and int(v['value']) != 42 for v in first))
+        self.assertEqual(report['counterexamples'], [])
+        self.assertIn('lib::Batch<lib::Score>', report['source'])
+        self.agree(output, report['test_symbol'])
+
+    def test_boundary_dynamic_indices_and_counterexamples(self):
+        command = ('contract','--kind','boundaries','--symbol','m::f')
+        self.source('''module m;
+fn f(rows:list<list<i64>>, i:i64)->i64
+  requires(len(rows)>0 && len(rows)<=4 && i==len(rows)-1)
+  requires(len(rows[i])==2 && rows[len(rows)-1][1]>0)
+  ensures(r=>r==i) {
+    if rows[i][1]==37 {return -1;}
+    return i;
+  }''')
+        dest = self.root / 'counterexample'
+        report = self.cli(*command, '--directory', dest)
+        for row in report['cases']:
+            self.assertEqual(len(row['rows'])-1, int(row['i']))
+            self.assertGreater(int(row['rows'][-1][1]), 0)
+        witness = next(w for w in report['counterexamples'] if w['code']=='E_ASSERT')
+        self.assertIn(witness['input'], report['cases'])
+        self.assertEqual(witness['input']['rows'][-1][1], '37')
+        self.assertEqual(self.cli('test','--interpreter-only','--symbol',report['test_symbol'],
+                                  cwd=dest,ok=False)['code'], 'E_ASSERT')
+        self.source('module m;fn f(xs:list<i64>)->i64 requires(len(xs)<4){return xs[0];}')
+        report = self.cli(*command)
+        self.assertTrue(any(w['code']=='E_BOUNDS' and not w['input']['xs'] for w in report['counterexamples']))
+
+    def test_boundary_feasible_sizes_and_structural_literals(self):
+        command = ('contract','--kind','boundaries','--symbol','m::f')
+        self.source('module m;fn f(xs:list<bool>)->i64 requires(len(xs)>13 && len(xs)<56){return len(xs);}')
+        cases = self.cli(*command)['cases']
+        self.assertTrue({14,15,54,55} <= {len(row['xs']) for row in cases})
+        self.assertEqual({row['xs'][0] for row in cases}, {True, False})
+        self.source('module m;struct Item{tag:str; number:i64;} fn f(xs:list<Item>)->bool '
+                    'requires(xs==[Item("1",1),Item("🌍",2)]){return true;}')
+        report = self.cli(*command)
+        self.assertEqual(report['cases'], [{'xs':[{'tag':'1','number':'1'}, {'tag':'🌍','number':'2'}]}])
+        self.assertIn('Item("1", 1)',report['source'])
+        self.source('module m;fn f(xs:list<i64>, i:i64)->bool '
+                    'requires(len(xs)>0 && i==0 && xs[i]!=xs[0]){return true;}')
+        self.assertEqual(self.cli(*command,ok=False)['code'],'E_CONTRACT')
+
+    def test_boundary_size_limits_and_partial_body(self):
+        command = ('contract','--kind','boundaries','--symbol','m::f')
+        caps = self.cli('describe','--field','source_syntax.boundary_tests')['value']
+        self.assertTrue({'str','list<T>','struct'} <= set(caps['inputs']))
+        self.source('''module m;
+struct Score { label:str; points:i64; }
+fn f(xs:list<Score>, n:i64)->result<str> ensures(r=>!is_ok(r) || len(xs)>0) {
+  if len(xs)==0 {return err<str>("EMPTY","");}
+  if xs[0].points < n {return err<str>("LOW","");}
+  return ok(xs[0].label);
+}''')
+        dest = self.root / 'scores'
+        report = self.cli(*command,'--directory',dest)
+        self.assertFalse(report['proof_performed'] or report['executed'])
+        self.assertEqual(report['body_analysis']['status'],'partial')
+        rows = report['cases']
+        limit = caps['max_list_length']
+        self.assertTrue({0,1,2,limit-1,limit} <= {len(r['xs']) for r in rows})
+        self.assertEqual(max(len(x['label']) for r in rows for x in r['xs']), caps['max_string_scalars'])
+        self.assertEqual(len(rows), len({json.dumps(r,sort_keys=True) for r in rows}))
+        pairs = [r['xs'] for r in rows if len(r['xs']) == 2 and all(x['label'] for x in r['xs'])]
+        self.assertTrue(any(a == b for a,b in pairs))
+        self.assertTrue(any(a != b for a,b in pairs))
+        self.assertEqual(rows,self.cli(*command)['cases'])
+        self.assertTrue(self.cli('test','--interpreter-only',cwd=dest)['ok'])
+        for t,condition in [('str','len(x)>%d'%caps['max_string_scalars']),
+                            ('list<i64>','len(x)>%d'%limit),
+                            ('list<bytes>','len(x)==0'),
+                            ('list<i64>','len(x)==0 && x[0]==1'),
+                            ('str','x=="🌍" && len(x)==4')]:
+            self.source('module m;fn f(x:'+t+')->i64 requires('+condition+'){return len(x);}')
+            self.assertEqual(self.cli(*command,ok=False)['code'],'E_CONTRACT')
 
 
 if __name__ == '__main__':

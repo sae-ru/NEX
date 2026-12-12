@@ -1,4 +1,5 @@
 #include "nex/verification.h"
+#include "boundary_inputs.h"
 #include <z3++.h>
 #include <algorithm>
 #include <chrono>
@@ -13,7 +14,8 @@ using Object=llvm::json::Object;
 using Array=llvm::json::Array;
 using JSON=llvm::json::Value;
 using Clock=std::chrono::steady_clock;
-struct Stop {std::string status,message;Span span;};
+using boundary::Stop;
+using boundary::Sym;
 void fields(const Object &object,std::initializer_list<std::string> allowed){
   std::set<std::string> names(allowed);for(const auto &[key,value]:object)if(!names.contains(key.str()))throw Error("E_CONTRACT","unknown contract field '"+key.str()+"'");
 }
@@ -74,7 +76,6 @@ Contracts contracts(const Program &p,const JSON &value){
   }
   return result;
 }
-struct Sym {z3::expr value;Type type;Sym(z3::expr value,Type type):value(std::move(value)),type(std::move(type)){};};
 struct State {
   z3::expr path;std::vector<std::map<std::string,Sym>> scopes;bool abstract=false;
   explicit State(z3::expr path):path(std::move(path)),scopes(1){}
@@ -88,6 +89,9 @@ struct Obligation {
 class Engine {
   const Program &p;const Contracts &specs;const VerificationOptions &options;Clock::time_point deadline;
   z3::context context;std::vector<Obligation> obligations;std::map<std::string,Sym> inputs;std::vector<const Function*> calls;
+  // Only boundary generation can opt into projections. The proof engine
+  // must continue to reject all heap values.
+  std::optional<boundary::Inputs> aggregate;
   unsigned serial=0,steps=0;std::optional<z3::expr> feasible;
   std::string phase;
   bool collectEdges=false,exploreBody=false,partial=false;
@@ -123,6 +127,9 @@ class Engine {
       const auto &patt=arm->pattern;
       auto test=context.bool_val(true);
       switch(patt->kind){
+      case Pattern::String:
+        if(!aggregate)throw Stop{"unsupported","string patterns require value boundary generation",patt->span};
+        test=aggregate->equal(subject,aggregate->text(patt->text,patt->span),patt->span);break;
       case Pattern::Boolean:test=subject.value==context.bool_val(patt->number!=0);break;
       case Pattern::Integer:test=subject.value==integer(patt->number);break;
       case Pattern::Binding:case Pattern::Wildcard:break;
@@ -163,6 +170,26 @@ class Engine {
     if(e->kind==Expr::Integer)return {integer(e->number),Type::I64};
     if(e->kind==Expr::Boolean)return {context.bool_val(e->number),Type::Bool};
     if(e->kind==Expr::Name)return state.lookup(e->text,e->span);
+    if(aggregate&&!spec){
+      if(e->kind==Expr::String)return aggregate->text(e->text,e->span);
+      if(e->kind==Expr::List){
+        std::vector<Sym> items;
+        for(const auto &arg:e->args)items.push_back(expression(arg,state));
+        return {integer(int64_t(e->args.size())),e->type,std::move(items)};
+      }
+      if(e->kind==Expr::Field){
+        auto base=expression(e->args[0],state);
+        return base.parts().at(size_t(e->number));
+      }
+      if(e->kind==Expr::Index){
+        auto base=expression(e->args[0],state);
+        auto index=expression(e->args[1],state);
+        add(state,index.value>=0&&index.value<base.value,"index_bounds",e->span,"E_BOUNDS",true);
+        auto item=aggregate->element(base,index.value);
+        if(base.type!=Type::Str)return item;
+        return {integer(1),Type::Str,{std::move(item)}};
+      }
+    }
     if(e->kind==Expr::Unary){auto a=expression(e->args[0],state,spec);typed(a,e->text=="!"?Type(Type::Bool):Type(Type::I64),e->span);if(e->text=="!")return {!a.value,Type::Bool};auto result=-a.value;add(state,range(result),"checked_arithmetic",e->span,"E_OVERFLOW",true);return {result,Type::I64};}
     if(e->kind==Expr::Binary){
       auto a=expression(e->args[0],state,spec);const auto &op=e->text;
@@ -174,11 +201,19 @@ class Engine {
       auto b=expression(e->args[1],state,spec);typed(b,a.type,e->span);
       // Probe the reachable portion of each comparison, including interior
       // holes in a disjunction. Do not execute a skipped short-circuit operand.
-      if(collectEdges&&a.type==Type::I64&&edges.size()<24&&
+      if(collectEdges&&a.type==Type::I64&&edges.size()+3<=24&&
          (op=="=="||op=="!="||op=="<"||op=="<="||op==">"||op==">=")){
         for(int delta:{0,-1,1})edges.push_back(state.path&&(a.value==b.value+delta));
       }
-      if(op=="=="||op=="!=")return {op=="=="?a.value==b.value:a.value!=b.value,Type::Bool};
+      if(op=="=="||op=="!="){
+        auto same=aggregate?aggregate->equal(a,b,e->span):a.value==b.value;
+        if(collectEdges&&a.type.heap()&&edges.size()+2<=24){
+          edges.push_back(state.path&&same);
+          edges.push_back(state.path&&!same);
+        }
+        return {op=="=="?same:!same,Type::Bool};
+      }
+      if(a.type.heap())throw Stop{"unsupported","unsupported collection operator "+op,e->span};
       typed(a,Type::I64,e->span);
       if(op=="<")return {a.value<b.value,Type::Bool};if(op=="<=")return {a.value<=b.value,Type::Bool};if(op==">")return {a.value>b.value,Type::Bool};if(op==">=")return {a.value>=b.value,Type::Bool};
       z3::expr result=context.int_val(0);
@@ -195,6 +230,11 @@ class Engine {
     if(e->kind==Expr::Call&&!spec){
       std::vector<Sym> args;for(auto a:e->args)args.push_back(expression(a,state));
       if(e->text=="assert"){typed(args.at(0),Type::Bool,e->span);add(state,args[0].value,"assertion",e->span,"E_ASSERT",true);return {context.bool_val(true),Type::Unit};}
+      if(aggregate&&e->text=="len"&&(args.at(0).type==Type::Str||args[0].type.kind==Type::List))
+        return {args.front().value,Type::I64};
+      if(aggregate&&p.hasStructure(e->text)&&!p.structure(e->text).enumeration){
+        return {integer(0),e->type,std::move(args)};
+      }
       if(builtinNames().contains(e->text)||p.hasStructure(e->text)||p.variant(e->text))throw Stop{"unsupported","only pure scalar function calls and assert are verified",e->span};
       return function(p.function(e->text),args,state,false);
     }
@@ -264,7 +304,7 @@ class Engine {
         auto &state=path.state;
         switch(s->kind){
         case Stmt::Try:case Stmt::Throw:case Stmt::Finally:case Stmt::TypedThrow:case Stmt::TypedTry:case Stmt::CatchClause:throw Stop{"unsupported","source exception contracts require explicit verification semantics",s->span};
-        case Stmt::Let:case Stmt::Var:{auto value=expression(s->expr,state);if(value.type!=Type::I64&&value.type!=Type::Bool)throw Stop{"unsupported","only scalar locals are verified",s->span};state.scopes.back().insert_or_assign(s->name,value);next.push_back(std::move(path));break;}
+        case Stmt::Let:case Stmt::Var:{auto value=expression(s->expr,state);if(!canBind(value.type))throw Stop{"unsupported","only scalar locals are verified",s->span};state.scopes.back().insert_or_assign(s->name,value);next.push_back(std::move(path));break;}
         case Stmt::Assign:{auto value=expression(s->expr,state);state.lookup(s->name,s->span)=value;next.push_back(std::move(path));break;}
         case Stmt::Expression:expression(s->expr,state);next.push_back(std::move(path));break;
         case Stmt::Return:path.result=expression(s->expr,state);path.returned=true;next.push_back(std::move(path));break;
@@ -293,16 +333,28 @@ class Engine {
     }
     if(scoped)for(auto &path:paths)path.state.scopes.pop_back();return paths;
   }
+  bool canBind(const Type &t)const{
+    return t==Type::I64||t==Type::Bool||(aggregate&&boundary::supported(t));
+  }
   Sym function(const Function &f,const std::vector<Sym> &args,State &caller,bool root){
     poll();if(!f.effects.empty())throw Stop{"unsupported","effectful functions are outside the verified subset",f.span};
-    if(f.result!=Type::I64&&f.result!=Type::Bool&&f.result!=Type::Unit)throw Stop{"unsupported","only i64/bool/unit function results are verified",f.span};
+    if(!canBind(f.result)&&f.result!=Type::Unit)
+      throw Stop{"unsupported",aggregate?"unsupported symbolic result "+typeName(f.result):"only i64/bool/unit function results are verified",f.span};
     if(calls.size()>=32||std::any_of(calls.begin(),calls.end(),[&](const auto *active){return active->name==f.name;}))throw Stop{"unsupported","recursive calls or call depth above 32 require an additional proof rule",f.span};
     calls.push_back(&f);State entry(caller.path);entry.abstract=caller.abstract;
-    for(size_t i=0;i<f.params.size();++i){if(f.params[i].type!=Type::I64&&f.params[i].type!=Type::Bool)throw Stop{"unsupported","only scalar parameters are verified",f.params[i].span};entry.scopes.back().emplace(f.params[i].name,args[i]);}
+    for(size_t i=0;i<f.params.size();++i){if(!canBind(f.params[i].type))throw Stop{"unsupported","only scalar parameters are verified",f.params[i].span};entry.scopes.back().emplace(f.params[i].name,args[i]);}
     auto original=entry.scopes.back();auto contract=specs.find(f.name);
     if(contract!=specs.end())for(const auto &text:contract->second.pre){auto condition=predicate(text,entry,Type::Bool,"requires_defined");if(!root)add(entry,condition.value,"callee_requires",f.span);entry.path=entry.path&&condition.value;}
     if(root)feasible=entry.path;
-    auto outcomes=block(f.body,{{entry,std::nullopt,false}},false);auto joined=context.bool_val(false);auto output=f.result==Type::Unit?Sym(context.bool_val(true),Type::Unit):fresh(f.result);bool abstract=caller.abstract;
+    auto outcomes=block(f.body,{{entry,std::nullopt,false}},false);
+    if(f.result.heap()){
+      if(outcomes.size()!=1||!outcomes.front().result)
+        throw Stop{"unsupported","multiple aggregate return paths",f.span};
+      caller.path=outcomes.front().state.path;
+      calls.pop_back();
+      return *outcomes.front().result;
+    }
+    auto joined=context.bool_val(false);auto output=f.result==Type::Unit?Sym(context.bool_val(true),Type::Unit):fresh(f.result);bool abstract=caller.abstract;
     for(auto &path:outcomes){
       if(!path.returned&&f.result!=Type::Unit)throw Error("E_INTERNAL","checked function did not return",f.span);
       if(!path.result)path.result=Sym(context.bool_val(true),Type::Unit);
@@ -327,12 +379,13 @@ public:
     // Solve the checked precondition helpers alone. Assuming that the body
     // or postconditions succeed would hide precisely the bugs we need to test.
     State entry(context.bool_val(true));
+    if(std::any_of(f.params.begin(),f.params.end(),[](const Param &param){
+      return param.type!=Type::I64&&param.type!=Type::Bool;
+    }))aggregate.emplace(p,context);
     for(const auto &param:f.params){
-      if(param.type!=Type::I64&&param.type!=Type::Bool)
-        throw Error("E_CONTRACT","boundary generation supports i64 and bool parameters",param.span);
-      auto input=fresh(param.type);
+      auto input=aggregate?aggregate->parameter(param):fresh(param.type);
       inputs.emplace(param.name,input);entry.scopes.back().emplace(param.name,input);
-      if(param.type==Type::I64)entry.path=entry.path&&range(input.value);
+      if(!aggregate&&param.type==Type::I64)entry.path=entry.path&&range(input.value);
     }
     calls.push_back(&f);collectEdges=true;
     for(size_t i=0;i<f.sourceRequires;++i){
@@ -345,36 +398,81 @@ public:
     }
     collectEdges=false;calls.pop_back();
     Array cases;std::set<std::string> seen;
-    auto sample=[&](const z3::expr &constraint,const Sym *objective=nullptr,bool upper=false,const Obligation *witness=nullptr){
+    size_t bytes=0,probes=0;
+    auto sample=[&](const z3::expr &constraint,const Sym *objective=nullptr,bool upper=false,
+                    const Obligation *witness=nullptr)->std::optional<int64_t>{
       poll();
       const auto remaining=std::chrono::duration_cast<std::chrono::milliseconds>(deadline-Clock::now()).count();
       z3::params params(context);
       params.set("timeout",unsigned(std::clamp<int64_t>(remaining,1,options.solverTimeoutMs)));
       params.set("rlimit",options.resourceLimit);
+      if(aggregate&&++probes>512)throw Stop{"unknown","boundary probe budget exceeded",f.span};
       z3::optimize solver(context);solver.set(params);solver.add(entry.path&&constraint);
+      if(aggregate)solver.add(aggregate->constraints);
       if(objective){
         if(upper)solver.maximize(objective->value);else solver.minimize(objective->value);
       }
       auto answer=solver.check();
       if(answer==z3::unknown)throw Error("E_CONTRACT","solver could not determine a boundary within limits",f.span);
-      if(answer==z3::unsat)return;
-      auto row=values(solver.get_model(),inputs);
-      if(witness)counterexamples.push_back(Object{{"input",row},{"kind",witness->kind},
-        {"code",witness->code},{"location",location(witness->span)}});
-      if(seen.insert(json(row,false)).second)cases.push_back(std::move(row));
-    };
-    for(const auto &param:f.params){
-      const auto &input=inputs.at(param.name);
-      if(input.type==Type::Bool){
-        sample(!input.value);sample(input.value);
-      }else{
-        sample(context.bool_val(true),&input);
-        sample(context.bool_val(true),&input,true);
-        for(int n:{0,-1,1})sample(input.value==n);
+      if(answer==z3::unsat)return std::nullopt;
+      auto model=solver.get_model();
+      auto row=aggregate?aggregate->values(f,model):values(model,inputs);
+      auto key=json(row,false);
+      if(seen.insert(key).second){
+        bytes+=key.size();
+        if(cases.size()>=boundaryMaxCases||bytes>boundaryMaxCaseBytes)
+          throw Stop{"unknown","boundary case or byte budget exceeded",f.span};
+        cases.push_back(row);
       }
-    }
+      if(witness)counterexamples.push_back(Object{{"input",std::move(row)},{"kind",witness->kind},
+        {"code",witness->code},{"location",location(witness->span)}});
+      if(!objective)return std::nullopt;
+      return model.eval(objective->value,true).get_numeral_int64();
+    };
+    // Probe a representative element under a nonempty guard. The length is
+    // symbolic, so probes never require allocating the Cartesian product of
+    // every list's maximum length. Conditions can select any other element.
+    std::function<void(const Sym &,z3::expr)> probe;
+    probe=[&](const Sym &input,z3::expr active){
+      if(input.type.kind==Type::Record){
+        if(input.parts().empty())sample(active);
+        for(const auto &field:input.parts())probe(field,active);
+      }else if(input.type==Type::Bool){
+        sample(active&&!input.value);sample(active&&input.value);
+      }else{
+        auto low=sample(active,&input);
+        if(!low)return;
+        auto high=sample(active,&input,true);
+        if(input.type==Type::I64){
+          for(int n:{0,-1,1})sample(active&&input.value==n);
+        }else{
+          // Use the feasible extrema, not just literals in the predicate.
+          // E.g. 13 < len(xs) < 56 should also try 15 and 54.
+          if(!high||*high==0)return;
+          for(auto n:std::set<int64_t>{1,2,*low+1,*high-1})
+            if(n>*low&&n<*high)sample(active&&input.value==integer(n));
+          auto first=aggregate->element(input,integer(0));
+          auto present=active&&input.value>0;
+          if(input.type==Type::Str){
+            for(int cp:{0,34,0x1F30D,0x10FFFF})sample(present&&first.value==cp);
+          }else{
+            probe(first,present);
+            if(*low<=2&&*high>=2){
+              auto second=aggregate->element(input,integer(1));
+              auto pair=active&&input.value==2&&aggregate->small(first,false);
+              sample(pair&&aggregate->small(second,false));
+              sample(pair&&aggregate->small(second,true));
+            }
+          }
+        }
+      }
+    };
+    for(const auto &param:f.params)probe(inputs.at(param.name),context.bool_val(true));
     for(const auto &edge:edges)sample(edge);
-    if(cases.empty())throw Error("E_CONTRACT","no defined inputs satisfy the preconditions",f.span);
+    if(cases.empty())throw Error("E_CONTRACT",aggregate?
+      "no defined inputs satisfy the preconditions within boundary length limits (list "+
+      std::to_string(boundaryMaxList)+", str "+std::to_string(boundaryMaxString)+")":
+      "no defined inputs satisfy the preconditions",f.span);
 
     // Keep precondition sampling independent of the body. Symbolically run
     // the checked wrapper to find branches and violating inputs. Each
@@ -762,6 +860,50 @@ std::string verificationIntentHash(const JSON &value){
   }
   return hash(json(Object{{"schema","nex.verification-intent/1"},{"language",language->str()},{"functions",std::move(intents)}},false));
 }
+namespace {
+// Render typed NEX, not raw JSON. Both i64 and str are JSON strings, and a
+// constructor must use the import alias in the module receiving the test.
+std::string boundaryType(const Program &p,const Function &f,const Type &t){
+  if(t.kind==Type::List)return "list<"+boundaryType(p,f,*t.element)+">";
+  if(t.kind!=Type::Record)return typeName(t);
+  const auto &s=p.structure(t.name);
+  std::string prefix;
+  if(s.unit!=f.unit){
+    for(const auto &dep:p.units.at(f.unit).imports)
+      if(dep.target==s.unit){prefix=dep.alias+"::";break;}
+    if(prefix.empty()||!s.exported)
+      throw Error("E_CONTRACT","structure "+s.name+" is not visible in the test module",f.span);
+  }
+  if(s.templateName.empty())return prefix+s.localName;
+  auto name=prefix+p.structureTemplates.at(s.templateName).localName+"<";
+  for(size_t i=0;i<s.typeArguments.size();++i){
+    if(i)name+=", ";
+    name+=boundaryType(p,f,s.typeArguments[i]);
+  }
+  return name+">";
+}
+std::string boundaryLiteral(const Program &p,const Function &f,const Type &t,const JSON &arg){
+  if(t==Type::I64)return arg.getAsString()->str();
+  if(t.kind==Type::List){
+    std::string source="[";
+    for(const auto &item:*arg.getAsArray()){
+      if(source.size()>1)source+=", ";
+      source+=boundaryLiteral(p,f,*t.element,item);
+    }
+    return source+"]";
+  }
+  if(t.kind==Type::Record){
+    std::string source=boundaryType(p,f,t)+"(";
+    const auto &fields=p.structure(t.name).fields;
+    for(size_t i=0;i<fields.size();++i){
+      if(i)source+=", ";
+      source+=boundaryLiteral(p,f,fields[i].type,*arg.getAsObject()->get(fields[i].name));
+    }
+    return source+")";
+  }
+  return json(arg,false);
+}
+}
 JSON boundaryTests(const Program &p,const std::string &symbol,const std::string &root){
   const auto &f=p.function(symbol);
   if(f.test||f.foreign||f.closure||f.unit.starts_with("@")||!f.typeParameters.empty()||
@@ -784,7 +926,7 @@ JSON boundaryTests(const Program &p,const std::string &symbol,const std::string 
     for(size_t i=0;i<f.params.size();++i){
       if(i)test+=", ";
       const auto &arg=*row.getAsObject()->get(f.params[i].name);
-      test+=arg.getAsString()?arg.getAsString()->str():json(arg,false);
+      test+=boundaryLiteral(p,f,f.params[i].type,arg);
     }
     test+=");\n";
   }
@@ -798,6 +940,9 @@ JSON boundaryTests(const Program &p,const std::string &symbol,const std::string 
     {"origin_revision",revision(p)},{"origin_source_hash",sourcesHash(p)},{"revision",revision(candidate)},
     {"symbol",f.name},{"test_symbol",testSymbol},{"file",f.unit},{"source",test},
     {"cases",std::move(cases)},{"postconditions",int64_t(f.sourceEnsures)},
+    {"input_limits",Object{{"max_list_length",boundaryMaxList},{"max_string_scalars",boundaryMaxString},
+      {"max_depth",boundaryMaxDepth},{"max_value_nodes",boundaryMaxNodes},{"max_cases",boundaryMaxCases},
+      {"max_case_bytes",boundaryMaxCaseBytes}}},
     {"counterexamples",std::move(counterexamples)},{"body_analysis",std::move(analysis)},
     {"executed",false},{"proof_performed",false},{"bundle",std::move(bundle)}};
 }

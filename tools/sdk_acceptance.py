@@ -1918,6 +1918,13 @@ def main():
 
     def run(command, cwd=root, expected_success=True, timeout=180, observe_images=False):
         command = list(map(str, command))
+        doctor = report.get('doctor', {})
+        # Independent C and C++ fixtures invoke the bundled driver directly.
+        # Apply the same system SDK that NEX selected for native builds.
+        if sys.platform == 'darwin' and command[0] == doctor.get('native_compiler'):
+            sysroot = doctor.get('native_sysroot')
+            if sysroot:
+                command.insert(1, '--sysroot=' + sysroot)
         if sdk_host.WINDOWS:
             program=Path(command[0])
             if program.parent!=Path('.') and not program.is_file() and program.with_name(program.name+'.exe').is_file():

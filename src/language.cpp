@@ -2,6 +2,7 @@
 #include "nex/task_frontend.h"
 #include "nex/task_lifetime.h"
 #include "nex/language.h"
+#include "nex/verification.h"
 #include "local_usage.h"
 #include "nex/frontend_diagnostics.h"
 #include "nex/diagnostic_catalogue.h"
@@ -2628,7 +2629,11 @@ llvm::json::Value describe() {
         {"discard","discard: expression;"},{"codes",llvm::json::Array{"E_UNUSED_RESULT","E_UNUSED_VALUE"}}}},
       {"assertion_values","nex test --show-values --json"},
       {"boundary_tests",llvm::json::Object{{"command","nex contract --kind boundaries --symbol NAME [--directory NEW] --json"},
-        {"inputs",llvm::json::Array{"i64","bool"}},{"parameter_limit",8},{"pure_source_contracts",true},{"body_branches",true},{"counterexamples",true},{"branch_probes",32},{"obligation_probes",64},{"loop_unroll",4},{"proof",false}}}
+        {"inputs",llvm::json::Array{"i64","bool","str","list<T>","struct"}},
+        {"max_string_scalars",boundaryMaxString},{"max_list_length",boundaryMaxList},
+        {"max_depth",boundaryMaxDepth},{"max_value_nodes",boundaryMaxNodes},{"max_cases",boundaryMaxCases},
+        {"max_case_bytes",boundaryMaxCaseBytes},
+        {"parameter_limit",8},{"pure_source_contracts",true},{"body_branches",true},{"counterexamples",true},{"branch_probes",32},{"obligation_probes",64},{"loop_unroll",4},{"proof",false}}}
     }},
     {"file_features",llvm::json::Array{"strict_utf8_text","explicit_directory_capability","read_only_default","atomic_text_replacement","immutable_binary_files","atomic_binary_replacement","bounded_bytes_and_paths","host_owned_descriptors","cooperative_operation_polling","no_implicit_http_capability"}},
     {"file_limits",llvm::json::Object{{"text_bytes",1048576},{"binary_bytes",1048576},{"path_bytes",4096},{"path_components",128}}},

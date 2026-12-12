@@ -10,7 +10,10 @@ fn fee(cents: i64) -> i64 requires(cents >= 0 && cents <= 10000) ensures(charge 
   return cents / 100;
 }
 
-fn net(payment: Transfer) -> Transfer {
+fn net(payment: Transfer) -> Transfer
+  requires(payment.cents >= 0 && payment.cents <= 10000)
+  ensures(sent => sent.source == payment.source && sent.destination == payment.destination)
+  ensures(sent => sent.cents == payment.cents - fee(payment.cents)) {
   return payment with { cents: payment.cents - fee(payment.cents) };
 }
 

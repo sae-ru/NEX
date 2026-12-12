@@ -6987,9 +6987,18 @@
       "counterexamples": true,
       "inputs": [
         "i64",
-        "bool"
+        "bool",
+        "str",
+        "list<T>",
+        "struct"
       ],
       "loop_unroll": 4,
+      "max_case_bytes": 524288,
+      "max_cases": 160,
+      "max_depth": 12,
+      "max_list_length": 256,
+      "max_string_scalars": 4096,
+      "max_value_nodes": 16384,
       "obligation_probes": 64,
       "parameter_limit": 8,
       "proof": false,
