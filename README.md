@@ -2,9 +2,11 @@
 
 # NEX — Neural Execution Language
 
+> **SDK 1.4.0 · language 0.30 · Developer Tools 0.1.15.** All six archives passed clean installation checks. [Full Linux testing](https://github.com/sae-ru/NEX/actions/runs/48978781675) is in progress. Until 1.4.0 is published, [SDK 1.3.0](https://github.com/sae-ru/NEX/releases/latest) is the stable download.
+
 **A language and SDK for building software with a coding agent.** A fresh agent can open an unfamiliar repository, follow a failing test to a source function and build a checked native binary. The application runs independently of the model.
 
-[Download SDK 1.4.0](https://github.com/sae-ru/NEX/releases/tag/v1.4.0) · [Quickstart](#run-your-first-nex-program) · [VS Code](#develop-in-vs-code) · [Coding agents](#develop-with-an-agent) · [Русский](README.ru.md)
+[Stable download](https://github.com/sae-ru/NEX/releases/latest) · [Quickstart](#run-your-first-nex-program) · [VS Code](#develop-in-vs-code) · [Coding agents](#develop-with-an-agent) · [Русский](README.ru.md)
 
 [![Core CI](https://github.com/sae-ru/NEX/actions/workflows/core.yml/badge.svg?branch=main)](https://github.com/sae-ru/NEX/actions/workflows/core.yml) · [Request a feature](https://github.com/sae-ru/NEX/issues) · [MIT](LICENSE) · [Language 0.30](docs/language.md)
 
@@ -12,11 +14,11 @@
 
 ## Run your first NEX program
 
-**Download SDK 1.4.0** to try `nex find`, `nex prompt` and `nex sample`. [Windows x64](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-sdk-1.4.0-windows-x86_64.tar.gz) · [macOS ARM64](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-sdk-1.4.0-macos-arm64.tar.gz) · [Linux x86-64](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-sdk-1.4.0-linux-x86_64.tar.gz) · [Linux ARM64](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-sdk-1.4.0-linux-arm64.tar.gz)
+**Download the current stable SDK** to try `nex find`, `nex prompt` and `nex sample`. [Windows x64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-windows-x86_64.tar.gz) · [macOS ARM64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-macos-arm64.tar.gz) · [Linux x86-64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-x86_64.tar.gz) · [Linux ARM64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-arm64.tar.gz)
 
-Linux also has archives tested on older glibc hosts. [Astra Linux x86-64, glibc 2.28](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-sdk-1.4.0-linux-x86_64-glibc2.28.tar.gz) · [Debian 12 ARM64, glibc 2.36](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-sdk-1.4.0-linux-arm64-glibc2.36.tar.gz) · [Choose a Linux archive](docs/getting-started.en.md#install-a-linux-or-windows-sdk-from-a-release)
+Linux also has archives tested on older glibc hosts. [Astra Linux x86-64, glibc 2.28](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-x86_64-glibc2.28.tar.gz) · [Debian 12 ARM64, glibc 2.36](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-arm64-glibc2.36.tar.gz) · [Choose a Linux archive](docs/getting-started.en.md#install-a-linux-or-windows-sdk-from-a-release)
 
-Verify the archive, extract it and add its `bin` directory to your PATH. Then run the commands below. [Checksums and host prerequisites](https://github.com/sae-ru/NEX/releases/tag/v1.4.0)
+Verify the archive, extract it and add its `bin` directory to your PATH. Then run the commands below. [Checksums and host prerequisites](https://github.com/sae-ru/NEX/releases/latest)
 
 ```sh
 nex init nex-demo
@@ -32,6 +34,8 @@ UI, native HTTP server and SQLite.
 [Workboard sources and setup](examples/workboard/README.md)
 
 ## What changed in SDK 1.4.0
+
+[Build from source](#build-and-use) to run the examples below before publication.
 
 SDK 1.4.0 extends language 0.30 with type inference for local variables, named fields, immutable updates and `for` loops. Run `nex describe --field source_syntax --json` to see which forms your compiler supports.
 
@@ -99,7 +103,7 @@ The SDK can show a function’s source, its callees and related tests. To hand o
 Install the NEX SDK and the **NEX Language Tools** extension. In VS Code,
 choose **Extensions → Install from VSIX…** and select the extension's
 `.vsix` file. Set `nex.compilerPath` to the SDK executable if `nex` is
-outside the editor's PATH. [Download VSIX 0.10.0](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-language-tools-0.10.0.vsix) · [Build or install the VS Code extension](editor/vscode/README.md#install-the-extension)
+outside the editor's PATH. [Download VSIX 0.10.0](https://github.com/sae-ru/NEX/releases/download/vscode-v0.10.0/nex-language-tools-0.10.0.vsix) · [Build or install the VS Code extension](editor/vscode/README.md#install-the-extension)
 
 Open `examples/workboard`, run **NEX: Build Project** and select **Server and Web**.
 Then run **NEX: Run Project** to start the server and open the app in a browser.
@@ -113,15 +117,15 @@ SDK 1.4.0 includes NEX Developer Tools 0.1.15. Install the plugin from the [loca
 **Codex.** Add the GitHub marketplace and install the plugin. In a new chat, invoke `$nex-developer-tools:nex-programming`.
 
 ```sh
-codex plugin marketplace add sae-ru/NEX --ref v1.4.0 --sparse .agents/plugins --sparse plugins/nex
+codex plugin marketplace add sae-ru/NEX --ref main --sparse .agents/plugins --sparse plugins/nex
 codex plugin add nex-developer-tools@nex-plugins
 ```
 
-[Download Codex plugin 0.1.15](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-developer-tools-0.1.15-codex.zip)
+[Download Codex plugin 0.1.15](https://github.com/sae-ru/NEX/raw/84bfe847c82104ff8e620a9f994aa710fa3a1658/plugins/releases/nex-developer-tools-0.1.15-codex.zip)
 
 **Claude Code.** Install the shared NEX plugin from a checkout or a freshly built SDK. Invoke `/nex-developer-tools:nex-programming` from your application. [Claude Code setup](docs/getting-started.en.md#claude-code)
 
-**Hermes and DeepSeek Harness.** Extract `nex-programming` into `~/.hermes/skills/` for Hermes, or into `~/.dsh/skills/` or the project’s `.agents/skills/` for DeepSeek Harness. Invoke `/nex-programming` in the agent. [Download the skill 0.1.15](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-programming-0.1.15.zip)
+**Hermes and DeepSeek Harness.** Extract `nex-programming` into `~/.hermes/skills/` for Hermes, or into `~/.dsh/skills/` or the project’s `.agents/skills/` for DeepSeek Harness. Invoke `/nex-programming` in the agent. [Download the skill 0.1.15](https://github.com/sae-ru/NEX/raw/84bfe847c82104ff8e620a9f994aa710fa3a1658/plugins/releases/nex-programming-0.1.15.zip)
 
 `nex prompt` adds selected API signatures, available entry source and an edit-and-test command to an assignment. Pass the resulting text to any agent as its first message. [Example invocation](docs/cli.md#prepare-a-coding-task-before-starting-the-agent) · [Agent instructions](llms.txt) · [Offline installation](docs/codex-plugin-install.md#installation)
 
@@ -185,8 +189,8 @@ platform acceptance.
 
 The compiler in `main` reports **toolchain 1.4.0 / language 0.30 / task ABIs 7/8**.
 All ordinary projects use 0.30. Retained 0.28 and 0.29 graphs can be inspected
-and explicitly migrated. **SDK 1.4.0** is available for macOS ARM64, Windows x64,
-Linux x86-64 and Linux ARM64. [Download the SDK](https://github.com/sae-ru/NEX/releases/tag/v1.4.0) · [Migration guide](docs/compatibility.md#archived-source-and-the-physical-projection)
+and explicitly migrated. **SDK 1.4.0** has been built for macOS ARM64, Windows x64,
+Linux x86-64 and Linux ARM64. [Download the SDK](https://github.com/sae-ru/NEX/releases/latest) · [Migration guide](docs/compatibility.md#archived-source-and-the-physical-projection)
 
 The SDK includes [streaming CSV, decimal parsing and complete file writes](docs/stdlib.md#streaming-csv-and-file-io).
 It includes [PostgreSQL pools and cursors](docs/stdlib-application.md#sqlite-and-postgresql),
@@ -198,7 +202,7 @@ The 1.x compatibility contract covers documented 0.30 source behavior, public
 standard-library declarations, specified CLI fields and project history. The four
 standard SDK archives were compared with the previous stable SDK 1.3.0. The two
 older-glibc archives passed separate native installation and execution checks.
-[Compatibility contract](docs/compatibility.md#compatibility-target-for-10) · [Results by host](https://github.com/sae-ru/NEX/releases/download/v1.4.0/compatibility.json) · [Older Linux installation results](https://github.com/sae-ru/NEX/releases/download/v1.4.0/qualification-legacy-linux.json)
+[Compatibility contract](docs/compatibility.md#compatibility-target-for-10) · [Previous release results](https://github.com/sae-ru/NEX/releases/download/v1.3.0/compatibility.json) · [Previous Linux installation results](https://github.com/sae-ru/NEX/releases/download/v1.3.0/qualification-legacy-linux.json)
 
 Language 0.30 supports typed cells, [structured reference tasks](docs/reference-tasks.md),
 [persistent UI](docs/persistent-ui.md), native libraries and
@@ -271,7 +275,7 @@ To build the SDK, Codex plugin and standalone skill from one clean checkout,
 run `python3 -B tools/sdk_build.py run --with-plugins` with a host configuration and a
 fresh output directory. [SDK and plugin build guide](docs/sdk-build.md)
 The published release includes the acceptance results for each portable archive.
-[SDK 1.4.0 qualification results](https://github.com/sae-ru/NEX/releases/download/v1.4.0/qualification.json)
+[Last published qualification results](https://github.com/sae-ru/NEX/releases/download/v1.3.0/qualification.json)
 
 Use the complete workflow below at the agreed milestone:
 

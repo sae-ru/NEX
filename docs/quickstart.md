@@ -1,5 +1,7 @@
 # Current installation / Актуальная установка
 
+[SDK 1.4.0 · language 0.30](../README.md#what-changed-in-sdk-140) · [Stable downloads / Скачать стабильный SDK](https://github.com/sae-ru/NEX/releases/latest)
+
 For a new project, follow the [English installation guide](getting-started.en.md)
 or [инструкцию на русском](getting-started.ru.md). Both cover native SDK archives,
 project setup and Git. The pinned 0.124 installation commands below reproduce

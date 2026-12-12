@@ -1,10 +1,11 @@
 # Development CI
 
-For SDK 1.0.0, consult the release qualification for the compiler, source
-tests and archive checks on each supported host. The release assets also
-record which physical GPUs and NPUs executed their test workloads. The
-GitHub workflows below cover development checks and the Linux source build.
-[SDK 1.0.0 qualification](https://github.com/sae-ru/NEX/releases/download/v1.0.0/qualification.json)
+Open the [current SDK release](https://github.com/sae-ru/NEX/releases/latest)
+for the verified archives. The SDK 1.4.0 release uses `qualification.json` for
+the four standard archives, `compatibility.json` for comparison with 1.3.0 and
+`qualification-legacy-linux.json` for native Astra and Debian checks.
+The [SDK 1.0 hardware record](https://github.com/sae-ru/NEX/releases/download/v1.0.0/qualification.json)
+documents the earlier GPU and NPU workloads separately.
 
 The [0.280.1 full Linux run](evidence/linux-full-profile-timeout-0.280.1-2026-11-17.json)
 observed all381 groups:380 passed and `task_provider_profile_native` hit its

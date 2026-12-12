@@ -2,8 +2,9 @@
 
 Use the installed compiler as the capability authority. PLAN and proposed
 designs are not implemented features. Preserve the project's language version.
-Current development's `project_languages` lists0.28/0.29/0.30; new projects
-select0.30, separately from the unconfigured compiler fallback0.28. Discover
+SDK 1.4.0 supports only 0.30 for ordinary development. Inspect or migrate
+archived 0.28 and 0.29 graphs explicitly. Check the installed SDK with
+`nex describe --field project_languages --json`. Discover
 `managed_references` and read its `references` guide before using cells/state.
 
 1. Start with the project manifest, affected source and its tests. Follow

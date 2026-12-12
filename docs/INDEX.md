@@ -37,8 +37,8 @@ project and archived languages and toolchain by the same script.
 | [Map and set containers](containers.md) | toolchain 0.247.0; language 0.28 and 0.29 | repository |
 | [Native reference libraries: one enclosing context](reference-library-abi.md) | toolchain 0.265.0; language 0.30 | repository |
 | [Native reference task debugging](reference-task-debugging.md) | toolchain 0.279.0; language 0.30; task ABI8 | repository |
-| [NEX 0.30 на Windows x64 в Codex](windows-handoff-current.md) | toolchain 1.0.0; language 0.30 | repository |
-| [NEX architecture](architecture.md) | language 0.28, language 0.29, language 0.30; toolchain 1.0.0 | repository |
+| [NEX 0.30 на Windows x64 в Codex](windows-handoff-current.md) | toolchain 1.4.0; language 0.30 | repository |
+| [NEX architecture](architecture.md) | language 0.30; toolchain 1.4.0 | repository |
 | [Ordinary030 tasks in HTTP requests — development0.271.0](reference-http.md) | toolchain 0.271.0; language 0.30 | repository |
 | [Owned resources in private reference graphs](managed-reference-owned-payloads.md) | toolchain 0.260.0; private 0.30-refs-prototype candidate | repository |
 | [Persistent hash map and set](hash-containers.md) | toolchain 0.273.0; language 0.28; language 0.29; language 0.30 | repository |
@@ -63,7 +63,7 @@ project and archived languages and toolchain by the same script.
 | [Sequential immutable list construction](list-construction.md) | toolchain 0.170; language 0.28 | repository |
 | [Sequential immutable text construction](text-construction.md) | toolchain 0.171; language 0.28 | repository |
 | [Three-backend agreement corpus](agreement.md) | toolchain 0.281.0; language 0.28, 0.29, 0.30 | repository |
-| [Промпт для продолжения NEX в Codex на Windows](WINDOWS-CODEX-PROMPT.md) | toolchain 1.0.0; language 0.30 | repository |
+| [Промпт для продолжения NEX в Codex на Windows](WINDOWS-CODEX-PROMPT.md) | toolchain 1.4.0; language 0.30 | repository |
 | [Условия совместимости NEX 1.x](compatibility.ru.md) | toolchain 1.0.0; language 0.30 | repository |
 
 ## Deferred (1)

@@ -1,6 +1,6 @@
 ---
 status: current
-applies_to: "language 0.28, language 0.29, language 0.30; toolchain 1.0.0"
+applies_to: "language 0.30; toolchain 1.4.0"
 owner: repository
 ---
 
@@ -13,9 +13,10 @@ of an LLM. The selected compiler's `describe` output defines its capabilities;
 execution and matching SDK acceptance. [The specification](language.md) and
 [grammar](grammar.ebnf) define the language; [PLAN](../PLAN.md) includes unfinished work.
 
-SDK 1.0 creates projects in language 0.30. Its checked graph uses
-`nex.program/18`. The compiler also accepts 0.28 and 0.29 projects using their
-own graph formats. Task descriptors distinguish ABI7 and ABI8. C FFI has its own
+SDK 1.4.0 uses language 0.30 for ordinary projects, including projects without
+an explicit language version. Its checked graph uses `nex.program/18`. Older
+0.28 and 0.29 graphs are available for inspection and explicit migration.
+Task descriptors distinguish ABI7 and ABI8. C FFI has its own
 ABI major 1. To change an existing graph's source language, use the versioned
 migration command. [Version selection and migration](compatibility.md)
 

@@ -1,9 +1,12 @@
 # NEX SDK distribution
 
-SDK 1.0 creates language 0.30 projects and accepts existing 0.28 and 0.29 projects.
+> **SDK 1.4.0 · language 0.30 · Developer Tools 0.1.15.** All six archives passed clean installation checks. [Full Linux testing](https://github.com/sae-ru/NEX/actions/runs/48978781675) is in progress. Until 1.4.0 is published, [SDK 1.3.0](https://github.com/sae-ru/NEX/releases/latest) is the stable download.
+
+SDK 1.4.0 uses language 0.30 for ordinary development. Open older graphs for
+inspection or [migrate them explicitly](compatibility.md#archived-source-and-the-physical-projection).
 Select the archive for macOS ARM64, Windows x64, Linux x86-64 or Linux ARM64.
 The installation guide lists host prerequisites, checksum verification and a first native build.
-[Installation](getting-started.en.md) · [Установка](getting-started.ru.md) · [1.x compatibility](compatibility.md) · [Release assets](https://github.com/sae-ru/NEX/releases/tag/v1.0.0)
+[Installation](getting-started.en.md) · [Установка](getting-started.ru.md) · [1.x compatibility](compatibility.md) · [Release assets](https://github.com/sae-ru/NEX/releases/latest)
 
 For builds from source, use the [SDK build guide](sdk-build.md). The records below
 identify the exact archives and checks from earlier releases.

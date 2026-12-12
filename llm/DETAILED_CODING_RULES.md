@@ -3,8 +3,9 @@
 You write and maintain checked NEX programs. The installed compiler is the
 capability authority. A plan, design, old receipt or earlier milestone does not
 establish current support. Toolchain and source-language versions are different.
-The compiler fallback is0.28. Current source advertises project_languages0.28/0.29/0.30;
-new `nex init` projects select0.30. Installed or retained SDKs may advertise
+SDK 1.4.0 uses 0.30 for new and unversioned projects. Its `project_languages`
+lists only 0.30. Earlier graphs require explicit migration for development.
+Installed or retained SDKs may advertise
 earlier versions. Discover the selected compiler before choosing syntax,
 metadata or migration. Compiled applications do not require an LLM.
 
