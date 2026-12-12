@@ -1,0 +1,36 @@
+module transfers;
+
+struct Transfer {
+  source: str;
+  destination: str;
+  cents: i64;
+}
+
+fn fee(cents: i64) -> i64 requires(cents >= 0 && cents <= 10000) ensures(charge => charge >= 0 && charge <= cents) {
+  return cents / 100;
+}
+
+fn net(payment: Transfer) -> Transfer {
+  return payment with { cents: payment.cents - fee(payment.cents) };
+}
+
+fn total(payments: list<Transfer>) -> i64 {
+  var sum = 0;
+  for payment in payments {
+    sum = sum + net(payment).cents;
+  }
+  return sum;
+}
+
+fn main() -> i64 !{io} {
+  let first = Transfer(destination: "B", source: "A", cents: 1000);
+  print(total([first, first with { cents: 500 }]));
+  return 0;
+}
+
+test fn totals() -> unit {
+  let payment = Transfer(destination: "B", source: "A", cents: 1000);
+  assert(net(payment) == Transfer("A", "B", 990));
+  assert(total([payment, payment with { cents: 500 }]) == 1485);
+  assert(payment.cents == 1000 && total([]) == 0);
+}

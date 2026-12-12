@@ -1,10 +1,15 @@
 # Snapshot-bound scalar verification
 
+For generated test cases from source `requires` and `ensures`, use
+[`nex contract --kind boundaries`](source-contracts.md#boundary-tests) in a
+development build with `source_syntax` support. Generate the test, then run
+it in the exported directory. Use `nex verify` for scalar proof obligations.
+
 Toolchain 0.152 additionally offers explicit [runtime pre/post generation](runtime-contracts.md).
 `nex verify` itself retains the proof-only behavior described below. A contract
 file alone does not activate runtime checks. Historical notes retain their scope.
 
-The initial0.11 verifier introduced a separate versioned JSON contract tied to the semantic revision, exact complete source bundle and function content hashes. The current0.159 CLI uses language0.28 and the same `nex.verification-contracts/1` metadata format for its advertised scalar proof subset. Generate current pins with the selected compiler. Language0.28 additionally provides [runtime source clauses](source-contracts.md); those checks do not implicitly request a proof. Older histories require their explicit language migration before current CLI execution.
+The initial0.11 verifier introduced a separate versioned JSON contract tied to the semantic revision, exact complete source bundle and function content hashes. The development compiler uses language 0.30 and the same `nex.verification-contracts/1` metadata format for its advertised scalar proof subset. Generate current pins with the selected compiler. Language 0.28 introduced [runtime source clauses](source-contracts.md); those checks do not implicitly request a proof. Older histories require their explicit language migration before current CLI execution.
 
 ```sh
 nex contract examples/verification/main.nex --symbol increment -o /tmp/increment.json

@@ -258,6 +258,13 @@ struct Index {
         auto local=e->localName.empty()?e->text:e->localName;
         if(scope.contains(local))target=location(scope.at(local));
       }
+      const bool namedConstructor=e->kind==Expr::Invoke&&!e->fieldOrigins.empty()&&
+                                  e->args.size()==e->fieldOrigins.size()+1;
+      if(namedConstructor&&e->type.kind==Type::Record){
+        const auto &owner=p.structure(e->type.name);
+        auto name=owner.templateName.empty()?owner.name:owner.templateName;
+        if(declarations.contains(name))target=location(declarations.at(name));
+      }
       if(target.kind()==JSON::Null&&(e->kind==Expr::Call||e->kind==Expr::FunctionRef||e->kind==Expr::Name)){
         if(auto function=sourceFunction(e->text);function&&declarations.contains(function->name))target=location(declarations.at(function->name));
         else {
@@ -271,7 +278,18 @@ struct Index {
         }
       }
       if(details&&e->kind==Expr::Boolean)intrinsicIdentifiers[{e->span.file,e->span.begin,e->span.end}]={"literal",shown(e->type)};
-      reference(e,target,e->kind==Expr::Call?"call":"read");
+      reference(e,target,e->kind==Expr::Call||namedConstructor?"call":"read");
+      if(references&&!e->fieldOrigins.empty()&&e->type.kind==Type::Record){
+        const auto &owner=p.structure(e->type.name);
+        for(const auto &label:e->fieldOrigins){
+          const auto &file=e->span.file;
+          auto name=p.units.at(file).source.substr(label.begin,label.end-label.begin);
+          for(const auto &field:owner.fields)if(field.name==name){
+            Location at{file,label.begin,label.end},definition{field.span.file,field.span.begin,field.span.end};
+            occurrence(at,definition,"read");valueUse(at,definition,field.type);break;
+          }
+        }
+      }
       if(details&&target.kind()==JSON::Null&&(e->kind==Expr::Call||e->kind==Expr::Name||e->kind==Expr::FunctionRef)&&(builtinNames().contains(e->text)||(supportsManagedReferences(p)&&managedReferenceBuiltins().contains(e->text))))
         if(auto at=referenceName(e->span,e->sourceRange))intrinsicIdentifiers[key(*at)]={"builtin_function","builtin "+e->text+"; result "+shown(e->type)};
       tick();expressions.push_back(Object{{"file",e->span.file},{"range",interval(e->sourceRange.begin,e->sourceRange.end)},
@@ -306,11 +324,11 @@ struct Index {
   void block(const std::vector<S> &body,Scope scope){
     for(const auto &s:body){
       expression(s->expr,scope);
-      if(references&&s->kind==Stmt::Assign&&scope.contains(s->name)){
+      if(references&&s->sourceRange.valid&&s->kind==Stmt::Assign&&scope.contains(s->name)){
         auto span=s->span;span.end=s->sourceRange.end;occurrence(selection(span,s->name),scope.at(s->name),"write");
       }
-      if(s->kind==Stmt::Let||s->kind==Stmt::Var){
-        auto span=s->span;span.end=s->sourceRange.end;
+      if((s->kind==Stmt::Let||s->kind==Stmt::Var)&&(s->sourceRange.valid||s->iterationBinding)){
+        auto span=s->span;if(!s->iterationBinding)span.end=s->sourceRange.end;
         auto name=selection(span,s->name);scope[s->name]=name;valueBinding(name,"local",s->name,s->type);
       }
       block(s->body,scope);block(s->alternative,scope);
@@ -338,7 +356,7 @@ struct Index {
       tokens[key]=sourceTokens(unit.source,key);
       files.push_back(Object{{"key",key},{"path",unit.path},{"hash",hash(unit.source)},{"text",unit.source}});
     }
-    auto addFunction=[&](const Function &f){if(!f.closure&&!f.traitSignature&&f.templateName.empty())declaration(f.name,f.localName,"function",f.span,signature(f));};
+    auto addFunction=[&](const Function &f){if(!f.closure&&!f.traitSignature&&f.templateName.empty()&&f.sourceContractOrigin.empty())declaration(f.name,f.localName,"function",f.span,signature(f));};
     for(const auto &f:p.functions)addFunction(f);
     for(const auto &[_,f]:p.functionTemplates)addFunction(f);
     std::set<std::string> indexedStructures;
@@ -373,35 +391,45 @@ struct BriefCallees {
   bool truncated = false;
 };
 
-BriefCallees briefCallees(const Program &program, const Function &function) {
-  BriefCallees result;
+template<class Visit>
+void visitCallees(const Program &program, const Function &function, Visit visit) {
   // Lowering moves source calls inside lambdas into generated functions. Follow
   // those edges until the next named function, keeping direct calls first.
   std::vector<const Function *> scopes{&function};
   std::set<std::string> seen;
-  size_t remaining = 3072;
   for (size_t i = 0; i < scopes.size(); ++i) {
     for (const auto &name : scopes[i]->dependencies) {
       if (!seen.insert(name).second) continue;
       const Function &callee = program.function(name);
-      if (callee.closure) {
+      // Contract predicates and the guarded implementation are lowered
+      // functions too. Show their actual named callees, not compiler symbols.
+      if (callee.closure || !callee.sourceContractOrigin.empty()) {
         scopes.push_back(&callee);
         continue;
       }
-      if (result.entries.size() == 12) {
-        result.truncated = true;
-        return result;
-      }
-      auto signature = Index::sourceSignature(callee);
-      size_t bytes = json(signature, false).size() + 1;
-      if (bytes > remaining) {
-        result.truncated = true;
-        continue;
-      }
-      result.entries.push_back({&callee, std::move(signature)});
-      remaining -= bytes;
+      if (!visit(callee)) return;
     }
   }
+}
+
+BriefCallees briefCallees(const Program &program, const Function &function) {
+  BriefCallees result;
+  size_t remaining = 3072;
+  visitCallees(program, function, [&](const Function &callee) {
+    if (result.entries.size() == 12) {
+      result.truncated = true;
+      return false;
+    }
+    auto signature = Index::sourceSignature(callee);
+    size_t bytes = json(signature, false).size() + 1;
+    if (bytes > remaining) {
+      result.truncated = true;
+      return true;
+    }
+    result.entries.push_back({&callee, std::move(signature)});
+    remaining -= bytes;
+    return true;
+  });
   return result;
 }
 
@@ -417,6 +445,38 @@ Object functionExcerpt(const Program &program, const Function &function,
     {"source",source.substr(0,end)},{"source_bytes",int64_t(source.size())},{"source_truncated",end!=source.size()},
     {"callees_truncated",dependencies.truncated},{"callees",std::move(callees)}};
 }
+}
+
+std::vector<const Function*> sourceCallees(const Program &program,const Function &function) {
+  std::vector<const Function*> result;
+  visitCallees(program, function, [&](const Function &callee) {
+    result.push_back(&callee);
+    return true;
+  });
+  return result;
+}
+
+std::vector<const Function*> sourceCallers(const Program &program,const Function &function) {
+  std::vector<const Function*> result;
+  std::set<const Function*> seen;
+  std::map<std::string,const Function*> owners;
+  for (const auto &candidate : program.functions) {
+    if (!candidate.dependencies.contains(function.name)) continue;
+    auto owner = &candidate;
+    while (owner->closure) owner = &program.function(owner->closureOwner);
+    if (!owner->sourceContractOrigin.empty()) {
+      // Specializations carry a template origin. Recover the actual checked
+      // wrapper from the incoming call, never by stripping a name prefix.
+      if (owners.empty()) {
+        for (const auto &wrapper : program.functions)
+          if (wrapper.sourceRequires || wrapper.sourceEnsures)
+            for (const auto &name : wrapper.dependencies) owners.emplace(name,&wrapper);
+      }
+      if (auto pos=owners.find(owner->name);pos!=owners.end()) owner=pos->second;
+    }
+    if (seen.insert(owner).second) result.push_back(owner);
+  }
+  return result;
 }
 
 llvm::json::Value testRepairContext(const Program &program, const Function &test,
@@ -451,8 +511,10 @@ std::string briefFunctionContext(const Program &program,const std::string &symbo
   auto result = functionExcerpt(program, function, briefCallees(program, function));
   Array tests;
   size_t testBudget=1024,testCount=0;
+  auto callers=sourceCallers(program,function);
+  std::set<const Function*> direct(callers.begin(),callers.end());
   for(const auto &candidate:program.functions){
-    if(candidate.test&&(candidate.name==function.name||candidate.dependencies.contains(function.name))){
+    if(candidate.test&&(&candidate==&function||direct.contains(&candidate))){
       ++testCount;
       if(tests.size()<12){
         size_t bytes=json(candidate.name,false).size()+1;

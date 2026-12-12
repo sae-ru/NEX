@@ -21,6 +21,21 @@ schema is 4. See [the language specification](language.md) for the formats.
 }
 ```
 
+Current development builds advertise optional 0.30 source forms through
+`nex describe --field source_syntax --json`. Check the selected compiler
+before using these forms. An older SDK can have the same language number
+without supporting the extensions. Existing 0.28 and 0.29 archives retain
+their own syntax rules.
+
+New projects created by this build set `"strict_results": true` in the root
+`nex.json`. To adopt this in an existing project, run `nex check --strict --json`,
+address each [unused result](language.md#unused-results), and enable the flag.
+An absent or false flag leaves these diagnostics as warnings in `nex check`.
+The destination's policy applies when accepting new source via `apply` or
+`import`. This policy does not change semantic identities or travel
+with a frozen source bundle. Use `nex check --revision HEAD --strict --json`
+to check a stored 0.30 revision explicitly.
+
 An explicit project `language` must be 0.30 for ordinary development. Earlier
 versions return `E_LANGUAGE_VERSION` before
 physical source is parsed. Ordinary file commands validate root metadata before

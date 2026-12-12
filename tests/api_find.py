@@ -20,7 +20,7 @@ def invoke(nex, cwd, *args, environment=None, success=True):
 
 
 def manifest(root, language="0.30", libraries=None):
-    data = {"schema": "nex.project/1", "entry": "demo.nex", "language": language}
+    data = {"schema": "nex.project/1", "entry": "demo.nex", "language": language, "strict_results": True}
     if libraries:
         data["libraries"] = libraries
     (root / "nex.json").write_text(json.dumps(data), encoding="utf-8")
@@ -75,6 +75,17 @@ def main():
         assert exact[0]["imports"] == ["std/time_format.nex"], exact
         assert any("normalize_iso8601_utc" in item["signature"] for item in exact[0]["declarations"]), exact
         assert ".1200Z" in exact[0]["example"]["source"], exact
+        for query, symbol in [
+            ("write the entire text to a file", "file_write_text"),
+            ("сохранить текст в файл", "file_write_text"),
+            ("read text from a file", "file_read_text"),
+            ("прочитать текст из файла", "file_read_text"),
+            ("write csv", "std::csv::write_row"),
+            ("group by", "std::map::put"),
+            ("sum the amounts in a list", "std::lists::fold"),
+        ]:
+            card = invoke(nex, root, "find", query, "--limit", "1")["results"][0]
+            assert symbol in {row["symbol"] for row in card["declarations"]}, (query, card)
         package = invoke(nex, root, "find", "persistent background job queue", "--limit", "1")["results"][0]
         assert package["package"]["id"] == "workboard_jobs@0.1.0"
         assert "workboard_jobs/queue.nex" in package["imports"]

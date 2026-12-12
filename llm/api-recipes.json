@@ -2,6 +2,52 @@
   "schema": "nex.api-recipes/1",
   "recipes": [
     {
+      "title": "Write text to a file",
+      "terms": [
+        "write text file",
+        "write string file",
+        "save text file",
+        "write utf8 file"
+      ],
+      "symbols": [
+        "file_write_text"
+      ],
+      "source": "module demo;\nserver test fn save_text() -> unit !{fs} {\n  assert(unwrap(file_write_text(\"message.txt\", \"NEX 世界\")));\n  assert(unwrap(file_read_text(\"message.txt\")) == \"NEX 世界\");\n}\n",
+      "environment": {
+        "NEX_FILES_ROOT": "{project}",
+        "NEX_FILES_WRITE": "1"
+      }
+    },
+    {
+      "title": "Group items by key using an immutable map",
+      "terms": [
+        "group by",
+        "grouping",
+        "group items",
+        "group rows",
+        "группиров*",
+        "сгруппир*"
+      ],
+      "symbols": [
+        "std::map::empty",
+        "std::map::get",
+        "std::map::put"
+      ],
+      "source": "module demo;\nimport \"std/map.nex\" as groups;\nstruct Item { key: str; amount: i64; }\ntest fn grouped() -> unit {\n  let items = [Item(\"tea\", 3), Item(\"rice\", 2), Item(\"tea\", 4)];\n  var buckets = groups::empty<str, list<i64>>();\n  for item in items {\n    let found = groups::get(buckets, item.key);\n    var amounts: list<i64> = [];\n    if is_ok(found) { amounts = unwrap(found); }\n    buckets = groups::put(buckets, item.key, push(amounts, item.amount));\n  }\n  assert(unwrap(groups::get(buckets, \"tea\")) == [3, 4]);\n  assert(unwrap(groups::get(buckets, \"rice\")) == [2]);\n}\n"
+    },
+    {
+      "title": "Sum a list of integers",
+      "terms": [
+        "sum list",
+        "sum amounts",
+        "сумм* спис*"
+      ],
+      "symbols": [
+        "std::lists::fold"
+      ],
+      "source": "module demo;\nimport \"std/list.nex\" as lists;\ntest fn sum_items() -> unit {\n  let total = lists::fold([1, 2, 3], 0, fn(a: i64, b: i64) -> i64 { return a + b; });\n  assert(total == 6);\n}\n"
+    },
+    {
       "title": "Read CSV rows as a stream",
       "terms": [
         "csv",
@@ -39,7 +85,7 @@
         "std::csv::write_row",
         "std::file_io::write_all"
       ],
-      "source": "module demo;\nimport \"std/csv.nex\" as csv;\nimport \"std/file_io.nex\" as output;\nserver test fn writes() -> unit !{fs} {\n  let file_out: file = unwrap(file_open_write(\"out.csv\"));\n  unwrap(output::write_all(file_out, utf8_bytes(\"name,count\\n\")));\n  unwrap(csv::write_row(file_out, [\"tea, green\",\"2\"]));\n  assert(file_close(file_out));\n  assert(unwrap(file_read_text(\"out.csv\")) == \"name,count\\n\\\"tea, green\\\",2\\n\");\n}\n",
+      "source": "module demo;\nimport \"std/csv.nex\" as csv;\nimport \"std/file_io.nex\" as output;\nserver test fn writes() -> unit !{fs} {\n  let file_out: file = unwrap(file_open_write(\"out.csv\"));\n  discard: unwrap(output::write_all(file_out, utf8_bytes(\"name,count\\n\")));\n  discard: unwrap(csv::write_row(file_out, [\"tea, green\",\"2\"]));\n  assert(file_close(file_out));\n  assert(unwrap(file_read_text(\"out.csv\")) == \"name,count\\n\\\"tea, green\\\",2\\n\");\n}\n",
       "environment": {
         "NEX_FILES_ROOT": "{project}",
         "NEX_FILES_WRITE": "1"
@@ -229,7 +275,7 @@
         "workboard_pg::store::load",
         "workboard_pg::store::save"
       ],
-      "source": "module demo;\nimport \"workboard_pg/store.nex\" as store;\nserver test fn stores() -> unit !{task,db} {\n  unwrap(store::migrate(2000));\n  let previous: result<str> = store::load(\"demo\", 2000);\n  var expected: str = \"\";\n  if is_ok(previous) { expected = unwrap(previous); }\n  assert(unwrap(store::save(\"demo\", expected, \"snapshot\", 2000)));\n  assert(unwrap(store::load(\"demo\", 2000)) == \"snapshot\");\n}\n",
+      "source": "module demo;\nimport \"workboard_pg/store.nex\" as store;\nserver test fn stores() -> unit !{task,db} {\n  discard: unwrap(store::migrate(2000));\n  let previous: result<str> = store::load(\"demo\", 2000);\n  var expected: str = \"\";\n  if is_ok(previous) { expected = unwrap(previous); }\n  assert(unwrap(store::save(\"demo\", expected, \"snapshot\", 2000)));\n  assert(unwrap(store::load(\"demo\", 2000)) == \"snapshot\");\n}\n",
       "package": "workboard_pg@0.1.0",
       "requirements": "Set NEX_POSTGRES_DSN for a disposable PostgreSQL database and install libpq.",
       "requires_postgresql": true
@@ -250,7 +296,7 @@
         "workboard_jobs::queue::migrate",
         "workboard_jobs::queue::enqueue"
       ],
-      "source": "module demo;\nimport \"workboard_jobs/queue.nex\" as jobs;\nserver test fn enqueues() -> unit !{task,db} {\n  unwrap(jobs::migrate(2000));\n  assert(unwrap(jobs::enqueue(\"demo\", \"calculate\", 2000)) > 0);\n}\n",
+      "source": "module demo;\nimport \"workboard_jobs/queue.nex\" as jobs;\nserver test fn enqueues() -> unit !{task,db} {\n  discard: unwrap(jobs::migrate(2000));\n  assert(unwrap(jobs::enqueue(\"demo\", \"calculate\", 2000)) > 0);\n}\n",
       "package": "workboard_jobs@0.1.0",
       "requirements": "Set NEX_POSTGRES_DSN for a disposable PostgreSQL database and install libpq.",
       "requires_postgresql": true

@@ -2,11 +2,11 @@
 #include "nex/language.h"
 
 namespace nex {
-// The reference interpreter preserves the conditional expression and only scalar
-// operands. Ordinary diagnosticJSON callers still receive the standard trap.
+// Values beyond the scalar comparison are captured only for an opted-in test.
+// Ordinary diagnosticJSON callers still receive the standard trap.
 struct AssertionFailure : Error {
   SourceRange condition;
-  llvm::json::Value comparison=nullptr;
+  llvm::json::Value comparison=nullptr,values=nullptr;
   AssertionFailure(Span span,SourceRange range)
       :Error("E_ASSERT","assertion failed",std::move(span)),condition(range){}
 };

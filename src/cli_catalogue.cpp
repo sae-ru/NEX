@@ -136,6 +136,8 @@ const std::vector<CliOption> &cliOptions(){
     add("--quiet","","Suppress routine NEX success status; retain results, errors and JSON.");
     add("--json","","Use the command's machine-readable JSON protocol.");
     add("--interpreter-only","","Use reference execution instead of native compilation.");
+    add("--strict","","Reject unused results and discarded pure values before saving the revision.");
+    add("--show-values","","Include bounded assertion values in test JSON. May reveal application data.");
     add("--repair-context","","Include bounded function source and direct callees in a JSON test assertion failure.");
     add("--library","","Build/emit a native library entry.");
     add("--dpkg-notices","","Include selected system package notices when packaging.");
@@ -174,7 +176,8 @@ const std::vector<CliOption> &cliOptions(){
     add("--auth","FILE","Operator-selected authentication configuration.");
     add("--events","COUNT","Profiling event limit.");
     add("--timeout","SECONDS","Command-specific wall timeout.");
-    add("--apply","","Apply the unique compiler-checked fix.");
+    add("--apply","","Write the compiler-checked candidate.");
+    add("--all","","Check up to 16 successive unique fixes in the same file.");
     add("--repetitions","COUNT","Measured benchmark repetitions.");
     add("--warmup","COUNT","Unmeasured benchmark warmup runs.");
     add("--baseline","FILE","Earlier nex.bench/1 report for comparison.");
@@ -221,6 +224,8 @@ const std::vector<CliOption> &cliOptions(){
     for(auto &o:v){
       if(o.name=="--help")o.aliases={"-h"};
       if(o.name=="--output")o.aliases={"-o"};
+      if(o.name=="--strict"){o.restrictedCommands={"check"};o.unique=true;o.restrictionMessage="--strict requires check and may occur only once";}
+      if(o.name=="--show-values"){o.restrictedCommands={"test"};o.unique=true;o.restrictionMessage="--show-values requires test --json and may occur only once";}
       if(o.name=="--registry"){o.restrictedCommands={"dep"};o.unique=true;o.restrictionMessage="--registry requires dep and a directory or HTTPS URL";}
       if(o.name=="--input"){o.restrictedCommands={"sample","prompt"};o.unique=true;o.restrictionMessage="--input requires sample or prompt and one fixture path";}
       if(o.name=="--check"||o.name=="--write"){o.restrictedCommands={"fmt"};o.unique=true;o.restrictionMessage=o.name+" requires fmt and may occur only once";}
@@ -231,7 +236,7 @@ const std::vector<CliOption> &cliOptions(){
       if(o.name=="--details"||o.name=="--references"){o.restrictedCommands={"analyze"};o.restrictionMessage=o.name+" requires analyze";}
       if(o.name=="--capsule"||o.name=="--export"){o.restrictedCommands={"core"};o.restrictionMessage="--capsule/--export require core and a directory";}
       if(o.name=="--thread"||o.name=="--frame"){o.restrictedCommands={"core"};o.restrictionMessage="--thread/--frame require core and an index";}
-      if(o.name=="--apply"){o.restrictedCommands={"fix"};o.unique=true;o.restrictionMessage="--apply requires fix";}
+      if(o.name=="--apply"||o.name=="--all"){o.restrictedCommands={"fix"};o.unique=true;o.restrictionMessage=o.name+" requires fix";}
       if(o.name=="--repetitions"||o.name=="--warmup"||o.name=="--baseline"){o.restrictedCommands={"bench"};o.restrictionMessage=o.name+" requires bench";}
     }
     return v;
@@ -267,21 +272,21 @@ const std::vector<CliCommand> &cliCommands(){
     add("explain","[CODE | --kind index]","Read bounded compiled diagnostic advice or its index.","diagnostic","--kind");
     add("cost","LEDGER.json","Summarize recorded model trial costs offline.","cost","--output");
     add("toolchain","FILE","Inspect a native toolchain configuration.","build","");
-    add("check","[FILE]","Check current source and synchronize the semantic graph.","language","--revision --note --actor");
+    add("check","[FILE]","Check current source and synchronize the semantic graph.","language","--revision --note --actor --strict");
     add("eval","[FILE]","Evaluate with the reference engine; preserve source stdout.","language","--revision --entry --steps --task-steps --task-timeout-ms --task-workers --foreign");
     add("build","[FILE]","Build a native application/library or a supported adapter target.","build",native+" --output --directory --library");
     add("run","[FILE] [-- PROGRAM_ARGS...]","Compile and run a native program.","build",native+" --foreign");
     add("prompt","[TASK] [--input PATH --output PATH] [-- SDK_SELECTORS...] | --from-trace FILE [--manifest FILE]","Prepare an agent task with project context and its first edit and check. Reads omitted task from stdin for ordinary tasks.","cli","--input --output --from-trace --manifest");
     add("dep","add NAME@VERSION | restore | verify","Install or verify exact-version source dependencies.","cli","--kind --registry --directory");
     add("sample","[FILE] --input PATH --output PATH","Build once and check file examples from JSON pairs on stdin.","cli","--input --output");
-    add("test","[FILE]","Run checked source tests.","language",native+" --foreign --interpreter-only --symbol --repair-context");
+    add("test","[FILE]","Run checked source tests.","language",native+" --foreign --interpreter-only --symbol --repair-context --show-values");
     add("emit","[FILE]","Emit checked MLIR/LLVM/TypeScript/Metal/CUDA source.","gpu",native+" --kind --output --directory --library --input-layout --list-capacity --byte-capacity --text-capacity");
     add("package","[FILE] --directory NEW","Build/package a native application with its notices.","build",native+" --directory --notices --dpkg-notices --foreign");
     add("profile","[FILE]","Profile actual native work with a bounded event budget.","profile",native+" --foreign --events --timeout --scenario --output");
     add("bench","[FILE]","Measure repeated native runtime of one checked program.","bench",native+" --kind --repetitions --warmup --baseline --output");
-    add("fix","[FILE]","Apply or preview one compiler-checked diagnostic fix.","fixes","--apply");
+    add("fix","[FILE]","Preview or apply compiler-checked diagnostic fixes.","fixes","--apply --all");
     add("debug","[FILE] [-- DEBUGGER_ARGS...]","Launch native LLDB/DAP debugging with matching source metadata.","debug",native+" --kind --foreign");
-    add("contract","[FILE]","Generate proof/runtime/intent contracts as explicitly selected.","verify","--kind --revision --symbol --output --contracts --directory");
+    add("contract","[FILE]","Generate proof/runtime/intent contracts or executable source boundary tests.","verify","--kind --revision --symbol --output --contracts --directory");
     add("verify","[FILE] --contracts FILE","Check explicitly supplied bounded proof contracts.","verify","--revision --contracts --symbol --solver-timeout --resource-limit --timeout --output");
     add("ffi","[FILE] --symbol NAME","Describe the selected checked foreign signature.","ffi","--revision --symbol");
     add("foreign","FILE","Inspect an operator-selected foreign catalogue.","ffi","");
@@ -332,7 +337,7 @@ const std::vector<CliCommand> &cliCommands(){
       if(c.name=="project")c.choices["--kind"]={"plan","build","package","run","test","build-test","debug","profile"};
       if(c.name=="migrate")c.choices["--kind"]={"plan","apply"};
       if(c.name=="init"||c.name=="migrate"||c.name=="find")c.choices["--language-version"]={"0.30"};
-      if(c.name=="contract")c.choices["--kind"]={"runtime","intent"};
+      if(c.name=="contract")c.choices["--kind"]={"runtime","intent","template","boundaries"};
       if(c.name=="task")c.choices["--kind"]={"init","notices","check","run","history","replay"};
       if(c.name=="inspect"||c.name=="inspect-private-task")c.choices["--kind"]={"plan","demand","value"};
       if(c.name=="identities")c.choices["--kind"]={"reconcile","resolve"};

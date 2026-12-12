@@ -18,13 +18,13 @@ project and archived languages and toolchain by the same script.
 | [Blocking storage in owner-thread tasks](task-storage.md) | toolchain 0.280.0; language 0.30 | repository |
 | [Bounded coding contract and local study version2](llm-entry-v2.md) | language 0.30; toolchain 0.280.1 | repository |
 | [Captured-source frontend diagnostics](frontend-diagnostics.md) | language 0.28; toolchain 0.248.0 | repository |
-| [Command help, completion and quiet output](cli.md) | toolchain 0.169; language 0.28 | repository |
-| [Compiler-checked diagnostic fixes](fixes.md) | toolchain 0.176; language 0.28 | repository |
+| [Command help, completion and quiet output](cli.md) | development compiler, language 0.30 | repository |
+| [Compiler-checked diagnostic fixes](fixes.md) | development compiler, language 0.30 | repository |
 | [Current NEX status](STATUS.current.md) | language 0.30; toolchain 1.3.0 | repository |
 | [Deep immutable value retirement](value-retirement.md) | toolchain 0.255.0; language 0.28 and 0.29; private reference candidate | repository |
 | [Explicit Java int semantics](java-integers.md) | language 0.28; toolchain 0.248.0 | repository |
 | [Explicit Java long semantics](java-long.md) | language 0.30; toolchain 0.266.0 | repository |
-| [Formatting NEX source](formatting.md) | toolchain 0.265.0; language 0.28; language 0.29; language 0.30 | repository |
+| [Formatting NEX source](formatting.md) | toolchain 1.3.0; language 0.30 | repository |
 | [Implementation sequence: items 1–6](implementation-1-6.md) | language 0.28; language 0.29; language 0.30; toolchain 0.280.1 | repository |
 | [Inferred effect parameters](effect-parameters.md) | toolchain 0.180; language 0.28 | repository |
 | [Insertion-ordered hash map](insertion-ordered-map.md) | toolchain 0.281.0; language 0.30 | repository |
@@ -72,18 +72,19 @@ project and archived languages and toolchain by the same script.
 |---|---|---|
 | [Отложенные дополнительные проверки NEX](deferred-checks.ru.md) | language 0.28; unpublished instrumentation snapshot 0.168 | repository |
 
-## Historical (6)
+## Historical (7)
 
 | Document | Applies to | Owner |
 |---|---|---|
 | [Architecture decisions for the implemented core](history/architecture-before-2026-11-10.md) | mixed earlier milestones | repository |
 | [Передача NEX: Windows 0.165.0 / язык 0.28 / task ABI 7](windows-handoff-0.165.md) | toolchain 0.165.0; language 0.28 | repository |
+| [Помогает ли автоматический контекст при ремонте трёх NEX-проектов](codex-repair-brief-2026-11-23.ru.md) | language 0.30; toolchain 0.281.0 | repository |
 | [Приоритеты улучшения NEX](development-priorities.md) | language 0.28; toolchain 0.246.0 | repository |
 | [Ремонт складского биллинга в Codex. Парный эксперимент с контекстом и диагностикой](codex-multimodule-2026-11-22.ru.md) | language 0.30; toolchain 0.281.0 | repository |
 | [Сколько стоит исправление одного счёта на NEX, C++ и Python](codex-billing-languages-2026-11-23.ru.md) | language 0.30; toolchain 0.281.0 | repository |
 | [Стоимость трёх правок NEX в Codex, 22 ноября 2026 года](codex-maintenance-2026-11-22.ru.md) | language 0.30; toolchain 0.281.0 | repository |
 
-## Reference and history (173)
+## Reference and history (177)
 
 | Document | Applies to | Owner |
 |---|---|---|
@@ -220,6 +221,7 @@ project and archived languages and toolchain by the same script.
 | [Public025 provider integration candidate](task-provider-debugging.md) | — | — |
 | [Public025 provider integration candidate](task-provider-profiling.md) | — | — |
 | [Repeatable development configuration](development-build.md) | — | — |
+| [S3, Valkey and JetStream packages](dependency-clients.md) | — | — |
 | [Scalar WebAssembly design history](wasm-design.md) | — | — |
 | [Scoped compiler discovery](discovery.md) | — | — |
 | [Selected ELF runtime libraries — development 0.162.1](native-runtime-search.md) | — | — |
@@ -227,12 +229,13 @@ project and archived languages and toolchain by the same script.
 | [Server workload acceptance tasks](task-workloads.md) | — | — |
 | [Shared native images: implementation work](shared-runtime-design.md) | — | — |
 | [Snapshot-bound scalar verification](verification.md) | — | — |
-| [Source contracts in language0.28](source-contracts.md) | — | — |
+| [Source contracts](source-contracts.md) | — | — |
 | [Source publication update](external-resources-design.md) | — | — |
 | [Source030 reference provider integration](task-providers.md) | — | — |
 | [Source030 reference provider integration](task-shared-providers.md) | — | — |
 | [Standard libraries for applications](stdlib-everyday.md) | — | — |
 | [Start with NEX](getting-started.en.md) | — | — |
+| [Stream a child process](streaming-process.md) | — | — |
 | [Structured source tasks](tasks-runtime-design.md) | — | — |
 | [Task authority and lifetime contract (0.19)](task-lifetimes.md) | — | — |
 | [Task lifetime flow through source exceptions](source-exception-lifetimes.md) | — | — |
@@ -253,9 +256,11 @@ project and archived languages and toolchain by the same script.
 | [Windows network candidate — toolchain0.162](http-streams.md) | — | — |
 | [Запуск и проверка NEX на Windows](windows-native-acceptance.md) | — | — |
 | [Зачем нужен NEX](overview.ru.md) | — | — |
+| [Исправление кода на NEX 0.30, Python и C++20](local-repair-030-2026-12-12.ru.md) | — | — |
 | [Критерии качества NEX](quality.md) | — | — |
 | [Локальный компилятор NEX для Windows](windows-host.md) | — | — |
 | [Начать работу с NEX](getting-started.ru.md) | — | — |
+| [План развития NEX для коммерческих веб-сервисов](production-readiness-plan.ru.md) | — | — |
 | [Продолжение NEX в Codex на Windows](windows-handoff.md) | — | — |
 | [Сборка отдельного Windows-отладчика](windows-debugger-build.md) | — | — |
 | [Сравнение на локальной Qwen3.8 27B — 2026-11-11](llm-cost-qwen38-27b-2026-11-11.ru.md) | — | — |
@@ -263,4 +268,4 @@ project and archived languages and toolchain by the same script.
 
 ## Totals
 
-235 documents: 51 current, 1 deferred, 6 historical, 173 reference/unclassified.
+240 documents: 51 current, 1 deferred, 7 historical, 177 reference/unclassified.

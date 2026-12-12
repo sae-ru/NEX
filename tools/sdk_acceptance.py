@@ -221,7 +221,7 @@ def validate_bounded_language_entry_evidence(report):
     require(isinstance(value, dict) and value.get('schema') == 'nex.bounded-language-entry/1' and
             value.get('ok') is True and value.get('compiler_sha256') == report.get('compiler_sha256') and
             value.get('language') == report.get('language') and value.get('toolchain') == report.get('version') and
-            value.get('covered_codes') in (103, 105) and type(value.get('covered_codes')) is int and
+            value.get('covered_codes') in (103, 105, 107) and type(value.get('covered_codes')) is int and
             value.get('response_bytes_max') == 8192 and value.get('unknown_codes_invented') is False and
             value.get('guide') == 'llm/QUICK_REFERENCE.md' and
             type(value.get('guide_bytes')) is int and 0 < value['guide_bytes'] <= 6144 and

@@ -466,6 +466,21 @@
                 "truncated": {"type": "boolean"}
               }
             },
+            "values": {
+              "type": "object",
+              "required": ["operator", "type", "truncated"],
+              "additionalProperties": false,
+              "properties": {
+                "operator": {"enum": ["==", "!=", "<", "<=", ">", ">=", "assert"]},
+                "type": {"type": "string"},
+                "truncated": {"type": "boolean"},
+                "actual": {}, "expected": {}, "left": {}, "right": {}
+              },
+              "oneOf": [
+                {"required": ["actual", "expected"]},
+                {"required": ["left", "right"]}
+              ]
+            },
             "comparison": {
               "type": "object",
               "required": ["type", "operator", "left", "right"],

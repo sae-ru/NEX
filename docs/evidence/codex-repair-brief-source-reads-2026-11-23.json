@@ -1,0 +1,332 @@
+{
+  "schema": "nex.codex-repair-brief-source-reads/1",
+  "method": "Count each fixture production file once per trial when its implementation was visible before the first model file edit. Match the exact starter source, a module-specific implementation or definition line in command output, or exact source in a structured context result. Also count the injected function body in the brief arm. Ignore directory listings, import references, callee signature lists, README and test source. Item IDs are local to a raw transcript.",
+  "limits": "Observed text is an exposure proxy, not an eye-tracking measure. Glob expansion or a filename in the issued command does not establish a read. Partial command output or a brief counts only when the visible excerpt identifies source. Repeated reads of the same module count once. A public test confirmation requires an explicit successful test command after the first edit and a result indicating native success.",
+  "summary": {
+    "plain": {
+      "trials": 6,
+      "sum_distinct_production_sources": 34,
+      "sum_shell_production_sources": 34,
+      "sum_injected_production_sources": 0
+    },
+    "brief": {
+      "trials": 6,
+      "sum_distinct_production_sources": 34,
+      "sum_shell_production_sources": 34,
+      "sum_injected_production_sources": 6
+    }
+  },
+  "trials": [
+    {
+      "block": 1,
+      "position": 1,
+      "task": "deep",
+      "arm": "plain",
+      "raw_sha256": "9697be2926c2945b9233c83a5744291dd326b338f9c6f143ecd72559d6d51eb1",
+      "first_edit_item": "item_3",
+      "injected_source": [],
+      "distinct_shell_sources": 6,
+      "shell_source_items": {
+        "item_2": {
+          "channel.nex": "full",
+          "composite.nex": "full",
+          "packing.nex": "full",
+          "perception.nex": "full",
+          "preview.nex": "full",
+          "weights.nex": "full"
+        }
+      },
+      "distinct_production_sources": 6,
+      "production_files_in_project": 6,
+      "passed_public_test_after_edit_items": [
+        "item_4"
+      ]
+    },
+    {
+      "block": 1,
+      "position": 2,
+      "task": "deep",
+      "arm": "brief",
+      "raw_sha256": "320fce29b0b83258adc3e36c7e1b758b2ca3652a2cf7323ff71ac1bfd2603997",
+      "first_edit_item": "item_3",
+      "injected_source": [
+        "preview.nex"
+      ],
+      "distinct_shell_sources": 6,
+      "shell_source_items": {
+        "item_2": {
+          "channel.nex": "full",
+          "composite.nex": "full",
+          "packing.nex": "full",
+          "perception.nex": "full",
+          "preview.nex": "full",
+          "weights.nex": "full"
+        }
+      },
+      "distinct_production_sources": 6,
+      "production_files_in_project": 6,
+      "passed_public_test_after_edit_items": [
+        "item_4"
+      ]
+    },
+    {
+      "block": 1,
+      "position": 3,
+      "task": "empty",
+      "arm": "brief",
+      "raw_sha256": "1ede7ab7806f5e36c9e9589fd415a8bcf801583df61e030f80246f986f6a57d8",
+      "first_edit_item": "item_3",
+      "injected_source": [
+        "panel.nex"
+      ],
+      "distinct_shell_sources": 5,
+      "shell_source_items": {
+        "item_2": {
+          "decode.nex": "full",
+          "model.nex": "full",
+          "panel.nex": "full",
+          "replay.nex": "full",
+          "retention.nex": "full"
+        }
+      },
+      "distinct_production_sources": 5,
+      "production_files_in_project": 5,
+      "passed_public_test_after_edit_items": [
+        "item_4"
+      ]
+    },
+    {
+      "block": 1,
+      "position": 4,
+      "task": "empty",
+      "arm": "plain",
+      "raw_sha256": "7a87cd625255766f98ec235ca0a6b32f45f0a1dddb0c25e9c87e9a3ff3d65069",
+      "first_edit_item": "item_3",
+      "injected_source": [],
+      "distinct_shell_sources": 5,
+      "shell_source_items": {
+        "item_2": {
+          "decode.nex": "full",
+          "model.nex": "full",
+          "panel.nex": "full",
+          "replay.nex": "full",
+          "retention.nex": "full"
+        }
+      },
+      "distinct_production_sources": 5,
+      "production_files_in_project": 5,
+      "passed_public_test_after_edit_items": [
+        "item_4"
+      ]
+    },
+    {
+      "block": 1,
+      "position": 5,
+      "task": "contract",
+      "arm": "plain",
+      "raw_sha256": "b0aa84da19a16e312c3735850e95b1b49ee8a6b5d22964cdb63f617a4d539418",
+      "first_edit_item": "item_3",
+      "injected_source": [],
+      "distinct_shell_sources": 6,
+      "shell_source_items": {
+        "item_2": {
+          "calibration.nex": "full",
+          "console.nex": "full",
+          "downlink.nex": "full",
+          "frame.nex": "full",
+          "rack.nex": "full",
+          "uplink.nex": "full"
+        }
+      },
+      "distinct_production_sources": 6,
+      "production_files_in_project": 6,
+      "passed_public_test_after_edit_items": [
+        "item_4"
+      ]
+    },
+    {
+      "block": 1,
+      "position": 6,
+      "task": "contract",
+      "arm": "brief",
+      "raw_sha256": "a21582c3dd15ee68a71afe743d17acf231f12220c0c8e74b8981c345f260fe61",
+      "first_edit_item": "item_3",
+      "injected_source": [
+        "console.nex"
+      ],
+      "distinct_shell_sources": 6,
+      "shell_source_items": {
+        "item_2": {
+          "calibration.nex": "full",
+          "console.nex": "full",
+          "downlink.nex": "full",
+          "frame.nex": "full",
+          "rack.nex": "full",
+          "uplink.nex": "full"
+        }
+      },
+      "distinct_production_sources": 6,
+      "production_files_in_project": 6,
+      "passed_public_test_after_edit_items": [
+        "item_4"
+      ]
+    },
+    {
+      "block": 2,
+      "position": 1,
+      "task": "contract",
+      "arm": "brief",
+      "raw_sha256": "157cc04ac36aa0a6a4296d88b1ac3930731f28c68a20b5fb3fcd6b42f1bd3399",
+      "first_edit_item": "item_3",
+      "injected_source": [
+        "console.nex"
+      ],
+      "distinct_shell_sources": 6,
+      "shell_source_items": {
+        "item_2": {
+          "calibration.nex": "full",
+          "console.nex": "full",
+          "downlink.nex": "full",
+          "frame.nex": "full",
+          "rack.nex": "full",
+          "uplink.nex": "full"
+        }
+      },
+      "distinct_production_sources": 6,
+      "production_files_in_project": 6,
+      "passed_public_test_after_edit_items": [
+        "item_4"
+      ]
+    },
+    {
+      "block": 2,
+      "position": 2,
+      "task": "contract",
+      "arm": "plain",
+      "raw_sha256": "eb55a266844804b1bb3c0648d3254aa8617a6c0f64e4d6e958b081002776c77f",
+      "first_edit_item": "item_3",
+      "injected_source": [],
+      "distinct_shell_sources": 6,
+      "shell_source_items": {
+        "item_2": {
+          "calibration.nex": "full",
+          "console.nex": "full",
+          "downlink.nex": "full",
+          "frame.nex": "full",
+          "rack.nex": "full",
+          "uplink.nex": "full"
+        }
+      },
+      "distinct_production_sources": 6,
+      "production_files_in_project": 6,
+      "passed_public_test_after_edit_items": [
+        "item_4"
+      ]
+    },
+    {
+      "block": 2,
+      "position": 3,
+      "task": "empty",
+      "arm": "plain",
+      "raw_sha256": "9c08c5ea37a65c408fa9dee6c778e61a3ea52710cc571e6eb298f034f93d8fe2",
+      "first_edit_item": "item_3",
+      "injected_source": [],
+      "distinct_shell_sources": 5,
+      "shell_source_items": {
+        "item_2": {
+          "decode.nex": "full",
+          "model.nex": "full",
+          "panel.nex": "full",
+          "replay.nex": "full",
+          "retention.nex": "full"
+        }
+      },
+      "distinct_production_sources": 5,
+      "production_files_in_project": 5,
+      "passed_public_test_after_edit_items": [
+        "item_4"
+      ]
+    },
+    {
+      "block": 2,
+      "position": 4,
+      "task": "empty",
+      "arm": "brief",
+      "raw_sha256": "d6b255e23f9160cc5f97fa9908ba4c622cd798783e68258981835947286bfd6a",
+      "first_edit_item": "item_4",
+      "injected_source": [
+        "panel.nex"
+      ],
+      "distinct_shell_sources": 5,
+      "shell_source_items": {
+        "item_2": {
+          "decode.nex": "full",
+          "model.nex": "full",
+          "panel.nex": "full",
+          "replay.nex": "full",
+          "retention.nex": "full"
+        },
+        "item_3": {
+          "replay.nex": "excerpt"
+        }
+      },
+      "distinct_production_sources": 5,
+      "production_files_in_project": 5,
+      "passed_public_test_after_edit_items": [
+        "item_5"
+      ]
+    },
+    {
+      "block": 2,
+      "position": 5,
+      "task": "deep",
+      "arm": "brief",
+      "raw_sha256": "35851339a6e1fbec48e59b15dc798f6bb902afdf39608a6aa235e406db2089c8",
+      "first_edit_item": "item_3",
+      "injected_source": [
+        "preview.nex"
+      ],
+      "distinct_shell_sources": 6,
+      "shell_source_items": {
+        "item_2": {
+          "channel.nex": "full",
+          "composite.nex": "full",
+          "packing.nex": "full",
+          "perception.nex": "full",
+          "preview.nex": "full",
+          "weights.nex": "full"
+        }
+      },
+      "distinct_production_sources": 6,
+      "production_files_in_project": 6,
+      "passed_public_test_after_edit_items": [
+        "item_4"
+      ]
+    },
+    {
+      "block": 2,
+      "position": 6,
+      "task": "deep",
+      "arm": "plain",
+      "raw_sha256": "243ec67905e3736e53cd0e90704b7419c4eaa00941bae33cc0fd617aaeb39add",
+      "first_edit_item": "item_3",
+      "injected_source": [],
+      "distinct_shell_sources": 6,
+      "shell_source_items": {
+        "item_2": {
+          "channel.nex": "full",
+          "composite.nex": "full",
+          "packing.nex": "full",
+          "perception.nex": "full",
+          "preview.nex": "full",
+          "weights.nex": "full"
+        }
+      },
+      "distinct_production_sources": 6,
+      "production_files_in_project": 6,
+      "passed_public_test_after_edit_items": [
+        "item_4"
+      ]
+    }
+  ]
+}

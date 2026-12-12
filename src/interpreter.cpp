@@ -63,7 +63,49 @@ class Interpreter {
     }
     throw Error("E_INTERNAL","checked local is missing");
   }
+  bool showValues=false;
+  // Bound both traversal and rendering. Never expand resources, cell contents,
+  // closure environments or an arbitrarily large nested aggregate.
+  struct AssertionPreview {
+    unsigned remaining=32;
+    bool truncated=false;
+    std::string text(const std::string &value){
+      if(value.size()<=256)return value;
+      size_t end=256;
+      while(end&&(static_cast<unsigned char>(value[end])&0xc0)==0x80)--end;
+      truncated=true;return value.substr(0,end);
+    }
+    llvm::json::Value render(const V &value,unsigned depth=0){
+      if(!remaining||depth>=6){truncated=true;return nullptr;}
+      --remaining;
+      if(value.tag==V::Boolean)return bool(value.scalar);
+      if(value.tag!=V::Object)return nexrt::printable(value);
+      using D=nexrt::Data;
+      const auto &data=*value.object;
+      if(data.kind==D::String)return text(data.text);
+      if(data.kind==D::Bytes){
+        const auto &bytes=nexrt::byteBuffer(value.object);llvm::json::Array out;
+        for(int64_t i=0;i<bytes.length()&&i<32;++i)out.push_back(int64_t(bytes.at(i)));
+        truncated|=bytes.length()>32;return out;
+      }
+      if(data.kind==D::Success)return llvm::json::Object{{"ok",render(data.values[0],depth+1)}};
+      if(data.kind==D::Failure)return llvm::json::Object{{"error",text(data.text)},{"message",render(data.values[0],depth+1)}};
+      if(data.kind!=D::Enum&&data.kind!=D::Record&&data.kind!=D::List){truncated=true;return "<opaque>";}
+      llvm::json::Array list;llvm::json::Object fields;
+      for(size_t i=0;i<data.values.size();++i){
+        if(!remaining){truncated=true;break;}
+        auto item=render(data.values[i],depth+1);
+        if(data.kind==D::List)list.push_back(std::move(item));
+        else fields[text(data.names[i])]=std::move(item);
+      }
+      if(data.kind==D::List)return list;
+      if(data.kind==D::Enum)return llvm::json::Object{{"case",text(data.text)},{"fields",std::move(fields)}};
+      return fields;
+    }
+  };
   struct Comparison {
+    V a,b;
+    bool captured=false;
     Type::Kind type=Type::Unknown;
     int64_t left=0,right=0;
   };
@@ -123,6 +165,22 @@ class Interpreter {
         else if(operands.type==Type::Bool)
           error.comparison=llvm::json::Object{{"operator",condition->text},{"type","bool"},
               {"left",bool(operands.left)},{"right",bool(operands.right)}};
+        if(showValues){
+          AssertionPreview left,right;
+          llvm::json::Object values;
+          if(operands.captured){
+            const bool equality=condition->text=="==";
+            values["operator"]=condition->text;
+            values["type"]=left.text(typeName(condition->args[0]->type));
+            values[equality?"actual":"left"]=left.render(operands.a);
+            values[equality?"expected":"right"]=right.render(operands.b);
+          }else{
+            values["type"]="bool";values["operator"]="assert";
+            values["actual"]=false;values["expected"]=true;
+          }
+          values["truncated"]=left.truncated||right.truncated;
+          error.values=std::move(values);
+        }
         throw error;
       }
       std::vector<V> args;for(auto a:e->args)args.push_back(expression(a));
@@ -289,6 +347,9 @@ class Interpreter {
     V right=expression(e->args[1]);int64_t b=right.scalar;const auto &op=e->text;
     // Only the asserted expression receives the destination. Nested calls get
     // their own frame, and short-circuit operators have already returned.
+    if(comparison&&showValues){
+      comparison->captured=true;comparison->a=left;comparison->b=right;
+    }
     if(comparison && (e->args[0]->type==Type::I64||e->args[0]->type==Type::Bool)){
       comparison->type=e->args[0]->type.kind;
       comparison->left=a;
@@ -429,7 +490,8 @@ public:
     if(display.size()>4096){size_t end=4096;while(end&&(static_cast<unsigned char>(display[end])&0xc0)==0x80)--end;display.resize(end);display+="…";truncated=true;}
     return llvm::json::Object{{"ok",true},{"type",typeName(expression->type)},{"value",std::move(wire)},{"display",display},{"display_truncated",truncated},{"steps",int64_t(result.steps)},{"read_bindings",watch->readBindings()},{"read_paths",watch->readPaths()}};
   }
-  Evaluation run(const std::string &entry) {
+  Evaluation run(const std::string &entry,bool displayValues=false) {
+    showValues=displayValues;
     const auto &f=p.function(entry);if(!f.typeParameters.empty()||std::any_of(f.typeArguments.begin(),f.typeArguments.end(),containsParameter))throw Error("E_GENERIC_ENTRY","entry must be concrete",f.span);if(!f.params.empty())throw Error("E_ENTRY","entry must take no arguments",f.span);
     try {
       auto value=call(f,{});
@@ -463,7 +525,7 @@ TaskAtomResult evaluateTaskAtom(const Program &p,E atom,const std::map<std::stri
     throw Error("E_TASK_UNIMPLEMENTED","file operations cannot enter synchronous task atom evaluation",atom->span);
   return Interpreter(p,limit,true,controlPoll,nullptr,false,borrowedCells).atom(std::move(atom),values,depth);
 }
-Evaluation evaluate(const Program &p,const std::string &entry,uint64_t stepLimit,const nexrt::TaskExecutionLimits *taskLimits){
+Evaluation evaluate(const Program &p,const std::string &entry,uint64_t stepLimit,const nexrt::TaskExecutionLimits *taskLimits,bool showValues){
   rejectUnloweredTasks(p,"reference execution");
   const auto &function=p.function(entry);
   validateManagedReferenceExecution(p,{entry});
@@ -481,7 +543,7 @@ Evaluation evaluate(const Program &p,const std::string &entry,uint64_t stepLimit
     if(function.result!=Type::Unit){auto parsed=llvm::json::parse(nexrt::representation(actual.value));if(!parsed)throw Error("E_INTERNAL",llvm::toString(parsed.takeError()));result.value=std::move(*parsed);}
     return result;
   }
-  return Interpreter(p,stepLimit,false,nullptr,nullptr,managed).run(entry);
+  return Interpreter(p,stepLimit,false,nullptr,nullptr,managed).run(entry,showValues);
 }
 llvm::json::Value evaluateExpression(const Program &p,E expression,const std::map<std::string,Type> &types,const llvm::json::Object &values,uint64_t limit,const llvm::json::Array *captures,bool demand,const std::set<std::string> *compiledCallables){
   rejectUnloweredTasks(p,"reference inspection");

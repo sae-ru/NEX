@@ -12,12 +12,28 @@ from nex_dep import read_regular, transport_package
 
 REGISTRY = "https://sae-ru.github.io/NEX/registry"
 IMPORT = re.compile(r'^import "([^"]+)" as \w+;', re.MULTILINE)
-STOP = frozenset("a an and by can for from i in is me my nex of on or the to using that with how need use write "
+STOP = frozenset("a an and by can for from i in is me my nex of on or the to using that with how need use "
                  "как мне нужно на и в из с по для который программа функцию библиотеку сделать".split())
 
 
 def words(value):
     return set(re.findall(r"[^\W_]+", value.casefold())) - STOP
+
+
+def search_terms(value):
+    # Keep operation words. Dropping "write" causes a tie with file_read_text.
+    task = words(value)
+    aliases = {"save": "write", "saving": "write", "writing": "write",
+               "reading": "read", "load": "read", "записать": "write",
+               "сохранить": "write", "запись": "write", "прочитать": "read",
+               "читать": "read", "чтение": "read", "файл": "file",
+               "файла": "file", "файле": "file", "текст": "text",
+               "строку": "string", "байты": "bytes"}
+    task.update(aliases[w] for w in tuple(task) if w in aliases)
+    # "group by" is an operation, not a match for "process group".
+    if re.search(r"\bgroup[\s_-]+by\b", value.casefold()):
+        task.add("by")
+    return task
 
 
 def checked_json(nex, *args, cwd=None):
@@ -56,7 +72,7 @@ def query_terms(task, terms):
         parts = re.findall(r"[^\W_]+\*?", term.casefold())
         matches = [{word for word in task if word.startswith(part[:-1])}
                    if part.endswith("*") else task & {part}
-                   for part in parts if part not in STOP]
+                   for part in parts if part not in STOP or part == "by"]
         if matches and all(matches):
             match.update(set.union(*matches))
             phrases += int(len(matches) > 1)
@@ -69,6 +85,10 @@ def symbols_score(text, task, name, imports, description):
     if normalized in (qualified, qualified.removeprefix("std::"), qualified.split("::")[-1]):
         return 100, words(name) & task
     name_words = words(name + " " + " ".join(imports)) - {"std", "nex"}
+    directions = {"read", "write"}
+    if (task & directions and name_words & directions
+            and not task & name_words & directions):
+        return 0, set()
     primary = task & name_words
     secondary = (task & words(description)) - primary
     if not primary and (not secondary or len(task) > 1 and len(secondary) < 2):
@@ -116,20 +136,62 @@ def recipe_card(recipe, available, package=None):
     return card
 
 
+def sdk_declarations(nex, catalogue, candidates, task, search, floor):
+    # Limit expensive semantic checks to candidate modules. Only nex doc may
+    # supply a declaration, signature or description. Fall back to the full SDK
+    # for broad queries, non-standard layouts or ambiguous module headers.
+    needed = {name.rsplit("::", 1)[0] for _, _, _, recipe, _ in candidates
+              if not recipe.get("package") for name in recipe["symbols"] if "::" in name}
+    modules = set()
+    files = sorted((catalogue.parent.parent / "lib").glob("*.nex"))
+    for path in files:
+        source = path.read_text(encoding="utf-8")
+        header = re.search(r"^module\s+([\w:]+)\s*;", source, re.MULTILINE)
+        if not header:
+            break
+        name = header.group(1)
+        # Match the same text fields as symbols_score, allowing extra hits.
+        exports = re.findall(r"\bpub\s+(?:(?:shared|client|server)\s+)?fn\s+(\w+)", source)
+        comments = re.findall(r"^\s*///(.*)$", source, re.MULTILINE)
+        documentation = " ".join(comments)
+        if name in needed or any(
+                symbols_score(search, task, name + "::" + fn, [path.name], documentation)[0] >= floor
+                for fn in exports):
+            modules.add(name)
+    else:
+        if files and len(modules) <= 8 and needed <= modules:
+            for name in sorted(modules):
+                yield from declarations(checked_json(nex, "doc", "--kind", "stdlib", "--symbol", name), "sdk")
+            return
+    yield from declarations(checked_json(nex, "doc", "--kind", "stdlib"), "sdk")
+
+
 def selected_cards(nex, search, language, catalogue, project, limit):
-    task = words(search)
+    task = search_terms(search)
     if not task:
         return [], None
     standard = {}
-    recipes = []
+    candidates = []
     if language == "0.30":
-        standard = dict(declarations(checked_json(nex, "doc", "--kind", "stdlib"), "sdk"))
+        recipes = json.loads(catalogue.read_text(encoding="utf8"))["recipes"]
+        for recipe in recipes:
+            hits, phrases = query_terms(task, recipe["terms"])
+            exact = any(symbols_score(search, task, name, [], "")[0] == 100 for name in recipe["symbols"])
+            if hits or exact:
+                candidates.append((15 * len(hits) + 10 * phrases + (101 if exact else 0),
+                                   recipe["title"], hits, recipe, None))
         builtins = checked_json(nex, "describe", "--field", "builtins")["value"]
         for signature in builtins:
             name = re.split(r"[<(]", signature, maxsplit=1)[0]
             standard.setdefault(name, {"imports": [], "scope": "sdk", "symbol": name,
                                        "signature": signature, "description": ""})
-        recipes = json.loads(catalogue.read_text(encoding="utf8"))["recipes"]
+
+        floor = 1
+        if limit == 1:
+            # A checked builtin or recipe is a lower bound for the best match.
+            floor = max([1, *(item[0] for item in candidates),
+                         *(symbols_score(search, task, name, [], "")[0] for name in standard)])
+        standard.update(sdk_declarations(nex, catalogue, candidates, task, search, floor))
 
     project_check = None
     project_api = {}
@@ -140,13 +202,6 @@ def selected_cards(nex, search, language, catalogue, project, limit):
         except (ValueError, subprocess.TimeoutExpired):
             project_check = "unavailable"
 
-    candidates = []
-    for recipe in recipes:
-        hits, phrases = query_terms(task, recipe["terms"])
-        exact = max((symbols_score(search, task, name, [], "")[0] for name in recipe["symbols"]), default=0)
-        if hits or exact == 100:
-            candidates.append((15 * len(hits) + 10 * phrases + (101 if exact == 100 else 0),
-                               recipe["title"], hits, recipe, None))
     for name, declaration in {**project_api, **standard}.items():
         score, hits = symbols_score(search, task, name, declaration["imports"], declaration["description"])
         if score:

@@ -104,6 +104,7 @@ JSON testFailureJSON(const Error &error,const Program &program,const std::string
   auto assertion=dynamic_cast<const AssertionFailure*>(&error);
   if(!assertion)return info; // Some task-control boundaries preserve only the trap.
   if(assertion->comparison.getAsObject())info["comparison"]=assertion->comparison;
+  if(assertion->values.getAsObject())info["values"]=assertion->values;
   const auto unit=program.units.find(error.span.file);
   const auto &range=assertion->condition;
   if(unit!=program.units.end()&&range.valid&&range.begin<range.end&&range.end<=unit->second.source.size()){

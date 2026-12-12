@@ -1,0 +1,146 @@
+{
+  "schema": "nex.local-fix-first/1",
+  "compiler_sha256": "847c40a04973b00060e7e7e2b6331f70556842de9d94877c2564616bca6144a2",
+  "baseline_sha256": "7f17d88c37d6dc69b9bb6b735f94b7d31d09b2e9410c33eafe27e2bb9ecb2618",
+  "policy_sha256": "58fd2c37863c0baf55ee172bb10993deba9d078aa804f8529d972ea3406a1856",
+  "calls": {
+    "window": {
+      "request_sha256": "c68b5acc14aadb9f28c63a6971061e148d958094d8594011528e728062e01fe1",
+      "usage": {
+        "input_tokens": 120,
+        "cached_input_tokens": null,
+        "output_tokens": 8
+      },
+      "error": null,
+      "wall_ms": 928,
+      "prompt": "NEX\nAccept timestamps in [start, end), including start and excluding end.\nfn f(start: i64, end: i64, t: i64) -> bool {\n    return start < t && t <= end;\n}",
+      "answer": "start <= t && t < end"
+    },
+    "overlap": {
+      "request_sha256": "4dbde44bf9c4b7ffdb5ac798725cac0b3ffc0d5bac4dc43fe63664c7affde76c",
+      "usage": {
+        "input_tokens": 132,
+        "cached_input_tokens": null,
+        "output_tokens": 8
+      },
+      "error": null,
+      "wall_ms": 1231,
+      "prompt": "NEX\nDo the two closed intervals [a,b] and [c,d] share at least one point?\nfn f(a: i64, b: i64, c: i64, d: i64) -> bool {\n    return a < d && c < b;\n}",
+      "answer": "a <= d && c <= b"
+    },
+    "signs": {
+      "request_sha256": "e24c0e7c9728ccbe9a945ed9ae1883633b9138691c94be4687d2ff5738867466",
+      "usage": {
+        "input_tokens": 113,
+        "cached_input_tokens": null,
+        "output_tokens": 7
+      },
+      "error": null,
+      "wall_ms": 831,
+      "prompt": "NEX\nTrue exactly when one input is negative and the other is strictly positive.\nfn f(a: i64, b: i64) -> bool {\n    return a * b <= 0;\n}",
+      "answer": "a * b < 0"
+    },
+    "leap": {
+      "request_sha256": "d399666e94544ef4f0ef34add736a4dbe88938cb83edc19dceddbab824956edd",
+      "usage": {
+        "input_tokens": 110,
+        "cached_input_tokens": null,
+        "output_tokens": 31
+      },
+      "error": null,
+      "wall_ms": 1911,
+      "prompt": "NEX\nDetermine whether a positive year is a leap year in the Gregorian calendar.\nfn f(year: i64) -> bool {\n    return year % 4 == 0;\n}",
+      "answer": "(year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)"
+    },
+    "distance": {
+      "request_sha256": "c16c852d6649cf2e265f9aff469ce09144ea808e85e3edfabf3acff90099f387",
+      "usage": {
+        "input_tokens": 145,
+        "cached_input_tokens": null,
+        "output_tokens": 23
+      },
+      "error": null,
+      "wall_ms": 1533,
+      "prompt": "NEX\nCompute the squared Euclidean distance from (a,b) to (c,d).\nfn f(a: i64, b: i64, c: i64, d: i64) -> i64 {\n    return (a - c) * (a - c) + (b + d) * (b + d);\n}",
+      "answer": "(a - c) * (a - c) + (b - d) * (b - d)"
+    },
+    "interior": {
+      "request_sha256": "9bf2e9b9c40a36546f1539a15fcd295ab5dd0a5b6c396858c445c73267dc1af2",
+      "usage": {
+        "input_tokens": 126,
+        "cached_input_tokens": null,
+        "output_tokens": 14
+      },
+      "error": null,
+      "wall_ms": 1208,
+      "prompt": "NEX\nAccept every integer from 0 through 10000 inclusive, without exceptions.\nfn f(n: i64) -> bool {\n    return n >= 0 && n <= 10000 && n != 5000;\n}",
+      "answer": "n >= 0 && n <= 10000"
+    }
+  },
+  "model": {
+    "model_key": "qwen/qwen3.8-27b",
+    "quantization": "Q8_0",
+    "instance": "nex-cost-fc738df3dcb149f0be2059bbc36a8b38",
+    "config": {
+      "context_length": 16384,
+      "eval_batch_size": 2048,
+      "physical_batch_size": 512,
+      "parallel": 1,
+      "flash_attention": true,
+      "lazy_mode": "auto",
+      "context_checkpoints": 32,
+      "reasoning_budget_message": "",
+      "speculative_draft_mtp": false,
+      "speculative_draft_simple": false,
+      "speculative_draft_model": "",
+      "speculative_draft_max_tokens": 3,
+      "speculative_draft_min_tokens": 0,
+      "speculative_draft_min_continue_probability": 0,
+      "offload_kv_cache_to_gpu": true
+    },
+    "architecture": "qwen35"
+  },
+  "result": {
+    "strict_direct": {
+      "total": "E_UNUSED_VALUE",
+      "field": "pass",
+      "append": "pass",
+      "replace": "pass",
+      "window": "pass",
+      "overlap": "pass",
+      "signs": "pass",
+      "leap": "pass",
+      "distance": "pass",
+      "interior": "pass"
+    },
+    "strict_fix_first": {
+      "total": "pass",
+      "field": "pass",
+      "append": "pass",
+      "replace": "pass",
+      "window": "pass",
+      "overlap": "pass",
+      "signs": "pass",
+      "leap": "pass",
+      "distance": "pass",
+      "interior": "pass"
+    },
+    "applied": {
+      "total": "fn f(price: i64, fee: i64) -> i64 {\n    let total = price + fee;\n    return total;\n}",
+      "field": "struct Item { value: i64; }\nfn f(item: Item) -> i64 {\n    return item.value;\n}",
+      "append": "fn f(xs: list<i64>) -> list<i64> {\n    let updated = push(xs, 42);\n    return updated;\n}",
+      "replace": "fn f(xs: list<i64>) -> list<i64> {\n    let updated = set(xs, 0, 42);\n    return updated;\n}",
+      "window": null,
+      "overlap": null,
+      "signs": null,
+      "leap": null,
+      "distance": null,
+      "interior": null
+    },
+    "reviewed_python_replace": "pass",
+    "model_tokens": {
+      "input_tokens": 746,
+      "output_tokens": 91
+    }
+  }
+}

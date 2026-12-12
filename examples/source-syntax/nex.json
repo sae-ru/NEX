@@ -1,0 +1,6 @@
+{
+  "schema": "nex.project/1",
+  "language": "0.30",
+  "entry": "main.nex",
+  "strict_results": true
+}

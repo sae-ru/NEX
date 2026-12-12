@@ -1,0 +1,1394 @@
+{
+  "schema": "nex.codex-repair-brief-results/1",
+  "protocol": {
+    "order": [
+      [
+        [
+          "deep",
+          "plain"
+        ],
+        [
+          "deep",
+          "brief"
+        ],
+        [
+          "empty",
+          "brief"
+        ],
+        [
+          "empty",
+          "plain"
+        ],
+        [
+          "contract",
+          "plain"
+        ],
+        [
+          "contract",
+          "brief"
+        ]
+      ],
+      [
+        [
+          "contract",
+          "brief"
+        ],
+        [
+          "contract",
+          "plain"
+        ],
+        [
+          "empty",
+          "plain"
+        ],
+        [
+          "empty",
+          "brief"
+        ],
+        [
+          "deep",
+          "brief"
+        ],
+        [
+          "deep",
+          "plain"
+        ]
+      ]
+    ],
+    "model": "gpt-6.2-sol",
+    "source_hashes": {
+      "experiments/quality/codex-repair-brief/campaign.py": "bf8ad56ffee611e827ce3bebd6901ca9536ee7200914e30e726e615f66602c86",
+      "experiments/quality/codex-repair-brief/README.md": "37d8fa590e8802f77b81b705a1f7779805910c0d75b38a243268fd9193e0a659",
+      "experiments/quality/codex-multimodule/run.py": "ded1ab927f68611acd68145a9d7f0e788b10067a3ef09ab4fe58debcec65cecf",
+      "experiments/quality/codex-maintenance/run.py": "344eb48a333db25580abaea9d7219fc775565d4b246044a0ac2a4f1e1ce6f74b",
+      "experiments/quality/codex-multimodule/fixture.py": "2823011ccd5a8fa447b5bf9887030dc8cd11fae52d910b64296514d895487d65",
+      "experiments/quality/codex-repair-brief/deep.py": "f1e4b6e372e08692f25262c9c3b87c49dae01bb20fa35bec89b8b224cb6ee74f",
+      "experiments/quality/codex-repair-brief/empty_input.py": "22756c6e7f11d5f8d037a5ae429b24da757a2089c49cadbb77f50593ea25af40",
+      "experiments/quality/codex-repair-brief/contract.py": "7d274fbe16153a2a946d48871592fbecfeb3b3dbdc888927e69acef0197bc548"
+    },
+    "timeout": 300,
+    "policy": [
+      "--no-daemon",
+      "-a",
+      "never",
+      "exec",
+      "--ignore-user-config",
+      "--ephemeral",
+      "--skip-git-repo-check",
+      "-s",
+      "workspace-write",
+      "-m",
+      "gpt-6.2-sol",
+      "-c",
+      "forced_login_method=\"chatgpt\"",
+      "-c",
+      "model_reasoning_effort=\"low\"",
+      "-c",
+      "web_search=\"disabled\"",
+      "--disable",
+      "apps",
+      "--disable",
+      "plugins",
+      "--disable",
+      "multi_agent",
+      "--json"
+    ],
+    "min_speedup": 0.15,
+    "prompt": "Repair the failing test in this NEX 0.30 application. Find the cause, fix\nproduction code and run ./nex test entry.nex --json. The README describes the\npublic contract. Preserve its interfaces and do not change tests, manifest,\nREADME or launcher. Use only this checkout and its public SDK commands. Do not\nconsult other projects, previous trials or the internet. Briefly report the\nrepair and verification. The initial SDK failure follows.\n",
+    "source_base": "efef1032e1d7964197ff8d95a82f56a78b53e57d",
+    "cli_version": "codex-cli 0.169.0-alpha.11.1",
+    "cli_sha256": "3ea20787e106af94573d3d6c19480aed93a1334b0dd32b6b04e2f780ce82cf4b",
+    "sdk_sha256": "b29e22aeb1fe62a1a9a29cabe619be76b0b0e75f44963b26d43d7e4f0a0ce27c"
+  },
+  "controls": {
+    "deep": {
+      "starter": {
+        "ok": false,
+        "changed": [],
+        "held_out": 13,
+        "checks": {
+          "visible": {
+            "ok": false,
+            "code": "E_ASSERT",
+            "exit": 1
+          },
+          "hidden": {
+            "ok": false,
+            "code": "E_ASSERT",
+            "exit": 1
+          }
+        }
+      },
+      "fixed": {
+        "ok": true,
+        "changed": [
+          "channel.nex"
+        ],
+        "held_out": 13,
+        "checks": {
+          "visible": {
+            "ok": true,
+            "code": null,
+            "exit": 0
+          },
+          "hidden": {
+            "ok": true,
+            "code": null,
+            "exit": 0
+          }
+        }
+      },
+      "comparison": {
+        "type": "i64",
+        "operator": "==",
+        "left": "120",
+        "right": "121"
+      },
+      "selected": "press::preview::grey_level",
+      "selected_file": "preview.nex"
+    },
+    "empty": {
+      "starter": {
+        "ok": false,
+        "changed": [],
+        "held_out": 13,
+        "checks": {
+          "visible": {
+            "ok": false,
+            "code": "E_ASSERT",
+            "exit": 1
+          },
+          "hidden": {
+            "ok": false,
+            "code": "E_ASSERT",
+            "exit": 1
+          }
+        }
+      },
+      "fixed": {
+        "ok": true,
+        "changed": [
+          "retention.nex"
+        ],
+        "held_out": 13,
+        "checks": {
+          "visible": {
+            "ok": true,
+            "code": null,
+            "exit": 0
+          },
+          "hidden": {
+            "ok": true,
+            "code": null,
+            "exit": 0
+          }
+        }
+      },
+      "comparison": {
+        "type": "i64",
+        "operator": "==",
+        "left": "68",
+        "right": "12"
+      },
+      "selected": "dock::panel::occupancy_percent",
+      "selected_file": "panel.nex"
+    },
+    "contract": {
+      "starter": {
+        "ok": false,
+        "changed": [],
+        "held_out": 10,
+        "checks": {
+          "visible": {
+            "ok": false,
+            "code": "E_ASSERT",
+            "exit": 1
+          },
+          "hidden": {
+            "ok": false,
+            "code": "E_ASSERT",
+            "exit": 1
+          }
+        }
+      },
+      "fixed": {
+        "ok": true,
+        "changed": [
+          "downlink.nex"
+        ],
+        "held_out": 10,
+        "checks": {
+          "visible": {
+            "ok": true,
+            "code": null,
+            "exit": 0
+          },
+          "hidden": {
+            "ok": true,
+            "code": null,
+            "exit": 0
+          }
+        }
+      },
+      "comparison": {
+        "type": "i64",
+        "operator": "==",
+        "left": "15",
+        "right": "4"
+      },
+      "selected": "telemetry::console::display",
+      "selected_file": "console.nex"
+    }
+  },
+  "trials": [
+    {
+      "block": 1,
+      "position": 1,
+      "task": "deep",
+      "arm": "plain",
+      "started_utc": "2026-11-23T05:46:21.803249+00:00",
+      "starter_sha256": "3e0fff438fde0c623324f7b5bb415cc8404a31ee0f3d86ae0d3bdc542dcf8d02",
+      "raw_sha256": "9697be2926c2945b9233c83a5744291dd326b338f9c6f143ecd72559d6d51eb1",
+      "patch_sha256": "9b196b7795b7ca9b1bd3c7c0322891158954c499a5eb38fb69a030b8715fb2a3",
+      "prompt_sha256": "bea3c27d28da876b0474da13ce0b76e30cf54cbc63e9e87230d62f07da908c28",
+      "diagnostic_sha256": "f5448ece901eba8b268a1adc4d1ea1a9e3e94d2028724c00e274aef0459da750",
+      "context_bytes": 0,
+      "context_sha256": null,
+      "timed_out": false,
+      "exit_code": 0,
+      "acceptance": {
+        "ok": true,
+        "changed": [
+          "channel.nex"
+        ],
+        "held_out": 13,
+        "checks": {
+          "visible": {
+            "ok": true,
+            "code": null,
+            "exit": 0
+          },
+          "hidden": {
+            "ok": true,
+            "code": null,
+            "exit": 0
+          }
+        }
+      },
+      "accepted": true,
+      "metrics": {
+        "input_tokens": 55693,
+        "cached_input_tokens": 45824,
+        "uncached_input_tokens": 9869,
+        "output_tokens": 312,
+        "total_tokens": 56005,
+        "uncached_input_plus_output": 10181,
+        "packet_seconds": 0.052,
+        "agent_seconds": 20.99,
+        "end_to_end_seconds": 24.037
+      },
+      "usage": {
+        "input_tokens": 55693,
+        "cached_input_tokens": 45824,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 312,
+        "reasoning_output_tokens": 0
+      }
+    },
+    {
+      "block": 1,
+      "position": 2,
+      "task": "deep",
+      "arm": "brief",
+      "started_utc": "2026-11-23T05:46:45.857174+00:00",
+      "starter_sha256": "3e0fff438fde0c623324f7b5bb415cc8404a31ee0f3d86ae0d3bdc542dcf8d02",
+      "raw_sha256": "320fce29b0b83258adc3e36c7e1b758b2ca3652a2cf7323ff71ac1bfd2603997",
+      "patch_sha256": "9b196b7795b7ca9b1bd3c7c0322891158954c499a5eb38fb69a030b8715fb2a3",
+      "prompt_sha256": "5bf7e1d2dcb693293b34496d415bc2e274d03f65abdfb498f27e95d6edbedbe5",
+      "diagnostic_sha256": "f5448ece901eba8b268a1adc4d1ea1a9e3e94d2028724c00e274aef0459da750",
+      "context_bytes": 1018,
+      "context_sha256": "14757b5a110da119c9d27a5e8304e558898aa507a869f41ff287ff3c28a49a26",
+      "timed_out": false,
+      "exit_code": 0,
+      "acceptance": {
+        "ok": true,
+        "changed": [
+          "channel.nex"
+        ],
+        "held_out": 13,
+        "checks": {
+          "visible": {
+            "ok": true,
+            "code": null,
+            "exit": 0
+          },
+          "hidden": {
+            "ok": true,
+            "code": null,
+            "exit": 0
+          }
+        }
+      },
+      "accepted": true,
+      "metrics": {
+        "input_tokens": 57811,
+        "cached_input_tokens": 52992,
+        "uncached_input_tokens": 4819,
+        "output_tokens": 257,
+        "total_tokens": 58068,
+        "uncached_input_plus_output": 5076,
+        "packet_seconds": 0.135,
+        "agent_seconds": 31.519,
+        "end_to_end_seconds": 34.562
+      },
+      "usage": {
+        "input_tokens": 57811,
+        "cached_input_tokens": 52992,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 257,
+        "reasoning_output_tokens": 0
+      }
+    },
+    {
+      "block": 1,
+      "position": 3,
+      "task": "empty",
+      "arm": "brief",
+      "started_utc": "2026-11-23T05:47:20.437101+00:00",
+      "starter_sha256": "476b975b0eb31ee40faffa7b413bf0d066e9570380c5725703e46f979dcc8d73",
+      "raw_sha256": "1ede7ab7806f5e36c9e9589fd415a8bcf801583df61e030f80246f986f6a57d8",
+      "patch_sha256": "1beb0e1b4c5acc8243e5806678026043e1d545a208ae0a2ee2c5a1fab2a5ce7f",
+      "prompt_sha256": "b97ff1e0dd32e6537baf743e9fcfb286a5ca5a926e888ddfdb8d42e2a71799ee",
+      "diagnostic_sha256": "0c6562069f7ffbf34decc8e05146dd6871b3f8a8c837bb3f56489fa54c43835f",
+      "context_bytes": 615,
+      "context_sha256": "eef2aa44adf667217f384c995699e47b42ecb210b1523e9d3062b6e013f7ef18",
+      "timed_out": false,
+      "exit_code": 0,
+      "acceptance": {
+        "ok": true,
+        "changed": [
+          "retention.nex"
+        ],
+        "held_out": 13,
+        "checks": {
+          "visible": {
+            "ok": true,
+            "code": null,
+            "exit": 0
+          },
+          "hidden": {
+            "ok": true,
+            "code": null,
+            "exit": 0
+          }
+        }
+      },
+      "accepted": true,
+      "metrics": {
+        "input_tokens": 56485,
+        "cached_input_tokens": 48640,
+        "uncached_input_tokens": 7845,
+        "output_tokens": 255,
+        "total_tokens": 56740,
+        "uncached_input_plus_output": 8100,
+        "packet_seconds": 0.133,
+        "agent_seconds": 17.487,
+        "end_to_end_seconds": 20.473
+      },
+      "usage": {
+        "input_tokens": 56485,
+        "cached_input_tokens": 48640,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 255,
+        "reasoning_output_tokens": 0
+      }
+    },
+    {
+      "block": 1,
+      "position": 4,
+      "task": "empty",
+      "arm": "plain",
+      "started_utc": "2026-11-23T05:47:40.925073+00:00",
+      "starter_sha256": "476b975b0eb31ee40faffa7b413bf0d066e9570380c5725703e46f979dcc8d73",
+      "raw_sha256": "7a87cd625255766f98ec235ca0a6b32f45f0a1dddb0c25e9c87e9a3ff3d65069",
+      "patch_sha256": "1beb0e1b4c5acc8243e5806678026043e1d545a208ae0a2ee2c5a1fab2a5ce7f",
+      "prompt_sha256": "59ed31bb07ce240dd697eca0a2d016ea599fddf23d19f46b16ee2fcf2e8dcfd7",
+      "diagnostic_sha256": "0c6562069f7ffbf34decc8e05146dd6871b3f8a8c837bb3f56489fa54c43835f",
+      "context_bytes": 0,
+      "context_sha256": null,
+      "timed_out": false,
+      "exit_code": 0,
+      "acceptance": {
+        "ok": true,
+        "changed": [
+          "retention.nex"
+        ],
+        "held_out": 13,
+        "checks": {
+          "visible": {
+            "ok": true,
+            "code": null,
+            "exit": 0
+          },
+          "hidden": {
+            "ok": true,
+            "code": null,
+            "exit": 0
+          }
+        }
+      },
+      "accepted": true,
+      "metrics": {
+        "input_tokens": 69804,
+        "cached_input_tokens": 51712,
+        "uncached_input_tokens": 18092,
+        "output_tokens": 319,
+        "total_tokens": 70123,
+        "uncached_input_plus_output": 18411,
+        "packet_seconds": 0.057,
+        "agent_seconds": 21.059,
+        "end_to_end_seconds": 23.959
+      },
+      "usage": {
+        "input_tokens": 69804,
+        "cached_input_tokens": 51712,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 319,
+        "reasoning_output_tokens": 0
+      }
+    },
+    {
+      "block": 1,
+      "position": 5,
+      "task": "contract",
+      "arm": "plain",
+      "started_utc": "2026-11-23T05:48:04.898800+00:00",
+      "starter_sha256": "8b81cad8a92663a95f13a7d65953c9077ff0ea863073f8d12b975ee175bc8e38",
+      "raw_sha256": "b0aa84da19a16e312c3735850e95b1b49ee8a6b5d22964cdb63f617a4d539418",
+      "patch_sha256": "e16ebb3598fa909c3658e3ce5cb75bb88b3957c14642403dec696aef33afe1d6",
+      "prompt_sha256": "6d07b83b4b16313c3f4a3c1de77046b88748fd5a71e480f907060a8a3edb0c2b",
+      "diagnostic_sha256": "72fb9e670a25aa3b0118d0efb8b476a037268b4a4d3418120143c98cbe16deb3",
+      "context_bytes": 0,
+      "context_sha256": null,
+      "timed_out": false,
+      "exit_code": 0,
+      "acceptance": {
+        "ok": true,
+        "changed": [
+          "downlink.nex"
+        ],
+        "held_out": 10,
+        "checks": {
+          "visible": {
+            "ok": true,
+            "code": null,
+            "exit": 0
+          },
+          "hidden": {
+            "ok": true,
+            "code": null,
+            "exit": 0
+          }
+        }
+      },
+      "accepted": true,
+      "metrics": {
+        "input_tokens": 56430,
+        "cached_input_tokens": 46336,
+        "uncached_input_tokens": 10094,
+        "output_tokens": 328,
+        "total_tokens": 56758,
+        "uncached_input_plus_output": 10422,
+        "packet_seconds": 0.055,
+        "agent_seconds": 19.809,
+        "end_to_end_seconds": 22.86
+      },
+      "usage": {
+        "input_tokens": 56430,
+        "cached_input_tokens": 46336,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 328,
+        "reasoning_output_tokens": 0
+      }
+    },
+    {
+      "block": 1,
+      "position": 6,
+      "task": "contract",
+      "arm": "brief",
+      "started_utc": "2026-11-23T05:48:27.774747+00:00",
+      "starter_sha256": "8b81cad8a92663a95f13a7d65953c9077ff0ea863073f8d12b975ee175bc8e38",
+      "raw_sha256": "a21582c3dd15ee68a71afe743d17acf231f12220c0c8e74b8981c345f260fe61",
+      "patch_sha256": "e16ebb3598fa909c3658e3ce5cb75bb88b3957c14642403dec696aef33afe1d6",
+      "prompt_sha256": "f6bdc1a7e907c80b97f9f19eb01afa700df67018a4965451c8d40e21c166a984",
+      "diagnostic_sha256": "72fb9e670a25aa3b0118d0efb8b476a037268b4a4d3418120143c98cbe16deb3",
+      "context_bytes": 964,
+      "context_sha256": "6e5c04b2830bb3e030bc85c9979407be4d3024bd0848f7a79470bb9361e5c159",
+      "timed_out": false,
+      "exit_code": 0,
+      "acceptance": {
+        "ok": true,
+        "changed": [
+          "downlink.nex"
+        ],
+        "held_out": 10,
+        "checks": {
+          "visible": {
+            "ok": true,
+            "code": null,
+            "exit": 0
+          },
+          "hidden": {
+            "ok": true,
+            "code": null,
+            "exit": 0
+          }
+        }
+      },
+      "accepted": true,
+      "metrics": {
+        "input_tokens": 58018,
+        "cached_input_tokens": 50176,
+        "uncached_input_tokens": 7842,
+        "output_tokens": 341,
+        "total_tokens": 58359,
+        "uncached_input_plus_output": 8183,
+        "packet_seconds": 0.13,
+        "agent_seconds": 20.511,
+        "end_to_end_seconds": 23.634
+      },
+      "usage": {
+        "input_tokens": 58018,
+        "cached_input_tokens": 50176,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 341,
+        "reasoning_output_tokens": 0
+      }
+    },
+    {
+      "block": 2,
+      "position": 1,
+      "task": "contract",
+      "arm": "brief",
+      "started_utc": "2026-11-23T05:48:51.425624+00:00",
+      "starter_sha256": "8b81cad8a92663a95f13a7d65953c9077ff0ea863073f8d12b975ee175bc8e38",
+      "raw_sha256": "157cc04ac36aa0a6a4296d88b1ac3930731f28c68a20b5fb3fcd6b42f1bd3399",
+      "patch_sha256": "010cd0a7264d45ee80cda99e0fa6a32f8b54704fcec878cd076877a727ee4655",
+      "prompt_sha256": "f6bdc1a7e907c80b97f9f19eb01afa700df67018a4965451c8d40e21c166a984",
+      "diagnostic_sha256": "72fb9e670a25aa3b0118d0efb8b476a037268b4a4d3418120143c98cbe16deb3",
+      "context_bytes": 964,
+      "context_sha256": "6e5c04b2830bb3e030bc85c9979407be4d3024bd0848f7a79470bb9361e5c159",
+      "timed_out": false,
+      "exit_code": 0,
+      "acceptance": {
+        "ok": true,
+        "changed": [
+          "downlink.nex"
+        ],
+        "held_out": 10,
+        "checks": {
+          "visible": {
+            "ok": true,
+            "code": null,
+            "exit": 0
+          },
+          "hidden": {
+            "ok": true,
+            "code": null,
+            "exit": 0
+          }
+        }
+      },
+      "accepted": true,
+      "metrics": {
+        "input_tokens": 56508,
+        "cached_input_tokens": 49408,
+        "uncached_input_tokens": 7100,
+        "output_tokens": 354,
+        "total_tokens": 56862,
+        "uncached_input_plus_output": 7454,
+        "packet_seconds": 0.132,
+        "agent_seconds": 19.795,
+        "end_to_end_seconds": 22.831
+      },
+      "usage": {
+        "input_tokens": 56508,
+        "cached_input_tokens": 49408,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 354,
+        "reasoning_output_tokens": 19
+      }
+    },
+    {
+      "block": 2,
+      "position": 2,
+      "task": "contract",
+      "arm": "plain",
+      "started_utc": "2026-11-23T05:49:14.273295+00:00",
+      "starter_sha256": "8b81cad8a92663a95f13a7d65953c9077ff0ea863073f8d12b975ee175bc8e38",
+      "raw_sha256": "eb55a266844804b1bb3c0648d3254aa8617a6c0f64e4d6e958b081002776c77f",
+      "patch_sha256": "010cd0a7264d45ee80cda99e0fa6a32f8b54704fcec878cd076877a727ee4655",
+      "prompt_sha256": "6d07b83b4b16313c3f4a3c1de77046b88748fd5a71e480f907060a8a3edb0c2b",
+      "diagnostic_sha256": "72fb9e670a25aa3b0118d0efb8b476a037268b4a4d3418120143c98cbe16deb3",
+      "context_bytes": 0,
+      "context_sha256": null,
+      "timed_out": false,
+      "exit_code": 0,
+      "acceptance": {
+        "ok": true,
+        "changed": [
+          "downlink.nex"
+        ],
+        "held_out": 10,
+        "checks": {
+          "visible": {
+            "ok": true,
+            "code": null,
+            "exit": 0
+          },
+          "hidden": {
+            "ok": true,
+            "code": null,
+            "exit": 0
+          }
+        }
+      },
+      "accepted": true,
+      "metrics": {
+        "input_tokens": 71825,
+        "cached_input_tokens": 64640,
+        "uncached_input_tokens": 7185,
+        "output_tokens": 354,
+        "total_tokens": 72179,
+        "uncached_input_plus_output": 7539,
+        "packet_seconds": 0.055,
+        "agent_seconds": 22.031,
+        "end_to_end_seconds": 24.986
+      },
+      "usage": {
+        "input_tokens": 71825,
+        "cached_input_tokens": 64640,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 354,
+        "reasoning_output_tokens": 10
+      }
+    },
+    {
+      "block": 2,
+      "position": 3,
+      "task": "empty",
+      "arm": "plain",
+      "started_utc": "2026-11-23T05:49:39.275588+00:00",
+      "starter_sha256": "476b975b0eb31ee40faffa7b413bf0d066e9570380c5725703e46f979dcc8d73",
+      "raw_sha256": "9c08c5ea37a65c408fa9dee6c778e61a3ea52710cc571e6eb298f034f93d8fe2",
+      "patch_sha256": "f19ae58b3359db573694c0a57d4b0e605c322bfdf1a783facf5970e4f6a559e5",
+      "prompt_sha256": "59ed31bb07ce240dd697eca0a2d016ea599fddf23d19f46b16ee2fcf2e8dcfd7",
+      "diagnostic_sha256": "0c6562069f7ffbf34decc8e05146dd6871b3f8a8c837bb3f56489fa54c43835f",
+      "context_bytes": 0,
+      "context_sha256": null,
+      "timed_out": false,
+      "exit_code": 0,
+      "acceptance": {
+        "ok": true,
+        "changed": [
+          "retention.nex"
+        ],
+        "held_out": 13,
+        "checks": {
+          "visible": {
+            "ok": true,
+            "code": null,
+            "exit": 0
+          },
+          "hidden": {
+            "ok": true,
+            "code": null,
+            "exit": 0
+          }
+        }
+      },
+      "accepted": true,
+      "metrics": {
+        "input_tokens": 69953,
+        "cached_input_tokens": 50176,
+        "uncached_input_tokens": 19777,
+        "output_tokens": 339,
+        "total_tokens": 70292,
+        "uncached_input_plus_output": 20116,
+        "packet_seconds": 0.056,
+        "agent_seconds": 22.05,
+        "end_to_end_seconds": 24.963
+      },
+      "usage": {
+        "input_tokens": 69953,
+        "cached_input_tokens": 50176,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 339,
+        "reasoning_output_tokens": 0
+      }
+    },
+    {
+      "block": 2,
+      "position": 4,
+      "task": "empty",
+      "arm": "brief",
+      "started_utc": "2026-11-23T05:50:04.254139+00:00",
+      "starter_sha256": "476b975b0eb31ee40faffa7b413bf0d066e9570380c5725703e46f979dcc8d73",
+      "raw_sha256": "d6b255e23f9160cc5f97fa9908ba4c622cd798783e68258981835947286bfd6a",
+      "patch_sha256": "1beb0e1b4c5acc8243e5806678026043e1d545a208ae0a2ee2c5a1fab2a5ce7f",
+      "prompt_sha256": "b97ff1e0dd32e6537baf743e9fcfb286a5ca5a926e888ddfdb8d42e2a71799ee",
+      "diagnostic_sha256": "0c6562069f7ffbf34decc8e05146dd6871b3f8a8c837bb3f56489fa54c43835f",
+      "context_bytes": 615,
+      "context_sha256": "eef2aa44adf667217f384c995699e47b42ecb210b1523e9d3062b6e013f7ef18",
+      "timed_out": false,
+      "exit_code": 0,
+      "acceptance": {
+        "ok": true,
+        "changed": [
+          "retention.nex"
+        ],
+        "held_out": 13,
+        "checks": {
+          "visible": {
+            "ok": true,
+            "code": null,
+            "exit": 0
+          },
+          "hidden": {
+            "ok": true,
+            "code": null,
+            "exit": 0
+          }
+        }
+      },
+      "accepted": true,
+      "metrics": {
+        "input_tokens": 57250,
+        "cached_input_tokens": 48640,
+        "uncached_input_tokens": 8610,
+        "output_tokens": 340,
+        "total_tokens": 57590,
+        "uncached_input_plus_output": 8950,
+        "packet_seconds": 0.134,
+        "agent_seconds": 18.306,
+        "end_to_end_seconds": 21.296
+      },
+      "usage": {
+        "input_tokens": 57250,
+        "cached_input_tokens": 48640,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 340,
+        "reasoning_output_tokens": 0
+      }
+    },
+    {
+      "block": 2,
+      "position": 5,
+      "task": "deep",
+      "arm": "brief",
+      "started_utc": "2026-11-23T05:50:25.566027+00:00",
+      "starter_sha256": "3e0fff438fde0c623324f7b5bb415cc8404a31ee0f3d86ae0d3bdc542dcf8d02",
+      "raw_sha256": "35851339a6e1fbec48e59b15dc798f6bb902afdf39608a6aa235e406db2089c8",
+      "patch_sha256": "9b196b7795b7ca9b1bd3c7c0322891158954c499a5eb38fb69a030b8715fb2a3",
+      "prompt_sha256": "5bf7e1d2dcb693293b34496d415bc2e274d03f65abdfb498f27e95d6edbedbe5",
+      "diagnostic_sha256": "f5448ece901eba8b268a1adc4d1ea1a9e3e94d2028724c00e274aef0459da750",
+      "context_bytes": 1018,
+      "context_sha256": "14757b5a110da119c9d27a5e8304e558898aa507a869f41ff287ff3c28a49a26",
+      "timed_out": false,
+      "exit_code": 0,
+      "acceptance": {
+        "ok": true,
+        "changed": [
+          "channel.nex"
+        ],
+        "held_out": 13,
+        "checks": {
+          "visible": {
+            "ok": true,
+            "code": null,
+            "exit": 0
+          },
+          "hidden": {
+            "ok": true,
+            "code": null,
+            "exit": 0
+          }
+        }
+      },
+      "accepted": true,
+      "metrics": {
+        "input_tokens": 56851,
+        "cached_input_tokens": 52480,
+        "uncached_input_tokens": 4371,
+        "output_tokens": 307,
+        "total_tokens": 57158,
+        "uncached_input_plus_output": 4678,
+        "packet_seconds": 0.135,
+        "agent_seconds": 19.083,
+        "end_to_end_seconds": 22.167
+      },
+      "usage": {
+        "input_tokens": 56851,
+        "cached_input_tokens": 52480,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 307,
+        "reasoning_output_tokens": 0
+      }
+    },
+    {
+      "block": 2,
+      "position": 6,
+      "task": "deep",
+      "arm": "plain",
+      "started_utc": "2026-11-23T05:50:47.751642+00:00",
+      "starter_sha256": "3e0fff438fde0c623324f7b5bb415cc8404a31ee0f3d86ae0d3bdc542dcf8d02",
+      "raw_sha256": "243ec67905e3736e53cd0e90704b7419c4eaa00941bae33cc0fd617aaeb39add",
+      "patch_sha256": "9b196b7795b7ca9b1bd3c7c0322891158954c499a5eb38fb69a030b8715fb2a3",
+      "prompt_sha256": "bea3c27d28da876b0474da13ce0b76e30cf54cbc63e9e87230d62f07da908c28",
+      "diagnostic_sha256": "f5448ece901eba8b268a1adc4d1ea1a9e3e94d2028724c00e274aef0459da750",
+      "context_bytes": 0,
+      "context_sha256": null,
+      "timed_out": false,
+      "exit_code": 0,
+      "acceptance": {
+        "ok": true,
+        "changed": [
+          "channel.nex"
+        ],
+        "held_out": 13,
+        "checks": {
+          "visible": {
+            "ok": true,
+            "code": null,
+            "exit": 0
+          },
+          "hidden": {
+            "ok": true,
+            "code": null,
+            "exit": 0
+          }
+        }
+      },
+      "accepted": true,
+      "metrics": {
+        "input_tokens": 70443,
+        "cached_input_tokens": 62848,
+        "uncached_input_tokens": 7595,
+        "output_tokens": 327,
+        "total_tokens": 70770,
+        "uncached_input_plus_output": 7922,
+        "packet_seconds": 0.057,
+        "agent_seconds": 20.84,
+        "end_to_end_seconds": 23.923
+      },
+      "usage": {
+        "input_tokens": 70443,
+        "cached_input_tokens": 62848,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 327,
+        "reasoning_output_tokens": 0
+      }
+    }
+  ],
+  "by_arm": {
+    "plain": {
+      "attempts": 6,
+      "accepted": 6,
+      "metrics": {
+        "packet_seconds": {
+          "observed_attempts": 6,
+          "observed_sum": 0.332,
+          "total": 0.332,
+          "per_accepted": 0.055333
+        },
+        "agent_seconds": {
+          "observed_attempts": 6,
+          "observed_sum": 126.779,
+          "total": 126.779,
+          "per_accepted": 21.129833
+        },
+        "end_to_end_seconds": {
+          "observed_attempts": 6,
+          "observed_sum": 144.728,
+          "total": 144.728,
+          "per_accepted": 24.121333
+        },
+        "input_tokens": {
+          "observed_attempts": 6,
+          "observed_sum": 394148,
+          "total": 394148,
+          "per_accepted": 65691.333333
+        },
+        "cached_input_tokens": {
+          "observed_attempts": 6,
+          "observed_sum": 321536,
+          "total": 321536,
+          "per_accepted": 53589.333333
+        },
+        "uncached_input_tokens": {
+          "observed_attempts": 6,
+          "observed_sum": 72612,
+          "total": 72612,
+          "per_accepted": 12102.0
+        },
+        "output_tokens": {
+          "observed_attempts": 6,
+          "observed_sum": 1979,
+          "total": 1979,
+          "per_accepted": 329.833333
+        },
+        "total_tokens": {
+          "observed_attempts": 6,
+          "observed_sum": 396127,
+          "total": 396127,
+          "per_accepted": 66021.166667
+        },
+        "uncached_input_plus_output": {
+          "observed_attempts": 6,
+          "observed_sum": 74591,
+          "total": 74591,
+          "per_accepted": 12431.833333
+        }
+      }
+    },
+    "brief": {
+      "attempts": 6,
+      "accepted": 6,
+      "metrics": {
+        "packet_seconds": {
+          "observed_attempts": 6,
+          "observed_sum": 0.799,
+          "total": 0.799,
+          "per_accepted": 0.133167
+        },
+        "agent_seconds": {
+          "observed_attempts": 6,
+          "observed_sum": 126.701,
+          "total": 126.701,
+          "per_accepted": 21.116833
+        },
+        "end_to_end_seconds": {
+          "observed_attempts": 6,
+          "observed_sum": 144.963,
+          "total": 144.963,
+          "per_accepted": 24.1605
+        },
+        "input_tokens": {
+          "observed_attempts": 6,
+          "observed_sum": 342923,
+          "total": 342923,
+          "per_accepted": 57153.833333
+        },
+        "cached_input_tokens": {
+          "observed_attempts": 6,
+          "observed_sum": 302336,
+          "total": 302336,
+          "per_accepted": 50389.333333
+        },
+        "uncached_input_tokens": {
+          "observed_attempts": 6,
+          "observed_sum": 40587,
+          "total": 40587,
+          "per_accepted": 6764.5
+        },
+        "output_tokens": {
+          "observed_attempts": 6,
+          "observed_sum": 1854,
+          "total": 1854,
+          "per_accepted": 309.0
+        },
+        "total_tokens": {
+          "observed_attempts": 6,
+          "observed_sum": 344777,
+          "total": 344777,
+          "per_accepted": 57462.833333
+        },
+        "uncached_input_plus_output": {
+          "observed_attempts": 6,
+          "observed_sum": 42441,
+          "total": 42441,
+          "per_accepted": 7073.5
+        }
+      }
+    }
+  },
+  "by_task": {
+    "deep": {
+      "plain": {
+        "attempts": 2,
+        "accepted": 2,
+        "metrics": {
+          "packet_seconds": {
+            "observed_attempts": 2,
+            "observed_sum": 0.109,
+            "total": 0.109,
+            "per_accepted": 0.0545
+          },
+          "agent_seconds": {
+            "observed_attempts": 2,
+            "observed_sum": 41.83,
+            "total": 41.83,
+            "per_accepted": 20.915
+          },
+          "end_to_end_seconds": {
+            "observed_attempts": 2,
+            "observed_sum": 47.96,
+            "total": 47.96,
+            "per_accepted": 23.98
+          },
+          "input_tokens": {
+            "observed_attempts": 2,
+            "observed_sum": 126136,
+            "total": 126136,
+            "per_accepted": 63068.0
+          },
+          "cached_input_tokens": {
+            "observed_attempts": 2,
+            "observed_sum": 108672,
+            "total": 108672,
+            "per_accepted": 54336.0
+          },
+          "uncached_input_tokens": {
+            "observed_attempts": 2,
+            "observed_sum": 17464,
+            "total": 17464,
+            "per_accepted": 8732.0
+          },
+          "output_tokens": {
+            "observed_attempts": 2,
+            "observed_sum": 639,
+            "total": 639,
+            "per_accepted": 319.5
+          },
+          "total_tokens": {
+            "observed_attempts": 2,
+            "observed_sum": 126775,
+            "total": 126775,
+            "per_accepted": 63387.5
+          },
+          "uncached_input_plus_output": {
+            "observed_attempts": 2,
+            "observed_sum": 18103,
+            "total": 18103,
+            "per_accepted": 9051.5
+          }
+        }
+      },
+      "brief": {
+        "attempts": 2,
+        "accepted": 2,
+        "metrics": {
+          "packet_seconds": {
+            "observed_attempts": 2,
+            "observed_sum": 0.27,
+            "total": 0.27,
+            "per_accepted": 0.135
+          },
+          "agent_seconds": {
+            "observed_attempts": 2,
+            "observed_sum": 50.602,
+            "total": 50.602,
+            "per_accepted": 25.301
+          },
+          "end_to_end_seconds": {
+            "observed_attempts": 2,
+            "observed_sum": 56.729,
+            "total": 56.729,
+            "per_accepted": 28.3645
+          },
+          "input_tokens": {
+            "observed_attempts": 2,
+            "observed_sum": 114662,
+            "total": 114662,
+            "per_accepted": 57331.0
+          },
+          "cached_input_tokens": {
+            "observed_attempts": 2,
+            "observed_sum": 105472,
+            "total": 105472,
+            "per_accepted": 52736.0
+          },
+          "uncached_input_tokens": {
+            "observed_attempts": 2,
+            "observed_sum": 9190,
+            "total": 9190,
+            "per_accepted": 4595.0
+          },
+          "output_tokens": {
+            "observed_attempts": 2,
+            "observed_sum": 564,
+            "total": 564,
+            "per_accepted": 282.0
+          },
+          "total_tokens": {
+            "observed_attempts": 2,
+            "observed_sum": 115226,
+            "total": 115226,
+            "per_accepted": 57613.0
+          },
+          "uncached_input_plus_output": {
+            "observed_attempts": 2,
+            "observed_sum": 9754,
+            "total": 9754,
+            "per_accepted": 4877.0
+          }
+        }
+      }
+    },
+    "empty": {
+      "plain": {
+        "attempts": 2,
+        "accepted": 2,
+        "metrics": {
+          "packet_seconds": {
+            "observed_attempts": 2,
+            "observed_sum": 0.113,
+            "total": 0.113,
+            "per_accepted": 0.0565
+          },
+          "agent_seconds": {
+            "observed_attempts": 2,
+            "observed_sum": 43.109,
+            "total": 43.109,
+            "per_accepted": 21.5545
+          },
+          "end_to_end_seconds": {
+            "observed_attempts": 2,
+            "observed_sum": 48.922,
+            "total": 48.922,
+            "per_accepted": 24.461
+          },
+          "input_tokens": {
+            "observed_attempts": 2,
+            "observed_sum": 139757,
+            "total": 139757,
+            "per_accepted": 69878.5
+          },
+          "cached_input_tokens": {
+            "observed_attempts": 2,
+            "observed_sum": 101888,
+            "total": 101888,
+            "per_accepted": 50944.0
+          },
+          "uncached_input_tokens": {
+            "observed_attempts": 2,
+            "observed_sum": 37869,
+            "total": 37869,
+            "per_accepted": 18934.5
+          },
+          "output_tokens": {
+            "observed_attempts": 2,
+            "observed_sum": 658,
+            "total": 658,
+            "per_accepted": 329.0
+          },
+          "total_tokens": {
+            "observed_attempts": 2,
+            "observed_sum": 140415,
+            "total": 140415,
+            "per_accepted": 70207.5
+          },
+          "uncached_input_plus_output": {
+            "observed_attempts": 2,
+            "observed_sum": 38527,
+            "total": 38527,
+            "per_accepted": 19263.5
+          }
+        }
+      },
+      "brief": {
+        "attempts": 2,
+        "accepted": 2,
+        "metrics": {
+          "packet_seconds": {
+            "observed_attempts": 2,
+            "observed_sum": 0.267,
+            "total": 0.267,
+            "per_accepted": 0.1335
+          },
+          "agent_seconds": {
+            "observed_attempts": 2,
+            "observed_sum": 35.793,
+            "total": 35.793,
+            "per_accepted": 17.8965
+          },
+          "end_to_end_seconds": {
+            "observed_attempts": 2,
+            "observed_sum": 41.769,
+            "total": 41.769,
+            "per_accepted": 20.8845
+          },
+          "input_tokens": {
+            "observed_attempts": 2,
+            "observed_sum": 113735,
+            "total": 113735,
+            "per_accepted": 56867.5
+          },
+          "cached_input_tokens": {
+            "observed_attempts": 2,
+            "observed_sum": 97280,
+            "total": 97280,
+            "per_accepted": 48640.0
+          },
+          "uncached_input_tokens": {
+            "observed_attempts": 2,
+            "observed_sum": 16455,
+            "total": 16455,
+            "per_accepted": 8227.5
+          },
+          "output_tokens": {
+            "observed_attempts": 2,
+            "observed_sum": 595,
+            "total": 595,
+            "per_accepted": 297.5
+          },
+          "total_tokens": {
+            "observed_attempts": 2,
+            "observed_sum": 114330,
+            "total": 114330,
+            "per_accepted": 57165.0
+          },
+          "uncached_input_plus_output": {
+            "observed_attempts": 2,
+            "observed_sum": 17050,
+            "total": 17050,
+            "per_accepted": 8525.0
+          }
+        }
+      }
+    },
+    "contract": {
+      "plain": {
+        "attempts": 2,
+        "accepted": 2,
+        "metrics": {
+          "packet_seconds": {
+            "observed_attempts": 2,
+            "observed_sum": 0.11,
+            "total": 0.11,
+            "per_accepted": 0.055
+          },
+          "agent_seconds": {
+            "observed_attempts": 2,
+            "observed_sum": 41.84,
+            "total": 41.84,
+            "per_accepted": 20.92
+          },
+          "end_to_end_seconds": {
+            "observed_attempts": 2,
+            "observed_sum": 47.846,
+            "total": 47.846,
+            "per_accepted": 23.923
+          },
+          "input_tokens": {
+            "observed_attempts": 2,
+            "observed_sum": 128255,
+            "total": 128255,
+            "per_accepted": 64127.5
+          },
+          "cached_input_tokens": {
+            "observed_attempts": 2,
+            "observed_sum": 110976,
+            "total": 110976,
+            "per_accepted": 55488.0
+          },
+          "uncached_input_tokens": {
+            "observed_attempts": 2,
+            "observed_sum": 17279,
+            "total": 17279,
+            "per_accepted": 8639.5
+          },
+          "output_tokens": {
+            "observed_attempts": 2,
+            "observed_sum": 682,
+            "total": 682,
+            "per_accepted": 341.0
+          },
+          "total_tokens": {
+            "observed_attempts": 2,
+            "observed_sum": 128937,
+            "total": 128937,
+            "per_accepted": 64468.5
+          },
+          "uncached_input_plus_output": {
+            "observed_attempts": 2,
+            "observed_sum": 17961,
+            "total": 17961,
+            "per_accepted": 8980.5
+          }
+        }
+      },
+      "brief": {
+        "attempts": 2,
+        "accepted": 2,
+        "metrics": {
+          "packet_seconds": {
+            "observed_attempts": 2,
+            "observed_sum": 0.262,
+            "total": 0.262,
+            "per_accepted": 0.131
+          },
+          "agent_seconds": {
+            "observed_attempts": 2,
+            "observed_sum": 40.306,
+            "total": 40.306,
+            "per_accepted": 20.153
+          },
+          "end_to_end_seconds": {
+            "observed_attempts": 2,
+            "observed_sum": 46.465,
+            "total": 46.465,
+            "per_accepted": 23.2325
+          },
+          "input_tokens": {
+            "observed_attempts": 2,
+            "observed_sum": 114526,
+            "total": 114526,
+            "per_accepted": 57263.0
+          },
+          "cached_input_tokens": {
+            "observed_attempts": 2,
+            "observed_sum": 99584,
+            "total": 99584,
+            "per_accepted": 49792.0
+          },
+          "uncached_input_tokens": {
+            "observed_attempts": 2,
+            "observed_sum": 14942,
+            "total": 14942,
+            "per_accepted": 7471.0
+          },
+          "output_tokens": {
+            "observed_attempts": 2,
+            "observed_sum": 695,
+            "total": 695,
+            "per_accepted": 347.5
+          },
+          "total_tokens": {
+            "observed_attempts": 2,
+            "observed_sum": 115221,
+            "total": 115221,
+            "per_accepted": 57610.5
+          },
+          "uncached_input_plus_output": {
+            "observed_attempts": 2,
+            "observed_sum": 15637,
+            "total": 15637,
+            "per_accepted": 7818.5
+          }
+        }
+      }
+    }
+  },
+  "gate": {
+    "met": false,
+    "acceptance_preserved_each_task": true,
+    "accepted_observations_each_cell": true,
+    "complete_token_and_cache_usage": true,
+    "time_reduced_at_least_15pct": false,
+    "gross_tokens_did_not_increase": true,
+    "time_saving_pct": -0.162374,
+    "gross_tokens_saving_pct": 12.963014
+  },
+  "currency_cost": null
+}

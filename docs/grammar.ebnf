@@ -8,7 +8,9 @@
    Toolchain0.275 reference task providers are a build contract; no new production.
    Toolchain0.272 persistent030 UI is an adapter; it adds no production.
    Toolchain0.267's internal IEEE kernel adds no source type or production.
-   Language 0.30 is the ordinary project grammar. See references030.ebnf for
+   Language 0.30 is the ordinary project grammar. New tools advertise local
+   inference, contextual for/in, discard:, named fields and with via source_syntax.
+   Retained versions require local type annotations and positional calls. See references030.ebnf for
    its additions and the inherited 0.29 forms. Older graphs retain their grammar.
    Toolchain0.261 private TypeScript value exports add no source production.
    This is the current source grammar. Retained027 parsing/AST identities stay
@@ -35,7 +37,7 @@ foreign_body  = "=", "foreign", "(", string, ",", string, ",", string, ")", ";" 
 realm         = "shared" | "client" | "server" ;
 parameters    = parameter, { ",", parameter } ;
 parameter     = identifier, ":", type ;
-type          = "i64" | "f64" | "bool" | "unit" | "str" | "bytes" | "file" | "task_scope" | ( "list" | "result" | "task" | "channel" ), "<", type, ">" |
+type          = "cell", "<", type, ">" | "cell" | "i64" | "f64" | "bool" | "unit" | "str" | "bytes" | "file" | "task_scope" | ( "list" | "result" | "task" | "channel" ), "<", type, ">" |
                 qualified_name, [ type_arguments ] | "list" | "task" | "channel" | function_type | "(", type, ")" ;
 function_type = [ realm ], "fn", "(", [ types ], ")", "->", type, [ effects ] ;
 types         = type, { ",", type } ;
@@ -48,14 +50,16 @@ type_arguments = "<", type_argument, { ",", type_argument }, ">" ;
 type_argument = type | "_" ;  (* "_" is language 0.29 opt-in *)
 effects       = "!", "{", [ effect_item, { ",", effect_item } ], "}" ;
 effect_item   = effect | effect_variable ;
-effect        = "io" | "db" | "fs" | "ffi" | "task" | "throw" ;
+effect        = "io" | "db" | "fs" | "ffi" | "task" | "throw" | "state" ;
 effect_variable = "?", identifier ;
 block         = "{", { statement }, "}" ;
-statement     = declaration | assignment | return | if | while | match | try | throw | expression, ";" ;
+statement     = declaration | assignment | return | if | while | for_each | match | try | throw | discard | expression, ";" ;
+for_each      = "for", identifier, "in", expression, block ;
+discard       = "discard", ":", expression, ";" ;
 try           = "try", block, ( catch, { catch }, [ "finally", block ] | "finally", block ) ;
 catch         = "catch", "(", identifier, ( ":", type | ",", identifier ), ")", [ "if", expression ], block ;
 throw         = "throw", [ "(", expression, [ ",", expression ], ")" ], ";" ;
-declaration   = ( "let" | "var" ), identifier, ":", type, "=", expression, ";" ;
+declaration   = ( "let" | "var" ), identifier, [ ":", type ], "=", expression, ";" ;
 assignment    = identifier, "=", expression, ";" ;
 return        = "return", [ expression ], ";" ;
 if            = "if", expression, block, [ "else", ( block | if ) ] ;
@@ -78,8 +82,12 @@ ordering      = addition, { ( "<" | "<=" | ">" | ">=" ), addition } ;
 addition      = product, { ( "+" | "-" ), product } ;
 product       = unary, { ( "*" | "/" | "%" ), unary } ;
 unary         = ( "-" | "!" ), unary | postfix ;
-postfix       = primary, { ".", identifier | "[", expression, "]" | "(", [ arguments ], ")" | "?" } ;
-primary       = match_expression | lambda | floating | integer | "true" | "false" | string | list_literal | list_constructor | generic_builtin | qualified_name,
+postfix       = primary, { ".", identifier | "[", expression, "]" | "(", [ arguments ], ")" | "?" | update } ;
+update        = "with", "{", named_fields, "}" ;
+named_fields  = named_field, { ",", named_field }, [ "," ] ;
+named_field   = identifier, ":", expression ;
+named_record  = qualified_name, [ type_arguments ], "(", named_fields, ")" ;
+primary       = named_record | match_expression | lambda | floating | integer | "true" | "false" | string | list_literal | list_constructor | generic_builtin | qualified_name,
                 [ type_arguments, [ "::", identifier, [ type_arguments ] ] ], [ effects ] | "str", "(", [ arguments ], ")" |
                 "(", expression, ")" ;
 (* Toolchain 0.170 also accepts the already-reserved list in call position:
@@ -102,7 +110,10 @@ floating      = integer, ( ".", integer, [ exponent ] | exponent ) ;
 exponent      = ( "e" | "E" ), [ "+" | "-" ], integer ;
 letter        = "A" .. "Z" | "a" .. "z" ;
 digit         = "0" .. "9" ;
-(* Keywords cannot be identifiers. Unit parameters, locals and elements are rejected
+(* for, in, with and discard are contextual. The checker restricts named
+   construction and updates to ordinary structures. The compiler lowers them
+   before backend selection. cell and state additions are detailed in references030.ebnf.
+   Keywords cannot be identifiers. Unit parameters, locals and elements are rejected
    by typing. Escaped surrogate pairs must form a Unicode scalar. Integer range,
    effects, realm restrictions, constructor arity and returns are semantic checks.
    Imported names in source use alias::name or alias::Enum::Case for variants;
