@@ -592,7 +592,7 @@ class DebuggerFatalDiagnostics(unittest.TestCase):
                     (root/'report.json').write_text(json.dumps(report))
                 def launch(command,**kwargs):
                     return subprocess.Popen(peer,**kwargs)
-                context={'Path':Path,'root':root,'out':root,'logs':logs,'report':report,'save':save,
+                context={'Path':Path,'sys':sys,'root':root,'out':root,'logs':logs,'report':report,'save':save,
                     'sdk_host':acceptance.sdk_host,'require':acceptance.require,
                     'debugger_crash_diagnostic':acceptance.sdk_host.debugger_crash_diagnostic,
                     'environment':os.environ.copy(),'compiler':root/'nex','resources':root/'resources',
