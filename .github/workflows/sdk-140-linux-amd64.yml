@@ -20,11 +20,14 @@ jobs:
           path: nex-main
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          path: nex-main/build/linux-debugger-packages
+          path: build/linux-debugger-packages
           key: nex-lldb-debs-v1-amd64-${{ hashFiles('nex-main/tools/linux/debugger-packages.json') }}
       - name: Prepare validated Linux toolchain
-        working-directory: nex-main
-        run: python3 -B tools/linux/check.py --arch amd64 --tier core --jobs 4 --output build/release-core
+        run: |
+          mkdir -p nex-main/build
+          cp -a build/linux-debugger-packages nex-main/build/
+          cd nex-main
+          python3 -B tools/linux/check.py --arch amd64 --tier core --jobs 4 --output build/release-core
       - name: Build portable SDK
         run: |
           mkdir -p artifacts/assets workspace
