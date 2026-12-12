@@ -111,6 +111,9 @@ struct Expr {
   // Checked028 loop observations have their own pure, non-returning boundary.
   // Execution uses the ordinary expression; the marker participates in identity.
   bool contractPure=false;
+  // Source-only labels in lexical order. The checker lowers them to ordinary calls.
+  std::vector<std::string> fieldNames;
+  std::vector<Span> fieldOrigins; // Editor tokens retained after constructor lowering.
 };
 using E = std::shared_ptr<Expr>;
 // Independent syntax copy before module binding or generic specialization.
@@ -124,6 +127,7 @@ struct Stmt {
   std::string catchMessage;
   // Concrete checked027 payload identity; absent from all retained026 forms.
   std::string errorTypeKey;
+  bool explicitDiscard=false,iterationBinding=false;
 };
 using S = std::shared_ptr<Stmt>;
 // A filtered handler may let the original source error escape. Literal true is
@@ -215,6 +219,8 @@ struct EditorName {
   std::string kind,name,target;Span span;std::optional<Span> localTarget;
 };
 struct Program {
+  // Compiler policy, deliberately outside canonical source and graph identities.
+  std::vector<Error> resultDiagnostics;
   std::string module, source, path;
   std::vector<Function> functions;
   std::vector<Structure> structures;
@@ -329,6 +335,7 @@ std::string json(const llvm::json::Value &value, bool pretty = true);
 std::string hash(const std::string &text);
 std::string revision(const Program &program);
 llvm::json::Value describe();
+bool supportsEffect(const Program &,const std::string &effect);
 const std::set<std::string> &builtinNames(bool tasks=true,bool resources=false);
 const std::set<std::string> &externalResourceBuiltins();
 bool supportsExternalResources(const Program &program);
@@ -344,7 +351,7 @@ llvm::json::Value foreignBinding(const Program &program,const Function &function
 struct Evaluation { llvm::json::Value value = nullptr; std::string output; uint64_t steps = 0; };
 Evaluation evaluate(const Program &program, const std::string &entry = "main",
                     uint64_t stepLimit = 1000000,
-                    const nexrt::TaskExecutionLimits *taskLimits = nullptr);
+                    const nexrt::TaskExecutionLimits *taskLimits = nullptr, bool showValues = false);
 // Typed wire values are decoded lazily, preserving short-circuit behavior when
 // a referenced stopped-frame value is unavailable. No target process is called.
 llvm::json::Value evaluateExpression(const Program &program,E expression,const std::map<std::string,Type> &types,

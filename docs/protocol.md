@@ -81,7 +81,7 @@ After establishing a revision with `check`:
 nex context --symbol app::sum
 ```
 
-The `nex.context/2` object includes the current semantic revision, qualified symbol, local name, owner module, source file, native symbol, source text, the file's import aliases, direct callees' source, callers' qualified names, and needed structure definitions. Source declarations retain local names and import aliases. A model can request another function's context when it needs that file's imports or callers. `--symbol sum` is shorthand for the entry module's `sum`; library functions require their qualified name.
+The `nex.context/2` object includes the current semantic revision, qualified symbol, local name, owner module, source file, native symbol, source text, the file's import aliases, direct callees' source, callers' qualified names, and needed structure definitions. Source declarations retain local names and import aliases. Function context follows contract helpers and closures to the corresponding source calls. The graph export retains the lowered dependencies. A model can request another function's context when it needs that file's imports or callers. `--symbol sum` is shorthand for the entry module's `sum`; library functions require their qualified name.
 
 `nex graph -o graph.json` exports `nex.graph/2`: the complete graph, module/import metadata, derived definitions/dependency IDs and a `nex.sources/1` bundle:
 

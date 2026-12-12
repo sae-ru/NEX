@@ -1,6 +1,6 @@
 ---
 status: current
-applies_to: "toolchain 0.169; language 0.28"
+applies_to: "development compiler, language 0.30"
 owner: repository
 ---
 
@@ -33,7 +33,28 @@ query remain addressable through explicit help, without appearing in the public
 command index. `nex lsp` retains its protocol: use `nex lsp --help --json` for
 JSON help, rather than adding `--json` to an actual LSP session.
 
+## Checking and testing 0.30 source
+
+Check the installed compiler with `nex describe --field source_syntax --json`.
+Use `nex check --strict --json` to reject dropped results, unread local
+definitions and unused pure expressions before synchronizing the graph.
+Preview [checked repairs](fixes.md) with `nex fix --all --json`.
+Use `--apply` to write the checked candidate. [Project policy](compatibility.md#physical-projects-and-libraries)
+explains the default for new and existing projects. To inspect the operands of
+a failed test, use [`nex test --show-values --json`](diagnostics.md#assertion-values)
+only on data suitable for logs. To generate a test from a function's source
+contracts, run [`nex contract --kind boundaries --symbol NAME --directory NEW --json`](source-contracts.md#boundary-tests)
+and use the returned `test_argv` inside the exported project.
+
 ## Public API reference
+
+Use `nex find` with an operation and its input or output. For example,
+`nex find "write the entire text to a file" --limit 1` selects
+`file_write_text`, while `nex find "read text from a file" --limit 1`
+selects `file_read_text`. The Russian queries `сохранить текст в файл`
+and `прочитать текст из файла` work too. For grouping, try
+`nex find "group by" --limit 1 --json` to see an executable example using
+an immutable map. Signatures come from the compiler selected for the query.
 
 Use `nex doc` to render checked public signatures and triple-slash comments
 from source. Select one symbol with `--symbol` and add `--json` for agent or

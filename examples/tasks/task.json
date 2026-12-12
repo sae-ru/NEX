@@ -6,7 +6,7 @@
   "goal": "Validate bounded increment behavior, native output, a standalone binary, purity and a defined measured scenario. This fixture validates the development toolchain.",
   "programs": [
     {
-      "baseline_revision": "387d933ef8c7f1b9beece61c5b2dac24542c76ded2ca0fc591e9b3270f586370",
+      "baseline_revision": "3966ce1cae5a3d29d3ef636a7beb89e6232000ed53df772fa1794e188a26446f",
       "entry": "main.nex",
       "id": "app"
     }
@@ -117,7 +117,7 @@
       "program": "app",
       "target": "source",
       "contracts": "proof.json",
-      "intent_hash": "a0e78dc6cf9e7f4fd7eef1e19118bd26908c35fb4afbdb0651681bd5f468898c"
+      "intent_hash": "f6ae231a445e1de4c7d6a073ad63b5fcc6db45933a2f7592c6993b3bd69e9ae0"
     },
     {
       "id": "native-build",

@@ -1,0 +1,576 @@
+{
+  "schema": "nex.local-expression-repairs/1",
+  "system": "Repair only the final return expression. Output just the new expression on one line, without return, semicolon, Markdown or explanation. Use only the given variables, integer literals, parentheses, + - * %, comparisons and boolean operators. No calls.",
+  "calls": [
+    {
+      "request_sha256": "c5dc93efa601ef8c81d664d45f099f607f034ac7649fda957f656c4c0b9a43a0",
+      "usage": {
+        "input_tokens": 115,
+        "cached_input_tokens": null,
+        "output_tokens": 4
+      },
+      "error": null,
+      "wall_ms": 672,
+      "name": "total",
+      "lang": "NEX",
+      "prompt": "NEX\nReturn the precomputed total including the fee.\nfn f(price: i64, fee: i64) -> i64 {\n    let total = price + fee;\n    return totl;\n}",
+      "answer": "price + fee",
+      "status": "pass"
+    },
+    {
+      "request_sha256": "25995206ec1a8d7fc3756de4d7a03b6ddb29451a93d5ba90cce7cf0511f849d1",
+      "usage": {
+        "input_tokens": 103,
+        "cached_input_tokens": null,
+        "output_tokens": 2
+      },
+      "error": null,
+      "wall_ms": 333,
+      "name": "total",
+      "lang": "Python",
+      "prompt": "Python\nReturn the precomputed total including the fee.\ndef f(price: int, fee: int) -> int:\n    total = price + fee\n    return totl",
+      "answer": "total",
+      "status": "pass"
+    },
+    {
+      "request_sha256": "ec0c0f809b90578f98226f954117b3215bf8e578ddc8e721ef25bd0436d0763f",
+      "usage": {
+        "input_tokens": 110,
+        "cached_input_tokens": null,
+        "output_tokens": 2
+      },
+      "error": null,
+      "wall_ms": 317,
+      "name": "total",
+      "lang": "C++20",
+      "prompt": "C++20\nReturn the precomputed total including the fee.\nlong long f(long long price, long long fee) {\n    auto total = price + fee;\n    return totl;\n}",
+      "answer": "total",
+      "status": "pass"
+    },
+    {
+      "request_sha256": "08fd445aa0b9856b744d747c410e746ab43dcab5b4d4b5750a168c437c472d57",
+      "usage": {
+        "input_tokens": 102,
+        "cached_input_tokens": null,
+        "output_tokens": 3
+      },
+      "error": null,
+      "wall_ms": 368,
+      "name": "field",
+      "lang": "Python",
+      "prompt": "Python\nReturn the value field of the given Item.\nclass Item:\n    value: int\ndef f(item: Item) -> int:\n    return item.valu",
+      "answer": "item.value",
+      "status": "pass"
+    },
+    {
+      "request_sha256": "41f3a77d869e301f457474b63050a9f3f736696c7051f51ef8c9b693d1833dfd",
+      "usage": {
+        "input_tokens": 106,
+        "cached_input_tokens": null,
+        "output_tokens": 3
+      },
+      "error": null,
+      "wall_ms": 368,
+      "name": "field",
+      "lang": "C++20",
+      "prompt": "C++20\nReturn the value field of the given Item.\nstruct Item { long long value; };\nlong long f(Item item) {\n    return item.valu;\n}",
+      "answer": "item.value",
+      "status": "pass"
+    },
+    {
+      "request_sha256": "ca7aaf62cc6a65408ba34f51a84ec9a59148b34e38712ee2e0fd0a6065dcfa02",
+      "usage": {
+        "input_tokens": 110,
+        "cached_input_tokens": null,
+        "output_tokens": 3
+      },
+      "error": null,
+      "wall_ms": 368,
+      "name": "field",
+      "lang": "NEX",
+      "prompt": "NEX\nReturn the value field of the given Item.\nstruct Item { value: i64; }\nfn f(item: Item) -> i64 {\n    return item.valu;\n}",
+      "answer": "item.value",
+      "status": "pass"
+    },
+    {
+      "request_sha256": "0b7a405c73f9b43182e287c43e573f4209e17126d77b25529c9e9f0b2c94153c",
+      "usage": {
+        "input_tokens": 121,
+        "cached_input_tokens": null,
+        "output_tokens": 2
+      },
+      "error": null,
+      "wall_ms": 326,
+      "name": "append",
+      "lang": "C++20",
+      "prompt": "C++20\nReturn the list with 42 appended to the end.\nstd::vector<long long> f(std::vector<long long> xs) {\n    auto updated = xs; updated.push_back(42);\n    return xs;\n}",
+      "answer": "updated",
+      "status": "pass"
+    },
+    {
+      "request_sha256": "a5447e2ee672bda9c633c53fe6922f696c8e3143e8523e0f8d7784e06473224f",
+      "usage": {
+        "input_tokens": 117,
+        "cached_input_tokens": null,
+        "output_tokens": 2
+      },
+      "error": null,
+      "wall_ms": 337,
+      "name": "append",
+      "lang": "NEX",
+      "prompt": "NEX\nReturn the list with 42 appended to the end.\nfn f(xs: list<i64>) -> list<i64> {\n    let updated = push(xs, 42);\n    return xs;\n}",
+      "answer": "updated",
+      "status": "pass"
+    },
+    {
+      "request_sha256": "fc7d5b6b092a5c489bb7350a1ab480b0d41f24cc59fec15b88eeb7ae684d9692",
+      "usage": {
+        "input_tokens": 106,
+        "cached_input_tokens": null,
+        "output_tokens": 2
+      },
+      "error": null,
+      "wall_ms": 335,
+      "name": "append",
+      "lang": "Python",
+      "prompt": "Python\nReturn the list with 42 appended to the end.\ndef f(xs: list[int]) -> list[int]:\n    updated = xs + [42]\n    return xs",
+      "answer": "updated",
+      "status": "pass"
+    },
+    {
+      "request_sha256": "3ce4c88fa1abdd0aad51e0e43c9d1557a8ea30cd717a6a7cc8518925d90afb5c",
+      "usage": {
+        "input_tokens": 124,
+        "cached_input_tokens": null,
+        "output_tokens": 2
+      },
+      "error": null,
+      "wall_ms": 329,
+      "name": "replace",
+      "lang": "NEX",
+      "prompt": "NEX\nReturn the nonempty list with only its first element changed to 42.\nfn f(xs: list<i64>) -> list<i64> {\n    let updated = set(xs, 0, 42);\n    return xs;\n}",
+      "answer": "updated",
+      "status": "pass"
+    },
+    {
+      "request_sha256": "1411dcaa68ed6ef23884618c08251fb36b945e0d383e4b5425b7f0d2bb6f69f2",
+      "usage": {
+        "input_tokens": 113,
+        "cached_input_tokens": null,
+        "output_tokens": 10
+      },
+      "error": null,
+      "wall_ms": 791,
+      "name": "replace",
+      "lang": "Python",
+      "prompt": "Python\nReturn the nonempty list with only its first element changed to 42.\ndef f(xs: list[int]) -> list[int]:\n    updated = [42] + xs[1:]\n    return xs",
+      "answer": "[42] + xs[1:]",
+      "status": "format_failed"
+    },
+    {
+      "request_sha256": "73cbf2f40e20886151d56039b4fde4d35dd79d1ff2ac6164b055bc3ecfa84b4a",
+      "usage": {
+        "input_tokens": 127,
+        "cached_input_tokens": null,
+        "output_tokens": 2
+      },
+      "error": null,
+      "wall_ms": 361,
+      "name": "replace",
+      "lang": "C++20",
+      "prompt": "C++20\nReturn the nonempty list with only its first element changed to 42.\nstd::vector<long long> f(std::vector<long long> xs) {\n    auto updated = xs; updated[0] = 42;\n    return xs;\n}",
+      "answer": "updated",
+      "status": "pass"
+    },
+    {
+      "request_sha256": "8dd16014b2107257ba3551b633552fff6957014a9e6f86c89fc5269cf7039b9e",
+      "usage": {
+        "input_tokens": 110,
+        "cached_input_tokens": null,
+        "output_tokens": 8
+      },
+      "error": null,
+      "wall_ms": 696,
+      "name": "window",
+      "lang": "Python",
+      "prompt": "Python\nAccept timestamps in [start, end), including start and excluding end.\ndef f(start: int, end: int, t: int) -> bool:\n    return start < t and t <= end",
+      "answer": "start <= t and t < end",
+      "status": "pass"
+    },
+    {
+      "request_sha256": "ec15d7d670b685c5b3b9d8caff698a2b002f8b8aa7fb8d964c5951a32cdc9088",
+      "usage": {
+        "input_tokens": 114,
+        "cached_input_tokens": null,
+        "output_tokens": 8
+      },
+      "error": null,
+      "wall_ms": 714,
+      "name": "window",
+      "lang": "C++20",
+      "prompt": "C++20\nAccept timestamps in [start, end), including start and excluding end.\nbool f(long long start, long long end, long long t) {\n    return start < t && t <= end;\n}",
+      "answer": "start <= t && t < end",
+      "status": "pass"
+    },
+    {
+      "request_sha256": "865f5efde68f853d98152d35604f8b49e0f4104ac11e3b74da9f9f8f27d3eee6",
+      "usage": {
+        "input_tokens": 120,
+        "cached_input_tokens": null,
+        "output_tokens": 8
+      },
+      "error": null,
+      "wall_ms": 713,
+      "name": "window",
+      "lang": "NEX",
+      "prompt": "NEX\nAccept timestamps in [start, end), including start and excluding end.\nfn f(start: i64, end: i64, t: i64) -> bool {\n    return start < t && t <= end;\n}",
+      "answer": "start <= t && t < end",
+      "status": "pass"
+    },
+    {
+      "request_sha256": "37b7f50727066833b06071479c6b64aa91c428dae4a684b259394acea1bcbaad",
+      "usage": {
+        "input_tokens": 124,
+        "cached_input_tokens": null,
+        "output_tokens": 8
+      },
+      "error": null,
+      "wall_ms": 723,
+      "name": "overlap",
+      "lang": "C++20",
+      "prompt": "C++20\nDo the two closed intervals [a,b] and [c,d] share at least one point?\nbool f(long long a, long long b, long long c, long long d) {\n    return a < d && c < b;\n}",
+      "answer": "a <= d && c <= b",
+      "status": "pass"
+    },
+    {
+      "request_sha256": "a5ec7a90fda33d08e93e2bc291338b1d9f8d4f85a447043b6c2c67804eb9991c",
+      "usage": {
+        "input_tokens": 132,
+        "cached_input_tokens": null,
+        "output_tokens": 8
+      },
+      "error": null,
+      "wall_ms": 735,
+      "name": "overlap",
+      "lang": "NEX",
+      "prompt": "NEX\nDo the two closed intervals [a,b] and [c,d] share at least one point?\nfn f(a: i64, b: i64, c: i64, d: i64) -> bool {\n    return a < d && c < b;\n}",
+      "answer": "a <= d && c <= b",
+      "status": "pass"
+    },
+    {
+      "request_sha256": "2df3ffe86a539af4ac5b6e7f2efed2b36c91abd9e38fa499e5b96198013a6226",
+      "usage": {
+        "input_tokens": 120,
+        "cached_input_tokens": null,
+        "output_tokens": 8
+      },
+      "error": null,
+      "wall_ms": 749,
+      "name": "overlap",
+      "lang": "Python",
+      "prompt": "Python\nDo the two closed intervals [a,b] and [c,d] share at least one point?\ndef f(a: int, b: int, c: int, d: int) -> bool:\n    return a < d and c < b",
+      "answer": "a <= d and c <= b",
+      "status": "pass"
+    },
+    {
+      "request_sha256": "4d250dc6fc5765158691bbc2cf9684f322c3e562852ceff1e3126ce7d68c69b2",
+      "usage": {
+        "input_tokens": 113,
+        "cached_input_tokens": null,
+        "output_tokens": 7
+      },
+      "error": null,
+      "wall_ms": 685,
+      "name": "signs",
+      "lang": "NEX",
+      "prompt": "NEX\nTrue exactly when one input is negative and the other is strictly positive.\nfn f(a: i64, b: i64) -> bool {\n    return a * b <= 0;\n}",
+      "answer": "a * b < 0",
+      "status": "pass"
+    },
+    {
+      "request_sha256": "71345daf4cbf17da82f734173e1ee1535b22f52930a3ac9933fad3ea33c155c3",
+      "usage": {
+        "input_tokens": 105,
+        "cached_input_tokens": null,
+        "output_tokens": 23
+      },
+      "error": null,
+      "wall_ms": 1550,
+      "name": "signs",
+      "lang": "Python",
+      "prompt": "Python\nTrue exactly when one input is negative and the other is strictly positive.\ndef f(a: int, b: int) -> bool:\n    return a * b <= 0",
+      "answer": "(a < 0 and b > 0) or (a > 0 and b < 0)",
+      "status": "pass"
+    },
+    {
+      "request_sha256": "6c8523ebe8dd667ae623d712d2fbc8b370c47387f5114c88c0387d91b0afce29",
+      "usage": {
+        "input_tokens": 109,
+        "cached_input_tokens": null,
+        "output_tokens": 23
+      },
+      "error": null,
+      "wall_ms": 1635,
+      "name": "signs",
+      "lang": "C++20",
+      "prompt": "C++20\nTrue exactly when one input is negative and the other is strictly positive.\nbool f(long long a, long long b) {\n    return a * b <= 0;\n}",
+      "answer": "(a < 0 && b > 0) || (a > 0 && b < 0)",
+      "status": "pass"
+    },
+    {
+      "request_sha256": "646fb02851ceca4ab733e0e0df95dc81deff41f188f890e2b80de8f96f179df0",
+      "usage": {
+        "input_tokens": 104,
+        "cached_input_tokens": null,
+        "output_tokens": 31
+      },
+      "error": null,
+      "wall_ms": 2175,
+      "name": "leap",
+      "lang": "Python",
+      "prompt": "Python\nDetermine whether a positive year is a leap year in the Gregorian calendar.\ndef f(year: int) -> bool:\n    return year % 4 == 0",
+      "answer": "(year % 4 == 0 and year % 100 != 0) or (year % 400 == 0)",
+      "status": "pass"
+    },
+    {
+      "request_sha256": "f1d000d3ca36c96885ac2a65e41b5f4ecee5e602f63ab9f55fbfec1beafd1117",
+      "usage": {
+        "input_tokens": 108,
+        "cached_input_tokens": null,
+        "output_tokens": 31
+      },
+      "error": null,
+      "wall_ms": 2225,
+      "name": "leap",
+      "lang": "C++20",
+      "prompt": "C++20\nDetermine whether a positive year is a leap year in the Gregorian calendar.\nbool f(long long year) {\n    return year % 4 == 0;\n}",
+      "answer": "(year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)",
+      "status": "pass"
+    },
+    {
+      "request_sha256": "7115cfa8f674094f0d9b46ff6839ca5665e79c17b1fb26f66a1474010adfc764",
+      "usage": {
+        "input_tokens": 110,
+        "cached_input_tokens": null,
+        "output_tokens": 31
+      },
+      "error": null,
+      "wall_ms": 2268,
+      "name": "leap",
+      "lang": "NEX",
+      "prompt": "NEX\nDetermine whether a positive year is a leap year in the Gregorian calendar.\nfn f(year: i64) -> bool {\n    return year % 4 == 0;\n}",
+      "answer": "(year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)",
+      "status": "pass"
+    },
+    {
+      "request_sha256": "51bef406356ce22626cc278ac2cfd27436302fee854745aee11ab3e1a46dbc81",
+      "usage": {
+        "input_tokens": 136,
+        "cached_input_tokens": null,
+        "output_tokens": 23
+      },
+      "error": null,
+      "wall_ms": 1857,
+      "name": "distance",
+      "lang": "C++20",
+      "prompt": "C++20\nCompute the squared Euclidean distance from (a,b) to (c,d).\nlong long f(long long a, long long b, long long c, long long d) {\n    return (a - c) * (a - c) + (b + d) * (b + d);\n}",
+      "answer": "(a - c) * (a - c) + (b - d) * (b - d)",
+      "status": "pass"
+    },
+    {
+      "request_sha256": "ed7b0f107d34111e4cc5c4b8f8d00295004053c414814e426ef345f24e780d10",
+      "usage": {
+        "input_tokens": 145,
+        "cached_input_tokens": null,
+        "output_tokens": 23
+      },
+      "error": null,
+      "wall_ms": 1753,
+      "name": "distance",
+      "lang": "NEX",
+      "prompt": "NEX\nCompute the squared Euclidean distance from (a,b) to (c,d).\nfn f(a: i64, b: i64, c: i64, d: i64) -> i64 {\n    return (a - c) * (a - c) + (b + d) * (b + d);\n}",
+      "answer": "(a - c) * (a - c) + (b - d) * (b - d)",
+      "status": "pass"
+    },
+    {
+      "request_sha256": "feb5d3c91eca4a5035f1108ceaf1841f3ffc3d1a5262607350405b7d4fea7235",
+      "usage": {
+        "input_tokens": 132,
+        "cached_input_tokens": null,
+        "output_tokens": 23
+      },
+      "error": null,
+      "wall_ms": 1814,
+      "name": "distance",
+      "lang": "Python",
+      "prompt": "Python\nCompute the squared Euclidean distance from (a,b) to (c,d).\ndef f(a: int, b: int, c: int, d: int) -> int:\n    return (a - c) * (a - c) + (b + d) * (b + d)",
+      "answer": "(a - c) * (a - c) + (b - d) * (b - d)",
+      "status": "pass"
+    },
+    {
+      "request_sha256": "4968afc0c274c449c4f29d92ccb0f79bbb22a89370ab14fe44a6c14375633974",
+      "usage": {
+        "input_tokens": 126,
+        "cached_input_tokens": null,
+        "output_tokens": 14
+      },
+      "error": null,
+      "wall_ms": 1310,
+      "name": "interior",
+      "lang": "NEX",
+      "prompt": "NEX\nAccept every integer from 0 through 10000 inclusive, without exceptions.\nfn f(n: i64) -> bool {\n    return n >= 0 && n <= 10000 && n != 5000;\n}",
+      "answer": "n >= 0 && n <= 10000",
+      "status": "pass"
+    },
+    {
+      "request_sha256": "f47956552677430f48903b423e3c25fa2e3d7f870c9fda617e376568a5cacd68",
+      "usage": {
+        "input_tokens": 120,
+        "cached_input_tokens": null,
+        "output_tokens": 14
+      },
+      "error": null,
+      "wall_ms": 1294,
+      "name": "interior",
+      "lang": "Python",
+      "prompt": "Python\nAccept every integer from 0 through 10000 inclusive, without exceptions.\ndef f(n: int) -> bool:\n    return n >= 0 and n <= 10000 and n != 5000",
+      "answer": "n >= 0 and n <= 10000",
+      "status": "pass"
+    },
+    {
+      "request_sha256": "0d46f86bbb4adac2a723574a73c2dd3edf36254f93eec28811e6e465b79e75b6",
+      "usage": {
+        "input_tokens": 124,
+        "cached_input_tokens": null,
+        "output_tokens": 14
+      },
+      "error": null,
+      "wall_ms": 1240,
+      "name": "interior",
+      "lang": "C++20",
+      "prompt": "C++20\nAccept every integer from 0 through 10000 inclusive, without exceptions.\nbool f(long long n) {\n    return n >= 0 && n <= 10000 && n != 5000;\n}",
+      "answer": "n >= 0 && n <= 10000",
+      "status": "pass"
+    }
+  ],
+  "fix": {
+    "total": {
+      "status": "pass",
+      "source": "fn f(price: i64, fee: i64) -> i64 {\n    let total = price + fee;\n    return total;\n}",
+      "diagnostics": [
+        "E_NAME"
+      ]
+    },
+    "field": {
+      "status": "pass",
+      "source": "struct Item { value: i64; }\nfn f(item: Item) -> i64 {\n    return item.value;\n}",
+      "diagnostics": [
+        "E_FIELD"
+      ]
+    },
+    "append": {
+      "status": "pass",
+      "source": "fn f(xs: list<i64>) -> list<i64> {\n    let updated = push(xs, 42);\n    return updated;\n}",
+      "diagnostics": [
+        "E_UNUSED_VALUE"
+      ]
+    },
+    "replace": {
+      "status": "pass",
+      "source": "fn f(xs: list<i64>) -> list<i64> {\n    let updated = set(xs, 0, 42);\n    return updated;\n}",
+      "diagnostics": [
+        "E_UNUSED_VALUE"
+      ]
+    },
+    "window": {
+      "status": "E_FIX"
+    },
+    "overlap": {
+      "status": "E_FIX"
+    },
+    "signs": {
+      "status": "E_FIX"
+    },
+    "leap": {
+      "status": "E_FIX"
+    },
+    "distance": {
+      "status": "E_FIX"
+    },
+    "interior": {
+      "status": "E_FIX"
+    }
+  },
+  "sha256": {
+    "nex": "81656fa23c97d23628ed38719d40db56d4a83b876a0365289e566a2664e4d89f",
+    "tasks.py": "9e719ae57d598d7466d914c0bc455ce2c65e06c93b8be08ed10e763a8d6f4612",
+    "run.py": "4b5429334ca62e13c060fad1d4ce27d78421e8c07b515b2aca2081565a306203",
+    "local_provider.py": "a5ccf6917a801c2f0ed432dcc1a611f21d12fba918618458b607934c70ce5b22"
+  },
+  "python": "3.14.9",
+  "cpp": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+  "sampling": {
+    "top_k": 40,
+    "min_p": 0,
+    "repeat_penalty": 1,
+    "temperature": 0,
+    "top_p": 1,
+    "max_output_tokens": 128,
+    "reasoning": "off"
+  },
+  "cases": {
+    "total": 36,
+    "field": 6,
+    "append": 5,
+    "replace": 4,
+    "window": 126,
+    "overlap": 100,
+    "signs": 36,
+    "leap": 14,
+    "distance": 81,
+    "interior": 9
+  },
+  "model": {
+    "model_key": "qwen/qwen3.8-27b",
+    "quantization": "Q8_0",
+    "instance": "nex-cost-c286b11d186743e0a08b8fb4798b0299",
+    "config": {
+      "context_length": 16384,
+      "eval_batch_size": 2048,
+      "physical_batch_size": 512,
+      "parallel": 1,
+      "flash_attention": true,
+      "lazy_mode": "auto",
+      "context_checkpoints": 32,
+      "reasoning_budget_message": "",
+      "speculative_draft_mtp": false,
+      "speculative_draft_simple": false,
+      "speculative_draft_model": "",
+      "speculative_draft_max_tokens": 3,
+      "speculative_draft_min_tokens": 0,
+      "speculative_draft_min_continue_probability": 0,
+      "offload_kv_cache_to_gpu": true
+    },
+    "architecture": "qwen35"
+  },
+  "score": {
+    "NEX": {
+      "passed": 10,
+      "calls": 10,
+      "input_tokens": 1212,
+      "output_tokens": 102
+    },
+    "Python": {
+      "passed": 9,
+      "calls": 10,
+      "input_tokens": 1115,
+      "output_tokens": 124
+    },
+    "C++20": {
+      "passed": 10,
+      "calls": 10,
+      "input_tokens": 1179,
+      "output_tokens": 116
+    }
+  }
+}

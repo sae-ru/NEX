@@ -23,6 +23,8 @@ void projectVersion(const llvm::json::Object &object,const std::string &file,Sou
   Span span{1,1,0,0,file};
   if(auto value=object.get("schema");value&&value->getAsString()!="nex.project/1")
     throw Error("E_MANIFEST","unsupported project schema; expected nex.project/1",span);
+  if(auto value=object.get("strict_results");value&&!value->getAsBoolean().has_value())
+    throw Error("E_MANIFEST","strict_results must be boolean",span);
   if(auto value=object.get("entry")){
     auto entry=value->getAsString();
     if(!entry||entry->empty()||entry->find('\0')!=llvm::StringRef::npos)
@@ -111,6 +113,7 @@ template<class Units> void bindValueName(const Units &units,const std::map<std::
     expression->text=resolveSymbol(units,symbols,key,name,false,expression->span);
 }
 class Loader {
+  bool strictResults=false;
   fs::path root;bool frozen,captureNames,captureDetails,taskPrototype,privateExceptions;SourceLanguage sourceVersion;std::string entry;size_t capturedNames=0;
   std::map<std::string,std::string> overlays;
   std::map<std::string,std::string> texts;
@@ -245,6 +248,7 @@ public:
     if(!frozen&&fs::is_regular_file(this->root/"nex.json")){
       auto value=decoded(readFile((this->root/"nex.json").string()));auto obj=value.getAsObject();if(!obj)throw Error("E_MANIFEST","nex.json must be an object");
       projectVersion(*obj,"nex.json",metadataLanguage);
+      strictResults=obj->getBoolean("strict_results").value_or(false);
       if(auto item=obj->get("libraries")){
         for(const auto &[name,path]:*item->getAsObject())packages[name.str()]=fs::weakly_canonical(this->root/path.getAsString()->str());
       }
@@ -259,7 +263,12 @@ public:
     Program p;p.taskPrototype=taskPrototype;p.sourceLanguage=sourceVersion;p.module=parsed.at(entry).module;p.source=texts.at(entry);p.path=parsed.at(entry).path;p.entryUnit=entry;
     std::vector<std::string> order{entry};for(const auto &[key,unit]:parsed)if(key!=entry)order.push_back(key);
     for(const auto &key:order){auto &unit=parsed.at(key);if(p.editorNames.size()+unit.editorNames.size()>200000)throw Error("E_ANALYSIS_LIMIT","editor names exceed 200000 entries");for(auto &name:unit.editorNames)p.editorNames.push_back(std::move(name));p.units[key]={key,unit.module,unit.source,unit.path,unit.imports,taskPrototype,sourceVersion};for(auto &f:unit.functions)p.functions.push_back(std::move(f));for(auto &s:unit.structures)p.structures.push_back(std::move(s));for(auto &endpoint:unit.endpoints)p.endpoints.push_back(std::move(endpoint));for(auto &value:unit.traits)p.traits.push_back(std::move(value));for(auto &value:unit.implementations)p.implementations.push_back(std::move(value));}
-    p.imports=p.units.at(entry).imports;if(validate){phase="check";check(p);}return p;
+    p.imports=p.units.at(entry).imports;
+    if(validate){
+      phase="check";check(p);
+      if(strictResults&&!p.resultDiagnostics.empty())throw p.resultDiagnostics.front();
+    }
+    return p;
     }catch(Error &error){
       if(phase=="check")if(auto context=error.frontend.getAsObject();context&&context->getString("input_kind")=="project")throw;
       if(phase=="load")if(auto context=error.frontend.getAsObject())if(auto value=context->getString("phase"))phase=value->str();

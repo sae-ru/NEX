@@ -17,6 +17,15 @@ Toolchain0.280.1 preserves native owner-thread task deadline/cancellation outcom
 at reference-context acquisition. This runtime correction adds no source syntax,
 language version, graph migration or runtime ABI.
 
+## Source extensions for 0.30
+
+Query `nex describe --field source_syntax --json` on the selected compiler.
+The [transfer example](../examples/source-syntax/main.nex) uses type inference,
+named fields, immutable updates, iteration and source contracts together.
+Earlier SDKs without this field can still read the older syntax. The new
+forms lower to existing checked operations before execution. They introduce
+no new graph format, task ABI, reserved words or implicit effect grants.
+
 # Owner-thread storage — development0.280.0
 
 Source0.30 native/reference task graphs accept blocking server `db` operations
@@ -92,9 +101,7 @@ explicitly pending source/backend/wire/debugger/ABI/migration integration.
 
 Toolchain0.265 adds ordinary project selection of [language0.30](references030.md),
 including the [reference grammar](references030.ebnf), `cell<T>` and `state`.
-`nex init` now records0.30; explicit0.28/0.29 and the unconfigured compiler
-fallback0.28 retain their semantics. This document specifies the baseline;
-the versioned0.29 and0.30 additions apply only to projects selecting them.
+`nex init` and the compiler default select 0.30. Retained 0.28 and 0.29 graphs keep their original interpretation.
 Use explicit guarded migration to0.30 for an existing graph. Task acceptance
 protocol0.28, task ABI7 and public C ABI1 are independent and unchanged.
 
@@ -116,7 +123,7 @@ It adds no public type, effect, grammar production or source-version migration.
 Toolchain0.260 adds private [resource-owning reference graphs](managed-reference-owned-payloads.md)
 without promoting a public reference type or changing language0.28/0.29.
 
-This specification describes language0.28 independently of any LLM provider.
+This specification describes 0.30 and identifies historical additions by version.
 Discover the selected compiler with `nex describe --kind index --json`; retained
 SDKs may expose an earlier language. Toolchain and language versions are distinct.
 Current compiler/SDK/platform acceptance is reported separately from implemented
@@ -125,8 +132,7 @@ source semantics. Future capabilities are in PLAN.md.
 Language028 uses checked program format `nex.program/16`. Retained027 keeps
 `nex.program/15` and its parser, revisions, local IDs and graph history. New
 `nex init` projects select `language: "0.30"` explicitly; retained 0.28 projects
-declare `language: "0.28"` in nex.json, and unconfigured projects keep the 0.28
-compiler default. Updating a project's version field
+declare `language: "0.28"` in nex.json. The current compiler default is 0.30. Updating a project's version field
 alone does not migrate an existing graph; use the [explicit migration](source-contract-migration.md).
 Snapshots copy graph data without granting a language upgrade. Historical scoped
 milestones are preserved in [language-history.md](language-history.md).
@@ -218,7 +224,7 @@ source diagnostics. This adds no request grant/budget, syntax, canonical-format
 or language-version change. Explicit trusted C++ request scopes retain their
 existing contract. Forced termination remains outside normal cleanup guarantees.
 
-Source is UTF-8; identifiers currently use ASCII letters, digits, and `_`, beginning with a letter or `_`. Keywords are reserved, except contextual `result`, `endpoint`, `enum`, `match`, `bytes` and `file` described below. `//` starts a line comment. Whitespace and comments have no semantic meaning. Each file contains one module declaration followed by imports, structures, enums, functions, traits, implementations and optional endpoint declarations. Module names may have `::`-separated components. Diagnostic columns count source bytes, and diagnostics include the source file.
+Source is UTF-8; identifiers currently use ASCII letters, digits, and `_`, beginning with a letter or `_`. Keywords are reserved, except contextual `result`, `endpoint`, `enum`, `match`, `bytes`, `file`, `for`, `in`, `with` and `discard` described below. `//` starts a line comment. Whitespace and comments have no semantic meaning. Each file contains one module declaration followed by imports, structures, enums, functions, traits, implementations and optional endpoint declarations. Module names may have `::`-separated components. Diagnostic columns count source bytes, and diagnostics include the source file.
 
 ```nex
 module arithmetic;
@@ -385,9 +391,7 @@ fn example() -> i64 {
 }
 ```
 
-Functions, structures and enums declare ordered, distinct type parameters with `<T, U>`. Generic nominal declarations cannot use the builtin type-constructor name `result`; ordinary existing local/function names remain valid. A parameter denotes an arbitrary non-unit value type. Its scope is the declaration, including function locals and explicit call annotations. A generic body is checked parametrically even when unused: `fn bad<T>(x:T) -> T { return 1; }` is rejected even if all current callers use i64. Operations must be valid for the declared shape. For example, `first<T>(list<T>)` can index the list, and any T supports equality and formatting under current value semantics; typed JSON requires a sufficient `wire` bound; arithmetic on unconstrained T is rejected. Builtin capabilities are described below; user traits and constructor parameters follow traits.md. Nominal and generic-function declarations may give trailing type parameters defaults, for example `struct Box<T = i64>` and `fn marker<T = i64>() -> str`; inference fills omitted defaults, explicit type arguments may omit trailing defaults, and unit/non-trailing defaults are rejected. Partial type-lambda applications such as `Pair<i64,_>` are accepted as constructor arguments: each `_` is a value-type hole and applying the constructor fills holes in source order. Holes may be leading, trailing or multiple: `Pair<_,str>` and `Pair<_,_>` are valid lambdas with one and two holes. When `F<T>` is inferred from an applied type with more arguments than `F`'s arity, the trailing actual arguments bind the explicit parameters and the leading arguments become fixed holes; `forward(Pair<i64,str>)` therefore infers `F=Pair<i64,_>` and `T=str`. Ambiguous or leading-only positions still need an explicit partial application. `nex init DIR` now creates a 0.29 project by default; pass
-`--language-version 0.28` for a retained 0.28 project. The compiler's own default
-for projects without an explicit language remains 0.28. These partial type lambdas and higher-order constructor parameter signatures are selected by explicit language 0.29; the compiler default and `nex.json` version remain 0.28, and a 0.28 project rejects them with `E_LANGUAGE_VERSION`. 0.29 uses `nex.program/17`; retained 0.28 projects keep `nex.program/16`. Under 0.29, `F<_<_>>` accepts only a constructor of matching depth and `F<G>` applies it to a constructor argument. Constructor-kind depth is checked before substitution.
+Functions, structures and enums declare ordered, distinct type parameters with `<T, U>`. Generic nominal declarations cannot use the builtin type-constructor name `result`; ordinary existing local/function names remain valid. A parameter denotes an arbitrary non-unit value type. Its scope is the declaration, including function locals and explicit call annotations. A generic body is checked parametrically even when unused: `fn bad<T>(x:T) -> T { return 1; }` is rejected even if all current callers use i64. Operations must be valid for the declared shape. For example, `first<T>(list<T>)` can index the list, and any T supports equality and formatting under current value semantics; typed JSON requires a sufficient `wire` bound; arithmetic on unconstrained T is rejected. Builtin capabilities are described below; user traits and constructor parameters follow traits.md. Nominal and generic-function declarations may give trailing type parameters defaults, for example `struct Box<T = i64>` and `fn marker<T = i64>() -> str`; inference fills omitted defaults, explicit type arguments may omit trailing defaults, and unit/non-trailing defaults are rejected. Partial type-lambda applications such as `Pair<i64,_>` are accepted as constructor arguments: each `_` is a value-type hole and applying the constructor fills holes in source order. Holes may be leading, trailing or multiple: `Pair<_,str>` and `Pair<_,_>` are valid lambdas with one and two holes. When `F<T>` is inferred from an applied type with more arguments than `F`'s arity, the trailing actual arguments bind the explicit parameters and the leading arguments become fixed holes; `forward(Pair<i64,str>)` therefore infers `F=Pair<i64,_>` and `T=str`. Ambiguous or leading-only positions still need an explicit partial application. Partial type lambdas and higher-order constructor parameter signatures are available in 0.29 and 0.30. Retained 0.28 rejects them with `E_LANGUAGE_VERSION`. 0.29 uses `nex.program/17`; retained 0.28 projects keep `nex.program/16`. Under 0.29, `F<_<_>>` accepts only a constructor of matching depth and `F<G>` applies it to a constructor argument. Constructor-kind depth is checked before substitution.
 
 Use `identity<i64>(42)`, `Box<str>("text")`, `Maybe<i64>::Some(42)` or `model::Maybe<i64>::None()` for explicit arguments. `Maybe::Some<i64>(42)` is also accepted. Otherwise the checker unifies declared parameter/result types with value arguments and the expected result type. This handles nested lists/results/nominal generics, expected enum cases with no payload, and empty lists whose element type becomes known from another argument. A parameter with no evidence needs explicit arguments: `Tag<T> { id:i64; }` cannot infer T from `Tag(1)` without context. Context flows through declarations/returns, unwrap, fixed-signature intrinsic arguments, conditions, indices and operator operand constraints. Equality does not use its boolean result type as an operand type; either operand can provide inference evidence for the other. Argument typing may use several inference passes; runtime argument evaluation still occurs exactly once, left to right.
 
@@ -509,7 +513,24 @@ fn example() -> User {
 }
 ```
 
-A structure's qualified module/name is its nominal type and its positional constructor. Equal-looking structures in different modules have different types. Constructor arguments follow field declaration order. Field selection uses `value.name`. Fields must have distinct names and non-unit types. Structures can refer to other structures, including recursively through lists; values are constructed from already initialized values.
+A structure's qualified module/name is its nominal type and its constructor. Equal-looking structures in different modules have different types. Positional constructor arguments follow field declaration order. Field selection uses `value.name`. Fields must have distinct names and non-unit types. Structures can refer to other structures, including recursively through lists; values are constructed from already initialized values.
+
+A call can name all fields in any order, as in
+`User(tags: [], name: "Ada", id: 7)`. Mixing positional and named arguments,
+omitting a field, repeating a field or providing an unknown name is an error.
+Named calls are available for structures, including imported and generic
+structures. Function calls, enum variants and opaque resources retain their
+existing rules.
+
+`user with { name: "Grace" }` constructs a new value with the same nominal
+type. It evaluates the base once, then evaluates the given field expressions
+once each in written order. Omitted fields keep their original values. An
+update must name at least one field. Both forms allow a trailing comma.
+There are at most 1024 operands, including the base for updates. Updates
+and reordered constructors lower to a checked, capture-free constructor
+helper. Its arguments execute in the caller, including propagation via `?`.
+The helper uses the ordinary closure limits. An update binds at postfix
+precedence. Use parentheses around a binary expression to update its result.
 
 Lists use `[a, b]`; nested lists are supported. An empty list needs an element type from a variable declaration, return signature, parameter, constructor field, or another contextual type. `push([], value)` can infer its element type from the value. An unconstrained `[]` is rejected with `E_INFER`. Indexing is checked; lists concatenate using `+`.
 
@@ -573,7 +594,7 @@ boundary. Scalar proofs and the scalar Wasm subset do not support it.
 See [result propagation](error-propagation.md) for examples and the explicit
 history-preserving0.16 migration. The existing canonical formats and old AST
 kind ordinals remain; an appended expression kind15 represents this operation.
-Program identities include the declared current language (0.28). Old artifacts require their matching SDK.
+Program identities include the selected source language. Old artifacts require their matching SDK.
 This development cohort still needs the descriptor's integration gates.
 
 ### Recoverable results
@@ -610,7 +631,39 @@ var total: i64 = 0;
 total = total + limit;
 ```
 
-`let` and parameters are immutable; `var` is mutable. Every local has an explicit type and initializer. The initializer is evaluated before the new binding is visible. Assignment preserves the declared type. A name can be declared once in a block; nested blocks can shadow outer names. A block's locals disappear when it exits.
+`let` and parameters are immutable; `var` is mutable. Every local has an initializer. The optional annotation in `let x = expr;` or `var x = expr;` can be omitted when the initializer determines a non-unit type. An untyped empty list or error with no payload type still requires context. The inferred type is fixed at declaration. Parameter and result types remain explicit. The initializer is evaluated before the new binding is visible. Assignment preserves the declared type. A name can be declared once in a block; nested blocks can shadow outer names. A block's locals disappear when it exits.
+
+### Unused results
+
+Every source `let`, `var` and assignment creates a separate value. For a
+`result<T>`, the checker reports `E_UNUSED_RESULT` if an analyzed path can
+discard that value, overwrite it or leave its scope without reading it.
+A read before a later assignment does not count for the new value. A naked
+result expression also triggers the diagnostic. Handle the error, return the
+result or propagate with `?`. A standalone `save()?;` propagates a failure
+and can ignore a non-result success payload. `discard: save();` explicitly
+ignores the entire result. The expression still runs exactly once.
+
+For other local values, one reachable read of that definition is enough.
+A definition with no such read or a dropped pure expression such as
+`push(xs, x);` produces `E_UNUSED_VALUE`. For example, the checker flags
+`let updated = push(xs, x); return xs;`. Returning `updated` retains the
+new element. [Checked repairs](fixes.md) cover this adjacent return pattern.
+
+`nex init` enables `"strict_results": true`. Physical source checks in this
+mode reject these diagnostics, as do `apply` and `import` for newly submitted
+code. With no setting or with false, `nex check`
+reports warnings and `nex check --strict` rejects them. This is a checking
+policy on project sources. It excludes dependencies and does not change
+archived identities.
+
+The analysis follows branches, short-circuit operators, match arms, loop
+back edges, returns, `?`, throws, catches and `finally`. It distinguishes
+shadowed bindings. Calls with a throw effect may exit with an unknown payload.
+Conditions are conservative. Repeated tests of the same flag can be treated
+as independent choices. Passing, capturing or storing a result counts as a
+read. The checker cannot prove how the recipient handles it. A per-function
+limit of one million analysis steps yields `E_ANALYSIS_LIMIT`.
 
 ## Expressions and evaluation
 
@@ -645,6 +698,14 @@ return 10;
 ```
 
 Conditions must be `bool`. `else if` is supported. `return expression;` ends the function; `return;` returns unit. A unit function may fall through. Every path in a value-returning function must return. A loop alone is not considered proof of a return. Statements after an unconditional return are rejected. There is no `break` or `continue`. Source-error handling follows the rules below. Exhaustive enum match statements follow the rules above.
+
+A `for item in items { ... }` loop takes one snapshot of a list, string or
+bytes value. Immutable items are bound in ascending index order, starting at
+zero. A string yields one Unicode scalar as a `str`, bytes yield `i64` octets.
+An empty snapshot skips the body. The binder is scoped to the loop body.
+Reassigning the source variable does not change the snapshot. The loop
+lowers to scoped locals and a checked `while`. Return, throw and `?` keep
+their enclosing function and handler boundaries.
 
 ## Typed source errors
 
@@ -720,7 +781,7 @@ A generic named function may use an **inferred effect parameter** `?E` in a
 callable parameter and its own result, for example
 `fn apply<T,U>(value:T, f:fn(T)->U !{?E}) -> U !{?E}`. The callable's actual
 effect set is inferred at a direct call and the caller must declare it; see
-[inferred effect parameters](effect-parameters.md). Omitting the declaration means an empty effect set. Current effects are `io`, database access `db`, file access `fs`, opaque native access `ffi` and structured scheduling `task`; declaring `db`, `fs` or `ffi` requires a server function. Calling a function requires its effects to be included in the caller's declaration; the compiler checks the call graph through declared signatures. An assertion failure or arithmetic trap is a deterministic terminating error and does not require `io`. Environment, storage and filesystem builtins require a server realm as well as their effect.
+[inferred effect parameters](effect-parameters.md). Omitting the declaration means an empty effect set. Current effects are `io`, database access `db`, file access `fs`, opaque native access `ffi`, structured scheduling `task`, typed errors `throw` and managed mutation `state`. Declaring `db`, `fs` or `ffi` requires a server function. Calling a function requires its effects to be included in the caller's declaration; the compiler checks the call graph through declared signatures. An assertion failure or arithmetic trap is a deterministic terminating error and does not require `io`. Environment, storage and filesystem builtins require a server realm as well as their effect.
 
 Optional `shared`, `server`, or `client` precedes `fn` (and precedes `test` for a test definition); `pub`, when present, precedes the realm. The default is `shared`. A function may directly call shared functions or functions in its own realm. These checks apply across imports. Direct client/server calls and shared/platform-specific calls are rejected with `E_REALM`. This is a static boundary, not a network-call implementation. Client-entry native builds and server-entry TypeScript emission are rejected. Browser applications use the checked state/update/view contract in `docs/web.md`; the browser emitter includes only reachable client/shared functions.
 
@@ -878,11 +939,15 @@ Builtin names cannot be redefined. Named calls use a callable local when present
 
 `nex test --target web` instead compares the interpreter with generated TypeScript running in Node. It executes shared/client tests and explicitly reports server tests as skipped. Client tests require the web target for compiled execution. Browser interaction tests are a separate Playwright layer described in the web guide. Both backends preserve the arithmetic, Unicode, evaluation-order and immutable-value semantics above; JavaScript uses checked BigInt arithmetic and its garbage collector.
 
+Use `nex test --show-values --json` to opt into bounded failure operands
+and `nex contract --kind boundaries --symbol NAME --json` to generate
+[boundary tests](source-contracts.md#boundary-tests) in a separate source projection.
+
 The interpreter has a configurable step budget (default 1,000,000) and a call depth limit of 256. These are evaluation resource limits and are not native program limits. Native programs currently use the host process stack.
 
 ## Graph and revision semantics
 
-Each checked function and nominal type has a canonical structured representation. BLAKE3 hashes identify function content and program revisions. Current language 0.28 uses `nex.program/16`. Function records use `nex.function/13`, or `nex.function/14` when carrying source-contract origin/check metadata; nominal records use `nex.structure/5`, `nex.enum/4` or `nex.resource/1`. Retained language 0.27 uses program/15; historical language 0.16 uses program/14, and language 0.15 used function/12, structure/4, enum/3 and program/13. Floating expression literals store their normalized binary64 bits in the canonical value slot; decimal spelling does not alter identity. Template parameters, sorted bounds and specialization origin/arguments are explicit metadata; program identity includes checked source declarations and excludes derived instances and lifted closures. Parent canonical expressions include lambda bodies/signatures; derived closure context records owner/captures. Canonical matches include resolved case names, numeric discriminators, typed bindings and arm bodies. Comments and source locations are excluded. Reordering independent definitions or renaming an import alias does not change program identity, while changing field/case order does. Moving files without changing their logical module/dependency identities preserves semantic identity.
+Each checked function and nominal type has a canonical structured representation. BLAKE3 hashes identify function content and program revisions. Language 0.30 uses `nex.program/18`. Retained 0.29 and 0.28 use `nex.program/17` and `nex.program/16`. Function records use `nex.function/13`, or `nex.function/14` when carrying source-contract origin/check metadata; nominal records use `nex.structure/5`, `nex.enum/4` or `nex.resource/1`. Retained language 0.27 uses program/15; historical language 0.16 uses program/14, and language 0.15 used function/12, structure/4, enum/3 and program/13. Floating expression literals store their normalized binary64 bits in the canonical value slot; decimal spelling does not alter identity. Template parameters, sorted bounds and specialization origin/arguments are explicit metadata; program identity includes checked source declarations and excludes derived instances and lifted closures. Parent canonical expressions include lambda bodies/signatures; derived closure context records owner/captures. Canonical matches include resolved case names, numeric discriminators, typed bindings and arm bodies. Comments and source locations are excluded. Reordering independent definitions or renaming an import alias does not change program identity, while changing field/case order does. Moving files without changing their logical module/dependency identities preserves semantic identity.
 
 SQLite stores revisions, function nodes, and call edges. Local node IDs remain stable for a given logical module/local name as its body changes or another entry module imports it. Explicit identity-preserving rename is available through `nex identities --kind rename --symbol FROM --to TO --expected-revision HEAD`, including a module-qualified target move; the operator edits source and checks again. Snapshot-scoped identity reconciliation is implemented: import or check the destination source first, then use `nex identities --kind reconcile` with an expected destination HEAD. It records checked references between namespaces/revisions while preserving destination IDs; import alone does not adopt foreign IDs. See [graph identities](graph.md) for page bounds and resolution. Every current revision archives all reachable source files in a `nex.sources/1` bundle. Building a stored revision does not reload live files, package roots or dependency locks. A revision retains its first source projection; whitespace-only edits can share the semantic revision. Build keys also include the actual source bundle so debug locations are refreshed.
 

@@ -3,6 +3,9 @@
 
 namespace nex {
 // A bounded, single-line JSON description of a checked function for an editor.
+// Source-level edges pass through generated contract functions and closures.
+std::vector<const Function*> sourceCallees(const Program &program,const Function &function);
+std::vector<const Function*> sourceCallers(const Program &program,const Function &function);
 std::string briefFunctionContext(const Program &program,const std::string &symbol,bool physical);
 // Optional source excerpt for the original failing test. Returns null if oversized.
 llvm::json::Value testRepairContext(const Program &program, const Function &test,

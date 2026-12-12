@@ -1,6 +1,6 @@
-# Source contracts in language0.28
+# Source contracts
 
-The0.159 working compiler enables this syntax in the ordinary CLI. Discover
+Source contracts were introduced in language 0.28. Discover
 `source_contracts.public_enabled` and the selected language before using it.
 The [0.159 Mac development SDK](releases/0.159.0.json) accepts language 0.28
 and has completed full regression and installed qualification. Other platforms
@@ -127,3 +127,53 @@ strict TypeScript, an explicit scalar-loop proof and cross-language refusal.
 All seven retained contract/verification/migration groups also passed. Full
 integrated regression and installed delivery remain required before ordinary028
 activation is accepted as an SDK release; the working compiler selects028.
+
+## Boundary tests
+
+For a development compiler that advertises `source_syntax`, run the following
+in [the transfers example](../examples/source-syntax/README.md).
+
+```sh
+nex contract --kind boundaries --symbol transfers::fee --json
+nex contract --kind boundaries --symbol transfers::fee --directory candidate --json
+cd candidate
+nex test --symbol transfers::nex_boundaries_fee --json
+```
+
+The first command returns input cases and a type-checked test in `source`.
+Without `--json` the command prints the test source. The second command
+exports a checked project and dependency lock into a new or empty directory.
+Use the returned `test_argv` there. The generated test has a unique name in
+the original function's module and realm, so it can also call private code.
+The input project keeps its original source. Ordinary source synchronization
+can save that source to the graph, but the generated test is never saved
+to the original HEAD.
+
+The generator accepts a pure, non-generic project function with at least one
+source clause and one to eight parameters of type `i64` or `bool`. It solves
+the supported scalar `requires` expressions with checked arithmetic and
+short-circuiting. It probes extrema, −1, 0, 1, both boolean values and up
+to eight reachable integer comparisons at equality and one unit on either
+side. Each sample satisfies all preconditions. For `fee`, the distinct
+inputs are 0, 1, 9999 and 10000. Impossible preconditions, unsupported
+precondition expressions and exhausted precondition solver limits produce
+`E_CONTRACT`.
+
+The generator then explores scalar paths through the body, including
+`if`, guarded integer and boolean `match` arms, and pure calls. It searches
+for inputs that violate assertions, checked arithmetic or postconditions.
+For example, if the body returns the wrong value only at `n == 5000`, an
+`ensures(r => r == n)` clause can yield a counterexample at 5000 even
+when both endpoints pass.
+
+Every `counterexamples` entry includes the input, check kind, code and source
+location. Its input also appears in the deduplicated `cases`. The generator
+attempts at most 32 branch probes and 64 checks for violations. Loop sampling
+follows up to four iterations. Loops, unsupported bodies and exhausted body
+budgets set `body_analysis.status` to `partial` and preserve available cases.
+The report counts the probes actually completed.
+
+An `explored` status and an empty counterexample list do not prove correctness.
+The generator checks the test source without executing it. Run `test_argv`
+to confirm a candidate failure. With only preconditions, add domain-specific
+assertions for the expected output.

@@ -2,6 +2,7 @@
 #include "nex/task_frontend.h"
 #include "nex/task_lifetime.h"
 #include "nex/language.h"
+#include "local_usage.h"
 #include "nex/frontend_diagnostics.h"
 #include "nex/diagnostic_catalogue.h"
 #include "nex/standard_library.h"
@@ -60,6 +61,13 @@ std::string typeName(Type t) {
     case Type::Projection:return genericName(t.name,t.arguments);
     case Type::Constructor:{auto name=t.name=="$cell"?"cell":t.name;return t.arguments.empty()?name:genericName(name,t.arguments);}
     default: return "unknown"; }
+}
+static const std::array<std::string,7> effectNames={"io","db","fs","ffi","task","throw","state"};
+bool supportsEffect(const Program &p,const std::string &effect){
+  if(effect=="task")return p.taskPrototype;
+  if(effect=="throw")return supportsSourceExceptions(p);
+  if(effect=="state")return supportsManagedReferences(p);
+  return std::find(effectNames.begin(),effectNames.end(),effect)!=effectNames.end();
 }
 const std::set<std::string> &builtinNames(bool tasks,bool resources){
   static const std::set<std::string> names=[] {
@@ -369,6 +377,7 @@ class Parser {
     expression=[&](E node){
       if(!node)return;
       if(node->kind==Expr::Lambda){node->number=lambdaCounter++;statements(node->lambda->body);}
+      if(!node->fieldNames.empty())node->number=lambdaCounter++;
       for(auto child:node->args)expression(child);
       for(auto arm:node->arms)statements(arm->body);
     };
@@ -549,6 +558,23 @@ class Parser {
     }
     value->span.end=tokens.at(i-1).span.end;return value;
   }
+  bool extendedSyntax()const { return sourceCells && diagnosticLanguage=="0.30"; }
+
+  void namedFields(const E &node,const std::string &close){
+    std::set<std::string> names;
+    node->number=lambdaCounter++;
+    do {
+      auto label=name();
+      if(!names.insert(label.text).second)throw Error("E_DUPLICATE","duplicate field '"+label.text+"'",label.span);
+      expect(":");
+      node->fieldNames.push_back(label.text);
+      node->fieldOrigins.push_back(label.span);
+      node->args.push_back(expression());
+      if(node->args.size()>1024)throw Error("E_FUNCTION_LIMIT","field expression exceeds 1024 operands",label.span);
+    }while(accept(",")&&peek().text!=close);
+    expect(close);
+  }
+
   E expression(int minimum=1,bool subject=false) {
     SyntaxDepth depth(syntaxDepth,peek().span);unsigned chain=0;
     bool matching=matchAhead()&&peek(1).text!="::"&&!(subject&&peek(1).kind==Token::Symbol&&peek(1).text!="!");E e; auto token=take();
@@ -597,14 +623,22 @@ class Parser {
       if(e->text.find("::")!=std::string::npos)editorName(peek().text=="("?"value_call":"value",e->text,head(token.span));
       if(accept("(")) {
         e->kind=Expr::Call;
-        if(!accept(")")) { do {e->args.push_back(expression());}while(accept(",")); expect(")"); }
+        if(extendedSyntax()&&peek().kind==Token::Id&&peek(1).text==":")namedFields(e,")");
+        else if(!accept(")")) { do {e->args.push_back(expression());}while(accept(",")); expect(")"); }
       }
     } else throw Error("E_PARSE","expected expression, found '"+token.text+"'",token.span);
     e->sourceRange=syntaxRange(token.span.begin);boundExpression(e);
-    while(peek().text=="."||peek().text=="["||peek().text=="("||peek().text=="?") {
+    while(peek().text=="."||peek().text=="["||peek().text=="("||peek().text=="?"||
+          (extendedSyntax()&&peek().text=="with"&&peek(1).text=="{")) {
       if(++chain>256)throw Error("E_PARSE_LIMIT","expression chain exceeds 256 operations",peek().span);
       auto op=take();auto b=std::make_shared<Expr>();b->span=op.span;b->args={e};
-      if(op.text=="?"){b->kind=Expr::Propagate;b->text="?";}
+      if(op.text=="with"){
+        auto open=expect("{");b->kind=Expr::Call;b->text="$with";namedFields(b,"}");
+        if(formatHints){
+          formatHints->updateBraces.insert(open.span.begin);
+          formatHints->updateBraces.insert(tokens.at(i-1).span.begin);
+        }
+      }else if(op.text=="?"){b->kind=Expr::Propagate;b->text="?";}
       else if(op.text=="."){b->kind=Expr::Field;b->text=name().text;}
       else if(op.text=="("){b->kind=Expr::Invoke;if(!accept(")")){do{b->args.push_back(expression());}while(accept(","));expect(")");}}
       else {b->kind=Expr::Index;b->args.push_back(expression());expect("]");}
@@ -630,15 +664,64 @@ class Parser {
     return body;
   }
   bool matchAhead()const {
-    if(peek().text!="match")return false;int depth=0,braces=0;
-    for(size_t n=1;i+n<tokens.size();++n){const auto &text=peek(n).text;if(!depth&&!braces&&(text==";"||text=="="||text=="}"))return false;if(!depth&&text=="{")++braces;else if(!depth&&text=="}"&&braces){if(!--braces)return false;}if(braces==1&&text=="=>")return true;if(text=="("||text=="[")++depth;if(text==")"||text=="]")--depth;if(depth<0)return false;}return false;
+    if(peek().text!="match")return false;
+    int depth=0,braces=0;bool update=false;
+    for(size_t n=1;i+n<tokens.size();++n){
+      const auto &text=peek(n).text;
+      if(!depth&&!braces&&(text==";"||text=="="||text=="}"))return false;
+      if(!depth&&text=="{"){
+        if(!braces)update=extendedSyntax()&&n>2&&peek(n-1).text=="with"&&peek(n+1).kind==Token::Id&&peek(n+2).text==":";
+        ++braces;
+      }else if(!depth&&text=="}"&&braces){
+        if(!--braces&&!update)return false;
+      }
+      if(!update&&braces==1&&text=="=>")return true;
+      if(text=="("||text=="[")++depth;
+      if(text==")"||text=="]")--depth;
+      if(depth<0)return false;
+    }
+    return false;
+  }
+  // Introduce a private block so that the collection is snapshotted once,
+  // the binder cannot leak, and the original return/throw/? boundary is retained.
+  void forEach(const S &scope){
+    const auto at=scope->span;
+    auto item=name();auto keyword=expect("in");
+    if(formatHints)formatHints->iterationIn.insert(keyword.span.begin);
+    auto collection=expression();
+    auto body=block();
+    const auto id=std::to_string(++contractLoopCounter);
+    const auto values=freshContractName("nex_iter_values_"+id);
+    const auto index=freshContractName("nex_iter_index_"+id);
+    auto local=[&](const std::string &n){return generatedExpression(Expr::Name,at,n);};
+    auto bind=[&](Stmt::Kind kind,const std::string &n,E value){
+      auto s=generatedStatement(kind,at,std::move(value));s->name=n;return s;
+    };
+    auto snapshot=bind(Stmt::Let,values,collection);
+    auto counter=bind(Stmt::Var,index,generatedExpression(Expr::Integer,at));
+    counter->type=Type::I64;
+    auto length=generatedExpression(Expr::Call,at,"len",{local(values)});
+    auto loop=generatedStatement(Stmt::While,at,generatedExpression(Expr::Binary,at,"<",{local(index),length}));
+    auto current=bind(Stmt::Let,item.text,generatedExpression(Expr::Index,at,"",{local(values),local(index)}));
+    current->span=item.span;current->iterationBinding=true;
+    auto one=generatedExpression(Expr::Integer,at);one->number=1;
+    auto step=bind(Stmt::Assign,index,generatedExpression(Expr::Binary,at,"+",{local(index),one}));
+    loop->body={current,step};
+    loop->body.insert(loop->body.end(),body.begin(),body.end());
+    scope->kind=Stmt::If;scope->expr=generatedExpression(Expr::Boolean,at);
+    scope->expr->number=1;scope->body={snapshot,counter,loop};
   }
   S statement() {
     SyntaxDepth depth(syntaxDepth,peek().span);
     auto s=std::make_shared<Stmt>(); s->span=peek().span;
     if(peek().text=="let" || peek().text=="var") {
       s->kind=take().text=="let" ? Stmt::Let : Stmt::Var; s->name=name().text;
-      expect(":"); s->type=type(); expect("="); s->expr=expression(); expect(";");
+      if(!extendedSyntax()||peek().text!="="){expect(":");s->type=type();}
+      expect("="); s->expr=expression(); expect(";");
+    } else if(extendedSyntax()&&peek().text=="for"&&peek(1).kind==Token::Id&&peek(2).text=="in"){
+      take();forEach(s);
+    } else if(extendedSyntax()&&peek().text=="discard"&&peek(1).text==":"){
+      take();take();s->kind=Stmt::Expression;s->explicitDiscard=true;s->expr=expression();expect(";");
     } else if(sourceExceptions&&accept("try")) {
       s->kind=typedErrors?Stmt::TypedTry:Stmt::Try;s->body=block();bool caught=false;
       if(typedErrors){
@@ -809,7 +892,7 @@ public:
     return std::move(p);
   }catch(Error &error){annotate(error);throw;}
 };
-struct Binding {Type type;bool mutableValue;};
+struct Binding {Type type;bool mutableValue;const Stmt *origin=nullptr;};
 class Checker {
   std::map<std::string,int64_t> listBuilderOrdinals;
   Program &p; Function *f=nullptr; std::vector<std::map<std::string,Binding>> scopes;
@@ -843,6 +926,16 @@ class Checker {
   std::vector<CaptureScope*> captures;bool watching=false;Function *watchBoundary=nullptr;
   bool hasLocal(const std::string &name)const{for(auto it=scopes.rbegin();it!=scopes.rend();++it)if(it->contains(name))return true;return false;}
   bool localFunction(const std::string &name)const{for(auto it=scopes.rbegin();it!=scopes.rend();++it)if(it->contains(name))return it->at(name).type.kind==Type::Function;return false;}
+  LocalUsage usage;
+  bool pureValue(const E &value)const{
+    if(value->kind==Expr::Propagate)return false; // a standalone call()? handles failure
+    if(value->kind==Expr::Invoke)return value->args.front()->type.effects.empty();
+    if(value->kind!=Expr::Call)return true;
+    if(f->dependencies.contains(value->text))return p.function(value->text).effects.empty();
+    static const std::set<std::string> pure={"push","set","slice","len","contains","str","is_ok","unwrap",
+      "error_code","error_message","encode_json","utf8_bytes","encode_base64","as_f64","as_i64","bytes","parallel_map"};
+    return pure.contains(value->text)||p.hasStructure(value->text)||p.variant(value->text);
+  }
   Binding lookup(const std::string &name,Span span) {
     for(size_t index=scopes.size();index>0;--index)if(scopes[index-1].contains(name)){auto value=scopes[index-1].at(name);resourceRealm(value.type,f->realm,span);for(auto capture:captures)if(index-1<capture->boundary){value.mutableValue=false;capture->bindings[name]=value;}return value;}
     throw Error("E_NAME","unknown local '"+name+"'",span);
@@ -1013,7 +1106,7 @@ class Checker {
       if(!block(fn.body,false)&&fn.result!=Type::Unit)throw Error("E_RETURN","not all closure paths return a value",fn.span);
     }catch(...){captures.pop_back();scopes.resize(boundary);f=outer;exceptionHandlers=previousHandlers;exceptionCatches=previousCatches;typedHandlers=std::move(previousTyped);throw;}
     captures.pop_back();scopes.resize(boundary);f=outer;exceptionHandlers=previousHandlers;exceptionCatches=previousCatches;typedHandlers=std::move(previousTyped);fn.captures.clear();e->args.clear();
-    for(const auto &[name,value]:capture.bindings){fn.captures.push_back({name,value.type,e->span});auto argument=std::make_shared<Expr>();argument->kind=Expr::Name;argument->span=e->span;argument->text=name;argument->type=value.type;e->args.push_back(std::move(argument));}
+    for(const auto &[name,value]:capture.bindings){fn.captures.push_back({name,value.type,e->span});auto argument=std::make_shared<Expr>();argument->kind=Expr::Name;argument->span=e->span;argument->text=name;argument->type=value.type;if(value.origin)usage.readFrom[argument.get()]=value.origin;e->args.push_back(std::move(argument));}
     if(fn.captures.size()>1024)throw Error("E_FUNCTION_LIMIT","closure exceeds 1024 captures",e->span);
     if(std::count_if(p.functions.begin(),p.functions.end(),[](const auto &fn){return fn.closure;})>=4096)throw Error("E_FUNCTION_LIMIT","closure instance limit exceeded",e->span);
     fn.checked=true;e->text=fn.name;e->type=signatureType;p.functions.push_back(fn);f->dependencies.insert(fn.name);return e->type;
@@ -1266,6 +1359,91 @@ class Checker {
     auto args=std::move(e->args);e->kind=Expr::Invoke;e->text.clear();e->args={std::move(closure)};
     e->args.insert(e->args.end(),args.begin(),args.end());return expr(e,expected);
   }
+  // Type-check operands in source order. The pure constructor is the only
+  // operation moved into a helper. In particular, ? and effects in a field
+  // initializer still execute in the caller, even for reordered fields.
+  void recordExpression(const E &e,Type expected){
+    const bool update=e->text=="$with";
+    if(update)usage.recordUpdates.insert(e.get());
+    const size_t offset=update?1:0;
+    std::string name=e->text;
+    if(update){
+      auto base=expr(e->args.front(),expected);
+      if(base.kind!=Type::Record)throw Error("E_TYPE","with requires a structure",e->span);
+      name=base.name;
+    }
+    if(!p.hasStructure(name)||(!update&&localFunction(e->localName.empty()?name:e->localName)))
+      throw Error("E_CONSTRUCTOR","named fields require a structure constructor",e->span);
+    const auto &decl=p.structure(name);
+    if(decl.enumeration||decl.opaqueResource)
+      throw Error("E_CONSTRUCTOR","named fields require a non-opaque structure",e->span);
+    if(!e->effectArguments.empty())throw Error("E_EFFECT","structure constructors take no effect arguments",e->span);
+    std::map<std::string,size_t> indices;
+    for(size_t i=0;i<decl.fields.size();++i)indices.emplace(decl.fields[i].name,i);
+    std::vector<size_t> positions;
+    std::vector<Param> formals;
+    for(const auto &label:e->fieldNames){
+      auto it=indices.find(label);
+      if(it==indices.end()){
+        auto span=e->fieldOrigins.at(positions.size());
+        Error error("E_FIELD","unknown field '"+label+"' on "+name,span);
+        std::vector<std::string> choices;
+        for(const auto &[field,_]:indices)
+          if(std::find(e->fieldNames.begin(),e->fieldNames.end(),field)==e->fieldNames.end())choices.push_back(field);
+        auto suggestion=closestName(label,choices);
+        if(!suggestion.empty())error.fixes.push_back(Fix{span.begin,span.end,suggestion,"unique closest field"});
+        throw error;
+      }
+      positions.push_back(it->second);
+      formals.push_back(decl.fields[it->second]);
+      indices.erase(it);
+    }
+    if(!update&&!indices.empty())throw Error("E_FIELD","missing field '"+indices.begin()->first+"' on "+name,e->span);
+    if(!decl.typeParameters.empty()){
+      const auto &raw=p.structureTemplates.at(name);
+      auto result=Type::record(name);
+      for(const auto &parameter:raw.typeParameters){Type t(Type::Parameter);t.name=parameter;result.arguments.push_back(t);}
+      result.arguments=infer(raw.typeParameters,formals,result,e,expected,false,nullptr,&raw.typeDefaults);
+      name=resolveType(p,result,e->span).name;
+    }else if(!e->typeArguments.empty())throw Error("E_GENERIC_ARITY","structure is not generic",e->span);
+    const auto &record=p.structure(name);
+    for(size_t i=0;i<positions.size();++i){
+      auto &arg=e->args[i+offset];
+      auto type=record.fields[positions[i]].type;
+      same(expr(arg,type),type,arg->span);
+    }
+    auto result=Type::record(name);
+    if(!update&&std::is_sorted(positions.begin(),positions.end())){
+      e->fieldNames.clear();e->number=0;e->text=name;e->type=result;e->typeArguments=record.typeArguments;
+      return;
+    }
+    auto helper=std::make_shared<Expr>();helper->kind=Expr::Lambda;
+    helper->span=e->span;helper->number=e->number;
+    helper->lambda=std::make_shared<Function>();
+    auto &fn=*helper->lambda;fn.result=result;fn.realm=f->realm;fn.span=e->span;
+    auto ctor=std::make_shared<Expr>();ctor->kind=Expr::Call;
+    ctor->text=name;ctor->span=e->span;ctor->args.resize(record.fields.size());
+    auto argument=[&](size_t i){
+      auto value=std::make_shared<Expr>();value->kind=Expr::Name;
+      value->span=e->span;value->text="nex_field_"+std::to_string(i);return value;
+    };
+    if(update)fn.params.push_back({argument(0)->text,result,e->span});
+    for(size_t i=0;i<positions.size();++i){
+      auto value=argument(i+offset);auto field=positions[i];
+      fn.params.push_back({value->text,record.fields[field].type,e->span});
+      ctor->args[field]=value;
+    }
+    for(const auto &[label,field]:indices){
+      auto value=std::make_shared<Expr>();value->kind=Expr::Field;
+      value->text=label;value->span=e->span;value->args={argument(0)};
+      ctor->args[field]=value;
+    }
+    auto ret=std::make_shared<Stmt>();ret->kind=Stmt::Return;ret->expr=ctor;ret->span=e->span;
+    fn.body={ret};
+    lambda(helper);
+    e->kind=Expr::Invoke;e->args.insert(e->args.begin(),helper);
+    e->fieldNames.clear();e->text.clear();e->localName.clear();e->typeArguments.clear();e->number=0;e->type=result;
+  }
   Type expr(E e,Type expected={}) {
     if(e->contractPure){
       auto outer=f;auto context=*f;context.effects.clear();context.dependencies.clear();context.result=Type::Bool;
@@ -1316,7 +1494,7 @@ class Checker {
       if(base.kind!=Type::List&&base!=Type::Str&&base!=Type::Bytes)throw Error("E_TYPE","indexing requires a list, string or bytes",e->span);
       e->type=base==Type::Str?Type(Type::Str):base==Type::Bytes?Type(Type::I64):*base.element;break;
     }
-    case Expr::Name:{auto local=e->localName.empty()?e->text:e->localName;if(hasLocal(local)){e->text=local;e->type=lookup(local,e->span).type;}else reference(e,expected);break;}
+    case Expr::Name:{auto local=e->localName.empty()?e->text:e->localName;if(hasLocal(local)){e->text=local;auto localBinding=lookup(local,e->span);e->type=localBinding.type;if(localBinding.origin)usage.readFrom[e.get()]=localBinding.origin;}else reference(e,expected);break;}
     case Expr::Propagate: {
       if(watching&&f==watchBoundary)throw Error("E_DEBUG_RETURN","result propagation needs an executing function; use a pure helper or inspect the result",e->span);
       if(f->result.kind!=Type::Result)throw Error("E_RESULT_RETURN","postfix ? requires the current function to return result<T>",e->span);
@@ -1348,7 +1526,9 @@ class Checker {
     }
     case Expr::Call: {
       auto local=e->localName.empty()?e->text:e->localName;
-      const bool builderBuiltin=(f->compilerListBuilder||f->compilerTextBuilder||f->compilerBytesBuilder)&&(e->text=="len"||e->text=="assert");
+      if(!e->fieldNames.empty()){recordExpression(e,expected);break;}
+      const bool builderBuiltin=(!e->sourceRange.valid&&e->text=="len")||
+        ((f->compilerListBuilder||f->compilerTextBuilder||f->compilerBytesBuilder)&&(e->text=="len"||e->text=="assert"));
       if(!builderBuiltin&&localFunction(local)){
         if(!e->typeArguments.empty())throw Error("E_GENERIC_ARITY","function values do not accept type arguments at invocation",e->span);
         auto callee=std::make_shared<Expr>();callee->kind=Expr::Name;callee->text=local;callee->span=e->span;e->args.insert(e->args.begin(),std::move(callee));e->kind=Expr::Invoke;e->text.clear();return expr(e,expected);
@@ -1701,13 +1881,26 @@ class Checker {
       if(returns)throw Error("E_UNREACHABLE",exceptionPrototype()?"statement after unconditional control exit":"statement after unconditional return",s->span);
       switch(s->kind) {
       case Stmt::Let:case Stmt::Var:
-        validType(s->type,s->span);
-        same(expr(s->expr,s->type),s->type,s->span);define(s->name,{s->type,s->kind==Stmt::Var},s->span);break;
+        if(s->type==Type::Unknown){
+          s->type=expr(s->expr);
+          validType(s->type,s->span);
+        }else{
+          validType(s->type,s->span);
+          same(expr(s->expr,s->type),s->type,s->span);
+        }
+        define(s->name,{s->type,s->kind==Stmt::Var,s.get()},s->span);break;
       case Stmt::Assign: {
         auto b=lookup(s->name,s->span);if(!b.mutableValue)throw Error("E_MUTABILITY","cannot assign immutable '"+s->name+"'",s->span);
-        same(expr(s->expr,b.type),b.type,s->span);s->type=b.type;break;
+        same(expr(s->expr,b.type),b.type,s->span);s->type=b.type;
+        usage.writtenTo[s.get()]=b.origin;
+        break;
       }
-      case Stmt::Expression:expr(s->expr);break;
+      case Stmt::Expression:{
+        auto type=expr(s->expr);
+        if(!s->explicitDiscard&&type!=Type::Unit&&(type.kind==Type::Result||pureValue(s->expr)))
+          usage.unusedExpression(*s,f->result.kind==Type::Result);
+        break;
+      }
       case Stmt::Return:same(s->expr?expr(s->expr,f->result):Type::Unit,f->result,s->span);returns=true;break;
       case Stmt::If: {
         same(expr(s->expr,Type::Bool),Type::Bool,s->span);bool a=block(s->body),b=block(s->alternative);returns=a&&b;break;
@@ -1814,7 +2007,7 @@ public:
       if(fn.foreign&&(fn.effects.contains("task")||containsTaskAuthority(p,fn.result)||std::any_of(fn.params.begin(),fn.params.end(),[&](const auto &param){return containsTaskAuthority(p,param.type);})))throw Error("E_TASK_TYPE","foreign declarations cannot carry task authority or suspend",fn.span);
       validType(fn.result,fn.span,true);
       for(auto &parameter:fn.params)validType(parameter.type,parameter.span);
-      for(const auto &effect:fn.effects)if(!effectParameter(effect)&&effect!="io"&&effect!="db"&&effect!="fs"&&effect!="ffi"&&!(p.taskPrototype&&effect=="task")&&!(exceptionPrototype()&&effect=="throw")&&!(supportsManagedReferences(p)&&effect=="state"))throw Error("E_EFFECT","unsupported effect '"+effect+"'",fn.span);
+      for(const auto &effect:fn.effects)if(!effectParameter(effect)&&!supportsEffect(p,effect))throw Error("E_EFFECT","unsupported effect '"+effect+"'",fn.span);
       if(std::any_of(fn.effects.begin(),fn.effects.end(),effectParameter)&&fn.typeParameters.empty())throw Error("E_EFFECT","an inferred effect parameter requires a generic function",fn.span);
       if(fn.effects.contains("ffi")&&fn.realm!="server")throw Error("E_REALM","ffi effect requires a server function",fn.span);
       if(fn.effects.contains("db")&&fn.realm!="server")throw Error("E_REALM","db effect requires a server function",fn.span);
@@ -1823,6 +2016,7 @@ public:
     }
     checkImplementations(p);
     for(size_t i=0;i<p.functions.size();++i)functionBody(p.functions[i]);
+    usage.run(p);
     std::set<std::string> publicSeen;
     std::function<void(const Type&,Span)> publicType=[&](const Type &t,Span span){
       if(t.element)publicType(*t.element,span);for(const auto &argument:t.arguments)publicType(argument,span);
@@ -2032,7 +2226,7 @@ llvm::json::Value describe() {
     {"list_construction",listBuildCapability()},
     {"text_construction",textBuildCapability()},
     {"bytes_construction",bytesBuildCapability()},
-    {"diagnostic_fixes",llvm::json::Object{{"schema","nex.fix/1"},{"command","nex fix [FILE] [--apply] [--json]"},{"guide","docs/fixes.md"},{"codes",llvm::json::Array{"E_NAME","E_FIELD"}},{"unique_only",true},{"compiler_recheck",true},{"rollback_on_rejection",true},{"source_edit_only",true},{"pending",llvm::json::Array{"effect/type/arity fixes","multi-diagnostic batches","editor application protocol"}}}},
+    {"diagnostic_fixes",llvm::json::Object{{"schema","nex.fix/1"},{"command","nex fix [FILE] [--all] [--apply] [--json]"},{"guide","docs/fixes.md"},{"codes",llvm::json::Array{"E_NAME","E_FIELD","E_UNUSED_RESULT","E_UNUSED_VALUE"}},{"unique_only",true},{"batch_limit",16},{"preview_checked",true},{"compiler_recheck",true},{"rollback_on_rejection",true},{"source_edit_only",true},{"pending",llvm::json::Array{"effect/type/arity fixes","editor application protocol"}}}},
     {"effect_parameters",llvm::json::Object{{"schema","nex.effect-parameters/1"},{"syntax","fn f<T,U>(..., cb: fn(T)->U !{?E}) -> U !{?E}"},{"introduced_toolchain","0.180.0"},{"inference","effect set of every callable argument"},{"caller_requirement","the caller must declare the inferred effect set"},{"scope","direct calls, function-type contexts and returned function types"},{"returned_function_types",true},{"returned_function_toolchain","0.184.0"},{"function_values",true},{"function_value_toolchain","0.181.0"},{"explicit_effect_witnesses",true},{"witness_syntax","f<T,U>!{io}(...)"},{"witness_toolchain","0.182.0"},{"explicit_effect_witnesses",true},{"higher_rank",false},{"pending",llvm::json::Array{"higher-rank effects","language-version migration"}}}},
     {"bench",llvm::json::Object{{"schema","nex.bench/1"},{"command","nex bench [FILE] --kind runtime --repetitions N --warmup N --baseline FILE --json"},{"guide","docs/bench.md"},{"modes",llvm::json::Array{"runtime"}},{"default_profile","release"},{"default_repetitions",int64_t(5)},{"default_warmup",int64_t(1)},{"maximum_repetitions",int64_t(1000)},{"maximum_warmup",int64_t(1000)},{"measurement","process wall time including native executable start, captured stdout/stderr and process exit"},{"baseline","earlier nex.bench/1 median_seconds; reports delta_seconds and ratio"},{"does_not_replace","profiling, cold/warm/edit build timing, platform or SDK acceptance"},{"pending",llvm::json::Array{"cold/warm/edit build modes","cross-host normalization and statistical significance","GPU/device timing"}}}},
     {"gpu_codegen",llvm::json::Object{{"status","development_checked_scalar_Metal_source"},{"introduced_toolchain","0.165.0"},{"command","nex emit --kind metal --entry NAME --input-layout rows|columns -o FILE --json"},{"guide","docs/gpu-codegen.md"},{"guide_kind","gpu"},{"schema","nex.metal-emission/1"},{"schema_file","llm/metal-emission.schema.json"},{"source_support",true},{"language",languageVersion},{"language_migration_required",false},{"backend","Metal Shading Language"},{"input","checked compiler AST; no second source parser"},{"reachable_functions_only",true},{"source_types",llvm::json::Array{"i64","bool","unit"}},{"root_parameter_types",llvm::json::Array{"i64","bool"}},{"realm","shared"},{"effects",llvm::json::Array{}},{"input_layouts",llvm::json::Array{"rows","columns"}},{"maximum_root_arguments",int64_t(8)},{"maximum_reachable_functions",int64_t(128)},{"maximum_call_depth",int64_t(128)},{"maximum_source_bytes",int64_t(16777216)},{"maximum_dispatch_lanes",int64_t(32768)},{"maximum_lane_steps",int64_t(65536)},{"maximum_total_lane_steps",int64_t(16777216)},{"kernel","nex_generated_map"},{"checked_i64",true},{"left_to_right_evaluation",true},{"short_circuiting",true},{"source_contracts",true},{"function_source_map",true},{"driver_required_for_emission",false},{"device_execution",false},{"GPU_debugging",false},{"GPU_profiling",false},{"owned_provider",llvm::json::Object{{"status","experimental_operator_preparation"},{"preparation","tools/owned-metal-codegen/prepare.py"},{"verification","tools/owned-metal-codegen/verify.py"},{"numerical_verification","tools/owned-metal-codegen/numerics.py"},{"fatal_verification","tools/owned-metal-codegen/traps.py"},{"fault_verification","tools/owned-metal-codegen/faults.py"},{"log_verification","tools/owned-metal-codegen/logs.py"},{"transport_verification","tools/owned-metal-codegen/transport_faults.py"},{"native_build_hosts",llvm::json::Array{"macOS"}},{"source_check_cross_platform",true},{"source_check_option","--check-sdk"},{"input_layout","columns"},{"requires_explicit_foreign_catalogue",true},{"source_task_bridge",true},{"installed_hardware_acceptance",false}}},{"dispatch_boundary","trusted bounded host with explicit device and buffer authority"},{"diagnostic_codes",llvm::json::Array{"E_GPU_TYPE","E_GPU_REALM","E_GPU_RECURSION","E_GPU_LIMIT","E_GPU_UNSUPPORTED"}},{"pending",llvm::json::Array{"matching full compiler regression and installed SDK qualification","GPU operation debugging and physical profiling","additional types, control flow and backends","unknown vendor completion recovery"}},{"cuda",llvm::json::Object{{"status","development_checked_scalar_CUDA_source"},{"introduced_toolchain","0.165.0"},{"command","nex emit --kind cuda --entry NAME --input-layout rows|columns -o FILE --json"},{"guide","docs/gpu-codegen.md"},{"guide_kind","gpu"},{"schema","nex.cuda-emission/1"},{"schema_file","llm/cuda-emission.schema.json"},{"source_support",true},{"language",languageVersion},{"language_migration_required",false},{"backend","CUDA C++20"},{"input","checked compiler AST; no second source parser"},{"reachable_functions_only",true},{"source_types",llvm::json::Array{"i64","f64","bool","unit","str","fixed record","fixed enum","result<T>","bounded list<T>","bounded bytes"}},{"root_parameter_types",llvm::json::Array{"i64","f64","bool","bounded str","fixed record","fixed enum","result<T>","bounded list<T>","bounded bytes"}},{"realm","shared"},{"effects",llvm::json::Array{}},{"input_layouts",llvm::json::Array{"rows","columns"}},{"maximum_root_arguments",int64_t(8)},{"maximum_reachable_functions",int64_t(128)},{"maximum_call_depth",int64_t(128)},{"maximum_source_bytes",int64_t(16777216)},{"maximum_dispatch_lanes",int64_t(32768)},{"maximum_lane_steps",int64_t(65536)},{"maximum_total_lane_steps",int64_t(16777216)},{"kernel","nex_generated_cuda_map"},{"word_bytes",int64_t(8)},{"checked_i64",true},{"finite_f64",true},{"rounding","nearest_ties_even"},{"positive_zero_normalized",true},{"nonfinite_status",int64_t(7)},{"scalar_match_with_guards",true},{"left_to_right_evaluation",true},{"short_circuiting",true},{"source_contracts",true},{"function_source_map",true},{"driver_required_for_emission",false},{"device_execution",false},{"GPU_debugging",false},{"GPU_profiling",false},{"dispatch_boundary","trusted bounded host with explicit device and buffer authority"},{"diagnostic_codes",llvm::json::Array{"E_GPU_TYPE","E_GPU_REALM","E_GPU_RECURSION","E_GPU_LIMIT","E_GPU_UNSUPPORTED"}},{"pending",llvm::json::Array{"matching full compiler and portable SDK qualification","current owned CUDA provider NVIDIA execution and lifecycle acceptance","physical f64 and current generated-provider Compute Sanitizer acceptance","GPU operation debugging and physical profiling","remaining GPU pure operations and general GPU/NPU compilation"}},{"owned_provider",llvm::json::Object{{"status","experimental_operator_preparation"},{"preparation","tools/owned-cuda-codegen/prepare.py"},{"verification","tools/owned-cuda-codegen/verify.py"},{"memcheck","tools/owned-cuda-codegen/memcheck.py"},{"native_build_hosts",llvm::json::Array{"Windows","Linux"}},{"source_check_cross_platform",true},{"source_check_option","--source-only"},{"public_emitter_default",true},{"input_layout","columns"},{"requires_explicit_foreign_catalogue",true},{"source_task_bridge",true},{"checked_exports",int64_t(11)},{"f64_transport",true},{"installed_hardware_acceptance",false},{"fixed_value_columns",true},{"maximum_column_bytes_per_FFI_call",int64_t(262144)},{"large_columns","split before FFI; original call budgets preserved"}}},{"schemas",llvm::json::Array{"nex.cuda-emission/1","nex.cuda-emission/2","nex.cuda-emission/3","nex.cuda-emission/4","nex.cuda-emission/5"}},{"schema_selection","version1 scalar; version2 fixed values/text IDs; version3 bounded lists; version4 bounded bytes; version5 explicit UTF8 text"},{"dynamic_text",llvm::json::Object{{"schema","nex.cuda-values/4"},{"emission_schema","nex.cuda-emission/5"},{"capacity_option","--text-capacity"},{"minimum_capacity",int64_t(1)},{"maximum_capacity",int64_t(32760)},{"explicit_enable",true},{"maximum_words",int64_t(4096)},{"strict_UTF8",true},{"NUL_allowed",true},{"Unicode_scalar_indices",true},{"length_units","UTF-8 octets in wire; Unicode scalars in source"},{"octets_per_word",int64_t(8)},{"result_failure_status",int64_t(15)},{"index_status",int64_t(16)},{"slice_status",int64_t(17)},{"capacity_status",int64_t(18)},{"diagnostic_buffer","two canonical text values per lane; zero unless Result unwrap fails"},{"diagnostic_batch_bytes",int64_t(262144)},{"formatting",llvm::json::Object{{"finite_f64","shortest scientific, nearest ties to even"},{"algorithm","Dragonbox1.1.3 binary64 specialization"},{"cache_bytes",int64_t(9904)},{"float_digits_max",int64_t(17)},{"aggregate_order","source declaration order; active enum/Result payload only"},{"nested_strings","JSON quotes and lowercase control escapes"},{"bytes","quoted canonical base64"},{"dynamic_allocation",false},{"capacity_status",int64_t(18)}}},{"immutable",true},{"operations",llvm::json::Array{"literal","index","slice","len","concatenate","equal","match","utf8_bytes","decode_utf8","encode_base64","decode_base64","str(i64)","str(bool)","dynamic Result code/message","str(f64)","str(str)","str(bytes)","str(list<T>)","str(record)","str(enum)","str(result<T>)"}},{"source_result_relay",llvm::json::Object{{"transport","per-dispatch managed enum"},{"source_unwrap_after_cleanup",true},{"C_host_trap_text_envelope_used",false},{"session_global_error_slot",false},{"rendering","ordinary source diagnostic bounds and formatting"}}},{"fatal_host_relay",llvm::json::Object{{"scope","host/device faults only"},{"maximum_message_bytes",int64_t(2048)},{"NUL_allowed",false}}},{"pending",llvm::json::Array{"matching physical GPU and immutable SDK qualification"}}}},{"bounded_bytes",llvm::json::Object{{"schema","nex.cuda-values/3"},{"emission_schema","nex.cuda-emission/4"},{"capacity_option","--byte-capacity"},{"default_capacity",int64_t(256)},{"maximum_capacity",int64_t(32760)},{"maximum_words",int64_t(4096)},{"maximum_words_without_containers",int64_t(64)},{"length_offset",int64_t(0)},{"elements_offset",int64_t(1)},{"octets_per_word",int64_t(8)},{"octet_order","least_significant_first"},{"immutable",true},{"index_status",int64_t(11)},{"slice_status",int64_t(12)},{"range_status",int64_t(13)},{"capacity_status",int64_t(14)},{"source_language_changed",false},{"operations",llvm::json::Array{"bytes(list<i64>)","len","index","slice","push","set","concatenate","equal","utf8_bytes(bounded text)","decode_base64(bounded text)"}},{"pending",llvm::json::Array{"dynamic text/codecs require --text-capacity","matching physical GPU and immutable SDK qualification"}}}},{"bounded_lists",llvm::json::Object{{"schema","nex.cuda-values/2"},{"emission_schema","nex.cuda-emission/3"},{"capacity_option","--list-capacity"},{"default_capacity",int64_t(32)},{"maximum_capacity",int64_t(1024)},{"maximum_words",int64_t(4096)},{"maximum_words_without_lists",int64_t(64)},{"length_offset",int64_t(0)},{"elements_offset",int64_t(1)},{"immutable",true},{"bounds_status",int64_t(9)},{"capacity_status",int64_t(10)},{"source_language_changed",false},{"operations",llvm::json::Array{"literal","index","len","push","set","concatenate","equal","exact match"}}}},{"fixed_values",llvm::json::Object{{"schema","nex.cuda-values/1"},{"word_bytes",int64_t(8)},{"maximum_words",int64_t(64)},{"maximum_depth",int64_t(32)},{"maximum_aggregate_types",int64_t(128)},{"inactive_words_zero",true},{"result_ok_tag",int64_t(1)},{"result_error_tag",int64_t(0)},{"result_propagation",true},{"float_to_i64_result",true},{"exact_Result_unwrap_diagnostic",true},{"maximum_text_entries",int64_t(1024)},{"maximum_text_bytes",int64_t(65536)},{"maximum_text_entry_bytes",int64_t(1023)},{"text_NUL_allowed",false},{"text_values","references to reachable bounded UTF-8 literals; no dynamic allocation"},{"ordinary_source_language_semantics_changed",false}}}}}}},
@@ -2401,8 +2595,20 @@ llvm::json::Value describe() {
       {"native_owner_depth",4096},{"watch_top_level",false},{"pure_watch_helpers",true},{"scalar_verification",false},
       {"checked_traps_caught",false},{"source_try_catch_throw",true},{"explicit_016_migration",true},
       {"integration_pending",llvm::json::Array{"complete_source_and_sdk_regression","platform_execution","installed_editor","migration_and_preservation_gates"}}}},
-    {"types",llvm::json::Array{"i64","f64","bool","unit","str","bytes","file","list<T>","result<T>","nominal structures","nominal enums","user generic types","function values","task_scope","task<T>","channel<T>"}},
-    {"effects",llvm::json::Array{"io","db","fs","ffi","task","throw"}},
+    {"types",llvm::json::Array{"i64","f64","bool","unit","str","bytes","file","list<T>","result<T>","nominal structures","nominal enums","user generic types","function values","task_scope","task<T>","channel<T>","cell<T>"}},
+    {"effects",llvm::json::Array(effectNames)},
+    {"source_syntax",llvm::json::Object{
+      {"language",languageVersion},{"guide","docs/language.md"},{"grammar","docs/grammar.ebnf"},
+      {"local_type_inference",llvm::json::Array{"let","var"}},
+      {"named_struct_fields","Type(field: value, ...)"},{"immutable_update","base with { field: value, ... }"},
+      {"evaluation","source order, once"},{"iteration","for item in list_or_str_or_bytes { ... }"},
+      {"unused_results",llvm::json::Object{{"manifest","strict_results"},{"init_default",true},
+        {"result_usage","each reachable path before overwrite or exit"},{"value_usage","at least one reachable read per local definition"},{"undeclared_policy","check warnings"},{"strict_check","nex check --strict --json"},
+        {"discard","discard: expression;"},{"codes",llvm::json::Array{"E_UNUSED_RESULT","E_UNUSED_VALUE"}}}},
+      {"assertion_values","nex test --show-values --json"},
+      {"boundary_tests",llvm::json::Object{{"command","nex contract --kind boundaries --symbol NAME [--directory NEW] --json"},
+        {"inputs",llvm::json::Array{"i64","bool"}},{"parameter_limit",8},{"pure_source_contracts",true},{"body_branches",true},{"counterexamples",true},{"branch_probes",32},{"obligation_probes",64},{"loop_unroll",4},{"proof",false}}}
+    }},
     {"file_features",llvm::json::Array{"strict_utf8_text","explicit_directory_capability","read_only_default","atomic_text_replacement","immutable_binary_files","atomic_binary_replacement","bounded_bytes_and_paths","host_owned_descriptors","cooperative_operation_polling","no_implicit_http_capability"}},
     {"file_limits",llvm::json::Object{{"text_bytes",1048576},{"binary_bytes",1048576},{"path_bytes",4096},{"path_components",128}}},
     {"file_platforms",llvm::json::Array{"macos","linux","windows"}},
@@ -2438,10 +2644,10 @@ llvm::json::Value describe() {
     {"diagnostic_catalogue",diagnosticCatalogueCapability()},
     {"llm_entry",llmEntryCapability()},
     {"llm_cost",llvm::json::Object{{"status","offline_recorded_trial_accounting"},{"command","nex cost LEDGER.json [--output NEW.json] [--json]"},{"guide","experiments/quality/llm_cost.md"},{"ledger_schema","nex.llm-cost-ledger/1"},{"summary_schema","nex.llm-cost-summary/1"},{"acceptance_schema","nex.llm-acceptance/1"},{"languages",llvm::json::Array{"nex","cpp","python"}},{"python_minimum","3.10"},{"network_requests",false},{"model_calls",false},{"acceptance_commands_executed",false},{"graph_store_opened",false},{"output_overwrite",false},{"missing_usage_estimated",false},{"synthetic_data_is_experiment",false},{"provider_usage_authenticated",false},{"exit_codes",llvm::json::Object{{"complete",0},{"incomplete",1},{"invalid",2}}}}},
-    {"features_scope",llvm::json::Object{{"status","legacy_partial_summary"},{"complete",false},{"capability_authority","nex describe --kind index --json"},{"recommended_fields",llvm::json::Array{"llm_entry","diagnostic_catalogue","standard_library","api_documentation","source_formatting","cli_interface","list_construction","text_construction","bytes_construction","types","numeric_features","generic_features","effect_parameters","trait_features","source_exceptions","source_contracts","source_concurrency","project_build","gpu_codegen","opencl_codegen"}},{"legacy_entries_preserved",true}}},
-    {"language_pack_contract",llvm::json::Object{{"schema","nex.language-pack-contract/1"},{"authority","selected compiled descriptor"},{"shared_fields",llvm::json::Array{"api_documentation","archived_project_languages","browser_bindings","browser_workers","bytes_construction","cli_interface","compute","device","diagnostic_catalogue","dns_provider","effect_parameters","features_scope","foreign_trap_reporting","generic_features","gpu_codegen","http_client_provider","http_file_handlers","http_response_streams","http_storage_transactions","ieee_numeric_kernel","language_pack_contract","list_construction","llm_cost","llm_entry","managed_references","model","native_application_lifetime","native_core","native_debug_image_binding","native_debug_pages","native_debug_session","native_entry_abi","native_runtime_search","native_tool_arguments","opencl_codegen","patch_entities","project_capture_layout","project_languages","resource_executor","resource_regions","result_propagation","runtime_contracts","runtime_diagnostic_messages","scoped_discovery","source_concurrency","source_contracts","source_contracts_development","source_exception_prototype","source_exceptions","source_formatting","source_resources","standard_library","structured_tasks_runtime","task_debugging","task_execution_limits","task_external_completion","task_file_reads","task_file_streams","task_file_streams_host","task_file_streams_prototype","task_file_writes","task_file_writes_host","task_file_writes_prototype","task_foreign_prototype","task_network_transport","task_profile_collector","task_profiling","task_provider_debugging","task_provider_profiling","task_providers","task_shared_providers","task_storage","task_value_retirement","tcp_provider","text_construction","wasm_features"}},{"excluded_shared_fields",llvm::json::Array{"schema"}},{"language_alias",llvm::json::Object{{"manifest","language_version"},{"descriptor","version"}}},{"comparison","exact JSON values and types; every declared shared field required"},{"validator","tools/llm/language_pack.py"},{"command","python3 tools/llm/language_pack.py --compiler NEX --resources RESOURCES --check"}}},
+    {"features_scope",llvm::json::Object{{"status","legacy_partial_summary"},{"complete",false},{"capability_authority","nex describe --kind index --json"},{"recommended_fields",llvm::json::Array{"llm_entry","source_syntax","effects","diagnostic_catalogue","standard_library","api_documentation","source_formatting","cli_interface","list_construction","text_construction","bytes_construction","types","numeric_features","generic_features","effect_parameters","trait_features","source_exceptions","source_contracts","source_concurrency","project_build","gpu_codegen","opencl_codegen"}},{"legacy_entries_preserved",true}}},
+    {"language_pack_contract",llvm::json::Object{{"schema","nex.language-pack-contract/1"},{"authority","selected compiled descriptor"},{"shared_fields",llvm::json::Array{"api_documentation","archived_project_languages","browser_bindings","browser_workers","builtins","bytes_construction","cli_interface","compute","device","diagnostic_catalogue","dns_provider","effect_parameters","effects","features_scope","foreign_trap_reporting","generic_features","gpu_codegen","http_client_provider","http_file_handlers","http_response_streams","http_storage_transactions","ieee_numeric_kernel","language_pack_contract","list_construction","llm_cost","llm_entry","managed_references","model","native_application_lifetime","native_core","native_debug_image_binding","native_debug_pages","native_debug_session","native_entry_abi","native_runtime_search","native_tool_arguments","opencl_codegen","patch_entities","project_capture_layout","project_languages","resource_executor","resource_regions","result_propagation","runtime_contracts","runtime_diagnostic_messages","scoped_discovery","source_concurrency","source_contracts","source_contracts_development","source_exception_prototype","source_exceptions","source_formatting","source_resources","source_syntax","standard_library","structured_tasks_runtime","task_debugging","task_execution_limits","task_external_completion","task_file_reads","task_file_streams","task_file_streams_host","task_file_streams_prototype","task_file_writes","task_file_writes_host","task_file_writes_prototype","task_foreign_prototype","task_network_transport","task_profile_collector","task_profiling","task_provider_debugging","task_provider_profiling","task_providers","task_shared_providers","task_storage","task_value_retirement","tcp_provider","text_construction","types","wasm_features"}},{"excluded_shared_fields",llvm::json::Array{"schema"}},{"language_alias",llvm::json::Object{{"manifest","language_version"},{"descriptor","version"}}},{"comparison","exact JSON values and types; every declared shared field required"},{"validator","tools/llm/language_pack.py"},{"command","python3 tools/llm/language_pack.py --compiler NEX --resources RESOURCES --check"}}},
     {"features",llvm::json::Array{"functions","recursion","let","var","assignment","if","while","short_circuit","checked_i64","tests","unicode_strings","immutable_lists","structures","algebraic_enums","exhaustive_match","automatic_reference_counting","modules","imports","public_exports","source_bundles","dependency_locks","typescript_backend","web_ui","web_state_update_view","web_request_commands","web_request_cancellation","client_reachability","recoverable_results","typed_json","native_libraries","request_scopes","sqlite_storage","native_http","native_https","principal_storage","cooperative_request_cancellation"}},
-    {"builtins",llvm::json::Array{"list(count,make) | list(values,transform) | list(values,predicate,transform) | list(count,initial,next,emit)","with_tasks(i64, fn(task_scope)->T !{task}) -> T !{task} [callback pure, task, or authorized server task/fs]","task_spawn(task_scope, fn()->T !{task}) -> task<T> !{task} [callback pure, task, or authorized server task/fs]","task_wait(task<T>) -> T !{task}","task_yield() -> unit !{task}","current_task_scope() -> task_scope !{task}","channel_new<T>(task_scope, i64) -> channel<T> !{task}","task_send(channel<T>, T) -> bool !{task}","task_recv(channel<T>) -> result<T> !{task}","task_close(channel<T>) -> bool !{task}","task_cancel(task<T>) -> bool !{task}","parallel_map(list<T>, fn(T)->U, i64) -> list<U> [available-realm pure callback]","as_f64(i64) -> f64","as_i64(f64) -> result<i64>","print(T) -> unit !{io}","assert(bool) -> unit","len(str|bytes|list<T>) -> i64","str(count,make) | str(values,transform) | str(values,predicate,transform) | str(count,initial,next,emit)","str(T) -> str","push(list<T>, T) -> list<T>","push(bytes, i64) -> bytes","set(list<T>, i64, T) -> list<T>","set(bytes, i64, i64) -> bytes","slice(str, i64, i64) -> str","slice(bytes, i64, i64) -> bytes","contains(str, str) -> bool","ok(T) -> result<T>","err<T>(str, str) -> result<T>","is_ok(result<T>) -> bool","unwrap(result<T>) -> T","error_code(result<T>) -> str","error_message(result<T>) -> str","encode_json(T) -> str","decode_json<T>(str) -> result<T>","read_env(str) -> result<str> !{io} [server]","store_get(str) -> result<str> !{db} [server]","store_put(str, str) -> result<bool> !{db} [server]","store_remove(str) -> result<bool> !{db} [server]","store_keys(str) -> result<list<str>> !{db} [server]","file_read_text(str) -> result<str> !{fs} [server]","file_write_text(str, str) -> result<bool> !{fs} [server]","bytes(count,make) | bytes(values,transform) | bytes(values,predicate,transform) | bytes(count,initial,next,emit)","bytes(list<i64>) -> result<bytes>","utf8_bytes(str) -> bytes","decode_utf8(bytes) -> result<str>","encode_base64(bytes) -> str","decode_base64(str) -> result<bytes>","file_read_bytes(str) -> result<bytes> !{fs} [server]","file_write_bytes(str, bytes) -> result<bool> !{fs} [server]","file_open_read(str) -> result<file> !{fs} [server]","file_open_write(str) -> result<file> !{fs} [server]","file_open_append(str) -> result<file> !{fs} [server]","file_read(file, i64) -> result<bytes> !{fs} [server]","file_write(file, bytes) -> result<i64> !{fs} [server]","file_seek(file, i64) -> result<i64> !{fs} [server]","file_size(file) -> result<i64> !{fs} [server]","file_flush(file) -> result<bool> !{fs} [server]","file_close(file) -> bool !{fs} [server]","file_is_open(file) -> bool !{fs} [server]"}},
+    {"builtins",llvm::json::Array{"cell_new<T>(T) -> cell<T> !{state}","cell_read(cell<T>) -> T !{state}","cell_write(cell<T>, T) -> unit !{state}","cell_collect() -> unit !{state}","resource_close(resource) -> bool !{ffi} [server]","resource_is_open(resource) -> bool !{ffi} [server]","list(count,make) | list(values,transform) | list(values,predicate,transform) | list(count,initial,next,emit)","with_tasks(i64, fn(task_scope)->T !{task}) -> T !{task} [callback pure, task, or authorized server task/fs]","task_spawn(task_scope, fn()->T !{task}) -> task<T> !{task} [callback pure, task, or authorized server task/fs]","task_wait(task<T>) -> T !{task}","task_yield() -> unit !{task}","current_task_scope() -> task_scope !{task}","channel_new<T>(task_scope, i64) -> channel<T> !{task}","task_send(channel<T>, T) -> bool !{task}","task_recv(channel<T>) -> result<T> !{task}","task_close(channel<T>) -> bool !{task}","task_cancel(task<T>) -> bool !{task}","parallel_map(list<T>, fn(T)->U, i64) -> list<U> [available-realm pure callback]","as_f64(i64) -> f64","as_i64(f64) -> result<i64>","print(T) -> unit !{io}","assert(bool) -> unit","len(str|bytes|list<T>) -> i64","str(count,make) | str(values,transform) | str(values,predicate,transform) | str(count,initial,next,emit)","str(T) -> str","push(list<T>, T) -> list<T>","push(bytes, i64) -> bytes","set(list<T>, i64, T) -> list<T>","set(bytes, i64, i64) -> bytes","slice(str, i64, i64) -> str","slice(bytes, i64, i64) -> bytes","contains(str, str) -> bool","ok(T) -> result<T>","err<T>(str, str) -> result<T>","is_ok(result<T>) -> bool","unwrap(result<T>) -> T","error_code(result<T>) -> str","error_message(result<T>) -> str","encode_json(T) -> str","decode_json<T>(str) -> result<T>","read_env(str) -> result<str> !{io} [server]","store_get(str) -> result<str> !{db} [server]","store_put(str, str) -> result<bool> !{db} [server]","store_remove(str) -> result<bool> !{db} [server]","store_keys(str) -> result<list<str>> !{db} [server]","file_read_text(str) -> result<str> !{fs} [server]","file_write_text(str, str) -> result<bool> !{fs} [server]","bytes(count,make) | bytes(values,transform) | bytes(values,predicate,transform) | bytes(count,initial,next,emit)","bytes(list<i64>) -> result<bytes>","utf8_bytes(str) -> bytes","decode_utf8(bytes) -> result<str>","encode_base64(bytes) -> str","decode_base64(str) -> result<bytes>","file_read_bytes(str) -> result<bytes> !{fs} [server]","file_write_bytes(str, bytes) -> result<bool> !{fs} [server]","file_open_read(str) -> result<file> !{fs} [server]","file_open_write(str) -> result<file> !{fs} [server]","file_open_append(str) -> result<file> !{fs} [server]","file_read(file, i64) -> result<bytes> !{fs} [server]","file_write(file, bytes) -> result<i64> !{fs} [server]","file_seek(file, i64) -> result<i64> !{fs} [server]","file_size(file) -> result<i64> !{fs} [server]","file_flush(file) -> result<bool> !{fs} [server]","file_close(file) -> bool !{fs} [server]","file_is_open(file) -> bool !{fs} [server]"}},
     {"binary_features",llvm::json::Array{"immutable_contiguous_octets","retained_slice_owners","copied_mutable_host_boundaries","checked_byte_updates","strict_utf8_codecs","canonical_padded_base64","typed_json_base64","binary_files","generic_add_and_wire","bounded_binary_watches"}},
     {"binary_limits",llvm::json::Object{{"octet_min",0},{"octet_max",255},{"standalone_json_raw_bytes",786429},{"partial_watch_slice_octets",255}}},
     {"binary_guide","docs/bytes.md"},

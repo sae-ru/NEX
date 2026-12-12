@@ -7,7 +7,7 @@
 
 namespace nex {
 namespace {
-enum class Role { Plain, OpenType, CloseType, Prefix, OpenEffects, CloseEffects, Comment };
+enum class Role { Plain, OpenType, CloseType, Prefix, OpenEffects, CloseEffects, OpenUpdate, CloseUpdate, IterationIn, Comment };
 struct Item {
   std::string text;
   Role role=Role::Plain;
@@ -33,6 +33,8 @@ std::vector<Item> items(const std::string &source,const std::string &file,Source
     else if(hints.genericCloses.contains(begin))role=Role::CloseType;
     else if(hints.prefixes.contains(begin))role=Role::Prefix;
     else if(hints.effectBraces.contains(begin))role=token.text=="{"?Role::OpenEffects:Role::CloseEffects;
+    else if(hints.updateBraces.contains(begin))role=token.text=="{"?Role::OpenUpdate:Role::CloseUpdate;
+    else if(hints.iterationIn.contains(begin))role=Role::IterationIn;
     if(role==Role::CloseType&&token.text==">="){
       result.push_back({">",role,newlines});result.push_back({"=",Role::Plain,0});
     }else result.push_back({token.text,role,newlines});
@@ -69,9 +71,9 @@ std::string render(const std::vector<Item> &input){
       if(item.newlines>1)out.blank();
       out.emit(text,!out.lineStart());out.newline();previous=&item;continue;
     }
-    const bool closeBlock=text=="}"&&item.role!=Role::CloseEffects;
-    const bool closeGroup=closeBlock||text==")"||text=="]"||item.role==Role::CloseType||item.role==Role::CloseEffects;
-    const bool openBlock=text=="{"&&item.role!=Role::OpenEffects;
+    const bool closeBlock=text=="}"&&item.role==Role::Plain;
+    const bool closeGroup=closeBlock||item.role==Role::CloseUpdate||text==")"||text=="]"||item.role==Role::CloseType||item.role==Role::CloseEffects;
+    const bool openBlock=text=="{"&&item.role==Role::Plain;
     if(closeGroup){
       if(groups.empty())throw Error("E_INTERNAL","formatter grouping differs from parser");
       if(groups.back()!="effects")--out.indent;
@@ -79,8 +81,8 @@ std::string render(const std::vector<Item> &input){
     }
     if(previous){
       const auto &before=previous->text;
-      const bool beforeBlock=before=="{"&&previous->role!=Role::OpenEffects;
-      const bool afterBlock=before=="}"&&previous->role!=Role::CloseEffects;
+      const bool beforeBlock=before=="{"&&previous->role==Role::Plain;
+      const bool afterBlock=before=="}"&&previous->role==Role::Plain;
       bool continuation=oneOf(text,{"else","catch","finally",",",";", ")", "]", "(", "[", ".", "::", "?", "+", "-", "*", "/", "%", "<", ">", "<=", ">=", "==", "!=", "&&", "||", "=>", "="});
       if((beforeBlock&&!closeBlock)||before==";"||
          (before==","&&!groups.empty()&&groups.back()=="block")||
@@ -97,12 +99,12 @@ std::string render(const std::vector<Item> &input){
          previous->role==Role::Prefix||previous->role==Role::OpenEffects)space=false;
       if(text=="(")space=oneOf(before,{"return","if","while","match"});
       if(text=="["&&!oneOf(before,{"return","if","while","match","=>","=",",","(","[","+","-","*","/","%","<",">","<=",">=","==","!=","&&","||"}))space=false;
-      if(openBlock)space=true;
+      if(openBlock||previous->role==Role::IterationIn)space=true;
       if(closeBlock&&beforeBlock)space=false;
       if(text=="!"&&item.role!=Role::Prefix)space=true;
       out.emit(text,space);
     }else out.emit(text);
-    if(openBlock||text=="("||text=="["||item.role==Role::OpenType||item.role==Role::OpenEffects){
+    if(openBlock||item.role==Role::OpenUpdate||text=="("||text=="["||item.role==Role::OpenType||item.role==Role::OpenEffects){
       groups.push_back(openBlock?"block":item.role==Role::OpenEffects?"effects":text);
       if(item.role!=Role::OpenEffects)++out.indent;
     }
@@ -129,17 +131,17 @@ std::string formatSource(const std::string &source,const std::string &file,Sourc
 void replaceFormattedSource(const std::string &file,const std::string &original,const std::string &formatted){
   namespace fs=std::filesystem;
   auto status=fs::symlink_status(file);
-  if(!fs::is_regular_file(status))throw Error("E_FILE","fmt --write requires a regular non-symlink file");
-  if(readFile(file)!=original)throw Error("E_CONFLICT","source changed during formatting");
+  if(!fs::is_regular_file(status))throw Error("E_FILE","source replacement requires a regular non-symlink file");
+  if(readFile(file)!=original)throw Error("E_CONFLICT","source changed before replacement");
   if(original==formatted)return;
   int fd=-1;llvm::SmallString<256> temporary;
-  if(auto error=llvm::sys::fs::createUniqueFile(file+".fmt-%%%%%%",fd,temporary))throw Error("E_FILE","cannot create formatter temporary file: "+error.message());
+  if(auto error=llvm::sys::fs::createUniqueFile(file+".fmt-%%%%%%",fd,temporary))throw Error("E_FILE","cannot create temporary source file: "+error.message());
   struct Cleanup{std::string file;~Cleanup(){std::error_code ignored;fs::remove(file,ignored);}} cleanup{temporary.str().str()};
   llvm::raw_fd_ostream output(fd,true);output<<formatted;output.close();
-  if(output.has_error()){output.clear_error();throw Error("E_FILE","cannot write formatter temporary file");}
+  if(output.has_error()){output.clear_error();throw Error("E_FILE","cannot write temporary source file");}
   fs::permissions(cleanup.file,status.permissions());
-  if(fs::is_symlink(fs::symlink_status(file))||readFile(file)!=original)throw Error("E_CONFLICT","source changed before formatter replacement");
-  if(auto error=llvm::sys::fs::rename(cleanup.file,file))throw Error("E_FILE","cannot replace formatted source: "+error.message());
+  if(fs::is_symlink(fs::symlink_status(file))||readFile(file)!=original)throw Error("E_CONFLICT","source changed before replacement");
+  if(auto error=llvm::sys::fs::rename(cleanup.file,file))throw Error("E_FILE","cannot replace source: "+error.message());
 }
 llvm::json::Value sourceFormattingCapability(){
   return llvm::json::Object{{"command","nex fmt FILE [--check|--write] [--json]"},

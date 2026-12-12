@@ -112,6 +112,8 @@ constexpr Entry entries[]={
   {"E_TYPE","type","A declaration, expression or call disagrees with its required type.","Inspect the actual signature and concrete types. NEX has no implicit numeric/boolean conversion; use an eligible explicit conversion.","language"},
   {"E_TYPED_EXCEPTION_AUTHORITY","effect","A typed error transfer would violate resource authority or lifetime.","Keep genuine resource owners inside permitted scopes and use the advertised typed-provider transport.","typed-error-provider"},
   {"E_UNREACHABLE","type","A statement follows an unconditional control exit.","Remove or restructure the unreachable statement; preserve return/throw/finally ordering.","language"},
+  {"E_UNUSED_RESULT","type","A result was dropped or can reach an overwrite or exit without a read.","Handle the failure with match, return it, propagate with ?, or use discard: for an intentional omission.","language"},
+  {"E_UNUSED_VALUE","type","A computed value was discarded or a local definition has no reachable read.","Use the return value. For immutable collections, reassign a var or return the new value. Use discard: for deliberate omission.","language"},
   {"E_UTF8","runtime","Text is not a sequence of valid UTF-8 Unicode scalars.","Preserve arbitrary input as bytes and handle strict decoding explicitly; do not replace malformed text silently.","bytes"},
   {"E_VISIBILITY","name","A public signature or import exposes an inaccessible definition.","Export the required nominal types/traits as well as functions, or keep the interface private.","language"},
 };

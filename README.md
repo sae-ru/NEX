@@ -8,6 +8,8 @@
 
 [![Core CI](https://github.com/sae-ru/NEX/actions/workflows/core.yml/badge.svg?branch=main)](https://github.com/sae-ru/NEX/actions/workflows/core.yml) · [MIT](LICENSE) · [Language 0.30](docs/language.md)
 
+[What changed in the development build](#what-changed-in-the-development-build) · [Transfer example](examples/source-syntax/README.md) · [Local repair experiment](docs/local-repair-030-2026-12-12.ru.md)
+
 ## Run your first NEX program
 
 **Download SDK 1.3.0** to try `nex find`, `nex prompt` and `nex sample`. [Windows x64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-windows-x86_64.tar.gz) · [macOS ARM64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-macos-arm64.tar.gz) · [Linux x86-64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-x86_64.tar.gz) · [Linux ARM64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-arm64.tar.gz)
@@ -28,6 +30,54 @@ The starter test `app::sum_test` passes and the program prints `55`. Change
 see the failing assertion. For a larger example, Workboard combines a browser
 UI, native HTTP server and SQLite.
 [Workboard sources and setup](examples/workboard/README.md)
+
+## What changed in the development build
+
+The source language remains 0.30. Run `nex describe --field source_syntax --json` to check the compiler in use. Previously released SDKs with the same language version may lack the extensions.
+
+The second transfer below retains the first transfer's endpoints and changes only the amount. Save this as `main.nex` and run `nex test main.nex --json`.
+
+```nex
+module payments;
+
+struct Transfer {
+  source: str;
+  destination: str;
+  cents: i64;
+}
+
+fn total(items: list<Transfer>) -> i64 {
+  var sum = 0;
+  for item in items {
+    sum = sum + item.cents;
+  }
+  return sum;
+}
+
+test fn copy_keeps_original() -> unit {
+  let first = Transfer(destination: "B", source: "A", cents: 1000);
+  let second = first with { cents: 500 };
+  assert(first.cents == 1000);
+  assert(total([first, second]) == 1500);
+}
+```
+
+- **Local types and structures.** The compiler infers `let` and `var` types from initializers. Supply an annotation where needed, as in `let ids: list<i64> = [];`. Named fields can appear in any order. Each expression runs once in source order. A `with` update creates a new value.
+- **Iteration.** A `for` loop takes a snapshot of a list, a string of Unicode scalars or a sequence of bytes. Reassigning the source variable does not affect the loop.
+- **Results and assignments.** Each local `result<T>` must be read before an overwrite or exit on each analyzed path. The checker follows branches, `match`, loops, short-circuit operators, `?`, exceptions and `finally`. Other local definitions need one reachable read. Dropped results produce `E_UNUSED_RESULT`. Unread definitions and discarded pure expressions produce `E_UNUSED_VALUE`. Use `discard: expr;` for deliberate omissions.
+- **Adoption.** `nex init` now sets `"strict_results": true`. Existing projects without this setting see warnings from `nex check`. Run `nex check --strict --json`, resolve the diagnostics and enable the option in `nex.json`. Both `apply` and `import` respect the destination project's policy.
+
+| Task | Command and behavior |
+|---|---|
+| Preview a repair | [`nex fix --all --json`](docs/fixes.md) checks up to 16 successive edits to one file. It handles name and field typos, propagation with `?`, and keeping the return value of `push`, `set` or `with`. Review the changes, run `nex fix --all --apply --json` and rerun the tests. Rejection leaves the file unchanged. |
+| Inspect a failed assertion | [`nex test --show-values --json`](docs/diagnostics.md#assertion-values) adds bounded operand previews, including `actual` and `expected` for equality. Check `truncated`. Use only with data suitable for logs. |
+| Get source context | `nex context --kind brief --symbol payments::total --json` returns the excerpt, callee signatures and related tests. Function context and `nex test --repair-context --json` follow closures and contract helpers to the named calls in the source. |
+| Find an API | [`nex find "write the entire text to a file" --limit 1`](docs/cli.md#checking-and-testing-030-source) distinguishes writes from reads. English and Russian queries are supported. Try `nex find "group by" --limit 1 --json` for a grouping example. The selected SDK supplies signatures. |
+| Check an interior case | From the [transfer example](examples/source-syntax/README.md), run `nex contract --kind boundaries --symbol transfers::fee --directory generated --json`. Execute the returned `test_argv` inside `generated`. |
+
+The [contract test generator](docs/source-contracts.md#boundary-tests) searches input boundaries and paths that can violate checks in the body. It accepts pure functions with 1–8 `i64` or `bool` parameters and explores `if`, scalar `match` arms and up to four loop iterations. Inspect `counterexamples` and check for a `partial` status. An empty list of counterexamples does not prove correctness.
+
+In a [local Qwen3.8 27B trial](docs/local-repair-030-2026-12-12.ru.md), `nex fix` resolved 4 of 10 small repairs before inference. The other 6 required a model call. Token use fell from 1,314 to 837, a 36.3% reduction relative to direct NEX requests on this task set.
 
 ## Try a real repair
 

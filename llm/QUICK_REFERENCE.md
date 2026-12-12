@@ -1,11 +1,8 @@
 # NEX 0.30: bounded source reference
 
-Query `nex describe --kind index --json`. This sheet describes ordinary 0.30
-projects. Use the `references` guide for cell/state syntax. Inspect retained
-older graphs and review `nex migrate --kind plan --json` before migrating them.
-Read this sheet once; retrieve feature guides for concrete uncertainties.
-Use each rejection's code, message and byte location; `nex explain CODE --json`
-gives bounded builtin advice. The selected compiler/specification decide support.
+Query `nex describe --kind index --json`. See `references` for cell/state.
+Review `nex migrate --kind plan --json` before migrating older graphs.
+Use `nex explain CODE --json` for bounded diagnostic advice.
 
 ## Syntax to copy
 
@@ -29,9 +26,14 @@ fn main()->unit !{io} {
   result types. Use `return value;` on every normal path of a non-unit function.
 - `let` and parameters are immutable. `var` permits reassignment with
   `name=expression;`. There is no `+=`, `++`, `let mut`, `:=` or Python block
-  syntax. Use `while` for ordinary loops.
+  syntax. With `source_syntax`, use `let n=len(xs);`, `var i=0;`,
+  `for x in xs { ... }`, `Point(y:2,x:1)` or `p with { x:3 }`.
 - `var` does not make aggregates mutable. `set`, `push` and `slice` produce new
   values. Reassign a `var` to keep an update; old aliases/captures stay snapshots.
+- Handle results or propagate with `?`. Use `discard: call();` only for an
+  intentional omission. New projects enable strict_results. Check older
+  projects with `nex check --strict --json`. Read results on each path.
+  Preview repairs with `nex fix --all --json`.
 - If `list_construction` is advertised, use `list(3,fn(i:i64)->i64{return i*i;})` or
   `list(values,transform)` for sequential bulk construction; callbacks retain
   their effects. See `nex guide --kind list-build`.

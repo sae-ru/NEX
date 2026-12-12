@@ -38,7 +38,7 @@ try:
         runtime=descriptor['structured_tasks_runtime']
         assert runtime['private_lifetime_analysis']==pack['structured_tasks_runtime']['private_lifetime_analysis']
         assert runtime['source_support'] and descriptor['version']==pack['language_version']=='0.30'
-        assert descriptor['effects']==['io','db','fs','ffi','task','throw']
+        assert descriptor['effects']==['io','db','fs','ffi','task','throw','state']
         guide=json.loads(subprocess.check_output([str(compiler),'guide','--kind','task-lifetime','--json'],text=True))
         assert guide['text']==(source_root/'docs/task-lifetimes.md').read_text()
     tree = ast.parse((source_root/'tests/task_native.py').read_text())

@@ -87,7 +87,9 @@ It is omitted if any argument cannot be represented in UTF-8.
 For model-assisted repair, run `nex test ENTRY --repair-context --json`.
 On an assertion failure, `repair_context` includes a source excerpt for
 the first public function in the failing test's bounded list of direct
-callees. If the list has no public function, the excerpt shows the test.
+callees. The excerpt and `nex context` follow generated contract helpers
+and closures to the functions called in the source. If the list has no
+public function, the excerpt shows the test.
 It includes up to 2,048 UTF-8 bytes of source, 12 callee signatures and
 three argument arrays for inspecting callees. For an archived run, execute
 those arrays from the selected project root. They pin the tested revision.
@@ -116,3 +118,21 @@ already evaluated at the failure. Integers use decimal strings so a JavaScript
 reader retains all 64 bits. Booleans use JSON booleans. Compound conditions,
 other value types and task boundaries that preserve only the trap may omit
 details. The program's existing stdout remains available separately.
+
+## Assertion values
+
+Use `nex test --show-values --json` on non-sensitive test data. In a reference
+assertion failure, `test_failure.values` gives the operator, type and a
+bounded preview of each operand. With `assert(got == want)`, the left side
+is `actual` and the right side is `expected`. Other comparisons use `left`
+and `right`. A compound predicate reports false against true. The interpreter
+uses previously evaluated operands and preserves short-circuiting. A task
+boundary that only propagates a trap can omit these details.
+
+Integer and float previews use strings. Boolean previews use JSON booleans.
+Lists, structures, enums and results retain their shape within the preview
+budget. Each operand allows 32 nodes and six levels. Strings are limited to
+256 UTF-8 bytes at a scalar boundary and byte sequences to 32 octets.
+Values such as cells and handles remain opaque. Check `truncated` before
+using a preview as a complete value. String and aggregate contents can be
+sensitive. The option is off by default and independent of `--repair-context`.

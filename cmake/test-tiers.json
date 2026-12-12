@@ -254,6 +254,8 @@
     "source_task_foreign_genuine021_origins": ["extended", "browser", "platform"],
     "source_task_foreign_prototype": ["extended", "platform"],
     "source_task_resource_prototype": ["extended", "platform", "scale"],
+    "path_diagnostics": ["extended", "platform"],
+    "source_syntax": ["extended", "browser", "platform"],
     "source_formatting": ["extended", "browser", "platform"],
     "fmt_directory": ["extended", "platform"],
     "opencl_dispatch": ["extended", "platform"],

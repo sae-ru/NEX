@@ -1,36 +1,53 @@
 ---
 status: current
-applies_to: "toolchain 0.176; language 0.28"
+applies_to: "development compiler, language 0.30"
 owner: repository
 ---
 
 # Compiler-checked diagnostic fixes
 
-A diagnostic can carry a machine-readable `nex.fix/1` edit: a byte interval in
-the reported source file and its replacement text. Fixes are attached only when
-the compiler has a unique, bounded suggestion; they are not guessed by the CLI.
-The diagnostic JSON gains a `fixes` array when one is available.
+A diagnostic can carry a `fixes` array. Each suggestion gives the byte range
+in the reported file, replacement text and the checker's reason. Review the
+preview before applying an edit that can change behavior.
 
 ```sh
-nex fix src/main.nex --json            # preview, no write
-nex fix src/main.nex --apply --json    # apply one unique fix and recheck
+nex fix src/main.nex --json
+nex fix src/main.nex --all --json
+nex fix src/main.nex --all --apply --json
+nex test src/main.nex --json
 ```
 
-Currently `E_NAME` (an unknown visible identifier) and `E_FIELD` (an unknown
-nominal field) produce a fix when exactly one visible candidate is closest. The
-range is the exact source interval; the replacement is an identifier already
-known to the checker. Preview never writes. `--apply` writes only when the source
-currently has one diagnostic with one fix, then rechecks the entire file. If the
-edit still fails, the original bytes are restored and `E_FIX_REJECTED` is
-reported. `E_FIX_UNAVAILABLE`, `E_FIX_AMBIGUOUS`, `E_FIX_FILE` and `E_FIX_RANGE`
-cover the other refusal paths.
+The compiler offers the following corrections when the source pattern is
+unambiguous.
 
-The command edits physical source only and does not accept `--revision`; graph
-history is synchronized by the ordinary later `nex check`. It does not apply
-batches, effect/type/arity rewrites or editor LSP edits. Those remain pending.
-The JSON report records the original diagnostic, fix interval, replacement,
-safety label, source hashes and the checked revision after a successful apply.
+| Diagnostic | Candidate |
+| --- | --- |
+| `E_NAME` | Use the unique closest visible name. |
+| `E_FIELD` | Use the unique closest field in a selection, named constructor or update. |
+| `E_UNUSED_RESULT` | Propagate a dropped call with `?` in a function already returning a result. |
+| `E_UNUSED_VALUE` | Assign a standalone `push`, `set` or `with` update back to its mutable input. If a fresh `let` holds the update and the next statement returns its original input, return the new binding. |
 
-[Recorded 0.176 validation](evidence/fixes-0.176.0-2026-11-11.json) pins the
-compiler, checked intervals, preview/apply/rollback test, retained corrections
-and remaining limits.
+No repair inserts `discard:`. Propagation can return early, and keeping a
+collection update changes the returned data. The check validates the program
+and local usage. Run tests to validate the intended behavior.
+
+Each step checks an in-memory source overlay for the physical project, including
+strict local usage even when the manifest normally allows warnings. With no
+`--all`, one edit must suffice. With `--all`, the compiler tries up to 16
+successive unique edits in the selected file. It stops on ambiguity, an
+unsupported change, a different file, an invalid range, a cycle or an exhausted
+budget. A rejected batch leaves the original file intact. Only `--apply`
+replaces the file after the final check and an unchanged-source check.
+
+The `nex.fix/1` report keeps `diagnostic` and `fix` for the first edit.
+The `edits` array is ordered. Its offsets refer to the bytes identified by
+that step's `source_hash`, including every earlier edit. The top-level
+`source_hash` identifies the file on disk, and `candidate_hash` identifies
+the checked proposal. A successful apply includes its revision.
+
+The command accepts physical source only. It rejects `--revision` and leaves
+graph synchronization to a later `nex check`. Effect, type and arity rewrites
+and LSP application remain outside this command.
+
+[Recorded 0.176 validation](evidence/fixes-0.176.0-2026-11-11.json) describes
+the earlier single-edit implementation.

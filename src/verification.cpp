@@ -90,6 +90,13 @@ class Engine {
   z3::context context;std::vector<Obligation> obligations;std::map<std::string,Sym> inputs;std::vector<const Function*> calls;
   unsigned serial=0,steps=0;std::optional<z3::expr> feasible;
   std::string phase;
+  bool collectEdges=false,exploreBody=false,partial=false;
+  std::vector<z3::expr> edges,branches;
+  void branch(const z3::expr &yes,const z3::expr &no){
+    if(!exploreBody)return;
+    if(branches.size()>=32){partial=true;return;}
+    branches.push_back(yes);branches.push_back(no);
+  }
   void poll(){if(++steps>50000)throw Stop{"unknown","symbolic execution step limit exceeded",{}};if(Clock::now()>=deadline)throw Stop{"timeout","verification wall-time budget exceeded",{}};}
   z3::expr integer(int64_t value){return context.int_val(std::to_string(value).c_str());}
   z3::expr range(const z3::expr &value){return value>=integer(INT64_MIN)&&value<=integer(INT64_MAX);}
@@ -105,10 +112,51 @@ class Engine {
     try{value=expression(parseExpression(text,"<contract:"+calls.back()->name+":"+kind+">"),state,true);typed(value,type,{});}catch(...){phase=previous;throw;}
     phase=previous;return value;
   }
+  // Only used for test inputs. Keep the proof engine's supported fragment
+  // unchanged. A failed guard resumes matching without its arm's bindings.
+  std::vector<std::pair<const MatchArm*,State>> matchInputs(const E &e,State left){
+    auto subject=expression(e->args[0],left);
+    std::vector<std::pair<const MatchArm*,State>> choices;
+    for(const auto &arm:e->arms){
+      poll();
+      if(choices.size()>=128)throw Stop{"unknown","match arm budget exceeded",e->span};
+      const auto &patt=arm->pattern;
+      auto test=context.bool_val(true);
+      switch(patt->kind){
+      case Pattern::Boolean:test=subject.value==context.bool_val(patt->number!=0);break;
+      case Pattern::Integer:test=subject.value==integer(patt->number);break;
+      case Pattern::Binding:case Pattern::Wildcard:break;
+      default:throw Stop{"unsupported","only scalar match arms are sampled",patt->span};
+      }
+      State selected=left;
+      selected.path=left.path&&test;left.path=left.path&&!test;
+      selected.scopes.emplace_back();
+      if(patt->kind==Pattern::Binding)selected.scopes.back().emplace(patt->text,subject);
+      if(arm->guard){
+        auto condition=expression(e->args[arm->guard],selected);
+        typed(condition,Type::Bool,arm->span);
+        left.path=left.path||(selected.path&&!condition.value);
+        selected.path=selected.path&&condition.value;
+      }
+      branch(selected.path,left.path);
+      choices.emplace_back(arm.get(),std::move(selected));
+    }
+    return choices;
+  }
   Sym expression(E e,State &state,bool spec=false){
     poll();if(!e)return {context.bool_val(true),Type::Unit};
     if(e->kind==Expr::Propagate)throw Stop{"unsupported","result propagation is outside scalar verification",e->span};
-    if(e->kind==Expr::Match)throw Stop{"unsupported","match expressions are outside scalar verification",e->span};
+    if(e->kind==Expr::Match){
+      if(!exploreBody||spec||(e->type!=Type::I64&&e->type!=Type::Bool))
+        throw Stop{"unsupported","match expressions are outside scalar verification",e->span};
+      auto output=fresh(e->type);auto joined=context.bool_val(false);
+      for(auto &[arm,path]:matchInputs(e,state)){
+        auto value=expression(e->args[arm->value],path);
+        joined=joined||(path.path&&output.value==value.value);
+      }
+      state.path=joined;
+      return output;
+    }
     if(e->kind==Expr::Floating||e->type==Type::F64)throw Stop{"unsupported","f64 is outside integer/boolean verification",e->span};
     if(e->type==Type::Bytes)throw Stop{"unsupported","binary values are outside integer/boolean verification",e->span};
     if(e->kind==Expr::Invoke||e->kind==Expr::FunctionRef||e->kind==Expr::Lambda)throw Stop{"unsupported","function values are outside scalar verification",e->span};
@@ -124,6 +172,12 @@ class Engine {
         return {op=="&&"?a.value&&b.value:a.value||b.value,Type::Bool};
       }
       auto b=expression(e->args[1],state,spec);typed(b,a.type,e->span);
+      // Probe the reachable portion of each comparison, including interior
+      // holes in a disjunction. Do not execute a skipped short-circuit operand.
+      if(collectEdges&&a.type==Type::I64&&edges.size()<24&&
+         (op=="=="||op=="!="||op=="<"||op=="<="||op==">"||op==">=")){
+        for(int delta:{0,-1,1})edges.push_back(state.path&&(a.value==b.value+delta));
+      }
       if(op=="=="||op=="!=")return {op=="=="?a.value==b.value:a.value!=b.value,Type::Bool};
       typed(a,Type::I64,e->span);
       if(op=="<")return {a.value<b.value,Type::Bool};if(op=="<=")return {a.value<=b.value,Type::Bool};if(op==">")return {a.value>b.value,Type::Bool};if(op==">=")return {a.value>=b.value,Type::Bool};
@@ -158,6 +212,29 @@ class Engine {
     return result;
   }
   std::vector<Flow> loop(S s,State incoming){
+    // Test generation keeps only real exits. Cutting a back edge must never
+    // turn a still-running iteration into an invented return or assertion.
+    if(exploreBody){
+      partial=true;
+      std::vector<Flow> active{{std::move(incoming),std::nullopt,false}},done;
+      for(unsigned turn=0;turn<=4&&!active.empty();++turn){
+        std::vector<Flow> next;
+        for(auto &path:active){
+          auto test=expression(s->expr,path.state);typed(test,Type::Bool,s->span);
+          State exit=path.state;
+          exit.path=exit.path&&!test.value;
+          path.state.path=path.state.path&&test.value;
+          branch(path.state.path,exit.path);
+          done.push_back({std::move(exit),std::nullopt,false});
+          if(turn==4)continue;
+          auto body=block(s->body,{{std::move(path.state),std::nullopt,false}},true);
+          for(auto &item:body)(item.returned?done:next).push_back(std::move(item));
+          if(done.size()+next.size()>128)throw Stop{"unknown","loop path budget exceeded",s->span};
+        }
+        active=std::move(next);
+      }
+      return done;
+    }
     auto found=specs.find(calls.back()->name);
     if(found==specs.end()&&!calls.back()->sourceContractOrigin.empty())found=specs.find(calls.back()->sourceContractOrigin);
     if(found==specs.end()||!found->second.loops.contains({s->span.line,s->span.column}))throw Stop{"unsupported","while requires an explicit invariant and decreases annotation",s->span};
@@ -193,10 +270,22 @@ class Engine {
         case Stmt::Return:path.result=expression(s->expr,state);path.returned=true;next.push_back(std::move(path));break;
         case Stmt::If:{
           auto condition=expression(s->expr,state);typed(condition,Type::Bool,s->span);State other=state;other.path=other.path&&!condition.value;state.path=state.path&&condition.value;
+          branch(state.path,other.path);
           auto yes=block(s->body,{{state,std::nullopt,false}},true),no=block(s->alternative,{{other,std::nullopt,false}},true);
           next.insert(next.end(),std::make_move_iterator(yes.begin()),std::make_move_iterator(yes.end()));next.insert(next.end(),std::make_move_iterator(no.begin()),std::make_move_iterator(no.end()));break;
         }
-        case Stmt::Match:throw Stop{"unsupported","enum matching is outside scalar verification",s->span};
+        case Stmt::Match:{
+          if(!exploreBody)throw Stop{"unsupported","enum matching is outside scalar verification",s->span};
+          for(auto &[arm,selected]:matchInputs(s->expr,state)){
+            auto outcomes=block(arm->body,{{std::move(selected),std::nullopt,false}},false);
+            for(auto &item:outcomes){
+              item.state.scopes.pop_back();
+              next.push_back(std::move(item));
+            }
+            if(next.size()>256)throw Stop{"unknown","symbolic path limit exceeded",s->span};
+          }
+          break;
+        }
         case Stmt::While:{auto outcomes=loop(s,state);next.insert(next.end(),std::make_move_iterator(outcomes.begin()),std::make_move_iterator(outcomes.end()));break;}
         }
       }
@@ -234,6 +323,82 @@ class Engine {
   }
 public:
   Engine(const Program &p,const Contracts &specs,const VerificationOptions &options,Clock::time_point deadline):p(p),specs(specs),options(options),deadline(deadline){}
+  Array boundaries(const Function &f,Array &counterexamples,Object &analysis){
+    // Solve the checked precondition helpers alone. Assuming that the body
+    // or postconditions succeed would hide precisely the bugs we need to test.
+    State entry(context.bool_val(true));
+    for(const auto &param:f.params){
+      if(param.type!=Type::I64&&param.type!=Type::Bool)
+        throw Error("E_CONTRACT","boundary generation supports i64 and bool parameters",param.span);
+      auto input=fresh(param.type);
+      inputs.emplace(param.name,input);entry.scopes.back().emplace(param.name,input);
+      if(param.type==Type::I64)entry.path=entry.path&&range(input.value);
+    }
+    calls.push_back(&f);collectEdges=true;
+    for(size_t i=0;i<f.sourceRequires;++i){
+      const auto &check=f.body.at(i)->expr;
+      if(check->kind!=Expr::Call||check->text!="assert"||check->args.size()!=1)
+        throw Error("E_INTERNAL","invalid source precondition wrapper",f.span);
+      auto guard=expression(check->args.front(),entry);
+      typed(guard,Type::Bool,check->span);
+      entry.path=entry.path&&guard.value;
+    }
+    collectEdges=false;calls.pop_back();
+    Array cases;std::set<std::string> seen;
+    auto sample=[&](const z3::expr &constraint,const Sym *objective=nullptr,bool upper=false,const Obligation *witness=nullptr){
+      poll();
+      const auto remaining=std::chrono::duration_cast<std::chrono::milliseconds>(deadline-Clock::now()).count();
+      z3::params params(context);
+      params.set("timeout",unsigned(std::clamp<int64_t>(remaining,1,options.solverTimeoutMs)));
+      params.set("rlimit",options.resourceLimit);
+      z3::optimize solver(context);solver.set(params);solver.add(entry.path&&constraint);
+      if(objective){
+        if(upper)solver.maximize(objective->value);else solver.minimize(objective->value);
+      }
+      auto answer=solver.check();
+      if(answer==z3::unknown)throw Error("E_CONTRACT","solver could not determine a boundary within limits",f.span);
+      if(answer==z3::unsat)return;
+      auto row=values(solver.get_model(),inputs);
+      if(witness)counterexamples.push_back(Object{{"input",row},{"kind",witness->kind},
+        {"code",witness->code},{"location",location(witness->span)}});
+      if(seen.insert(json(row,false)).second)cases.push_back(std::move(row));
+    };
+    for(const auto &param:f.params){
+      const auto &input=inputs.at(param.name);
+      if(input.type==Type::Bool){
+        sample(!input.value);sample(input.value);
+      }else{
+        sample(context.bool_val(true),&input);
+        sample(context.bool_val(true),&input,true);
+        for(int n:{0,-1,1})sample(input.value==n);
+      }
+    }
+    for(const auto &edge:edges)sample(edge);
+    if(cases.empty())throw Error("E_CONTRACT","no defined inputs satisfy the preconditions",f.span);
+
+    // Keep precondition sampling independent of the body. Symbolically run
+    // the checked wrapper to find branches and violating inputs. Each
+    // obligation stores its path *before* assuming the corresponding check.
+    exploreBody=true;obligations.clear();
+    std::vector<Sym> args;for(const auto &param:f.params)args.push_back(inputs.at(param.name));
+    State caller(entry.path);
+    try{function(f,args,caller,true);}
+    catch(const Stop &stop){partial=true;analysis["reason"]=stop.message;}
+    catch(const z3::exception &error){partial=true;analysis["reason"]=error.msg();}
+    size_t checked=0,probed=0;
+    try{
+      for(const auto &o:obligations){
+        if(checked==64){partial=true;break;}
+        sample(o.path&&!o.condition,nullptr,false,&o);++checked;
+      }
+      for(const auto &path:branches){sample(path);++probed;}
+    }catch(const Stop &stop){partial=true;analysis["reason"]=stop.message;}
+     catch(const Error &error){if(error.code!="E_CONTRACT")throw;partial=true;analysis["reason"]=error.message;}
+     catch(const z3::exception &error){partial=true;analysis["reason"]=error.msg();}
+    analysis["status"]=partial?"partial":"explored";
+    analysis["branch_probes"]=int64_t(probed);analysis["obligation_probes"]=int64_t(checked);
+    return cases;
+  }
   JSON run(const Function &f,const std::filesystem::path &folder){
     Object report{{"symbol",f.name},{"content_hash",contentHash(f)},{"location",location(f.span)}};Array results;
     try{
@@ -596,6 +761,45 @@ std::string verificationIntentHash(const JSON &value){
     intents[name]=Object{{"returns",required(*function,"returns")},{"requires",std::move(pre)},{"ensures",std::move(post)}};
   }
   return hash(json(Object{{"schema","nex.verification-intent/1"},{"language",language->str()},{"functions",std::move(intents)}},false));
+}
+JSON boundaryTests(const Program &p,const std::string &symbol,const std::string &root){
+  const auto &f=p.function(symbol);
+  if(f.test||f.foreign||f.closure||f.unit.starts_with("@")||!f.typeParameters.empty()||
+     !f.templateName.empty()||!f.effects.empty()||(!f.sourceRequires&&!f.sourceEnsures)||
+     f.params.empty()||f.params.size()>8)
+    throw Error("E_CONTRACT","select a pure, non-generic project function with source contracts and 1..8 parameters",f.span);
+  Contracts specs;VerificationOptions limits;Array cases,counterexamples;Object analysis;
+  try{
+    cases=Engine(p,specs,limits,Clock::now()+std::chrono::seconds(10)).boundaries(f,counterexamples,analysis);
+  }catch(const Stop &stop){throw Error("E_CONTRACT",stop.status+": "+stop.message,stop.span);}
+   catch(const z3::exception &error){throw Error("E_CONTRACT",error.msg(),f.span);}
+  auto name="nex_boundaries_"+f.localName;
+  auto source=p.units.at(f.unit).source;
+  for(unsigned n=1;source.find(name)!=std::string::npos;++n)name="nex_boundaries_"+f.localName+"_"+std::to_string(n);
+  std::string test="\n"+f.realm+" test fn "+name+"() -> unit {\n";
+  for(const auto &row:cases){
+    test+="  ";
+    if(f.result!=Type::Unit)test+="discard: ";
+    test+=f.localName+"(";
+    for(size_t i=0;i<f.params.size();++i){
+      if(i)test+=", ";
+      const auto &arg=*row.getAsObject()->get(f.params[i].name);
+      test+=arg.getAsString()?arg.getAsString()->str():json(arg,false);
+    }
+    test+=");\n";
+  }
+  test+="}\n";
+  auto bundle=sourceBundle(p);
+  (*bundle.getAsObject()->getObject("files"))[f.unit]=source+test;
+  auto candidate=loadVersionedBundle(bundle,root,programLanguage(p));
+  const auto testSymbol=f.owner+"::"+name;
+  if(!candidate.function(testSymbol).test)throw Error("E_INTERNAL","boundary test missing from checked projection");
+  return Object{{"schema","nex.boundary-tests/1"},{"ok",true},{"language",programLanguage(p)},
+    {"origin_revision",revision(p)},{"origin_source_hash",sourcesHash(p)},{"revision",revision(candidate)},
+    {"symbol",f.name},{"test_symbol",testSymbol},{"file",f.unit},{"source",test},
+    {"cases",std::move(cases)},{"postconditions",int64_t(f.sourceEnsures)},
+    {"counterexamples",std::move(counterexamples)},{"body_analysis",std::move(analysis)},
+    {"executed",false},{"proof_performed",false},{"bundle",std::move(bundle)}};
 }
 JSON contractTemplate(const Program &p,const std::string &symbol){
   const auto &f=p.function(symbol);std::map<LoopKey,S> found;loops(sourceBody(p,f),found);Array annotations;

@@ -142,6 +142,23 @@ llvm::json::Value graphSources(const llvm::json::Object &object){
   return llvm::json::Object{{"schema","nex.sources/1"},{"entry","main.nex"},{"files",llvm::json::Object{{"main.nex",source}}}};
 }
 ChangeInfo changeInfo(const Options &o,const std::string &action,const std::string &request=""){return {action,o.command,o.get("--actor"),o.get("--note"),request};}
+void requireUsedResults(const Program &p){
+  if(p.resultDiagnostics.empty())return;
+  auto error=p.resultDiagnostics.front();
+  std::map<std::string,std::string> sources;
+  for(const auto &[key,unit]:p.units)sources[key]=unit.source;
+  attachFrontendDiagnostic(error,sources,p.entryUnit,"project","check",true,programLanguage(p));
+  throw error;
+}
+// Apply/import load an in-memory bundle. Enforce the destination project's
+// policy before committing new code, independent of archived replay.
+void checkIncomingResults(const Program &p,const fs::path &root){
+  if(p.resultDiagnostics.empty()||!fs::is_regular_file(root/"nex.json"))return;
+  auto manifest=parseJSON(readFile((root/"nex.json").string()));
+  auto object=manifest.getAsObject();
+  if(!object)throw Error("E_MANIFEST","manifest must be an object");
+  if(object->getBoolean("strict_results").value_or(false))requireUsedResults(p);
+}
 Program load(const Options &o,const fs::path &root,Store &store,bool saved=false) {
   auto rev=o.get("--revision",saved?"HEAD":"");
   if(rev.empty()){
@@ -149,14 +166,18 @@ Program load(const Options &o,const fs::path &root,Store &store,bool saved=false
     if(!previous.empty()&&store.revisionLanguage(previous)!=languageVersion)
       throw Error("E_LANGUAGE_VERSION","graph HEAD uses another language version; run nex migrate explicitly");
     auto path=fs::absolute(o.positional.empty()?defaultSource(root):o.positional[0]).string();
-    auto p=loadProgram(path,root.string(),o.command!="lock");store.save(p,"",true,changeInfo(o,"synchronize"));return p;
+    auto p=loadProgram(path,root.string(),o.command!="lock");
+    if(o.has("--strict"))requireUsedResults(p);
+    store.save(p,"",true,changeInfo(o,"synchronize"));return p;
   }
   auto selected=rev=="HEAD"?store.headRevision():rev;
   const auto archivedLanguage=store.revisionLanguage(selected);
   if(archivedLanguage!=languageVersion&&(!saved||(archivedLanguage!="0.28"&&archivedLanguage!="0.29")))
     throw Error("E_LANGUAGE_VERSION","stored revision uses another language version; run nex migrate and use the migrated revision");
   auto p=loadVersionedBundle(store.bundle(selected),root.string(),archivedLanguage);
-  if(revision(p)!=selected)throw Error("E_REVISION","stored source does not match its semantic revision");return p;
+  if(revision(p)!=selected)throw Error("E_REVISION","stored source does not match its semantic revision");
+  if(o.has("--strict"))requireUsedResults(p);
+  return p;
 }
 void migrate(const Options &o,const fs::path &root){
   const auto kind=o.get("--kind","apply");if(kind!="apply"&&kind!="plan")throw Error("E_OPTION","migration kind must be apply or plan");
@@ -225,51 +246,61 @@ void migrate(const Options &o,const fs::path &root){
 }
 int fixSource(const Options &o,const fs::path &root){
   if(o.positional.size()>1||!o.extra.empty()||
-     std::any_of(o.flags.begin(),o.flags.end(),[](const auto &flag){return flag!="--json"&&flag!="--apply";})||
+     std::any_of(o.flags.begin(),o.flags.end(),[](const auto &flag){return flag!="--json"&&flag!="--apply"&&flag!="--all";})||
      std::any_of(o.values.begin(),o.values.end(),[](const auto &item){return item.first!="--revision";}))
-    throw Error("E_OPTION","fix requires FILE [--apply] [--json]");
+    throw Error("E_OPTION","fix requires FILE [--all] [--apply] [--json]");
   if(!o.get("--revision").empty())throw Error("E_OPTION","fix edits physical source; --revision is not supported");
   auto file=fs::absolute(o.positional.empty()?defaultSource(root):o.positional.front()).lexically_normal();
-  auto original=readFile(file.string());
-  std::unique_ptr<Error> diagnostic;
-  try{(void)loadProgram(file.string(),root.string());}
-  catch(Error &error){diagnostic=std::make_unique<Error>(error);}
-  if(!diagnostic)throw Error("E_FIX","source already checks; no pending diagnostic");
-  auto expectedFile=file.filename().string();
-  auto reported=fs::path(diagnostic->span.file).filename().string();
-  if(!diagnostic->span.file.empty()&&reported!=expectedFile)
-    throw Error("E_FIX_FILE","checked fix is outside the selected file",diagnostic->span);
-  if(diagnostic->fixes.empty())
-    throw Error("E_FIX_UNAVAILABLE","no checked fix is available for "+diagnostic->code,diagnostic->span);
-  if(diagnostic->fixes.size()!=1)
-    throw Error("E_FIX_AMBIGUOUS","more than one checked fix is available; select a single diagnostic",diagnostic->span);
-  const auto &fix=diagnostic->fixes.front();
-  if(fix.begin>fix.end||fix.end>original.size())
-    throw Error("E_FIX_RANGE","checked fix range is outside the source snapshot",diagnostic->span);
-  auto updated=original;updated.replace(fix.begin,fix.end-fix.begin,fix.replacement);
-  llvm::json::Object preview{{"schema","nex.fix/1"},{"ok",true},{"applied",false},{"file",file.string()},
-    {"diagnostic",llvm::json::Object{{"code",diagnostic->code},{"message",diagnostic->message},
-      {"line",int64_t(diagnostic->span.line)},{"column",int64_t(diagnostic->span.column)}}},
-    {"fix",llvm::json::Object{{"begin",int64_t(fix.begin)},{"end",int64_t(fix.end)},
-      {"replacement",fix.replacement},{"safety",fix.safety}}},
-    {"source_hash",hash(original)}};
-  if(!o.has("--apply")){
-    if(o.has("--json"))print(std::move(preview));
-    else std::cout<<diagnostic->code<<": "<<diagnostic->message<<"\nreplace ["<<fix.begin<<","<<fix.end<<") with '"<<fix.replacement<<"' ("<<fix.safety<<")\n";
-    return 0;
+  const auto canonical=fs::weakly_canonical(file);
+  const auto original=readFile(file.string());
+  std::string updated=original,checkedRevision;
+  std::set<std::string> seen;
+  llvm::json::Array edits;
+  llvm::json::Object preview{{"schema","nex.fix/1"},{"ok",true},{"file",file.string()}};
+  std::ostringstream summary;
+  // Recompute offsets from a fresh check after each edit. No intermediate
+  // version is ever written to the user's project or to the graph store.
+  for(;;){
+    auto digest=hash(updated);
+    if(!seen.insert(digest).second)throw Error("E_FIX_REJECTED","repair cycle detected");
+    try{
+      auto p=loadProgram(file.string(),root.string(),true,{{canonical.string(),updated}});
+      requireUsedResults(p);
+      checkedRevision=revision(p);
+      break;
+    }catch(const Error &error){
+      if(edits.size()>=(o.has("--all")?16u:1u))
+        throw Error("E_FIX_REJECTED","candidate still fails after "+std::to_string(edits.size())+" edit(s): "+error.message,error.span);
+      if(error.span.file.empty()||fs::weakly_canonical(root/error.span.file)!=canonical)
+        throw Error("E_FIX_FILE","checked fix is outside the selected file",error.span);
+      if(error.fixes.empty())
+        throw Error("E_FIX_UNAVAILABLE","no checked fix is available for "+error.code,error.span);
+      if(error.fixes.size()!=1)
+        throw Error("E_FIX_AMBIGUOUS","more than one checked fix is available",error.span);
+      const auto &fix=error.fixes.front();
+      if(fix.begin>fix.end||fix.end>updated.size())
+        throw Error("E_FIX_RANGE","checked fix range is outside the source snapshot",error.span);
+      llvm::json::Value diagnostic=llvm::json::Object{{"code",error.code},{"message",error.message},
+        {"line",int64_t(error.span.line)},{"column",int64_t(error.span.column)}};
+      llvm::json::Value change=llvm::json::Object{{"begin",int64_t(fix.begin)},{"end",int64_t(fix.end)},
+        {"replacement",fix.replacement},{"safety",fix.safety}};
+      if(edits.empty()){preview["diagnostic"]=diagnostic;preview["fix"]=change;}
+      edits.push_back(llvm::json::Object{{"diagnostic",std::move(diagnostic)},{"fix",std::move(change)},{"source_hash",digest}});
+      summary<<error.code<<": "<<error.message<<"\nreplace ["<<fix.begin<<","<<fix.end<<") with '"<<fix.replacement<<"' ("<<fix.safety<<")\n";
+      updated.replace(fix.begin,fix.end-fix.begin,fix.replacement);
+    }
   }
-  writeFile(file.string(),updated);
-  try{
-    auto checked=loadProgram(file.string(),root.string());
-    llvm::json::Value applied=std::move(preview);auto *object=applied.getAsObject();
-    (*object)["applied"]=true;(*object)["revision"]=revision(checked);(*object)["source_hash"]=hash(updated);
-    if(o.has("--json"))print(std::move(applied));
-    else std::cout<<"Applied "<<diagnostic->code<<" fix to "<<file.string()<<"\n";
-    return 0;
-  }catch(Error &failure){
-    writeFile(file.string(),original);
-    throw Error("E_FIX_REJECTED","applied fix did not check: "+failure.message,failure.span);
+  if(edits.empty())throw Error("E_FIX","source already checks; no pending diagnostic");
+  if(o.has("--apply")){
+    replaceFormattedSource(file.string(),original,updated);
+    preview["revision"]=checkedRevision;
   }
+  preview["applied"]=o.has("--apply");preview["checked"]=true;
+  preview["source_hash"]=hash(o.has("--apply")?updated:original);
+  preview["candidate_hash"]=hash(updated);preview["edits"]=std::move(edits);
+  if(o.has("--json"))print(std::move(preview));
+  else std::cout<<summary.str()<<(o.has("--apply")?"Applied to ":"Checked preview for ")<<file.string()<<"\n";
+  return 0;
 }
 static std::string wrapFormatted(std::string formatted,int width){
   if(width<=0)return formatted;
@@ -582,6 +613,7 @@ int run(const Options &o) {
     else print(inspectCore(core));return 0;
   }
   bool graphQuery=o.command=="search"||o.command=="subgraph";GraphQueryOptions queryOptions;
+  if(o.has("--show-values")&&!o.has("--json"))throw Error("E_OPTION","--show-values requires test --json");
   if (o.has("--repair-context") && (o.command != "test" || !o.has("--json")))
     throw Error("E_OPTION", "--repair-context requires test --json");
   for(const auto &key:{"--query","--field","--depth","--direction","--edge-offset","--edge-limit"})
@@ -808,7 +840,7 @@ int run(const Options &o) {
     if(fs::exists(root/"nex.json")||fs::exists(root/entry))throw Error("E_EXISTS","project already exists; refusing to overwrite");
     auto requested=o.get("--language-version",languageVersion);
     if(requested!=languageVersion)throw Error("E_OPTION","init language-version must be 0.30");
-    writeFile((root/"nex.json").string(),json(llvm::json::Object{{"schema","nex.project/1"},{"language",requested},{"entry",entry}})+"\n");
+    writeFile((root/"nex.json").string(),json(llvm::json::Object{{"schema","nex.project/1"},{"language",requested},{"entry",entry},{"strict_results",true}})+"\n");
     writeFile((root/"nex.build.json").string(),json(llvm::json::Object{
       {"schema","nex.project-build/1"},{"default_configuration","debug"},
       {"configurations",llvm::json::Object{{"debug",llvm::json::Object{{"profile","debug"},{"target","native"}}},{"release",llvm::json::Object{{"profile","release"},{"target","native"}}}}},
@@ -879,7 +911,11 @@ int run(const Options &o) {
   }
   bool physical=sourceCommands.contains(o.command)&&o.get("--revision").empty()&&
     ((o.command!="declarations"&&o.command!="identities")||!o.positional.empty());
-  const bool mutatesGraph=o.command=="restore"||o.command=="apply"||o.command=="import"||
+  // A restore to the expected HEAD cannot move it. Inspect the retained
+  // revision and journal without opening a physical project or upgrading it.
+  const bool inspectRestore=o.command=="restore"&&o.get("--revision")==o.get("--expected-revision")&&
+                            fs::is_regular_file(root/".nex/graph.db");
+  const bool mutatesGraph=(o.command=="restore"&&!inspectRestore)||o.command=="apply"||o.command=="import"||
     (o.command=="identities"&&(o.get("--kind")=="reconcile"||o.get("--kind")=="rename"));
   if(physical||mutatesGraph)validateProjectMetadata(root.string());
   if(o.command=="migrate"){migrate(o,root);return 0;}
@@ -889,7 +925,7 @@ int run(const Options &o) {
       throw Error("E_LANGUAGE_VERSION","graph HEAD uses another language version; run nex migrate explicitly");
   }
   if(o.command=="fix"){return fixSource(o,root);}
-  Store store(root/".nex");
+  Store store(root/".nex",inspectRestore?StoreOpenMode::ReadOnly:StoreOpenMode::ReadWrite);
   if(o.command=="history"){print(store.history());return 0;}
   if(o.command=="changes"){
     auto count=[&](const std::string &key,unsigned fallback,unsigned maximum){if(!o.values.contains(key))return fallback;auto text=o.get(key);uint64_t value=0;if(text.empty())throw Error("E_OPTION","empty page option");for(char c:text){if(c<'0'||c>'9'||value>(maximum-unsigned(c-'0'))/10)throw Error("E_OPTION","invalid page option "+key);value=value*10+unsigned(c-'0');}return unsigned(value);};
@@ -903,7 +939,12 @@ int run(const Options &o) {
     if(store.revisionLanguage(target)!=selectedLanguage)throw Error("E_LANGUAGE_VERSION","restore requires the project's selected language; migrate older source explicitly");
     auto archived=store.bundle(target);auto candidate=loadVersionedBundle(archived,root.string(),selectedLanguage);if(revision(candidate)!=target)throw Error("E_REVISION","stored source does not match the selected restore revision");
     auto request=llvm::json::Object{{"revision",target},{"expected_revision",expected}};
-    auto rev=store.save(candidate,expected,true,changeInfo(o,"restore",hash(json(std::move(request),false))));
+    auto rev=target;
+    if(inspectRestore){
+      auto journal=store.changes(0,1);
+      if(journal.getAsObject()->getString("head")!=expected)
+        throw Error("E_CONFLICT","graph HEAD changed; read context and retry");
+    }else rev=store.save(candidate,expected,true,changeInfo(o,"restore",hash(json(std::move(request),false))));
     print(llvm::json::Object{{"schema","nex.restore/1"},{"ok",true},{"previous_revision",previous},{"revision",rev},{"source_hash",hash(json(archived,false))},{"changed",previous!=rev},{"materialized",false}});return 0;
   }
   if(o.command=="export") {
@@ -931,6 +972,7 @@ int run(const Options &o) {
     auto p=loadVersionedBundle(*obj->get("bundle"),root.string(),selectedLanguage);
     if(required(*obj,"source")!=p.source)throw Error("E_BUNDLE","root source and source bundle disagree");
     if(revision(p)!=required(*obj,"revision"))throw Error("E_REVISION","graph revision does not match checked source");
+    checkIncomingResults(p,root);
     auto rev=store.save(p,"",true,changeInfo(o,"import",hash(json(value,false))));print(llvm::json::Object{{"ok",true},{"revision",rev}});return 0;
   }
   if(o.command=="apply") {
@@ -1019,7 +1061,9 @@ int run(const Options &o) {
       for(const auto &e:changes){if(e.begin>e.end||e.end>source.size()||e.end>previous)throw Error("E_PATCH_OVERLAP","replacement intervals overlap or exceed the source snapshot");previous=e.begin;}
       for(const auto &e:changes)source.replace(e.begin,e.end-e.begin,e.source);(*files)[key]=source;
     }
-    auto candidate=loadVersionedBundle(bundle,root.string(),programLanguage(p));auto rev=store.save(candidate,expected,true,changeInfo(o,"apply",hash(json(value,false))));
+    auto candidate=loadVersionedBundle(bundle,root.string(),programLanguage(p));
+    checkIncomingResults(candidate,root);
+    auto rev=store.save(candidate,expected,true,changeInfo(o,"apply",hash(json(value,false))));
     print(llvm::json::Object{{"schema","nex.patch-result/1"},{"ok",true},{"revision",rev},{"materialized",false},{"next","build --revision HEAD; export to materialize the source snapshot"}});return 0;
   }
   bool saved=graphQuery||o.command=="graph"||o.command=="context"||o.command=="operations"||((o.command=="declarations"||o.command=="identities")&&o.positional.empty());auto p=load(o,root,store,saved);
@@ -1043,6 +1087,25 @@ int run(const Options &o) {
     }else result=store.resolveIdentity(p,o.get("--origin"),o.get("--from-revision"),o.get("--node"));
     auto output=o.get("--output");if(output.empty())print(std::move(result));else {writeFile(output,json(result)+"\n");print(llvm::json::Object{{"ok",true},{"output",fs::absolute(output).string()},{"revision",revision(p)}});}return 0;
   }
+  if(o.command=="contract"&&o.get("--kind")=="boundaries"){
+    if(o.get("--symbol").empty()||o.values.contains("--output")||o.values.contains("--contracts"))
+      throw Error("E_OPTION","source boundaries require --symbol NAME and optionally --directory NEW");
+    auto report=boundaryTests(p,o.get("--symbol"),root.string());
+    auto &object=*report.getAsObject();
+    if(auto directory=o.get("--directory");!directory.empty()){
+      const auto &bundle=*object.get("bundle");
+      auto candidate=loadVersionedBundle(bundle,root.string(),programLanguage(p));
+      auto lock=dependencyLock(candidate);
+      exportProject(bundle,directory,programLanguage(p));
+      writeFile((fs::path(directory)/"nex.lock.json").string(),json(lock)+"\n");
+      object["directory"]=fs::absolute(directory).string();
+      object["test_argv"]=llvm::json::Array{"nex","test","--symbol",object.getString("test_symbol")->str(),"--json"};
+    }
+    object.erase("bundle");
+    if(o.has("--json"))print(std::move(report));
+    else std::cout<<object.getString("source")->str();
+    return 0;
+  }
   if(o.command=="contract"&&o.get("--kind")=="runtime"){
     auto file=o.get("--contracts"),directory=o.get("--directory");
     if(file.empty()||directory.empty()||!o.get("--symbol").empty()||!o.get("--output").empty()||
@@ -1062,7 +1125,7 @@ int run(const Options &o) {
     print(std::move(summary));return 0;
   }
   if(o.command=="contract"){
-    if(!o.get("--kind").empty()&&o.get("--kind")!="template")throw Error("E_OPTION","contract kind must be template, intent or runtime");
+    if(!o.get("--kind").empty()&&o.get("--kind")!="template")throw Error("E_OPTION","contract kind must be template, intent, boundaries or runtime");
     if(o.get("--symbol").empty())throw Error("E_OPTION","contract requires --symbol NAME");
     auto value=contractTemplate(p,o.get("--symbol"));auto output=o.get("--output");
     if(output.empty())print(std::move(value));else {writeFile(output,json(value)+"\n");print(llvm::json::Object{{"ok",true},{"output",fs::absolute(output).string()},{"revision",revision(p)}});}return 0;
@@ -1116,8 +1179,9 @@ int run(const Options &o) {
     }
     if(entity=="endpoint")throw Error("E_IDENTITY_SYMBOL","endpoint is not in the selected graph");
     const auto &f=p.function(name);llvm::json::Array callees,callers;
-    for(const auto &d:f.dependencies){const auto &fn=p.function(d);callees.push_back(llvm::json::Object{{"name",fn.name},{"source",p.definition(fn)},{"module",fn.owner},{"file",fn.unit}});}
-    for(const auto &fn:p.functions)if(fn.dependencies.contains(f.name))callers.push_back(fn.name);
+    auto visible=sourceCallees(p,f);
+    for(auto fn:visible)callees.push_back(llvm::json::Object{{"name",fn->name},{"source",p.definition(*fn)},{"module",fn->owner},{"file",fn->unit}});
+    for(auto fn:sourceCallers(p,f))callers.push_back(fn->name);
     for(const auto &endpoint:p.endpoints)if(endpoint.target==f.name)callers.push_back(endpoint.name);
     std::set<std::string> needed;
     std::function<void(const Type&)> visitType=[&](const Type &t){if(t.element)visitType(*t.element);if(t.kind==Type::Function)for(const auto &argument:t.arguments)visitType(argument);if(t.kind==Type::Record&&needed.insert(t.name).second){const auto &s=p.structure(t.name);for(const auto &argument:s.typeArguments)visitType(argument);for(auto field:s.members())visitType(field->type);}};
@@ -1125,6 +1189,7 @@ int run(const Options &o) {
     std::function<void(const std::vector<S>&)> visitBlock=[&](const auto &body){for(auto s:body){visitType(s->type);visitExpr(s->expr);childBlocks(s,visitBlock);}};
     auto visitFunction=[&](const Function &fn){visitType(fn.result);for(const auto &param:fn.params)visitType(param.type);for(const auto &capture:fn.captures)visitType(capture.type);visitBlock(fn.body);};
     visitFunction(f);for(const auto &dependency:f.dependencies)visitFunction(p.function(dependency));
+    for(auto fn:visible)visitFunction(*fn);
     llvm::json::Array structures;for(const auto &s:p.structures)if(needed.contains(s.name))structures.push_back(llvm::json::Object{{"name",s.name},{"source",p.definition(s)},{"module",s.owner},{"file",s.unit},{"definition",canonical(s)}});
     llvm::json::Array imports;for(const auto &dependency:p.units.at(f.unit).imports)imports.push_back(llvm::json::Object{{"alias",dependency.alias},{"module",p.units.at(dependency.target).module},{"file",dependency.target}});
     llvm::json::Array parameters,arguments;for(const auto &parameter:f.typeParameters)parameters.push_back(parameter);for(const auto &argument:f.typeArguments)arguments.push_back(typeName(argument));
@@ -1138,7 +1203,21 @@ int run(const Options &o) {
     print(nativeDiagnostics(p,manifest,store,log));return 0;
   }
   if(o.command=="ffi"){auto symbol=o.get("--symbol");if(symbol.empty())throw Error("E_OPTION","ffi requires --symbol for a concrete named function");print(foreignSignature(p,p.function(symbol)));return 0;}
-  if(o.command=="check"){if(o.has("--json"))print(llvm::json::Object{{"ok",true},{"revision",revision(p)},{"functions",int64_t(p.functions.size())}});else std::cout<<"Checked "<<p.functions.size()<<" functions; revision "<<revision(p)<<'\n';return 0;}
+  if(o.command=="check"){
+    llvm::json::Object report{{"ok",true},{"revision",revision(p)},{"functions",int64_t(p.functions.size())}};
+    llvm::json::Array warnings;
+    for(const auto &issue:p.resultDiagnostics){
+      if(o.has("--json")){
+        warnings.push_back(llvm::json::Object{{"code",issue.code},{"file",issue.span.file},
+          {"line",int64_t(issue.span.line)},{"column",int64_t(issue.span.column)},{"message",issue.message}});
+      }else std::cerr<<issue.span.file<<":"<<issue.span.line<<":"<<issue.span.column
+                     <<": warning "<<issue.code<<": "<<issue.message<<"\n";
+    }
+    if(!warnings.empty())report["warnings"]=std::move(warnings);
+    if(o.has("--json"))print(std::move(report));
+    else std::cout<<"Checked "<<p.functions.size()<<" functions; revision "<<revision(p)<<'\n';
+    return 0;
+  }
   if(o.command=="api"){auto directory=o.get("--directory");print(directory.empty()?describeAPI(p):generateAPI(p,directory));return 0;}
   if(o.command=="web"){
     auto directory=o.get("--directory",o.get("--output"));if(directory.empty())throw Error("E_OPTION","web generation requires --directory PATH");
@@ -1267,7 +1346,7 @@ int run(const Options &o) {
       bool taskTest=usesTaskEffects(p,f.name);
       if(taskLimitsSpecified&&!taskTest)throw Error("E_OPTION","select a task test with --symbol when specifying task limits",f.span);
       Evaluation expected;
-      try{expected=evaluate(p,f.name,taskLimits.steps,taskTest?&taskLimits:nullptr);}
+      try{expected=evaluate(p,f.name,taskLimits.steps,taskTest?&taskLimits:nullptr,o.has("--show-values"));}
       catch(const Error &error){
         if(error.code!="E_ASSERT"||!o.has("--json"))throw;
         std::vector<std::string> rerun{"nex","test"};
