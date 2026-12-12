@@ -1,0 +1,164 @@
+{
+  "schema": "nex.multi-platform-release/1",
+  "ok": true,
+  "tag": "v1.3.0",
+  "version": "1.3.0",
+  "source_commit": "e4ed977a8179f371dc463843cfe5816428e9c11f",
+  "qualification_main_commit": "e4ed977a8179f371dc463843cfe5816428e9c11f",
+  "new_project_language": "0.30",
+  "explicit_project_languages": [
+    "0.30"
+  ],
+  "archived_project_languages": [
+    "0.28",
+    "0.29"
+  ],
+  "skill_version": "0.1.14",
+  "scope": "Clean installations and comparison of these exact portable archives with the preceding stable SDK on four hosts.",
+  "targets": {
+    "macos-arm64": {
+      "target": "macos-arm64",
+      "source_commit": "e4ed977a8179f371dc463843cfe5816428e9c11f",
+      "compiler_host": "arm64-apple-darwin27.2.0",
+      "compiler_sha256": "2c8d5024b20d13242dd5b5b595e249e43b687b158f6e16e7885115542eca4ee3",
+      "bundle_manifest_sha256": "2ed73273f5ee9dcb3cbc1cf563e9d359a34d41458353ec276634283183d1b69d",
+      "archive": {
+        "name": "nex-sdk-1.3.0-macos-arm64.tar.gz",
+        "bytes": 127997133,
+        "sha256": "b896535b3cfcef97efc03d75091de58b853851ec024ba3b1f096dcc617adab66",
+        "files": 4596
+      },
+      "clean_installation": {
+        "ok": true,
+        "checks": [
+          "relocated_sdk_resources",
+          "empty_user_profile",
+          "nex_init",
+          "native_starter_test",
+          "native_starter_run_55",
+          "sqlite_transactions_cursor_42",
+          "trace_prompt_cli",
+          "task_api_lookup_timestamp",
+          "native_timestamp_example",
+          "offline_registry_lookup",
+          "project_language"
+        ],
+        "skill_version": "0.1.14",
+        "offline_plugin_zip_match": true
+      },
+      "compatibility": {
+        "ok": true,
+        "baseline_tag": "sdk-1.2.0-build.e1bc8679",
+        "receipt_sha256": "26fd504bd146214db739728b09dc31f561d8f6f52bd03d961d954e9d233ad8f3"
+      }
+    },
+    "linux-arm64": {
+      "target": "linux-arm64",
+      "source_commit": "e4ed977a8179f371dc463843cfe5816428e9c11f",
+      "compiler_host": "aarch64-unknown-linux-gnu",
+      "compiler_sha256": "3ea43bd3a3b5220f7ebf39df5dda1596c25e6b376c75387906f1ef92b3f2661e",
+      "bundle_manifest_sha256": "f80708c01d4d3e12ccf7caa0f25e1187b0e2eff694f613bf4e41924c5b119eee",
+      "archive": {
+        "name": "nex-sdk-1.3.0-linux-arm64.tar.gz",
+        "bytes": 156490800,
+        "sha256": "02d90ec4efa337f597e3b9f0fa6b304eb3ce74d2b5722a2962fc1709ca85f886",
+        "files": 3009
+      },
+      "clean_installation": {
+        "ok": true,
+        "checks": [
+          "relocated_sdk_resources",
+          "empty_user_profile",
+          "nex_init",
+          "native_starter_test",
+          "native_starter_run_55",
+          "sqlite_transactions_cursor_42",
+          "trace_prompt_cli",
+          "task_api_lookup_timestamp",
+          "native_timestamp_example",
+          "offline_registry_lookup",
+          "project_language"
+        ],
+        "skill_version": "0.1.14",
+        "offline_plugin_zip_match": true
+      },
+      "compatibility": {
+        "ok": true,
+        "baseline_tag": "sdk-1.2.0-build.e1bc8679",
+        "receipt_sha256": "3aa1ce582f791a9b047fc796a33d3cc64b8be22a812e6a99472e7cab9cb6b345"
+      }
+    },
+    "linux-amd64": {
+      "target": "linux-amd64",
+      "source_commit": "e4ed977a8179f371dc463843cfe5816428e9c11f",
+      "compiler_host": "x86_64-pc-linux-gnu",
+      "compiler_sha256": "e2a11a9bbb17115202baf731c3a8771847239ced7947f587c53cf8780a9a4b21",
+      "bundle_manifest_sha256": "349680a36ac181653e02a4089197c8a66faa75cb7caa07bf4a229e9117a17f50",
+      "archive": {
+        "name": "nex-sdk-1.3.0-linux-x86_64.tar.gz",
+        "bytes": 166179463,
+        "sha256": "ad035e376faeab230018d024a7529a731c83ad0c4706d0258a44a81b9df059fd",
+        "files": 3052
+      },
+      "clean_installation": {
+        "ok": true,
+        "checks": [
+          "relocated_sdk_resources",
+          "empty_user_profile",
+          "nex_init",
+          "native_starter_test",
+          "native_starter_run_55",
+          "sqlite_transactions_cursor_42",
+          "trace_prompt_cli",
+          "task_api_lookup_timestamp",
+          "native_timestamp_example",
+          "offline_registry_lookup",
+          "project_language"
+        ],
+        "skill_version": "0.1.14",
+        "offline_plugin_zip_match": true
+      },
+      "compatibility": {
+        "ok": true,
+        "baseline_tag": "sdk-1.2.0-build.e1bc8679",
+        "receipt_sha256": "25d9d841588512976fd49e9430edc81eb193aebc86843ae7ac28c290f6eba1b1"
+      }
+    },
+    "windows-x86_64": {
+      "target": "windows-x86_64",
+      "source_commit": "e4ed977a8179f371dc463843cfe5816428e9c11f",
+      "compiler_host": "x86_64-w64-windows-gnu",
+      "compiler_sha256": "e89f7832291564c2acbcd2143c1351f101e586d1d00bac5208dedb5fa4da93a0",
+      "bundle_manifest_sha256": "b34dc4894937e8d47370d65c8628a2637935a3aadc6309accb0c17bdce93f8d3",
+      "archive": {
+        "name": "nex-sdk-1.3.0-windows-x86_64.tar.gz",
+        "bytes": 267484706,
+        "sha256": "d211e69900f4d8f83ef83886f3d92e8acbef162d63a608d0bcf54a52e0722c61",
+        "files": 9950
+      },
+      "clean_installation": {
+        "ok": true,
+        "checks": [
+          "relocated_sdk_resources",
+          "empty_user_profile",
+          "nex_init",
+          "native_starter_test",
+          "native_starter_run_55",
+          "sqlite_transactions_cursor_42",
+          "trace_prompt_cli",
+          "task_api_lookup_timestamp",
+          "native_timestamp_example",
+          "offline_registry_lookup",
+          "project_language"
+        ],
+        "skill_version": "0.1.14",
+        "offline_plugin_zip_match": true
+      },
+      "compatibility": {
+        "ok": true,
+        "baseline_tag": "sdk-1.2.0-build.e1bc8679",
+        "receipt_sha256": "d23c552fe79f1a2931ee8387e7295d0fa52c75b88ebba5296c87d914b59cdde3"
+      }
+    }
+  }
+}
