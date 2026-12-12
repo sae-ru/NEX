@@ -24,14 +24,14 @@ codex plugin add nex-developer-tools@nex-plugins
 
 For DeepSeek Harness or Hermes, copy the installed `nex-programming` folder
 into the harness's skills directory. The [standalone 0.1.15 ZIP](../plugins/releases/nex-programming-0.1.15.zip)
-contains the same files as the 1.4.0 candidate. With multiple SDKs installed,
+contains the same files as SDK 1.4.0. With multiple SDKs installed,
 use the same executable for `nex prompt`, `scripts/api.py --nex PATH` and the
 VS Code setting `nex.compilerPath`. Check `nex describe --field source_syntax --json`
 before using inferred locals or `for` loops. Both SDK 1.3 and 1.4 use language 0.30.
 The helper gets standard library signatures and caller effects from the selected
 compiler if a matching API snapshot is absent. A generated POSIX launcher uses
 the selected executable when the shell resolves `nex` to another SDK.
-[Installation for Codex, Hermes and DeepSeek Harness](getting-started.en.md#use-an-llm) · [Published agent tools 0.1.14](https://github.com/sae-ru/NEX/releases/tag/codex-plugin-v0.1.14)
+[Installation for Codex, Hermes and DeepSeek Harness](getting-started.en.md#use-an-llm) · [Agent tools 0.1.15](https://github.com/sae-ru/NEX/releases/tag/v1.4.0)
 
 On the Parcel Audit repair, version 0.1.14 used 136,510 tokens including
 cached input, down from 231,733 with 0.1.13. Both runs used SDK 1.2.0,
@@ -53,11 +53,11 @@ Use [Linux ARM64](../tools/sdk-build/linux-arm64.json), the
 The native examples take local paths to the compiler and dependency inputs.
 The Linux workflow prepares its pinned dependencies in Docker.
 
-SDK 1.3.0 publishes separate archives for macOS ARM64, Windows x64, standard
+SDK 1.4.0 publishes separate archives for macOS ARM64, Windows x64, standard
 Linux x86-64 and ARM64, Astra Linux x86-64 and Debian 12 ARM64. Each release
 record ties the tested archive and its compiler to the source commit. The
 older-glibc builds were compiled on their native hosts and have their own
-installation results. [Standard archives](https://github.com/sae-ru/NEX/releases/download/v1.3.0/qualification.json) · [Older Linux archives](https://github.com/sae-ru/NEX/releases/download/v1.3.0/qualification-legacy-linux.json)
+installation results. [Standard archives](https://github.com/sae-ru/NEX/releases/download/v1.4.0/qualification.json) · [Older Linux archives](https://github.com/sae-ru/NEX/releases/download/v1.4.0/qualification-legacy-linux.json)
 
 For a stable release, use `tools/sdk_build.py release` with the same
 build options as `run` and these additional inputs.

@@ -1,6 +1,6 @@
 # Start with NEX
 
-Download **SDK 1.3.0** for macOS ARM64, Windows x64, Linux x86-64 or Linux ARM64. New projects select language **0.30**.
+Download **SDK 1.4.0** for macOS ARM64, Windows x64, Linux x86-64 or Linux ARM64. New projects select language **0.30**.
 The SDK uses 0.30 for ordinary projects and keeps older versions for graph inspection and migration.
 Readable source, runtime contracts and explicit history-preserving migrations
 are available through the ordinary CLI.
@@ -18,20 +18,20 @@ and the **exact archive filename** from its Assets list when prompted. Keep the
 extracted directory together. These commands set PATH for this terminal session.
 
 **Linux (Bash).** Use `uname -m` to identify the architecture and
-`getconf GNU_LIBC_VERSION` to check the installed glibc. SDK 1.3.0 offers these
+`getconf GNU_LIBC_VERSION` to check the installed glibc. SDK 1.4.0 offers these
 Linux archives. For each one, use the matching entry in `SHA256SUMS`.
 
 | Host | Archive |
 | --- | --- |
-| x86-64 with glibc 2.38 or later | [Standard x86-64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-x86_64.tar.gz) |
-| ARM64 with glibc 2.38 or later | [Standard ARM64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-arm64.tar.gz) |
-| Astra Linux x86-64, tested with glibc 2.28 | [Astra x86-64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-x86_64-glibc2.28.tar.gz) |
-| Debian 12 ARM64, tested with glibc 2.36 | [Debian ARM64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-arm64-glibc2.36.tar.gz) |
+| x86-64 with glibc 2.38 or later | [Standard x86-64](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-sdk-1.4.0-linux-x86_64.tar.gz) |
+| ARM64 with glibc 2.38 or later | [Standard ARM64](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-sdk-1.4.0-linux-arm64.tar.gz) |
+| Astra Linux x86-64, tested with glibc 2.28 | [Astra x86-64](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-sdk-1.4.0-linux-x86_64-glibc2.28.tar.gz) |
+| Debian 12 ARM64, tested with glibc 2.36 | [Debian ARM64](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-sdk-1.4.0-linux-arm64-glibc2.36.tar.gz) |
 
 The Astra archive includes the C/C++ development files for linking. The Debian
 and standard Linux archives use the host GCC development headers and startup
 objects. See the release notes and `share/nex/sdk-bundle.json` for the libraries
-required by each archive. SDK helpers require Python 3.10 or later. [Astra and Debian installation results](https://github.com/sae-ru/NEX/releases/download/v1.3.0/qualification-legacy-linux.json)
+required by each archive. SDK helpers require Python 3.10 or later. [Astra and Debian installation results](https://github.com/sae-ru/NEX/releases/download/v1.4.0/qualification-legacy-linux.json)
 
 ```bash
 read -r -p 'Release tag: ' tag
@@ -85,24 +85,26 @@ your host, use the [source build](#build-the-current-version).
 
 ## Install the macOS ARM64 SDK
 
-The bundled compiler in the SDK 1.4.0 candidate uses
+The bundled compiler in SDK 1.4.0 uses
 `xcrun --sdk macosx --show-sdk-path` for native macOS targets when `SDKROOT`
 is unset. This also covers direct invocations from an editor or a generated
 launcher. Explicit compiler and toolchain choices keep their own settings.
 
-[SDK 1.3.0](https://github.com/sae-ru/NEX/releases/tag/v1.3.0) requires macOS 27.0+ on ARM64, Apple command-line
+For the full SDK acceptance suite, run `export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"` in the same shell before starting `sdk_acceptance.py`. The C11 example calls Clang directly and needs the Apple headers. [Full instructions](sdk.md#relocatable-macos-development-bundle-027-under-validation)
+
+[SDK 1.4.0](https://github.com/sae-ru/NEX/releases/tag/v1.4.0) requires macOS 27.0+ on ARM64, Apple command-line
 tools with a macOS SDK and Python 3.10+. Web builds also require Node.js 22.18+
 and npm. This portable development archive includes its selected compiler and
 library dependencies. Keep its entire directory together.
 
-In an empty directory, enter the release tag (for example, `v1.3.0`).
+In an empty directory, enter the release tag (for example, `v1.4.0`).
 The archive stays in this directory. The extracted SDK goes under `~/.local/nex`.
 Each version gets its own directory.
 
 ```sh
-printf 'Release tag (e.g. v1.3.0): '
+printf 'Release tag (e.g. v1.4.0): '
 IFS= read -r tag
-printf 'Archive filename (e.g. nex-sdk-1.3.0-macos-arm64.tar.gz): '
+printf 'Archive filename (e.g. nex-sdk-1.4.0-macos-arm64.tar.gz): '
 IFS= read -r archive
 url="https://github.com/sae-ru/NEX/releases/download/$tag"
 sdk_dir="$HOME/.local/nex"
@@ -119,7 +121,7 @@ curl -fL "$url/$archive" -o "$archive" &&
   nex describe --kind index --json
 ```
 
-The [release receipts](https://github.com/sae-ru/NEX/releases/download/v1.3.0/qualification.json) identify the
+The [release receipts](https://github.com/sae-ru/NEX/releases/download/v1.4.0/qualification.json) identify the
 exact source, archive and moved/restored acceptance. Signatures are ad-hoc;
 Developer ID signing and notarization remain separate work.
 
@@ -272,10 +274,9 @@ before moving an existing store or upgrading language versions.
 
 ## Use an LLM
 
-For the SDK 1.4.0 candidate, use [NEX Developer Tools 0.1.15 from the SDK](sdk-build.md#agent-tools-in-the-installed-sdk).
+For SDK 1.4.0, use [NEX Developer Tools 0.1.15 from the SDK](sdk-build.md#agent-tools-in-the-installed-sdk).
 Keep its `bin` directory first on PATH for this session. Check
 `nex describe --field source_syntax --json` before using the new syntax.
-The download links below refer to the published packages.
 
 Give it [BOOTSTRAP](../llm/BOOTSTRAP.md) and the [coding contract](../llm/SYSTEM_PROMPT.md).
 Ask it to discover actual capabilities, retrieve bounded symbol context and
@@ -300,7 +301,7 @@ to read the relevant callee. [Download the driver](https://github.com/sae-ru/NEX
 
 ### Hermes
 
-Extract the [standalone skill 0.1.14](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.14/nex-programming-0.1.14.zip) into `~/.hermes/skills/`. The file should be at `~/.hermes/skills/nex-programming/SKILL.md`. Invoke `/nex-programming` in Hermes. [Hermes skill documentation](https://hermesagent.com/docs/user-guide/features/skills)
+Extract the [standalone skill 0.1.15](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-programming-0.1.15.zip) into `~/.hermes/skills/`. The file should be at `~/.hermes/skills/nex-programming/SKILL.md`. Invoke `/nex-programming` in Hermes. [Hermes skill documentation](https://hermesagent.com/docs/user-guide/features/skills)
 
 Start `hermes` in the application directory. In Hermes, `/context` shows which
 project instructions it loaded. If you use a project-specific `.hermes.md`,
@@ -310,8 +311,8 @@ available on the command path inside that environment.
 
 ### Codex
 
-Install NEX Developer Tools 0.1.14 and open the project directory. In a new Codex
-chat, invoke `$nex-developer-tools:nex-programming`. [Download the Codex plugin](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.14/nex-developer-tools-0.1.14-codex.zip) · [Installation instructions](codex-plugin-install.md#installation)
+Install NEX Developer Tools 0.1.15 and open the project directory. In a new Codex
+chat, invoke `$nex-developer-tools:nex-programming`. [Download the Codex plugin](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-developer-tools-0.1.15-codex.zip) · [Installation instructions](codex-plugin-install.md#installation)
 
 ### Claude Code
 
@@ -339,7 +340,7 @@ directory into the application's `.claude/skills/` and invoke `/nex-programming`
 
 ### DeepSeek Harness
 
-Download [nex-programming-0.1.14.zip](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.14/nex-programming-0.1.14.zip) and extract it into `.agents/skills/` at the root of the application. Harness discovers `.agents/skills/nex-programming/SKILL.md` and loads its instructions on demand.
+Download [nex-programming-0.1.15.zip](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-programming-0.1.15.zip) and extract it into `.agents/skills/` at the root of the application. Harness discovers `.agents/skills/nex-programming/SKILL.md` and loads its instructions on demand.
 
 To get the skill from the current `main`, use Git in Bash or PowerShell.
 
