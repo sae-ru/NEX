@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          ref: 86d428f49235f39c5cf20beafb3fa61170cfb640
+          ref: a2426156401fe9958f3de39df20caeaf902d4818
           path: nex-main
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
@@ -52,6 +52,11 @@ jobs:
             --candidate-archive /out/assets/nex-sdk-1.4.0-linux-x86_64.tar.gz \
             --candidate-bundle /work/portable --output /work/compatibility
           cp /work/compatibility/report.json /out/compatibility.json
+          python3 -B /recipe/fresh-sdk.py --archive /out/assets/nex-sdk-1.4.0-linux-x86_64.tar.gz \
+            --sha256 "$(sha256sum /out/assets/nex-sdk-1.4.0-linux-x86_64.tar.gz | cut -d' ' -f1)" \
+            --scratch /work/fresh --tools /src/tools --output /out/linux-x86_64-fresh.json \
+            --plugin /src/plugins/releases/nex-developer-tools-0.1.15-codex.zip \
+            --host x86_64-pc-linux-gnu --commit a2426156401fe9958f3de39df20caeaf902d4818
           SH
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
