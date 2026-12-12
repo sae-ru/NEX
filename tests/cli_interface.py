@@ -5,6 +5,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 import support as h
 
@@ -36,8 +37,27 @@ class CLI(h.ToolchainCase):
         self.assertTrue(prompt.startswith('Extend it'))
         for expected in (source, 'orders.csv', 'report.csv', 'sample', 'parse_i64'):
             self.assertIn(expected, prompt)
+        self.assertIn('result<i64>', prompt)
+        self.assertIn('Caller: fn main()', prompt)
         self.assertNotIn('init .', prompt)
         self.assertEqual(self.cli('prompt', 'Task', '--input', 'orders.csv', ok=False)['code'], 'E_OPTION')
+
+    @unittest.skipIf(os.name == 'nt', 'the generated ./run launcher is POSIX only')
+    def test_prompt_launcher_uses_the_selected_compiler_when_path_differs(self):
+        with tempfile.TemporaryDirectory(prefix='other SDK ') as other:
+            shadow = Path(other) / 'nex'
+            shadow.write_text('#!/bin/sh\nexit 91\n')
+            shadow.chmod(0o755)
+            env = {'PATH': other + os.pathsep + os.environ['PATH']}
+            card = self.cli('prompt', 'Create ./run', env=env)['prompt']
+            self.assertIn('source_syntax', card)
+            source = ('module app; fn main()->unit !{io} {var total = 0; '
+                      'for n in [20,22] {total = total + n;} print(total);} '
+                      'test fn answer()->unit {assert(20+22==42);}')
+            script = card.rsplit('\n\n', 1)[-1].replace('// Fill in the complete NEX source here.', source)
+            self.raw('-c', script, executable='sh', env=env)
+            result = self.raw(executable='./run', env=env)
+            self.assertEqual(result.stdout.strip(), '42')
 
     def compiler_for_empty_path(self):
         if os.name!='nt':

@@ -275,8 +275,6 @@ class Bundle:
             original = Path(doctor[{'compiler': 'native_compiler', 'archiver': 'native_archiver', 'debug_packager': 'native_debug_packager', 'wasm_linker': 'wasm_linker'}[key]])
             self.external(original, target)
             configuration['tools'][key] = target.relative_to(self.output).as_posix()
-        # clang++ may invoke clang by name; preserve C++ dispatch through argv[0].
-        (self.output / 'libexec/nex/llvm/bin/clang').symlink_to('clang++')
         resource = Path(run([doctor['native_compiler'], '-print-resource-dir'], env=environment).strip())
         self.external_tree(resource, self.output / 'libexec/nex/llvm/lib/clang' / resource.name)
         self.external_tree(llvm / 'include/c++/v1', self.output / 'libexec/nex/llvm/include/c++/v1')
@@ -314,6 +312,14 @@ class Bundle:
                                     **{name: str(self.destinations[Path(doctor[field]).resolve()].relative_to(self.output))
                                        for name, field in [('ssl', 'native_openssl_ssl'), ('crypto', 'native_openssl_crypto')]}}
         self.relocate_macho()
+        # Darwin can resolve a clang -> clang++ symlink before driver dispatch,
+        # which makes -std=c11 fail. Keep distinct names for the signed image
+        # in the same directory so both drivers retain their loader paths.
+        cxx = configuration['tools']['compiler']
+        cc = 'libexec/nex/llvm/bin/clang'
+        shutil.copy2(self.output / cxx, self.output / cc)
+        self.origins[cc] = dict(self.origins[cxx])
+        run(['/usr/bin/codesign', '--verify', self.output / cc])
         return self.finish(configuration, doctor, {
             'platform': 'macos', 'minimum_macos': '.'.join(map(str, self.minimum_os)),
             'external_prerequisites': ['Apple command line tools/SDK and system C++ runtime/linker',

@@ -16,7 +16,9 @@ When the task includes a Native NEX project context card, use its supplied sourc
 
 **Create an app.** Run `nex init . --quiet` and `python3 <skill-dir>/scripts/api.py --start MODULE ...` in one tool call. Select the operations you need. For a file-to-file app append `--sample INPUT OUTPUT` with its actual relative filenames. The lookup prints the entry, caller, signatures and a runnable check. Implement the entry starting with `module app;` and run the printed check in the same call as the edit. SDK 1.1 provides `csv` for streams, `decimal` for integers, `file_io` for complete writes, `insertion_ordered_map` for insertion order and `ordered_map` for sorted keys.
 
-**Write and run.** Type each local, e.g. `var i: i64 = 0;`. Use `while condition { ... }` and exit via its condition or a return. Construct `struct Span { first: i64; last: i64; }` with `Span(2, 7)`. Collection updates return the new value. Run from the project root. For a POSIX file writer use `NEX_FILES_ROOT="$PWD" NEX_FILES_WRITE=1 nex run --quiet` in the launcher. [SDK setup](references/sdk-setup.md)
+**Select the SDK.** Check `nex describe --kind index --json`. SDKs 1.3 and 1.4 both use language 0.30. If multiple SDKs are installed, use the project compiler consistently, including `scripts/api.py --nex PATH`, launchers and tests. [SDK setup](references/sdk-setup.md)
+
+**Write and run.** When the index lists `source_syntax`, query `nex describe --field source_syntax --json` for inferred locals, named fields, immutable updates and `for` loops. Read results on every path before overwriting them or exiting. Use `discard: expr;` only for intentional discards. Run `nex check --strict --json` and review `nex fix --all --json` before applying edits. On earlier SDKs use typed locals, positional constructors and `while`. Collection updates return a new value. Run from the project root. For a POSIX file writer grant `NEX_FILES_ROOT="$PWD" NEX_FILES_WRITE=1` to the selected compiler's `run --quiet` command.
 
 **Web apps.** Use [web SDK discovery](references/workflows.md#web-sdk-discovery) for WebSocket, SSE, long polling, background jobs and npm bindings.
 

@@ -108,6 +108,8 @@ stop the server. [Workboard guide](examples/workboard/README.md#build-run-and-te
 
 ## Develop with an agent
 
+The 1.4.0 candidate includes NEX Developer Tools 0.1.15. Use the [SDK's local marketplace](docs/sdk-build.md#agent-tools-in-the-installed-sdk) or the [Codex ZIP](plugins/releases/nex-developer-tools-0.1.15-codex.zip) and [standalone skill](plugins/releases/nex-programming-0.1.15.zip) from this checkout. Set `nex.compilerPath` in VS Code to the same SDK executable. Check `nex describe --field source_syntax --json` to confirm the new syntax is available. The published links below still point to 0.1.14.
+
 **Codex.** Add the GitHub marketplace and install the plugin. In a new chat, invoke `$nex-developer-tools:nex-programming`.
 
 ```sh

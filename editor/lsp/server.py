@@ -1,5 +1,6 @@
 """NEX stdio LSP 3.17 adapter. Semantic data comes only from nex analyze."""
 import argparse
+from bisect import bisect_left
 import concurrent.futures
 import contextlib
 import hashlib
@@ -44,6 +45,38 @@ def block_ranges(text):
         elif byte == 125 and stack:ranges.append((stack.pop(),index+1))
         index+=1
     return ranges
+
+
+def iteration_scopes(index, unit, blocks):
+    """Map checked for-bindings to their body, excluding the collection expression."""
+    data = unit['text'].encode('utf-8')
+    if b'for' not in data:
+        return {}
+    key = unit['key']
+    tokens = [t for t in index['identifiers'] if t['file'] == key]
+    bindings = {}
+    for i in range(1, len(tokens) - 1):
+        if tokens[i]['kind'] != 'local' or tokens[i-1]['kind'] != 'syntax' or tokens[i+1]['kind'] != 'syntax':
+            continue
+        start, end = tokens[i-1]['range'], tokens[i+1]['range']
+        if data[start['begin']:start['end']] == b'for' and data[end['begin']:end['end']] == b'in':
+            bindings[tokens[i]['range']['begin']] = end['end']
+    if not bindings:
+        return {}
+    # The outermost expression comes first for a shared start. Its braces
+    # (e.g. an immutable update or lambda) do not open the loop body.
+    expressions = sorted((e['range']['begin'], -e['range']['end'])
+                         for e in index['expressions'] if e['file'] == key)
+    bodies = sorted(blocks)
+    scopes = {}
+    for declared, after_in in bindings.items():
+        position = bisect_left(expressions, (after_in,))
+        if position < len(expressions):
+            body = bisect_left(bodies, (-expressions[position][1],))
+            if body < len(bodies):
+                scopes[declared] = bodies[body]
+    return scopes
+
 
 def file_path(uri):
     if not isinstance(uri, str):
@@ -652,6 +685,7 @@ class Server:
             current_unit = next((f for f in index.get('files', []) if Path(f['path']).resolve() == path), None)
             current_offset = byte_offset(current_unit['text'], params.get('position')) if current_unit else -1
             blocks = block_ranges(current_unit['text']) if current_unit else []
+            iterations = iteration_scopes(index, current_unit, blocks) if current_unit else {}
             enclosing = None
             for symbol in index.get('symbols', []):
                 if symbol.get('kind') != 'function':continue
@@ -677,6 +711,9 @@ class Server:
                     if declared >= current_offset:continue
                     if kind == 'parameter':
                         if not enclosing['begin'] <= declared <= enclosing['end']:continue
+                    elif declared in iterations:
+                        begin, end = iterations[declared]
+                        if not begin < current_offset < end:continue
                     else:
                         scopes = [(begin, end) for begin, end in blocks if begin <= declared <= end]
                         if not scopes:continue

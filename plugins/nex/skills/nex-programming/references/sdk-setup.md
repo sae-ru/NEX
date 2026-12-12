@@ -19,6 +19,12 @@ PowerShell, invoke a quoted path with `&`. Discover the selected compiler before
 using language features; compiler fallback and a project's explicit source
 language can differ.
 
+SDK 1.4 and SDK 1.3 both report language 0.30. Check `toolchain` and
+`fields` in the discovery index. For a shell with multiple installations,
+prepend the selected SDK's `bin` directory to PATH for that session or pass
+`--nex /path/to/sdk/bin/nex` to `scripts/api.py`. In VS Code set
+`nex.compilerPath` to the same executable.
+
 For a new project, the ordinary flow is:
 
 ```sh

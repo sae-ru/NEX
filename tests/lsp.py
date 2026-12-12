@@ -629,6 +629,39 @@ class LanguageServer(harness.ToolchainCase):
         self.assertEqual(fields,{'x','y'})
         self.assertTrue(all(item['kind']==5 for item in result['items']))
 
+    def test_inferred_locals_iteration_and_immutable_update_in_unsaved_buffer(self):
+        text = ('module app;\nstruct Point { x: i64; y: i64; }\n'
+                'fn main()->i64 {\n'
+                '  let origin = Point(y: 2, x: 1);\n'
+                '  var total = 0;\n'
+                '  for point in [origin with { x: 40 }] {\n'
+                '    for step in [point.x] { total = total + step; }\n'
+                '    total = total + point.y;\n'
+                '  }\n'
+                '  return total;\n}\n')
+        client = self.client()
+        client.initialize()
+        client.open(self.file, text)
+        self.assertEqual(client.diagnostics(self.file, 1), [])
+        document = {'uri': self.file.as_uri()}
+
+        def labels(line, prefix):
+            result = client.request('textDocument/completion', {'textDocument': document,
+                'position': {'line': line, 'character': text.splitlines()[line].index(prefix) + len(prefix)}})
+            return {item['label'] for item in result['items']}
+
+        self.assertNotIn('point', labels(5, 'for point in ['))
+        self.assertEqual(labels(6, 'point.'), {'x', 'y'})
+        self.assertNotIn('step', labels(6, 'for step in ['))
+        self.assertTrue({'point', 'step', 'total', 'origin'} <= labels(6, 'total = '))
+        outer = labels(7, 'total = ')
+        self.assertIn('point', outer)
+        self.assertNotIn('step', outer)
+        self.assertNotIn('point', labels(9, 'return '))
+        result = client.request('textDocument/formatting', {'textDocument': document,
+            'options': {'tabSize': 2, 'insertSpaces': True}})
+        self.assertIn('for point in [origin with { x: 40 }]', result[0]['newText'])
+
     def test_completion_filters_values_to_lexical_blocks(self):
         text='module app;\nfn main()->unit !{io}{let outer:i64=1;if outer==1{let inner:i64=2;print(inner);}print(outer);}\n'
         line=text.splitlines()[1];inner=line.rindex('inner');outer=line.rindex('outer')

@@ -113,6 +113,8 @@ SDK умеет показать исходник функции, её вызов
 
 ## Разработка с агентом
 
+В сборку 1.4.0 входит NEX Developer Tools 0.1.15. Используйте [локальный каталог SDK](docs/sdk-build.md#agent-tools-in-the-installed-sdk) или [ZIP для Codex](plugins/releases/nex-developer-tools-0.1.15-codex.zip) и [отдельный навык](plugins/releases/nex-programming-0.1.15.zip) из репозитория. Укажите тот же компилятор в `nex.compilerPath` в VS Code. Команда `nex describe --field source_syntax --json` покажет, доступен ли новый синтаксис. Ссылки на опубликованные пакеты ниже ведут на 0.1.14.
+
 **Codex.** Добавьте каталог GitHub и установите плагин, затем в новом чате вызовите `$nex-developer-tools:nex-programming`.
 
 ```sh

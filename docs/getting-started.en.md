@@ -85,6 +85,11 @@ your host, use the [source build](#build-the-current-version).
 
 ## Install the macOS ARM64 SDK
 
+The bundled compiler in the SDK 1.4.0 candidate uses
+`xcrun --sdk macosx --show-sdk-path` for native macOS targets when `SDKROOT`
+is unset. This also covers direct invocations from an editor or a generated
+launcher. Explicit compiler and toolchain choices keep their own settings.
+
 [SDK 1.3.0](https://github.com/sae-ru/NEX/releases/tag/v1.3.0) requires macOS 27.0+ on ARM64, Apple command-line
 tools with a macOS SDK and Python 3.10+. Web builds also require Node.js 22.18+
 and npm. This portable development archive includes its selected compiler and
@@ -266,6 +271,11 @@ Read [snapshots](snapshots.md), [history](history.md) and the
 before moving an existing store or upgrading language versions.
 
 ## Use an LLM
+
+For the SDK 1.4.0 candidate, use [NEX Developer Tools 0.1.15 from the SDK](sdk-build.md#agent-tools-in-the-installed-sdk).
+Keep its `bin` directory first on PATH for this session. Check
+`nex describe --field source_syntax --json` before using the new syntax.
+The download links below refer to the published packages.
 
 Give it [BOOTSTRAP](../llm/BOOTSTRAP.md) and the [coding contract](../llm/SYSTEM_PROMPT.md).
 Ask it to discover actual capabilities, retrieve bounded symbol context and

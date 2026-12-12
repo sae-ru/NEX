@@ -72,7 +72,9 @@ edit, not the separate graph identity-preserving rename. Toolchain 0.195 adds `t
 struct/enum/resource/trait declarations plus local, parameter and field values,
 filtered by the ASCII identifier prefix at the cursor and bounded to 1000
 items. Value completion is name-deduplicated, filtered to the enclosing function and
-respects lexical brace blocks (including `if`/`while` bodies). Member completion
+respects lexical brace blocks (including `if`/`while` bodies). In SDK 1.4,
+completion offers a `for` binding only inside its loop body. This also holds
+for nested loops and collection expressions containing `with { ... }`. Member completion
 after `.` returns checked struct fields; `Type::` returns checked enum cases, an
 import alias followed by `::` returns public symbols from that imported file,
 and a direct module-name qualifier returns matching public symbols. Toolchain 0.203 adds

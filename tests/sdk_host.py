@@ -80,6 +80,12 @@ class HostSDK(harness.ToolchainCase):
         self.prefix = self.original
         (self.prefix / 'bin').mkdir(parents=True)
         shutil.copy2(harness.NEX, self.prefix / 'bin/nex')
+        # The packaged macOS executable resolves its own dylibs relative to
+        # bin/nex, before it can parse the fixture's toolchain descriptor.
+        source_bin = Path(harness.NEX).parent
+        host_libraries = source_bin.parent / 'lib/nex/host'
+        if sys.platform == 'darwin' and source_bin.name == 'bin' and host_libraries.is_dir():
+            shutil.copytree(host_libraries, self.prefix / 'lib/nex/host', symlinks=True)
         self.descriptor = self.prefix / 'share/nex/sdk-host.json'
         self.descriptor.parent.mkdir(parents=True)
         self.log = self.root / 'tool calls.jsonl'
@@ -140,6 +146,22 @@ os.execv(REAL, [REAL, *sys.argv[1:]])
                          str(self.prefix / self.config['tools']['compiler']))
         self.assertEqual(outside.read_bytes(), canary)
         self.assertFalse(self.log.exists())
+
+    @unittest.skipUnless(sys.platform == 'darwin', 'Apple SDK selection')
+    def test_direct_macos_sdk_build_without_a_shell_launcher(self):
+        self.stage()
+        self.source('module direct; fn main()->unit !{io} {var sum = 0; '
+                    'for n in [20,22] {sum = sum + n;} print(sum);}')
+        with patch.dict(os.environ):
+            os.environ.pop('SDKROOT', None)
+            root = subprocess.check_output(['/usr/bin/xcrun', '--sdk', 'macosx', '--show-sdk-path'],
+                                           text=True, timeout=30).strip()
+            self.assertEqual(self.staged('doctor')['native_sysroot'], root)
+            self.assertEqual(self.staged('run')['stdout'], '42\n')
+        calls = [json.loads(line) for line in self.log.read_text().splitlines()]
+        self.assertTrue(any(name == 'compiler' and '--sysroot=' + root in argv for name, _, argv in calls))
+        # An explicit SDKROOT stays under the caller's control.
+        self.assertEqual(self.staged('doctor', env={'SDKROOT': root})['native_sysroot'], '')
 
     def test_moved_sdk_builds_runs_and_archives_with_selected_tools(self):
         self.stage()

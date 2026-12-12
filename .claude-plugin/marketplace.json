@@ -9,7 +9,7 @@
       "name": "nex-developer-tools",
       "source": "./plugins/nex",
       "description": "Develop NEX applications using the installed SDK's API search, repair context, and tests.",
-      "version": "0.1.14"
+      "version": "0.1.15"
     }
   ]
 }

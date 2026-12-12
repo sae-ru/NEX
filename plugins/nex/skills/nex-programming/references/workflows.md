@@ -6,6 +6,7 @@ discovery; they do not assert that every feature is available in an older SDK.
 
 | Task | Descriptor fields | Typical guide kinds |
 |---|---|---|
+| Local inference, named fields, updates, iteration and unused results | `source_syntax` when listed by `nex describe --kind index --json` | `quick`, `language`, `grammar` |
 | Values, generic functions and errors | `types`, `generic_features`, `trait_features`, `result_propagation`, `source_exceptions` | `language`, `grammar`, `trait`, `result`, `exception` |
 | Collections and output construction | `standard_library.modules.<module>`, `list_construction`, `text_construction`, `bytes_construction` | `stdlib`, `list-build`, `text-construction`, `bytes-construction` |
 | Cells and shared identity | `managed_references`, `project_languages` | `references` |
@@ -56,6 +57,14 @@ target and check the browser against the native server. Include the project's
 reverse proxy when checking WebSocket upgrades and SSE delivery.
 
 ## Symbol context and repair
+
+When the SDK advertises `source_syntax`, check ignored results with
+`nex check --strict --json`. Inspect the proposed edits from
+`nex fix --all --json`. Preserve error handling and rerun the affected tests
+after any change. For non-sensitive examples, `nex test --show-values --json`
+can include the actual and expected values. Generate boundary cases for a
+supported pure function with `nex contract --kind boundaries --symbol NAME --directory NEW --json`
+and run the returned `test_argv` in that directory.
 
 For a larger change, request `nex context ENTRY --kind brief --symbol NAME --json`.
 On older SDKs run `nex check ENTRY`, then `nex context --symbol NAME --json`. Expand

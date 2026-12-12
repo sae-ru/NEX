@@ -96,7 +96,7 @@ def render(compiler, task, input_name, output_name, selectors):
         first.extend(["cat > " + shlex.quote(entry) + " <<'NEX_SOURCE'", "// Fill in the complete NEX source here.", "NEX_SOURCE"])
     if new and not windows and "./run" in task:
         grant = 'export NEX_FILES_ROOT="$PWD" NEX_FILES_WRITE=1\n' if input_name else ''
-        first.extend(["cat > run <<'NEX_RUN'", "#!/bin/sh", grant + "exec nex run --quiet",
+        first.extend(["cat > run <<'NEX_RUN'", "#!/bin/sh", grant + "exec " + cmd("run", "--quiet"),
                       "NEX_RUN", "chmod +x run"])
     if input_name:
         check = cmd("sample", "--input", input_name, "--output", output_name)
@@ -114,7 +114,14 @@ def render(compiler, task, input_name, output_name, selectors):
         context.append("First tool call: execute the filled-in template below. All entry source and command syntax needed to start are already in this message. Skip pwd, ls, cat of the entry/launcher and CLI help. Inspect further only for a missing dependency or a failed check.")
     context.append("Fill the shell template with the requested change and your real tests. Use one tool call for the edit and check; allow 30 s or more initially and on any wait. Run any additional acceptance checks the task requires.")
     if new:
-        context.append("Start with module app; type each local, e.g. var n: i64 = 0;. Exit while loops via the condition or return; NEX 0.30 has no break/continue.")
+        index = api.sdk_json(compiler, "describe", "--kind", "index")
+        if "source_syntax" in index["fields"]:
+            context.append("Start with module app; use inferred locals (var n = 0;), for item in values { ... }, "
+                           "named fields and immutable updates (value with { field: next }). "
+                           "Read results on every path. Use discard: expr; only for intentional discards. "
+                           "Check syntax with " + cmd("describe", "--field", "source_syntax", "--json"))
+        else:
+            context.append("Start with module app; type each local, e.g. var n: i64 = 0;. Exit while loops via the condition or return.")
     context.append("\n".join(first))
     return task.rstrip() + "\n\n--- Native NEX project context ---\n" + "\n\n".join(context)
 

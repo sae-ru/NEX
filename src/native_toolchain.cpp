@@ -226,6 +226,22 @@ NativeToolchain configureNative(const BuildOptions &options) {
     if(result.sqliteInclude.empty()){result.sqliteInclude=defaults.sqliteInclude;result.sqliteLibrary=defaults.sqliteLibrary;}
     if(result.opensslInclude.empty()){result.opensslInclude=defaults.opensslInclude;result.opensslSSL=defaults.opensslSSL;result.opensslCrypto=defaults.opensslCrypto;}
   }
+#ifdef __APPLE__
+  // A relocated clang invoked directly by a prompt or editor does not inherit
+  // the SDK selection made by the user's shell launcher.
+  const char *sdkRoot=std::getenv("SDKROOT");
+  if(abi.isMacOSX()&&!result.sdkManifest.empty()&&configuration.empty()&&!override&&
+     result.sysroot.empty()&&(!sdkRoot||!*sdkRoot)){
+    static const std::string macOSSDK=[] {
+      auto query=capture({"/usr/bin/xcrun","--sdk","macosx","--show-sdk-path"});
+      auto path=llvm::StringRef(query.output).trim().str();
+      if(query.code!=0||!std::filesystem::path(path).is_absolute()||!std::filesystem::is_directory(path))
+        throw Error("E_TOOLCHAIN","cannot locate the macOS SDK with xcrun; set SDKROOT to the macOS SDK directory");
+      return path;
+    }();
+    result.sysroot=macOSSDK;
+  }
+#endif
   // Defaults and explicit manifests must normalize to the same captured inputs.
   for(auto path:{&result.sqliteInclude,&result.sqliteLibrary,&result.opensslInclude,&result.opensslSSL,&result.opensslCrypto})if(!path->empty())*path=std::filesystem::weakly_canonical(*path).string();
   result.driver={result.compiler};

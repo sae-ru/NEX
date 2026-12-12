@@ -32,6 +32,8 @@ def type_text(text, namespace):
 
 
 def declaration(name, item, namespace):
+    if "signature" in item:
+        return item["signature"]
     slots = []
     for index, slot in enumerate(item["generics"]):
         label = f"T{index}"
@@ -75,6 +77,41 @@ def published_modules(doctor, project):
     return contract["modules"]
 
 
+def documented_modules(executable, project, modules):
+    """Read public declarations from SDKs without a versioned API snapshot."""
+    try:
+        docs = sdk_json(executable, "doc", "--kind", "stdlib")
+    except ValueError:
+        # Older compilers can advertise exports without supporting stdlib docs.
+        return {}
+    if (docs.get("schema") != "nex.documentation/1" or docs.get("kind") != "stdlib"
+            or not docs.get("ok") or project.get("language") not in (None, docs.get("language"))):
+        return {}
+    imports = {info["module"]: info["import"] for info in modules.values()}
+    contracts = {}
+    for module in docs["modules"]:
+        namespace = module["name"]
+        if namespace not in imports:
+            continue
+        functions, types = {}, {}
+        for decl in module["declarations"]:
+            name = decl["name"].removeprefix(namespace + "::")
+            if decl["kind"] == "function":
+                functions[name] = dict(signature=decl["signature"], realm=decl["realm"],
+                                       effects=decl["effects"], result=decl["returns"],
+                                       parameters=[p["type"] for p in decl["parameters"]])
+            else:
+                signature = decl["signature"]
+                prefix = "$" + decl["name"] + "::"
+                members = [m["signature"].replace(prefix, "").replace(namespace + "::", "")
+                           for m in decl.get("members", [])]
+                if members:
+                    signature += " { " + "; ".join(members) + " }"
+                types[name] = {"signature": signature}
+        contracts[imports[namespace]] = {"functions": functions, "types": types}
+    return contracts
+
+
 def show_entry(project):
     entry = project.get("entry")
     if not entry:
@@ -95,10 +132,10 @@ def show_entry(project):
         print(source.decode("utf-8").rstrip("\n"))
 
 
-def show_launcher():
+def show_launcher(executable):
     launcher = Path("run").resolve()
     if Path.cwd() not in launcher.parents or not launcher.is_file():
-        print("Launch from the directory containing nex.json: nex run --quiet")
+        print("Launch from the directory containing nex.json:", shell_command([executable, "run", "--quiet"]))
         return
     print("Project launcher: ./run")
     with launcher.open("rb") as stream:
@@ -144,7 +181,7 @@ def module_lines(info, contract, member, start=False):
 
 
 def builtin_name(signature):
-    return re.split(r"[<(]", signature, 1)[0]
+    return re.split(r"[<(]", signature, maxsplit=1)[0]
 
 
 def startup_lines(requests, direct_builtins, modules, contracts, field, grants_shown):
@@ -237,7 +274,7 @@ def lookup(executable, selectors, show_project=False, start=False, sample_files=
     if show_project and not selectors:
         show_entry(project)
         if project.get("entry"):
-            show_launcher()
+            show_launcher(executable)
         return 0
     doctor = sdk_json(executable, "doctor")
     print("NEX SDK", doctor["version"], "| T0, T1 are generic parameters; ?0 denotes a callback effect")
@@ -248,7 +285,10 @@ def lookup(executable, selectors, show_project=False, start=False, sample_files=
     if not selectors and not start:
         return 0
     modules = field("standard_library.modules")
-    contracts = published_modules(doctor, project)
+    contracts = {}
+    if any(s.partition(".")[0] in modules or any(s in m["functions"] for m in modules.values())
+           for s in selectors):
+        contracts = published_modules(doctor, project) or documented_modules(executable, project, modules)
     requests = []
     direct_builtins = []
     failed = False
@@ -298,7 +338,7 @@ def lookup(executable, selectors, show_project=False, start=False, sample_files=
         print("\n".join(startup_lines(requests, direct_builtins, modules, contracts, field, "files" in selectors)))
         if not show_commands:
             return 0
-        print("Launch from the directory containing nex.json: nex run --quiet")
+        print("Launch from the directory containing nex.json:", shell_command([executable, "run", "--quiet"]))
         if sample_files and field("cli_interface").get("sample_command"):
             source, output = sample_files
             print("Check file examples from the project root with JSON pairs on stdin")

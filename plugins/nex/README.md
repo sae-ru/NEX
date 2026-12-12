@@ -7,11 +7,11 @@ Execution Language**. It discovers the installed compiler's capabilities,
 retrieves focused language guides and symbol context, then checks a coherent
 change with the compiler and relevant tests.
 
-**Plugin version 0.1.14.** The plugin is versioned separately from the SDK and
+**Plugin version 0.1.15.** The plugin is versioned separately from the SDK and
 source language. The GitHub Releases page lists published distributions. [Releases](https://github.com/sae-ru/NEX/releases)
 
-[Download the catalog ZIP](../releases/nex-developer-tools-0.1.14.zip)
-and check its [SHA256](../releases/nex-developer-tools-0.1.14.sha256).
+[Download the catalog ZIP](../releases/nex-developer-tools-0.1.15.zip)
+and check its [SHA256](../releases/nex-developer-tools-0.1.15.sha256).
 
 ## Install the skill from GitHub
 
@@ -67,6 +67,8 @@ For a local checkout, `codex plugin marketplace add /absolute/path/to/NEX` uses
 the same `.agents/plugins/marketplace.json`. Installation is opt-in; the
 marketplace declares availability, not automatic installation.
 
+SDK 1.4 and 1.3 both report language 0.30. Check `nex describe --field source_syntax --json` before using 1.4 syntax. If several SDKs are installed, pass `--nex /path/to/sdk/bin/nex` to the helper. It reads signatures and caller effects from the compiler's standard library documentation when the SDK has no matching API snapshot.
+
 For a small change, run `python3 <skill-dir>/scripts/api.py --project` to read the entry and the project launcher in one call. This view reads local files and works without starting the SDK.
 
 For a new standalone app, `python3 <skill-dir>/scripts/api.py --start hash_set text.trim` shows the selected SDK calls, their caller realm and effects, and the callbacks needed to construct the set. File-valued signatures include file-handle operations.
@@ -102,7 +104,7 @@ From the NEX repository root, with Python 3.9 or newer:
 python3 tools/package_codex_plugin.py --output /absolute/path/to/artifacts
 ```
 
-This creates `nex-developer-tools-0.1.14.zip`, an inventory and a SHA256 file.
+This creates `nex-developer-tools-0.1.15.zip`, an inventory and a SHA256 file.
 The ZIP has `plugin.json` at its root and includes only the explicitly listed
 plugin files. See [PUBLISHING.md](PUBLISHING.md) for verification, submission
 steps and the remaining publisher-owned actions.
