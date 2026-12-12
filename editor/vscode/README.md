@@ -4,7 +4,7 @@
 
 Install the [NEX SDK](https://github.com/sae-ru/NEX#run-your-first-nex-program), then open
 **Extensions → Install from VSIX…** in VS Code and select the
-[nex-language-tools-0.10.0.vsix](https://github.com/sae-ru/NEX/releases/download/vscode-v0.10.0/nex-language-tools-0.10.0.vsix) file. If you have the VS Code CLI on your
+[nex-language-tools-0.10.0.vsix](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-language-tools-0.10.0.vsix) file. If you have the VS Code CLI on your
 PATH, you can also install the same package with:
 
 ```sh

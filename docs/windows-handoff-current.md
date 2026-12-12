@@ -6,8 +6,6 @@ owner: repository
 
 # NEX 0.30 на Windows x64 в Codex
 
-> **SDK 1.4.0 · язык 0.30 · инструменты для агентов 0.1.15.** Шесть архивов собраны и проверены с чистой установки. Идёт [полная проверка Linux](https://github.com/sae-ru/NEX/actions/runs/48978781675). До публикации 1.4.0 для скачивания доступен [стабильный SDK 1.3.0](https://github.com/sae-ru/NEX/releases/latest).
-
 Для SDK 1.4.0 на Windows x64 нужен архив `nex-sdk-1.4.0-windows-x86_64.tar.gz`. Сверьте его SHA-256 по `SHA256SUMS` из того же выпуска. В `qualification.json` указаны хеш компилятора и ревизия сборки. Проверьте версию командой `nex doctor --json`. Обычные проекты используют язык 0.30.
 [Установка в PowerShell](getting-started.ru.md) · [Промпт для нового чата Codex](WINDOWS-CODEX-PROMPT.md) · [Стабильный SDK](https://github.com/sae-ru/NEX/releases/latest)
 

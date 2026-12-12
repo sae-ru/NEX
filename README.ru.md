@@ -2,11 +2,9 @@
 
 # NEX — Neural Execution Language
 
-> **SDK 1.4.0 · язык 0.30 · инструменты для агентов 0.1.15.** Шесть архивов собраны и проверены с чистой установки. Идёт [полная проверка Linux](https://github.com/sae-ru/NEX/actions/runs/48978781675). До публикации 1.4.0 для скачивания доступен [стабильный SDK 1.3.0](https://github.com/sae-ru/NEX/releases/latest).
-
 **Язык и SDK для разработки с ИИ-агентом.** Новый агент получает незнакомый репозиторий, находит функцию по упавшему тесту и собирает проверенный бинарник. Рабочему приложению модель не нужна.
 
-[Стабильная версия](https://github.com/sae-ru/NEX/releases/latest) · [Быстрый старт](#запустите-первую-программу) · [VS Code](#разработка-в-vs-code) · [Агенты для разработки](#разработка-с-агентом) · [English](README.md)
+[Скачать SDK 1.4.0](https://github.com/sae-ru/NEX/releases/tag/v1.4.0) · [Быстрый старт](#запустите-первую-программу) · [VS Code](#разработка-в-vs-code) · [Агенты для разработки](#разработка-с-агентом) · [English](README.md)
 
 [![Core CI](https://github.com/sae-ru/NEX/actions/workflows/core.yml/badge.svg?branch=main)](https://github.com/sae-ru/NEX/actions/workflows/core.yml) · [Запросить функцию](https://github.com/sae-ru/NEX/issues) · [MIT](LICENSE) · [Language 0.30](docs/language.md)
 
@@ -14,15 +12,15 @@
 
 ## Запустите первую программу
 
-**Скачайте стабильный SDK**, чтобы попробовать `nex prompt` и `nex sample`. [Windows x64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-windows-x86_64.tar.gz) · [macOS ARM64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-macos-arm64.tar.gz) · [Linux x86-64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-x86_64.tar.gz) · [Linux ARM64](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-arm64.tar.gz)
+**Скачайте SDK 1.4.0**, чтобы попробовать `nex prompt` и `nex sample`. [Windows x64](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-sdk-1.4.0-windows-x86_64.tar.gz) · [macOS ARM64](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-sdk-1.4.0-macos-arm64.tar.gz) · [Linux x86-64](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-sdk-1.4.0-linux-x86_64.tar.gz) · [Linux ARM64](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-sdk-1.4.0-linux-arm64.tar.gz)
 
-Есть отдельные архивы для Linux со старыми версиями glibc. [Astra Linux x86-64, glibc 2.28](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-x86_64-glibc2.28.tar.gz) · [Debian 12 ARM64, glibc 2.36](https://github.com/sae-ru/NEX/releases/download/v1.3.0/nex-sdk-1.3.0-linux-arm64-glibc2.36.tar.gz) · [Как выбрать архив](docs/getting-started.ru.md#установить-sdk-для-linux-или-windows-из-релиза)
+Есть отдельные архивы для Linux со старыми версиями glibc. [Astra Linux x86-64, glibc 2.28](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-sdk-1.4.0-linux-x86_64-glibc2.28.tar.gz) · [Debian 12 ARM64, glibc 2.36](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-sdk-1.4.0-linux-arm64-glibc2.36.tar.gz) · [Как выбрать архив](docs/getting-started.ru.md#установить-sdk-для-linux-или-windows-из-релиза)
 
 В SDK есть [пул PostgreSQL и потоковые курсоры](docs/stdlib-application.md#sqlite-and-postgresql)
 и [диагностика задержек HTTP и SQL](docs/server.md#sql-incident-traces-for-native-task-handlers).
 Будущие задачи перечислены в [PLAN.md](PLAN.md).
 
-Сверьте контрольную сумму, распакуйте архив и добавьте каталог `bin` в PATH. Затем выполните команды ниже. [Контрольные суммы и требования к системе](https://github.com/sae-ru/NEX/releases/latest)
+Сверьте контрольную сумму, распакуйте архив и добавьте каталог `bin` в PATH. Затем выполните команды ниже. [Контрольные суммы и требования к системе](https://github.com/sae-ru/NEX/releases/tag/v1.4.0)
 
 ```sh
 nex init nex-demo
@@ -38,8 +36,6 @@ nex run
 [Исходники и запуск Workboard](examples/workboard/README.md)
 
 ## Что нового в SDK 1.4.0
-
-До публикации архивов для примеров ниже [соберите 1.4.0 из исходников](#сборка-и-использование).
 
 В SDK 1.4.0 для языка 0.30 появились вывод типов локальных переменных, именованные поля, обновление структур через `with` и циклы `for`. Команда `nex describe --field source_syntax --json` покажет, какие конструкции поддерживает выбранный компилятор.
 
@@ -107,7 +103,7 @@ SDK умеет показать исходник функции, её вызов
 Установите SDK NEX и расширение **NEX Language Tools**. В VS Code откройте
 **Extensions → Install from VSIX…** и выберите файл `.vsix`. Если VS Code
 не находит `nex` в PATH, укажите путь к исполняемому файлу SDK в
-`nex.compilerPath`. [Скачать VSIX 0.10.0](https://github.com/sae-ru/NEX/releases/download/vscode-v0.10.0/nex-language-tools-0.10.0.vsix) · [Как собрать и установить расширение](editor/vscode/README.md#install-the-extension)
+`nex.compilerPath`. [Скачать VSIX 0.10.0](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-language-tools-0.10.0.vsix) · [Как собрать и установить расширение](editor/vscode/README.md#install-the-extension)
 
 Откройте `examples/workboard`. Вызовите **NEX: Build Project**, выберите
 **Server and Web**, затем вызовите **NEX: Run Project**. Расширение запустит
@@ -122,15 +118,15 @@ SDK умеет показать исходник функции, её вызов
 **Codex.** Добавьте каталог GitHub и установите плагин, затем в новом чате вызовите `$nex-developer-tools:nex-programming`.
 
 ```sh
-codex plugin marketplace add sae-ru/NEX --ref main --sparse .agents/plugins --sparse plugins/nex
+codex plugin marketplace add sae-ru/NEX --ref v1.4.0 --sparse .agents/plugins --sparse plugins/nex
 codex plugin add nex-developer-tools@nex-plugins
 ```
 
-[Скачать плагин Codex 0.1.15](https://github.com/sae-ru/NEX/raw/84bfe847c82104ff8e620a9f994aa710fa3a1658/plugins/releases/nex-developer-tools-0.1.15-codex.zip)
+[Скачать плагин Codex 0.1.15](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-developer-tools-0.1.15-codex.zip)
 
 **Claude Code.** Установите общий плагин NEX из локальной копии репозитория или из свежей сборки SDK. В каталоге приложения вызовите `/nex-developer-tools:nex-programming`. [Установка в Claude Code](docs/getting-started.ru.md#claude-code)
 
-**Hermes и DeepSeek Harness.** Распакуйте каталог `nex-programming` из ZIP в `~/.hermes/skills/` для Hermes или в `~/.dsh/skills/` либо `.agents/skills/` проекта для DeepSeek Harness. В агенте вызовите `/nex-programming`. [Скачать навык 0.1.15](https://github.com/sae-ru/NEX/raw/84bfe847c82104ff8e620a9f994aa710fa3a1658/plugins/releases/nex-programming-0.1.15.zip)
+**Hermes и DeepSeek Harness.** Распакуйте каталог `nex-programming` из ZIP в `~/.hermes/skills/` для Hermes или в `~/.dsh/skills/` либо `.agents/skills/` проекта для DeepSeek Harness. В агенте вызовите `/nex-programming`. [Скачать навык 0.1.15](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-programming-0.1.15.zip)
 
 Команда `nex prompt` прикладывает к заданию выбранные сигнатуры, доступный исходник точки входа и команду для правки и проверки. Полученный текст можно передать в первое сообщение любого агента. [Пример вызова](docs/cli.md#prepare-a-coding-task-before-starting-the-agent) · [Инструкции для агентов](llms.txt) · [Установка из архива](docs/codex-plugin-install.md#установка)
 
@@ -194,8 +190,8 @@ TypeScript / React / Vite клиентом. Устройства подключ�
 
 В `main` версия компилятора **1.4.0**, языка **0.30**, ABI задач **7/8**. Графы 0.28 и 0.29
 можно просматривать и явно мигрировать с сохранением истории. **SDK 1.4.0**
-собран для macOS ARM64, Windows x64, Linux x86-64 и Linux ARM64.
-[Скачать SDK](https://github.com/sae-ru/NEX/releases/latest) · [Совместимость](docs/compatibility.ru.md)
+доступен для macOS ARM64, Windows x64, Linux x86-64 и Linux ARM64.
+[Скачать SDK](https://github.com/sae-ru/NEX/releases/tag/v1.4.0) · [Совместимость](docs/compatibility.ru.md)
 
 В SDK 1.2.0 для языка 0.30 появились потоковое чтение и запись CSV, строгий разбор десятичных целых и запись всех байтов при частичной записи в файл. [Справочник стандартной библиотеки](docs/stdlib.md#streaming-csv-and-file-io)
 
@@ -203,7 +199,7 @@ TypeScript / React / Vite клиентом. Устройства подключ�
 публичные сигнатуры стандартной библиотеки, поля ответов CLI и восстановление
 истории проекта. Четыре стандартных архива SDK сравнили с предыдущим
 стабильным SDK 1.3.0. Два архива для старых glibc прошли отдельную проверку
-нативной установки и запуска. [Условия совместимости](docs/compatibility.ru.md) · [Сравнение для предыдущего выпуска](https://github.com/sae-ru/NEX/releases/download/v1.3.0/compatibility.json) · [Предыдущий выпуск на Astra и Debian](https://github.com/sae-ru/NEX/releases/download/v1.3.0/qualification-legacy-linux.json)
+нативной установки и запуска. [Условия совместимости](docs/compatibility.ru.md) · [Результаты сравнения](https://github.com/sae-ru/NEX/releases/download/v1.4.0/compatibility.json) · [Проверки на Astra и Debian](https://github.com/sae-ru/NEX/releases/download/v1.4.0/qualification-legacy-linux.json)
 
 Язык 0.30 поддерживает типизированные ячейки, [ссылочные задачи](docs/reference-tasks.md),
 [постоянное состояние UI](docs/persistent-ui.md), нативные библиотеки и
@@ -274,7 +270,7 @@ ctest --test-dir build -L '^core$' --output-on-failure
 `python3 -B tools/sdk_build.py run --with-plugins` с конфигурацией платформы и новым
 каталогом для результатов. [Руководство по сборке](docs/sdk-build.md)
 К релизу приложен отчёт о приёмке каждого переносимого архива.
-[Проверки предыдущего выпуска по платформам](https://github.com/sae-ru/NEX/releases/download/v1.3.0/qualification.json)
+[Результаты SDK 1.4.0 по платформам](https://github.com/sae-ru/NEX/releases/download/v1.4.0/qualification.json)
 
 Полный цикл для согласованного этапа приёмки:
 

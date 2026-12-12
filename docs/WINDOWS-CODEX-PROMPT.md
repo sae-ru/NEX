@@ -6,8 +6,6 @@ owner: repository
 
 # Промпт для продолжения NEX в Codex на Windows
 
-> **SDK 1.4.0 · язык 0.30 · инструменты для агентов 0.1.15.** Шесть архивов собраны и проверены с чистой установки. Идёт [полная проверка Linux](https://github.com/sae-ru/NEX/actions/runs/48978781675). До публикации 1.4.0 для скачивания доступен [стабильный SDK 1.3.0](https://github.com/sae-ru/NEX/releases/latest).
-
 Откройте каталог проекта на Windows и скопируйте текст из блока в новый чат Codex. Для работы с выпуском v1.4.0 укажите путь к распакованному Windows SDK. [Установка](getting-started.ru.md) · [Команды PowerShell для проверки SDK и CUDA](windows-handoff-current.md)
 
 ```text
