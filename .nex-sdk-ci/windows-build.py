@@ -11,7 +11,7 @@ import tarfile
 import urllib.request
 
 source, work, output = (Path(x).resolve() for x in sys.argv[1:])
-revision = "86d428f49235f39c5cf20beafb3fa61170cfb640"
+revision = "a2426156401fe9958f3de39df20caeaf902d4818"
 baseline_hash = "d211e69900f4d8f83ef83886f3d92e8acbef162d63a608d0bcf54a52e0722c61"
 old_name = "nex-sdk-1.3.0-windows-x86_64.tar.gz"
 name = "nex-sdk-1.4.0-windows-x86_64"
@@ -143,5 +143,5 @@ log_run("windows-fresh",[sys.executable,"-B",Path(__file__).with_name("fresh-sdk
         "--archive",output/(name+".tar.gz"),"--scratch",work/"fresh","--tools",source/"tools",
         "--output",output/"windows-x86_64-fresh.json","--sha256",built["sha256"],"--commit",revision,
         "--host","x86_64-w64-windows-gnu","--registry",str(registry),
-        "--plugin",source/"plugins/releases/nex-developer-tools-0.1.14-codex.zip"])
+        "--plugin",source/"plugins/releases/nex-developer-tools-0.1.15-codex.zip"])
 print("Windows x64 archive and source-free smoke passed.",flush=True)

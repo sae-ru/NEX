@@ -45,7 +45,7 @@ def main():
     sdk=restore(args.archive.resolve(),root/'Fresh install, % SDK',args.sha256)
     resources=sdk/'share/nex'
     manifest=json.loads((resources/'plugins/nex/plugin.json').read_text(encoding='utf-8'))
-    assert manifest['version']=='0.1.14', manifest
+    assert manifest['version']=='0.1.15', manifest
     with ZipFile(args.plugin) as codex:
         for name in set(codex.namelist())-{'README.md'}:
             assert (resources/name).read_bytes()==codex.read(name), name

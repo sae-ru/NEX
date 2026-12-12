@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          ref: 86d428f49235f39c5cf20beafb3fa61170cfb640
+          ref: a2426156401fe9958f3de39df20caeaf902d4818
           path: nex-main
       - name: Build and restore the Windows SDK
         shell: pwsh
@@ -36,7 +36,11 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: nex-windows-sdk-140
-          path: artifacts/
+          path: |
+            artifacts/*.tar.gz
+            artifacts/*.json
+            artifacts/*.log
+            artifacts/compatibility/report.json
           compression-level: 0
           if-no-files-found: warn
           retention-days: 5
