@@ -38,6 +38,10 @@ shell and API helper. The published 0.1.14 downloads are listed separately.
 - [Small checked program](examples/learn/hello/main.nex)
 - [Workboard web and server example](examples/workboard/README.md)
 
+## Request a missing feature
+
+Search the selected SDK with `nex find "describe the task" --limit 3 --json` and check the relevant API or language capability. If it is missing, tell the user and [request implementation in NEX Issues](https://github.com/sae-ru/NEX/issues). Check existing requests first. Draft a minimal example with synthetic data, the expected behavior, SDK and language versions, and target platform. Share the draft with the user and post it only if authorized. Never include private project code or credentials.
+
 ## Authority
 
 - [Specification](docs/language.md)

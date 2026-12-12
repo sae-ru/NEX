@@ -6,7 +6,7 @@
 
 [Скачать SDK 1.3.0](https://github.com/sae-ru/NEX/releases/tag/v1.3.0) · [Быстрый старт](#запустите-первую-программу) · [VS Code](#разработка-в-vs-code) · [Агенты для разработки](#разработка-с-агентом) · [English](README.md)
 
-[![Core CI](https://github.com/sae-ru/NEX/actions/workflows/core.yml/badge.svg?branch=main)](https://github.com/sae-ru/NEX/actions/workflows/core.yml) · [MIT](LICENSE) · [Language 0.30](docs/language.md)
+[![Core CI](https://github.com/sae-ru/NEX/actions/workflows/core.yml/badge.svg?branch=main)](https://github.com/sae-ru/NEX/actions/workflows/core.yml) · [Запросить функцию](https://github.com/sae-ru/NEX/issues) · [MIT](LICENSE) · [Language 0.30](docs/language.md)
 
 [Что нового в сборке из исходников](#что-нового-в-сборке-из-исходников) · [Пример с переводами](examples/source-syntax/README.md) · [Проверка автоисправлений](docs/local-repair-030-2026-12-12.ru.md)
 
@@ -129,6 +129,12 @@ codex plugin add nex-developer-tools@nex-plugins
 **Hermes и DeepSeek Harness.** Распакуйте каталог `nex-programming` из ZIP в `~/.hermes/skills/` для Hermes или в `~/.dsh/skills/` либо `.agents/skills/` проекта для DeepSeek Harness. В агенте вызовите `/nex-programming`. [Скачать навык 0.1.14](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.14/nex-programming-0.1.14.zip)
 
 Команда `nex prompt` прикладывает к заданию выбранные сигнатуры, доступный исходник точки входа и команду для правки и проверки. Полученный текст можно передать в первое сообщение любого агента. [Пример вызова](docs/cli.md#prepare-a-coding-task-before-starting-the-agent) · [Инструкции для агентов](llms.txt) · [Установка из архива](docs/codex-plugin-install.md#установка)
+
+## Не хватает функции в языке или SDK?
+
+Опишите задачу в `nex find`, например `nex find "сохранить текст в файл" --limit 1`. Если нужной возможности нет, [запросите её реализацию в NEX Issues](https://github.com/sae-ru/NEX/issues). Сначала поищите похожие заявки. В новой заявке укажите версии SDK и языка, целевую платформу, короткий пример и ожидаемый результат.
+
+ИИ-агент может подготовить заявку на вымышленных данных. Публиковать её можно только с разрешения пользователя.
 
 ## Что показали измерения
 

@@ -6,7 +6,7 @@
 
 [Download SDK 1.3.0](https://github.com/sae-ru/NEX/releases/tag/v1.3.0) · [Quickstart](#run-your-first-nex-program) · [VS Code](#develop-in-vs-code) · [Coding agents](#develop-with-an-agent) · [Русский](README.ru.md)
 
-[![Core CI](https://github.com/sae-ru/NEX/actions/workflows/core.yml/badge.svg?branch=main)](https://github.com/sae-ru/NEX/actions/workflows/core.yml) · [MIT](LICENSE) · [Language 0.30](docs/language.md)
+[![Core CI](https://github.com/sae-ru/NEX/actions/workflows/core.yml/badge.svg?branch=main)](https://github.com/sae-ru/NEX/actions/workflows/core.yml) · [Request a feature](https://github.com/sae-ru/NEX/issues) · [MIT](LICENSE) · [Language 0.30](docs/language.md)
 
 [What changed in the development build](#what-changed-in-the-development-build) · [Transfer example](examples/source-syntax/README.md) · [Local repair experiment](docs/local-repair-030-2026-12-12.ru.md)
 
@@ -124,6 +124,12 @@ codex plugin add nex-developer-tools@nex-plugins
 **Hermes and DeepSeek Harness.** Extract `nex-programming` into `~/.hermes/skills/` for Hermes, or into `~/.dsh/skills/` or the project’s `.agents/skills/` for DeepSeek Harness. Invoke `/nex-programming` in the agent. [Download the skill 0.1.14](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.14/nex-programming-0.1.14.zip)
 
 `nex prompt` adds selected API signatures, available entry source and an edit-and-test command to an assignment. Pass the resulting text to any agent as its first message. [Example invocation](docs/cli.md#prepare-a-coding-task-before-starting-the-agent) · [Agent instructions](llms.txt) · [Offline installation](docs/codex-plugin-install.md#installation)
+
+## Missing a language feature or SDK function?
+
+Try `nex find "write the entire text to a file" --limit 1` with a description of your task. If the language or SDK still lacks what you need, [request it in NEX Issues](https://github.com/sae-ru/NEX/issues). Search existing requests first. Include a small example, the expected result, your SDK and language versions, and the target platform.
+
+Coding agents can draft the request using sample data. Publish it only with the user's permission.
 
 ## What the measurements show
 
