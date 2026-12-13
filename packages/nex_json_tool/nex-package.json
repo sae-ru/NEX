@@ -1,0 +1,6 @@
+{
+  "schema": "nex.package/1",
+  "name": "nex_json_tool",
+  "version": "0.1.0",
+  "keywords": ["Python", "PyPI", "Node.js", "npm", "subprocess", "внешний процесс"]
+}

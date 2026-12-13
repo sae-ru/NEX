@@ -1,0 +1,23 @@
+module fixed_widths;
+
+struct Block<T> {
+  tag: u8;
+  samples: Array<T, 257>;
+}
+
+fn first<T>(v: Array<T, 257>) -> T {
+  return v[0];
+}
+
+test fn checked_samples() -> unit {
+  let data: Array<i32, 257> = list(257, fn(i: i64) -> i32 {
+      return i32(i);
+    });
+  let block = Block<i32>(7, data);
+  let edited = set(data, 0, 42);
+  assert(first<i32>(edited) == 42);
+  assert(first<i32>(block.samples) == 0);
+  assert(len(block.samples) == 257 && block.samples[256] == 256);
+  let x: f32 = 16777216.0;
+  assert(x + 1.0 == x);
+}

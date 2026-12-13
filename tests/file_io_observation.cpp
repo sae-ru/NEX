@@ -18,6 +18,51 @@ int main(){try{
  auto root=fs::canonical(fs::temp_directory_path())/("nex-file-observation-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));require(fs::create_directory(root),"cannot create file observer fixture");
  struct Cleanup {fs::path root;~Cleanup(){fs::remove_all(root);}} cleanup{root};write(root/"input","abcdef");write(root/"output","original");size_t cases=0;
  {
+  auto original=nexrt::string("slice-🙂");
+  auto view=ByteData::utf8View(original);
+  require(view.view().data()==reinterpret_cast<const uint8_t*>(original->text.data()),"UTF-8 view copied string");
+  original.reset();
+  require(view.slice(6,4).at(0)==240,"UTF-8 view lost storage");
+  TextFiles files(root.string(),true);
+  write(root/"pages",std::string(196609,'x'));
+  require(files.mapReadOnly("pages",-1,1).object->text=="E_BOUNDS","negative mapping offset");
+  require(files.mapReadOnly("pages",196609,1).object->text=="E_BOUNDS","mapping beyond end");
+  require(files.mapReadOnly("pages",0,1048577).object->text=="LIMIT","oversize mapping");
+  require(files.mapReadOnly("pages",196609,0).object->kind==Data::Success,"empty EOF mapping");
+#ifndef _WIN32
+  require(files.mapReadOnly("pages",7,32).object->text=="E_MAP_MUTABLE","mapped a truncatable file");
+#ifdef __APPLE__
+  TextFiles system("/usr/bin",false);
+  auto rom=system.mapReadOnly("true",29,64);
+  if(rom.object->kind==Data::Success){
+    auto retained=byteBuffer(rom.object->values[0].object).slice(31,33);
+    rom=Value();
+    require(retained.at(0)==uint8_t(read("/usr/bin/true").at(60)),"mapped slice lost its owner");
+  }else require(rom.object->text=="E_MAP_MUTABLE","unexpected mapping failure");
+#endif
+#else
+  {
+    auto mapped=files.mapReadOnly("pages",7,32);
+    require(mapped.object->kind==Data::Success,"file view creation failed");
+    require(byteBuffer(mapped.object->values[0].object).at(31)=='x',"unaligned mapped byte");
+  }
+#endif
+  auto result=files.readBytes("pages");
+  require(result.object->kind==Data::Success,"mapped read failed");
+  auto window=byteBuffer(result.object->values.at(0).object).slice(65535,131074);
+  result=Value();
+  write(root/"pages","now shorter");
+  require(window.at(0)=='x'&&window.at(131073)=='x',"file edits changed a retained slice");
+  require(window.set(0,33).at(0)==33 && window.at(0)=='x',"mapped slice mutation leaked");
+  write(root/"pages",std::string(196609,'y'));
+  auto stream=files.open("pages",FileMode::Read);
+  stream.seek(1);
+  auto part=stream.read(131072);
+  stream.close();write(root/"pages","");
+  require(part.length()==131072&&part.at(131071)=='y',"stream view failed after close");
+  ++cases;
+ }
+ {
   TextFiles files(root.string(),true);auto f=files.open("input",FileMode::Read);auto bytes=f.read(3);require(std::string(reinterpret_cast<const char*>(bytes.view().data()),bytes.view().size())=="abc","default observer changed read");require(f.close()&&!f.close(),"default observer changed close");++cases;
  }
  {

@@ -1,0 +1,25 @@
+module readings;
+import "std/mutable.nex" as m;
+
+struct Reading {
+  id: i32;
+  channel: u8;
+  samples: Array<f32, 5>;
+}
+
+fn hash(r: i32) -> i64 {
+  return i64(r);
+}
+fn equal(a: i32, b: i32) -> bool {
+  return a == b;
+}
+
+test fn remember_latest() -> unit !{state} {
+  let pending = m::vector<Reading>();
+  m::push_back(pending, Reading(17, 3, [0.5, 1.5, 2.0, 1.0, 3.5]));
+  let row = unwrap(m::pop_front(pending));
+  let latest = m::table<i32, Reading>(hash, equal);
+  m::map_put(latest, row.id, row);
+  assert(unwrap(m::map_get(latest, 17)).samples[4] == 3.5);
+  assert(m::length(pending) == 0);
+}

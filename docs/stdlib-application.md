@@ -53,6 +53,8 @@ Prepare the provider using the installed SDK and the application's device policy
 
 ## Install and reproduce source dependencies
 
+SDK 2.1 also supports [native packages and generated clients](native-packages.md) through the same exact-version registry.
+
 A source registry is a local or mounted directory arranged as
 `REGISTRY/NAME/VERSION/`. Each release has at least one `.nex` file and a
 `nex-package.json` manifest:
@@ -106,8 +108,7 @@ Both formats produce the same package pins and vendored bytes. See the
 [S3, Valkey and JetStream package guide](dependency-clients.md).
 Restore fetches only missing pinned releases. With a complete `vendor/`, restore
 and verify run offline. The registry root can be scoped to an organization; the
-package names used in source imports remain unchanged. Search and version ranges
-remain separate work.
+package names used in source imports remain unchanged. Use `nex find TASK --registry DIR` to search locally. For a registry with `index.json`, use `nex find TASK --registry https://HOST/registry`. Discovery checks the selected releases and their pinned dependencies. Version ranges remain unsupported.
 
 The public registry root is `https://sae-ru.github.io/NEX/registry`.
 

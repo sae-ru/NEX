@@ -17,6 +17,7 @@
 #include "nex_clocks.h"
 #include "nex_sdk_console.h"
 #include "nex_sdk_float.h"
+#include "nex_dense.h"
 #include "nex_sdk_sql.h"
 #include "nex_sdk_icu.h"
 #include "nex_sdk_data.h"
@@ -110,7 +111,13 @@ class Interpreter {
     int64_t left=0,right=0;
   };
   V expression(E e, Comparison *comparison=nullptr) {
-    try{if(!atomRoot||e==atomRoot||e->kind!=Expr::Name||!e->text.starts_with("$task_slot_"))step(e->span);auto value=expr(e,comparison);if(watch)watch->bounded(value);return value;}
+    try{if(!atomRoot||e==atomRoot||e->kind!=Expr::Name||!e->text.starts_with("$task_slot_"))step(e->span);auto value=expr(e,comparison);
+      if(e->type.narrow()&&(e->kind==Expr::Binary||e->kind==Expr::Unary||e->kind==Expr::Floating||
+         (e->kind==Expr::Call&&e->text.starts_with("$cast_")))){
+        if(e->type.kind==Type::F64)value=V::floating(nexrt::checkedSingle(full(value).floating()));
+        else value=V(nexrt::checkedSmall(full(value).scalar,e->type.name=="u8"));
+      }
+      if(watch)watch->bounded(value);return value;}
     catch(const nexrt::DataError &err){Error error(err.code,err.message,e->span);if(sites.contains(e.get())){error.operationSite=sites.at(e.get());error.operationRevision=revision(p);error.operationSource=hash(json(sourceBundle(p),false));}throw error;}
     catch(Error &error){if(error.operationSite.empty()&&sites.contains(e.get())){error.operationSite=sites.at(e.get());error.operationRevision=revision(p);error.operationSource=hash(json(sourceBundle(p),false));}throw;}
   }
@@ -184,11 +191,21 @@ class Interpreter {
         throw error;
       }
       std::vector<V> args;for(auto a:e->args)args.push_back(expression(a));
+      if(e->text.starts_with("$cast_"))return full(args[0]);
       if(auto *cells=cellHeap?cellHeap.get():borrowedCells){
         if(e->text=="cell_new")return cells->create(std::move(args[0]));
         if(e->text=="cell_read")return cells->read(args[0]);
         if(e->text=="cell_write"){cells->write(args[0],std::move(args[1]));return V();}
         if(e->text=="cell_collect"){cells->collect();return V();}
+        if(const auto op=collectionIntrinsicIndex(e->text);op>=0&&e->text.starts_with('$')){
+          const bool key=op==5||op==6||(op>=9&&op<=11);
+          const bool value=op==1||op==2||op==6||op==10;
+          return cells->collection(op,full(args[0]),key?full(args[1]).scalar:0,value?full(args.back()):V{});
+        }
+        if(const auto op=storageIntrinsicIndex(e->text);op>=0&&e->text.starts_with('$')){
+          auto arg=[&](size_t i)->int64_t{return i<args.size()?full(args[i]).scalar:0;};
+          return cells->storageOperation(op,full(args[0]),arg(1),arg(2),arg(3),arg(4));
+        }
         if(const auto op=bufferIntrinsicIndex(e->text);op>=0&&e->text.starts_with('$'))
           return cells->byteStorage(op,full(args[0]),args.size()>1?full(args[1]).scalar:0,args.size()>2?full(args[2]).scalar:0);
       }
@@ -242,7 +259,7 @@ class Interpreter {
       }
       if(e->text=="ok")return nexrt::success(args[0]);
       if(e->text=="bytes")return nexrt::bytesFromIntegers(full(args[0]));
-      if(e->text=="utf8_bytes")return V(nexrt::utf8Bytes(full(args[0]).object->text));
+      if(e->text=="utf8_bytes")return V(nexrt::bytes(nexrt::ByteData::utf8View(full(args[0]).object)));
       if(e->text=="decode_utf8")return nexrt::decodeUTF8(nexrt::byteBuffer(full(args[0]).object));
       if(e->text=="encode_base64")return V(nexrt::string(nexrt::byteBuffer(full(args[0]).object).base64()));
       if(e->text=="decode_base64")return nexrt::decodeBase64(full(args[0]).object->text);
@@ -286,6 +303,18 @@ class Interpreter {
         return nexrt::sdkSql(static_cast<nexrt::SqlOperation>(sql),migration?std::string{}:full(args[0]).object->text,
           full(args[1]),migration?full(args[0]).scalar:0,[&]{step(e->span);});
       }
+      if(const auto op=denseIntrinsicIndex(e->text);e->text.starts_with('$')&&op>=0){
+        std::array<int64_t,3> numbers{};
+        V second;
+        size_t next=0;
+        for(size_t i=1;i<args.size();++i){
+          auto value=full(args[i]);
+          if(value.object)second=std::move(value);
+          else numbers.at(next++)=value.scalar;
+        }
+        return nexrt::dense::execute(nexrt::dense::Op(op),full(args[0]),second,
+            numbers[0],numbers[1],numbers[2],[&]{step(e->span);});
+      }
       if(const auto utility=utilityIntrinsicIndex(e->text);e->text.starts_with('$')&&utility>=0){
         if(utility>=firstFloatUtility)return nexrt::sdkFloat(utility-firstFloatUtility,full(args[0]).floating());
         if(fileUtility(utility))return nexrt::fileMutate(static_cast<nexrt::FileMutation>(utility-firstFileUtility),
@@ -312,6 +341,7 @@ class Interpreter {
         return nexrt::sdk_icu::call(static_cast<nexrt::sdk_icu::Operation>(icu),strings[0],strings[1],strings[2],number);
       }
       if(e->text=="$http_public_query")return nexrt::httpPublicQuery(args[0].scalar,args[1].object->text);
+      if(e->text=="$map_readonly")return nexrt::fileMapReadOnly(args[0].object->text,args[1].scalar,args[2].scalar,true,[&]{step(e->span);});
       if(e->text=="$scan_files")return nexrt::fileScan(args[0].object->text,args[1].scalar,args[2].scalar,true,[&]{step(e->span);});
       if(e->text=="file_read_text")return nexrt::fileReadText(args[0].object->text,true,[&]{step(e->span);});
       if(e->text=="file_write_text")return nexrt::fileWriteText(args[0].object->text,args[1].object->text,true,[&]{step(e->span);});

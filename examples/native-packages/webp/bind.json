@@ -1,0 +1,61 @@
+{
+  "schema": "nex.bindgen/1",
+  "name": "nex_webp",
+  "version": "1.0.0",
+  "language": "c++",
+  "header": "adapter.hpp",
+  "libraries": [
+    "webp"
+  ],
+  "notice": "NOTICE",
+  "keywords": [
+    "webp",
+    "image",
+    "изображение"
+  ],
+  "functions": {
+    "encode_rgba": {
+      "symbol": "nexkit::encode_rgba",
+      "bytes": [
+        0
+      ],
+      "returns": "bytes",
+      "description": "Encode packed RGBA8 pixels as lossless WebP. Supply width and height.",
+      "example": {
+        "expression": {
+          "call": "decode_rgba",
+          "args": [
+            {
+              "call": "encode_rgba",
+              "args": [
+                "RGBA",
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        "equals": "RGBA"
+      }
+    },
+    "decode_rgba": {
+      "symbol": "nexkit::decode_rgba",
+      "bytes": [
+        0
+      ],
+      "returns": "bytes",
+      "description": "Decode a WebP image to packed RGBA8 pixels.",
+      "example": [
+        {
+          "call": "encode_rgba",
+          "args": [
+            "RGBA",
+            1,
+            1
+          ]
+        },
+        "RGBA"
+      ]
+    }
+  }
+}

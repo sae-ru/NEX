@@ -2,6 +2,7 @@
 #include "nex_source_error.h"
 #include "nex_value.h"
 #include <memory>
+#include <new>
 #include <functional>
 #include <chrono>
 #include <optional>
@@ -9,6 +10,72 @@
 
 namespace nexrt {
 struct Handle;
+// One invocation may keep two reusable output blocks. The only time a block
+// is writable is when no published immutable value (including a slice) owns it.
+class ByteWorkspace {
+  struct Block {
+    std::shared_ptr<uint8_t[]> memory;
+    size_t size=0;
+  };
+  std::array<Block,2> spare;
+public:
+  using Memory=std::shared_ptr<uint8_t[]>;
+  static constexpr size_t maximumBlock=4u<<20;
+  // Only direct, single-field dense results use these envelopes.
+  // An observed record or slice never becomes a writable destination.
+  std::array<ValueOwner<Data>,2> envelopes;
+  ValueOwner<Data> acquireEnvelope(const Data &model){
+    if(model.kind!=Data::Record || model.values.size()!=1)return Data::make(model);
+    for(auto &entry:envelopes){
+      if(!entry)entry=Data::make(model);
+      if(entry.unique() && entry->names==model.names && entry->text==model.text &&
+         entry->ordinal==model.ordinal && entry->code==model.code && entry->taskCode==model.taskCode){
+        return entry;
+      }
+    }
+    return Data::make(model);
+  }
+  uint8_t *recycle(Value &payload,size_t count){
+    if(!payload.object || !payload.object.unique() || payload.object->kind!=Data::Bytes)return nullptr;
+    const auto &view=byteBuffer(payload.object);
+    // Exactly the pool and this unobserved whole-buffer view. A slice,
+    // a retained byte value or a different allocation prevents reuse.
+    if(view.offset || view.count!=count || view.storage.use_count()!=2)return nullptr;
+    for(auto &b:spare)
+      if(b.size==count && b.memory.get()==view.storage.get() && b.memory.use_count()==2)
+        return b.memory.get();
+    return nullptr;
+  }
+  Memory acquire(size_t count){
+    if(!count)return {};
+    if(count<=maximumBlock){
+      Block *candidate=nullptr;
+      for(auto &block:spare){
+        if(block.memory && block.memory.use_count()!=1)continue;
+        if(block.size==count)return block.memory;
+        if(!candidate || !block.memory)candidate=&block;
+      }
+      if(candidate){
+        // Cache-line alignment avoids split loads/stores in wide kernels.
+        constexpr auto alignment=std::align_val_t(64);
+        auto *data=static_cast<uint8_t*>(::operator new[](count,alignment));
+        candidate->memory=Memory(data,[](uint8_t *p)noexcept{
+          ::operator delete[](p,std::align_val_t(64));
+        });
+        candidate->size=count;
+        return candidate->memory;
+      }
+    }
+    return std::make_shared_for_overwrite<uint8_t[]>(count);
+  }
+  static ByteBuffer publish(Memory &&block,size_t count){
+    if(!count)return {};
+    const auto *base=block.get();
+    return ByteBuffer(std::shared_ptr<const uint8_t>(std::move(block),base),0,count);
+  }
+};
+bool hasNumericFrame()noexcept;
+ByteWorkspace *numericWorkspace();
 struct Trap : std::runtime_error {
   std::string code; int64_t line;
   Trap(std::string code,std::string message,int64_t line):std::runtime_error(std::move(message)),code(std::move(code)),line(line){}
@@ -78,7 +145,8 @@ class RequestScope {
   struct Impl;std::shared_ptr<Impl> impl;
   std::shared_ptr<PersistentRequestContext::Impl> persistent;
   RequestScope(std::shared_ptr<Control> control,const std::atomic<bool> *workerStop);
-  void checkExecution(int64_t line,bool forceCancellation,bool consumeStep);
+  uint64_t checkExecution(int64_t line,bool forceCancellation,bool consumeStep,
+                          bool scalarBlock=false,uint64_t requested=1);
   void *referenceContext(void *(*create)(void *),void *,void (*destroy)(void *)noexcept,bool exclusive);
 public:
   explicit RequestScope(uint64_t budget=1000000,uint64_t timeoutMs=5000);
@@ -88,13 +156,23 @@ public:
   RequestScope &operator=(const RequestScope&)=delete;
   void cancel();
   void setCancellation(std::function<bool()> check);
+  // Optional host poll for strictly bounded arithmetic blocks. A normal
+  // forced poll is always performed at host and transaction boundaries.
+  void setLoopCancellation(std::function<bool()> check);
   void poll(int64_t line=0,bool forceCancellation=true);
+  enum class Loop { Ordinary, Scalar, Compact, Reduction };
+  void chargeReduction(int64_t count,int64_t line);
+  void computationStep(int64_t line){checkExecution(line,false,true,true);}
+  int64_t loopLimit(int64_t begin,int64_t end,int64_t line,Loop kind=Loop::Ordinary);
   std::chrono::steady_clock::time_point deadline() const noexcept;
   void track(Handle*);
   void untrack(Handle*);
   ResourceDomain &bindResources(const ResourceDomain &capability);
 };
 Handle *makeHandle(const Value &value);
+MappedWindow *spareLocalWindow()noexcept;
+const uint8_t *pinLocalWindow(MappedWindow window);
+void dropLocalWindow(const uint8_t *address)noexcept;
 Value readHandle(const Handle *handle);
 // Matching-runtime internal source-error transport; no authority is promoted.
 Handle *makeSourceErrorHandle(const NativeSourceException &error);

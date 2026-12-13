@@ -1,0 +1,312 @@
+/// Growable packed vectors and reusable containers with one execution owner.
+module std::storage;
+import "./dense.nex" as d;
+
+/// Storage is owned by the invocation. Copies share one cell and lifetime.
+pub struct Vector<T> {
+  owner: cell<i64>;
+}
+
+/// Four binary32 components stored in a single row.
+pub struct Row4 {
+  x: f64;
+  y: f64;
+  z: f64;
+  w: f64;
+}
+
+/// Mutable signed key and value table.
+pub struct IntMap {
+  owner: cell<i64>;
+}
+
+/// Double-ended integer queue.
+pub struct Deque {
+  owner: cell<i64>;
+}
+
+/// Reusable offset-based scratch storage.
+pub struct Arena {
+  owner: cell<i64>;
+}
+
+fn create(kind: i64, capacity: i64) -> result<cell<i64>> !{state} {
+  let owner = cell_new(0);
+  let ready = storage_open(owner, kind, capacity)?;
+  return ok(owner);
+}
+
+/// Reserve at least this many elements without changing length.
+pub fn reserve<T>(v: Vector<T>, capacity: i64) -> result<bool> !{state} {
+  return storage_reserve(v.owner, capacity);
+}
+
+/// Number of initialized elements.
+pub fn length<T>(v: Vector<T>) -> result<i64> !{state} {
+  return storage_length(v.owner);
+}
+
+/// Number of slots available before growth.
+pub fn capacity<T>(v: Vector<T>) -> result<i64> !{state} {
+  return storage_capacity(v.owner);
+}
+
+/// Drop initialized elements and keep the allocation.
+pub fn clear<T>(v: Vector<T>) -> result<bool> !{state} {
+  return storage_reset(v.owner);
+}
+
+/// Release the owner and invalidate aliases.
+pub fn close<T>(v: Vector<T>) -> result<bool> !{state} {
+  return storage_close(v.owner);
+}
+
+/// Allocate an empty F32 vector with the requested initial capacity.
+pub fn vector_f32(capacity: i64) -> result<Vector<d::F32>> !{state} {
+  return ok(Vector<d::F32>(create(0, capacity)?));
+}
+
+/// Append a checked F32 value and return its position.
+pub fn push_f32(v: Vector<d::F32>, value: f64) -> result<i64> !{state} {
+  return storage_push_f32(v.owner, value);
+}
+
+/// Read a checked F32 element.
+pub fn get_f32(v: Vector<d::F32>, index: i64) -> result<f64> !{state} {
+  return storage_get_f32(v.owner, index);
+}
+
+/// Update one F32 element without rebuilding the vector.
+pub fn put_f32(v: Vector<d::F32>, index: i64, value: f64) -> result<bool> !{state} {
+  return storage_put_f32(v.owner, index, value);
+}
+
+/// Move the F32 buffer into immutable storage and close all aliases.
+pub fn freeze_f32(v: Vector<d::F32>) -> result<d::F32> !{state} {
+  return ok(d::F32(storage_freeze(v.owner, 0)?));
+}
+
+/// Allocate an empty I32 vector with the requested initial capacity.
+pub fn vector_i32(capacity: i64) -> result<Vector<d::I32>> !{state} {
+  return ok(Vector<d::I32>(create(1, capacity)?));
+}
+
+/// Append a checked I32 value and return its position.
+pub fn push_i32(v: Vector<d::I32>, value: i64) -> result<i64> !{state} {
+  return storage_push_i32(v.owner, value);
+}
+
+/// Read a checked I32 element.
+pub fn get_i32(v: Vector<d::I32>, index: i64) -> result<i64> !{state} {
+  return storage_get_i32(v.owner, index);
+}
+
+/// Update one I32 element without rebuilding the vector.
+pub fn put_i32(v: Vector<d::I32>, index: i64, value: i64) -> result<bool> !{state} {
+  return storage_put_i32(v.owner, index, value);
+}
+
+/// Move the I32 buffer into immutable storage and close all aliases.
+pub fn freeze_i32(v: Vector<d::I32>) -> result<d::I32> !{state} {
+  return ok(d::I32(storage_freeze(v.owner, 1)?));
+}
+
+/// Allocate an empty U8 vector with the requested initial capacity.
+pub fn vector_u8(capacity: i64) -> result<Vector<d::U8>> !{state} {
+  return ok(Vector<d::U8>(create(2, capacity)?));
+}
+
+/// Append a checked U8 value and return its position.
+pub fn push_u8(v: Vector<d::U8>, value: i64) -> result<i64> !{state} {
+  return storage_push_u8(v.owner, value);
+}
+
+/// Read a checked U8 element.
+pub fn get_u8(v: Vector<d::U8>, index: i64) -> result<i64> !{state} {
+  return storage_get_u8(v.owner, index);
+}
+
+/// Update one U8 element without rebuilding the vector.
+pub fn put_u8(v: Vector<d::U8>, index: i64, value: i64) -> result<bool> !{state} {
+  return storage_put_u8(v.owner, index, value);
+}
+
+/// Move the U8 buffer into immutable storage and close all aliases.
+pub fn freeze_u8(v: Vector<d::U8>) -> result<d::U8> !{state} {
+  return ok(d::U8(storage_freeze(v.owner, 2)?));
+}
+
+/// Allocate an empty I8 vector with the requested initial capacity.
+pub fn vector_i8(capacity: i64) -> result<Vector<d::I8>> !{state} {
+  return ok(Vector<d::I8>(create(3, capacity)?));
+}
+
+/// Append a checked I8 value and return its position.
+pub fn push_i8(v: Vector<d::I8>, value: i64) -> result<i64> !{state} {
+  return storage_push_i8(v.owner, value);
+}
+
+/// Read a checked I8 element.
+pub fn get_i8(v: Vector<d::I8>, index: i64) -> result<i64> !{state} {
+  return storage_get_i8(v.owner, index);
+}
+
+/// Update one I8 element without rebuilding the vector.
+pub fn put_i8(v: Vector<d::I8>, index: i64, value: i64) -> result<bool> !{state} {
+  return storage_put_i8(v.owner, index, value);
+}
+
+/// Move the I8 buffer into immutable storage and close all aliases.
+pub fn freeze_i8(v: Vector<d::I8>) -> result<d::I8> !{state} {
+  return ok(d::I8(storage_freeze(v.owner, 3)?));
+}
+
+/// Reserve rows of four binary32 components each.
+pub fn rows4_f32(capacity: i64) -> result<Vector<Row4>> !{state} {
+  return ok(Vector<Row4>(create(4, capacity)?));
+}
+
+/// Validate and construct a 16-byte row directly at the end of a vector.
+pub fn emplace4(v: Vector<Row4>, x: f64, y: f64, z: f64, w: f64) -> result<i64> !{state} {
+  return storage_push4(v.owner, x, y, z, w);
+}
+
+/// Read one component without materializing the row.
+pub fn component(v: Vector<Row4>, row: i64, column: i64) -> result<f64> !{state} {
+  return storage_get4(v.owner, row, column);
+}
+
+/// Transfer the rows as a contiguous row-major F32 array.
+pub fn freeze_rows4(v: Vector<Row4>) -> result<d::F32> !{state} {
+  return ok(d::F32(storage_freeze(v.owner, 4)?));
+}
+
+/// Create empty IntMap storage with a starting capacity.
+pub fn int_map(capacity: i64) -> result<IntMap> !{state} {
+  return ok(IntMap(create(6, capacity)?));
+}
+
+/// Count live entries or bytes.
+pub fn map_length(v: IntMap) -> result<i64> !{state} {
+  return storage_length(v.owner);
+}
+
+/// Clear the contents and keep capacity.
+pub fn map_reset(v: IntMap) -> result<bool> !{state} {
+  return storage_reset(v.owner);
+}
+
+/// Release storage and close aliases.
+pub fn map_close(v: IntMap) -> result<bool> !{state} {
+  return storage_close(v.owner);
+}
+
+/// Return true on insertion and false on replacement.
+pub fn map_set(v: IntMap, key: i64, value: i64) -> result<bool> !{state} {
+  return storage_map_set(v.owner, key, value);
+}
+
+/// Read a value or report E_NOT_FOUND.
+pub fn map_get(v: IntMap, key: i64) -> result<i64> !{state} {
+  return storage_map_get(v.owner, key);
+}
+
+/// Remove a key and report whether it existed.
+pub fn map_erase(v: IntMap, key: i64) -> result<bool> !{state} {
+  return storage_map_erase(v.owner, key);
+}
+
+/// Test key membership.
+pub fn map_has(v: IntMap, key: i64) -> result<bool> !{state} {
+  return storage_map_has(v.owner, key);
+}
+
+/// Create empty Deque storage with a starting capacity.
+pub fn deque(capacity: i64) -> result<Deque> !{state} {
+  return ok(Deque(create(7, capacity)?));
+}
+
+/// Count live entries or bytes.
+pub fn deque_length(v: Deque) -> result<i64> !{state} {
+  return storage_length(v.owner);
+}
+
+/// Clear the contents and keep capacity.
+pub fn deque_reset(v: Deque) -> result<bool> !{state} {
+  return storage_reset(v.owner);
+}
+
+/// Release storage and close aliases.
+pub fn deque_close(v: Deque) -> result<bool> !{state} {
+  return storage_close(v.owner);
+}
+
+/// Insert at the front.
+pub fn push_front(v: Deque, value: i64) -> result<bool> !{state} {
+  return storage_push_front(v.owner, value);
+}
+
+/// Remove from the front or report E_EMPTY.
+pub fn pop_front(v: Deque) -> result<i64> !{state} {
+  return storage_pop_front(v.owner);
+}
+
+/// Read the front without removal.
+pub fn front(v: Deque) -> result<i64> !{state} {
+  return storage_front(v.owner);
+}
+
+/// Insert at the back.
+pub fn push_back(v: Deque, value: i64) -> result<bool> !{state} {
+  return storage_push_back(v.owner, value);
+}
+
+/// Remove from the back or report E_EMPTY.
+pub fn pop_back(v: Deque) -> result<i64> !{state} {
+  return storage_pop_back(v.owner);
+}
+
+/// Read the back without removal.
+pub fn back(v: Deque) -> result<i64> !{state} {
+  return storage_back(v.owner);
+}
+
+/// Create empty Arena storage with a starting capacity.
+pub fn arena(capacity: i64) -> result<Arena> !{state} {
+  return ok(Arena(create(5, capacity)?));
+}
+
+/// Count live entries or bytes.
+pub fn arena_length(v: Arena) -> result<i64> !{state} {
+  return storage_length(v.owner);
+}
+
+/// Clear the contents and keep capacity.
+pub fn arena_reset(v: Arena) -> result<bool> !{state} {
+  return storage_reset(v.owner);
+}
+
+/// Release storage and close aliases.
+pub fn arena_close(v: Arena) -> result<bool> !{state} {
+  return storage_close(v.owner);
+}
+
+/// Reserve zeroed bytes with an aligned offset. Alignment must be a power of two through 4096.
+pub fn arena_alloc(v: Arena, size: i64, alignment: i64) -> result<i64> !{state} {
+  return storage_arena_alloc(v.owner, size, alignment);
+}
+
+/// Read an allocated byte.
+pub fn arena_get(v: Arena, index: i64) -> result<i64> !{state} {
+  return storage_arena_get(v.owner, index);
+}
+
+/// Set an allocated byte.
+pub fn arena_put(v: Arena, index: i64, value: i64) -> result<bool> !{state} {
+  return storage_arena_put(v.owner, index, value);
+}
+
+/// Publish all allocated bytes including zero padding and invalidate offsets.
+pub fn arena_freeze(v: Arena) -> result<bytes> !{state} {
+  return storage_freeze(v.owner, 5);
+}

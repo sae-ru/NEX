@@ -56,6 +56,8 @@ and `прочитать текст из файла` work too. For grouping, try
 `nex find "group by" --limit 1 --json` to see an executable example using
 an immutable map. Signatures come from the compiler selected for the query.
 
+In SDK 2.1, `nex find "скачать из S3" --limit 1` also examines the installed SDK registry. Add `--registry DIR` for a local registry or `--registry https://HOST/registry` for an indexed remote registry. The query stays local. See [native packages](native-packages.md) for `nex bindgen`, `nex dep host`, and `nex openapi`.
+
 Use `nex doc` to render checked public signatures and triple-slash comments
 from source. Select one symbol with `--symbol` and add `--json` for agent or
 editor integrations. [NEXDoc syntax and examples](nexdoc.md)

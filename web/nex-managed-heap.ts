@@ -15,7 +15,8 @@ const kinds = new Set<NodeKind>(['string', 'bytes', 'list', 'record', 'success',
 const ordinaryNodes = new WeakSet<HeapNode>();
 const ownedVector: unique symbol = Symbol('NEX.private.owned-vector');
 type Owner = {closed: boolean};
-type CellState = {owner: Owner; identity: bigint; values: HeapValue[]};
+type CollectionState = {table: boolean; head: number; count: number; keys: bigint[]; index: Map<bigint, number>};
+type CellState = {owner: Owner; identity: bigint; values: HeapValue[]; collection?: CollectionState};
 const cells = new WeakMap<Cell, CellState>();
 // Another heap's registry is an external owner, as in the C++ kernel. Ordinary
 // immutable nodes can be shared; cells still belong to exactly one heap.
@@ -72,7 +73,159 @@ export class CellHeap {
   readonly #operands: ReadonlyArray<HeapValue>[] = [];
   readonly #buffers = new Map<Cell, Uint8Array>();
   #bufferBytes = 0;
+  readonly #storage = new Map<Cell, {
+    kind: number; width: number; size: number; capacity: number; head: number;
+    bytes: Uint8Array; index?: Map<bigint,bigint>;
+  }>();
+  storageOperation(op: string, cell: Cell, args: (bigint|number)[]): boolean|bigint|number|Uint8Array {
+    this.#available();
+    this.#cell(cell);
+    const [a,b]=args as bigint[];
+    const limit=(): never=>fail('E_BUFFER_LIMIT','storage capacity exceeds owner budget');
+    const type=(): never=>fail('E_STORAGE_TYPE','wrong storage kind');
+    const charge=(delta: number)=>{
+      if(this.#bufferBytes+delta>67108864)this.collect();
+      if(this.#bufferBytes+delta>67108864)limit();
+    };
+    if(op==='open'){
+      if(this.#storage.has(cell)||this.#buffers.has(cell)||a<0n||a>7n)type();
+      const kind=Number(a), width=[4,4,1,1,16,1,64,8][kind];
+      if(b<0n||b*BigInt(width)>16777216n)limit();
+      const capacity=Number(b);
+      charge(capacity*width);
+      this.#storage.set(cell,{kind,width,size:0,capacity,head:0,
+        bytes:new Uint8Array(kind===6?0:capacity*width),index:kind===6?new Map():undefined});
+      this.#bufferBytes+=capacity*width;
+      return true;
+    }
+    const s=this.#storage.get(cell);
+    if(!s)fail('E_BUFFER_CLOSED','storage is closed');
+    const {kind,width}=s;
+    const requireKind=(k: number)=>{if(kind!==k)type();};
+    const reserve=(n: number, exact=false)=>{
+      if(n<0||n>Math.floor(16777216/width))limit();
+      if(n<=s.capacity)return;
+      let target=exact?n:Math.max(n,Math.min(Math.floor(16777216/width),Math.max(8,s.capacity*2)));
+      if(this.#bufferBytes+(target-s.capacity)*width>67108864)this.collect();
+      if(this.#bufferBytes+(target-s.capacity)*width>67108864)target=n;
+      charge((target-s.capacity)*width);
+      if(kind!==6){
+        const next=new Uint8Array(target*width);
+        if(kind===7){
+          for(let i=0;i<s.size;i++){
+            const old=((s.head+i)%s.capacity)*8;
+            next.set(s.bytes.subarray(old,old+8),i*8);
+          }
+          s.head=0;
+        }else next.set(s.bytes.subarray(0,s.size*width));
+        s.bytes=next;
+      }
+      this.#bufferBytes+=(target-s.capacity)*width;
+      s.capacity=target;
+    };
+    const check=(i: bigint)=>{
+      if(i<0n||i>=BigInt(s.size))fail('E_BOUNDS','invalid storage index');
+      return Number(i);
+    };
+    const f32=(x: number|bigint)=>{
+      const value=Math.fround(Number(x));
+      if(!Number.isFinite(value))fail('E_FLOAT_RANGE','non-finite binary32');
+      return value===0?0:value;
+    };
+    if(op==='length')return BigInt(s.size);
+    if(op==='capacity')return BigInt(s.capacity);
+    if(op==='reserve'){reserve(Number(a),true);return true;}
+    if(op==='reset'){s.index?.clear();s.head=s.size=0;return true;}
+    if(op==='close'){this.#retireBuffer(cell);return true;}
+    if(op==='freeze'){
+      if(a<0n||a>5n)type();
+      requireKind(Number(a));
+      this.#retireBuffer(cell);
+      return s.bytes.subarray(0,s.size*width);
+    }
+    if(op==='push4'){
+      requireKind(4);
+      const row=args.map(f32);
+      reserve(s.size+1);
+      const out=new DataView(s.bytes.buffer);
+      row.forEach((v,i)=>out.setFloat32(s.size*16+i*4,v,true));
+      return BigInt(s.size++);
+    }
+    if(op==='get4'){
+      requireKind(4);
+      const i=check(a);
+      if(b<0n||b>=4n)fail('E_BOUNDS','invalid row column');
+      return new DataView(s.bytes.buffer).getFloat32(i*16+Number(b)*4,true);
+    }
+    if(op==='arena_alloc'){
+      requireKind(5);
+      if(a<0n||b<1n||b>4096n||(b&(b-1n))!==0n)fail('E_RANGE','invalid arena size or alignment');
+      const start=(BigInt(s.size)+b-1n)& -b;
+      reserve(Number(start+a));
+      s.bytes.fill(0,s.size,Number(start+a));
+      s.size=Number(start+a);
+      return start;
+    }
+    if(op.startsWith('map_')){
+      requireKind(6);
+      const map=s.index!;
+      if(op==='map_has')return map.has(a);
+      if(op==='map_erase'){const removed=map.delete(a);s.size=map.size;return removed;}
+      if(op==='map_get'){
+        if(!map.has(a))fail('E_NOT_FOUND','missing integer key');
+        return map.get(a)!;
+      }
+      const insert=!map.has(a);
+      if(insert)reserve(s.size+1);
+      map.set(a,b);s.size=map.size;
+      return insert;
+    }
+    if(op.endsWith('front')||op.endsWith('back')){
+      requireKind(7);
+      const front=op.endsWith('front');
+      if(op.startsWith('push_')){
+        reserve(s.size+1);
+        if(front)s.head=(s.head+s.capacity-1)%s.capacity;
+        const pos=front?s.head:(s.head+s.size)%s.capacity;
+        new DataView(s.bytes.buffer).setBigInt64(8*pos,a,true);
+        ++s.size;
+        return true;
+      }
+      if(!s.size)fail('E_EMPTY','empty deque');
+      const pos=front?s.head:(s.head+s.size-1)%s.capacity;
+      const value=new DataView(s.bytes.buffer).getBigInt64(8*pos,true);
+      if(op==='pop_front')s.head=(s.head+1)%s.capacity;
+      if(op.startsWith('pop_'))--s.size;
+      return value;
+    }
+    const arena=op.startsWith('arena_');
+    requireKind(arena?5:['f32','i32','u8','i8'].indexOf(op.split('_')[1]));
+    const append=op.startsWith('push_');
+    const i=append?s.size:check(a);
+    if(op.startsWith('get_')||op==='arena_get'){
+      const view=new DataView(s.bytes.buffer);
+      if(kind===0)return view.getFloat32(i*4,true);
+      return BigInt(kind===1?view.getInt32(i*4,true):kind===3?view.getInt8(i):view.getUint8(i));
+    }
+    const value=append?a:b;
+    if((kind===1&&(value< -2147483648n||value>2147483647n))||
+       (kind===3&&(value< -128n||value>127n))||
+       ((kind===2||kind===5)&&(value<0n||value>255n)))fail('E_RANGE','integer outside element range');
+    const number=kind===0?f32(value):Number(value);
+    if(append)reserve(s.size+1);
+    const view=new DataView(s.bytes.buffer);
+    if(kind===0)view.setFloat32(4*i,number,true);
+    else if(kind===1)view.setInt32(4*i,number,true);
+    else view.setUint8(i,number);
+    return append?BigInt(s.size++):true;
+  }
+
   #retireBuffer(cell: Cell): void {
+    const store=this.#storage.get(cell);
+    if(store){
+      this.#bufferBytes-=store.capacity*store.width;
+      this.#storage.delete(cell);
+    }
     const data = this.#buffers.get(cell);
     if (data !== undefined) {
       this.#bufferBytes -= data.length;
@@ -88,7 +241,7 @@ export class CellHeap {
       const length = Number(argument);
       if (this.#bufferBytes + length > 67108864) this.collect();
       if (this.#bufferBytes + length > 67108864) fail('E_BUFFER_LIMIT', 'execution context has 64 MiB of live mutable buffers');
-      if (data !== undefined) fail('E_INTERNAL', 'buffer cell is already initialized');
+      if (data !== undefined || this.#storage.has(cell)) fail('E_INTERNAL', 'buffer cell is already initialized');
       this.#buffers.set(cell, new Uint8Array(length));
       this.#bufferBytes += length;
       return true;
@@ -122,7 +275,7 @@ export class CellHeap {
     const state = isNode(value) ? cells.get(value as Cell) : undefined;
     if (state === undefined) fail('E_CELL_TYPE', 'expected a managed cell');
     if (state.owner !== this.#owner) fail('E_CELL_HEAP', 'cell belongs to another heap');
-    if (!this.#nodes.has(value as Cell) || state.values.length !== 1) fail('E_CELL_CLOSED', 'managed cell is no longer live');
+    if (!this.#nodes.has(value as Cell) || !state.values.length || (!state.collection && state.values.length !== 1)) fail('E_CELL_CLOSED', 'managed cell is no longer live');
     return state;
   }
   #payloadNode(value: Node, taskRoot = false): void {
@@ -195,12 +348,12 @@ export class CellHeap {
     const owners = registryOwners.get(value)!;
     if (owners === 1) registryOwners.delete(value); else registryOwners.set(value, owners - 1);
   }
-  #prepare(value: HeapValue, extra: number): Node[] {
+  #prepare(value: HeapValue, extra: number, extraNodes = 0): Node[] {
     if (this.#nodes.size >= this.#nextCollection) this.collect();
     let additions = this.#pending(value);
     const fits = (): boolean => {
-      if (extra > this.#limits.maximumNodes || additions.length > this.#limits.maximumNodes - extra ||
-          this.#nodes.size > this.#limits.maximumNodes - extra - additions.length) return false;
+      if (extraNodes > this.#limits.maximumNodes || additions.length > this.#limits.maximumNodes - extraNodes ||
+          this.#nodes.size > this.#limits.maximumNodes - extraNodes - additions.length) return false;
       if (extra > this.#limits.maximumEdges || this.#edges > this.#limits.maximumEdges - extra) return false;
       let remaining = this.#limits.maximumEdges - extra - this.#edges;
       for (const node of additions) {
@@ -220,11 +373,80 @@ export class CellHeap {
       if (this.#cells >= this.#limits.maximumCells) this.collect();
       if (this.#cells >= this.#limits.maximumCells) fail('E_CELL_LIMIT', 'managed cell limit exceeded');
       if (this.#nextIdentity > 9223372036854775807n) fail('E_CELL_LIMIT', 'managed cell identities exhausted');
-      const additions = this.#prepare(initial, 1);
+      const additions = this.#prepare(initial, 1, 1);
       const created = Object.freeze(Object.create(Cell.prototype)) as Cell;
       cells.set(created, {owner: this.#owner, identity: this.#nextIdentity, values: [initial]});
       for (const node of additions) this.#append(node);
       this.#append(created); ++this.#cells; ++this.#nextIdentity; return created;
+    });
+  }
+  collectionOperation(op: number, cell: Cell, key: bigint, input: HeapValue): HeapValue {
+    return this.#operation([cell, input], () => {
+      const target = this.#cell(cell), slots = target.values, table = op >= 9;
+      const state: CollectionState = target.collection ??= {table, head: 0, count: 0, keys: [], index: new Map<bigint, number>()};
+      if (state.table !== table) fail('E_STORAGE_TYPE', 'wrong collection kind');
+      const slot = (i: number): number => 1 + (state.head + i) % (slots.length - 1);
+      const n = state.count, found = state.index.get(key);
+      const insert = op === 1 || op === 2 || (op === 10 && found === undefined);
+      if (op === 0) return BigInt(n);
+      if ((op === 5 || op === 6) && (key < 0n || key >= BigInt(n))) fail('E_BOUNDS', 'sequence index is outside its bounds');
+      if (op === 5) return slots[slot(Number(key))];
+      if (op === 3 || op === 4) {
+        if (!n) fail('E_EMPTY', 'sequence is empty');
+        const pos = slot(op === 3 ? 0 : n - 1), item = slots[pos];
+        slots[pos] = 0n;
+        if (op === 3) state.head = (state.head + 1) % (slots.length - 1);
+        --state.count;
+        return item;
+      }
+      if (op === 7 || op === 12) return HeapNode.publish('list', Array.from({length: n}, (_, i) => slots[slot(i)]));
+      if (op === 8) {
+        this.#edges -= slots.length - 1;
+        slots.length = 1;
+        state.head = state.count = 0;
+        return true;
+      }
+      if (op === 9) {
+        if (found === undefined) fail('E_NOT_FOUND', 'missing hash bucket');
+        return slots[slot(found)];
+      }
+      if (op === 11) {
+        if (found === undefined) return false;
+        if (found !== n - 1) {
+          slots[slot(found)] = slots[slot(n - 1)];
+          state.keys[found] = state.keys[n - 1];
+          state.index.set(state.keys[found], found);
+        }
+        slots[slot(n - 1)] = 0n;
+        state.keys.pop();
+        state.index.delete(key);
+        --state.count;
+        return true;
+      }
+      if (!insert && op !== 6 && op !== 10) fail('E_INTERNAL', 'unknown collection operation');
+      const capacity = slots.length - 1, extra = insert && n === capacity ? Math.max(1, capacity) : 0;
+      const additions = this.#prepare(input, extra);
+      for (const node of additions) this.#append(node);
+      if (extra) {
+        if (state.head) {
+          const saved = Array.from({length: n}, (_, i) => slots[slot(i)]);
+          for (let i = 0; i < n; ++i) slots[1 + i] = saved[i];
+          state.head = 0;
+        }
+        for (let i = 0; i < extra; ++i) slots.push(0n);
+        this.#edges += extra;
+      }
+      if (!insert) slots[slot(op === 6 ? Number(key) : found!)] = input;
+      else {
+        if (table) {
+          state.keys.push(key);
+          state.index.set(key, n);
+        }
+        if (op === 2) state.head = (state.head + slots.length - 2) % (slots.length - 1);
+        slots[slot(op === 2 ? 0 : n)] = input;
+        ++state.count;
+      }
+      return true;
     });
   }
   read(value: HeapValue): HeapValue { this.#available(); return this.#cell(value).values[0]; }
@@ -257,7 +479,7 @@ export class CellHeap {
       let reclaimedCells = 0, reclaimedNodes = 0;
       for (const node of this.#nodes) if (!marked.has(node)) {
         const cell = cells.get(node as Cell);
-        if (cell !== undefined) { this.#retireBuffer(node as Cell); this.#edges -= cell.values.length; cell.values.length = 0; --this.#cells; ++reclaimedCells; }
+        if (cell !== undefined) { this.#retireBuffer(node as Cell); delete cell.collection; this.#edges -= cell.values.length; cell.values.length = 0; --this.#cells; ++reclaimedCells; }
         this.#remove(node); ++reclaimedNodes;
       }
       ++this.#collections;
@@ -272,7 +494,7 @@ export class CellHeap {
     this.#available(); this.#owner.closed = true;
     for (const frame of this.#frames) { frame.active = false; frame.roots.length = 0; frame.vectors.length = 0; frame.temporaries.length = 0; }
     this.#frames.clear();
-    this.#buffers.clear(); this.#bufferBytes = 0;
+    this.#buffers.clear(); this.#storage.clear(); this.#bufferBytes = 0;
     for (const node of this.#nodes) { const cell = cells.get(node as Cell); if (cell !== undefined) cell.values.length = 0; }
     for (const node of this.#nodes) {
       const owners = registryOwners.get(node)!;

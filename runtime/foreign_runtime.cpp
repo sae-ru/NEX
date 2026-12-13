@@ -27,6 +27,32 @@ static void impl_nex_foreign_configure(int64_t argc,const char *const *argv, nex
 }
 extern "C" void nex_foreign_configure(int64_t argc,const char *const *argv){return impl_nex_foreign_configure(argc, argv, nexrt::SourceLocation{});}
 extern "C" void nex_foreign_configure_at(int64_t argc,const char *const *argv, const nexrt::NativeSite *nex_site){return impl_nex_foreign_configure(argc, argv, nexrt::SourceLocation{0,nex_site});}
+// The caller retains its argument for the entire synchronous operation.
+// Keeping a Value here also pins it across cancellation callbacks.
+static nexrt::Handle *invokeUnaryHeap(const char *binding,int64_t size,nexrt::Handle *arg,
+                                       nexrt::SourceLocation location){
+  return nexrt::hostValue(location,[&]{
+    if(!binding||size<=0||size>1048576)throw nexrt::DataError("E_FFI_BINDING","invalid native foreign binding length");
+    if(!arg)throw nexrt::DataError("E_FFI_TYPE","missing native foreign argument");
+    auto value=nexrt::readHandle(arg);
+    std::function<void()> poll;
+    if(nexrt::inRequestScope())poll=[location]{nexrt::pollHostOperation(location);};
+    else nexrt::registerRuntimeCleanup(nexrt::resetForeignScopes);
+    auto result=nexrt::invokeScopedForeign(std::string_view(binding,size_t(size)),
+        std::span<const nexrt::Value>(&value,1),std::move(poll));
+    if(result.tag!=nexrt::Value::Object || !result.object)
+      throw nexrt::DataError("E_FFI_TYPE","foreign result must be an owned value");
+    return result;
+  });
+}
+extern "C" nexrt::Handle *nex_foreign_unary_heap_at(const char *binding,int64_t size,
+    nexrt::Handle *arg,int64_t line,const nexrt::NativeSite *site){
+  return invokeUnaryHeap(binding,size,arg,{line,site});
+}
+extern "C" nexrt::Handle *nex_foreign_unary_heap(const char *binding,int64_t size,
+    nexrt::Handle *arg,int64_t line){
+  return invokeUnaryHeap(binding,size,arg,line);
+}
 static nexrt::Handle * impl_nex_foreign_invoke(const char *binding,int64_t size,
                                             nexrt::Handle *arguments,nexrt::SourceLocation line){
   return nexrt::hostOperation(line,[&]() -> nexrt::Handle * {
@@ -36,7 +62,9 @@ static nexrt::Handle * impl_nex_foreign_invoke(const char *binding,int64_t size,
     if(!arguments)throw nexrt::DataError("E_FFI_TYPE","native foreign argument pack is absent");
     auto values=nexrt::readHandle(arguments);
     if(!values.object||values.object->kind!=nexrt::Data::List)throw nexrt::DataError("E_FFI_TYPE","native foreign argument pack must be a list");
-    auto result=nexrt::invokeScopedForeign(std::string(binding,size_t(size)),values.object->values,[line]{nexrt::pollHostOperation(line);});
+    std::function<void()> poll;
+    if(nexrt::inRequestScope())poll=[line]{nexrt::pollHostOperation(line);};
+    auto result=nexrt::invokeScopedForeign(std::string_view(binding,size_t(size)),values.object->values,std::move(poll));
     // The generated adapter extracts its checked scalar/heap result and releases
     // this internal box. Even unit results never become a source value.
     auto box=nexrt::Data::make(nexrt::Data::List);box->values.push_back(std::move(result));return nexrt::Value(std::move(box));

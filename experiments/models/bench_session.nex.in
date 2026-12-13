@@ -1,0 +1,25 @@
+module inference;
+
+import "std/time.nex" as t;
+
+server extern fn model_run(data: list<bytes>) -> result<list<bytes>> !{ffi} =
+  foreign("model", "model_run", "@PIN@");
+
+server fn main() -> unit !{fs, ffi, io} {
+  let inputs = [[unwrap(file_read_bytes("x0"))], [unwrap(file_read_bytes("x1"))]];
+  let expected = [[unwrap(file_read_bytes("y0"))], [unwrap(file_read_bytes("y1"))]];
+  assert(expected[0] != expected[1]);
+  var i = 0;
+  while i < @TOTAL@ {
+    let k = i % 2;
+    let x = inputs[k];
+    let start = t::monotonic();
+    let y = unwrap(model_run(x));
+    let end = t::monotonic();
+    assert(y == expected[k]);
+    if i >= 32 {
+      print(unwrap(t::elapsed(start, end)));
+    }
+    i = i + 1;
+  }
+}

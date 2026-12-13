@@ -158,7 +158,11 @@ class Generator {
     for(auto arm:e->arms){scopes.emplace_back();code+="if ("+patternCondition(arm->pattern,subject,location)+") { "+patternBindings(arm->pattern,subject,location);if(arm->guard)code+="if ("+expr(e->args[arm->guard])+") { ";code+="return "+expr(e->args[arm->value])+"; ";if(arm->guard)code+="} ";code+="} ";scopes.pop_back();}
     return code+"return nex.invalidEnum("+location+"); })()"+(taskMode?")":"");
   }
-  std::string expr(E e){auto value=expressionBody(e);if(managedMode&&taskMode)return "(yield* nex.expressionTask"+taskTypes(type(e->type))+"("+site(e)+", function* (): task.Step<"+type(e->type)+"> { return "+value+"; }))";return managedMode?"nex.expression<"+type(e->type)+">("+site(e)+", () => "+value+")":value;}
+  std::string expr(E e){auto value=expressionBody(e);
+    if(e->type.narrow()&&(e->kind==Expr::Binary||e->kind==Expr::Unary||e->kind==Expr::Floating||
+       (e->kind==Expr::Call&&e->text.starts_with("$cast_"))))
+      value="nex.scalarWidth("+quote(e->type.name)+", "+value+", "+site(e)+")";
+    if(managedMode&&taskMode)return "(yield* nex.expressionTask"+taskTypes(type(e->type))+"("+site(e)+", function* (): task.Step<"+type(e->type)+"> { return "+value+"; }))";return managedMode?"nex.expression<"+type(e->type)+">("+site(e)+", () => "+value+")":value;}
   std::string expressionBody(E e){
     switch(e->kind){
     case Expr::FunctionRef:case Expr::Lambda:{
@@ -193,6 +197,7 @@ class Generator {
       return "("+a+" "+op+" "+b+")";
     }
     case Expr::Call:{
+      if(e->text.starts_with("$cast_"))return expr(e->args[0]);
       if(managedMode){
         const std::map<std::string,std::string> cells={{"cell_new","cellNew"},{"cell_read","cellRead"},{"cell_write","cellWrite"},{"cell_collect","cellCollect"}};
         if(cells.contains(e->text)){std::string result="nex."+cells.at(e->text)+"(";for(size_t i=0;i<e->args.size();++i){if(i)result+=", ";result+=expr(e->args[i]);}return result+")";}
@@ -201,18 +206,33 @@ class Generator {
       if(e->text=="$os_random_bytes"||e->text=="$run_process")throw Error("E_REALM","native system operation cannot run in the browser",e->span);
       if(e->text.starts_with('$')&&dataIntrinsicIndex(e->text)>=0)throw Error("E_REALM","native data operation cannot run in the browser",e->span);
       if(e->text.starts_with('$')&&icuIntrinsicIndex(e->text)>=0)throw Error("E_REALM","native ICU operation cannot run in the browser",e->span);
+      if(const auto op=collectionIntrinsicIndex(e->text);e->text.starts_with('$')&&op>=0){
+        std::string call="nex.collectionOperation<"+type(*e->type.element)+">("+std::to_string(op);
+        for(const auto &a:e->args)call+=", "+expr(a);
+        return call+")";
+      }
+      if(const auto storage=storageIntrinsicIndex(e->text);e->text.starts_with('$')&&storage>=0){
+        std::string call="nex.storageOperation<"+type(*e->type.element)+">("+quote(e->text.substr(9));
+        for(const auto &a:e->args)call+=", "+expr(a);
+        return call+")";
+      }
       if(const auto buffer=bufferIntrinsicIndex(e->text);e->text.starts_with('$')&&buffer>=0){
         const auto operand=e->args.size()>1?expr(e->args[1]):"0n";
         const auto item=e->args.size()>2?expr(e->args[2]):"0n";
         return "nex.bufferOperation<"+type(*e->type.element)+">("+std::to_string(buffer)+", "+expr(e->args[0])+", "+operand+", "+item+")";
       }
       if(e->text.starts_with('$')&&(sqlIntrinsicIndex(e->text)>=0||isAsyncSql(e->text)))throw Error("E_REALM","SQL cannot run in the browser",e->span);
+      if(const auto op=denseIntrinsicIndex(e->text);e->text.starts_with('$')&&op>=0){
+        std::string call="nex.dense<"+type(*e->type.element)+">("+quote(e->text.substr(7));
+        for(const auto &a:e->args)call+=", "+expr(a);
+        return call+")";
+      }
       if(const auto utility=utilityIntrinsicIndex(e->text);e->text.starts_with('$')&&utility>=0){
         if(utility<firstFloatUtility)throw Error("E_REALM","native SDK operation cannot run in the browser",e->span);
         return "nex.floatMath("+std::to_string(utility-firstFloatUtility)+", "+expr(e->args[0])+")";
       }
       if(e->text=="$http_public_query")throw Error("E_REALM","native HTTP catalog cannot run in the browser",e->span);
-      if(e->text=="$scan_files")throw Error("E_REALM","native filesystem scan cannot run in the browser",e->span);
+      if(e->text=="$scan_files"||e->text=="$map_readonly")throw Error("E_REALM","native filesystem scan cannot run in the browser",e->span);
       if(e->text=="$read_utc_millis")return "nex.utcMilliseconds()";
       if(e->text=="$read_monotonic_nanos")return "nex.monotonicNanoseconds()";
       if(e->text=="$list_append")return "nex.listBuilderAppend("+expr(e->args[0])+", "+expr(e->args[1])+")";

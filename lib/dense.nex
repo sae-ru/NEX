@@ -1,0 +1,325 @@
+/// Fixed-width, little-endian numeric buffers and bulk operations.
+module std::dense;
+
+/// Immutable F32 array. Use view_f32 to require an exact element count.
+pub struct F32 {
+  data: bytes;
+}
+
+/// Immutable I32 array. Use view_i32 to require an exact element count.
+pub struct I32 {
+  data: bytes;
+}
+
+/// Immutable I8 array. Use view_i8 to require an exact element count.
+pub struct I8 {
+  data: bytes;
+}
+
+/// Immutable U8 array. Use view_u8 to require an exact element count.
+pub struct U8 {
+  data: bytes;
+}
+
+fn region(data: bytes, start: i64, count: i64, width: i64) -> result<bytes> {
+  let size = len(data) / width;
+  if len(data) % width != 0 || start < 0 || count < 0 || start > size || count > size - start {
+    return err("E_BOUNDS", "invalid dense slice");
+  }
+  return ok(slice(data, start * width, count * width));
+}
+
+/// Require exactly count F32 elements. Floating values are checked when read.
+pub fn view_f32(data: bytes, count: i64) -> result<F32> {
+  if count != len(data) / 4 || len(data) % 4 != 0 {
+    return err("E_SHAPE", "buffer length differs from element count");
+  }
+  return ok(F32(data));
+}
+
+/// Convert checked values into packed F32 storage.
+pub fn pack_f32(values: list<f64>) -> result<F32> {
+  return ok(F32(dense_pack_f32(values)?));
+}
+
+/// Borrow a contiguous range of elements from immutable storage.
+pub fn slice_f32(values: F32, start: i64, count: i64) -> result<F32> {
+  return ok(F32(region(values.data, start, count, 4)?));
+}
+
+/// Read one F32 element at a checked zero-based index.
+pub fn f32_at(values: F32, index: i64) -> result<f64> {
+  return dense_f32_at(values.data, index);
+}
+
+/// Require exactly count I32 elements. Floating values are checked when read.
+pub fn view_i32(data: bytes, count: i64) -> result<I32> {
+  if count != len(data) / 4 || len(data) % 4 != 0 {
+    return err("E_SHAPE", "buffer length differs from element count");
+  }
+  return ok(I32(data));
+}
+
+/// Convert checked values into packed I32 storage.
+pub fn pack_i32(values: list<i64>) -> result<I32> {
+  return ok(I32(dense_pack_i32(values)?));
+}
+
+/// Borrow a contiguous range of elements from immutable storage.
+pub fn slice_i32(values: I32, start: i64, count: i64) -> result<I32> {
+  return ok(I32(region(values.data, start, count, 4)?));
+}
+
+/// Read one I32 element at a checked zero-based index.
+pub fn i32_at(values: I32, index: i64) -> result<i64> {
+  return dense_i32_at(values.data, index);
+}
+
+/// Require exactly count I8 elements. Floating values are checked when read.
+pub fn view_i8(data: bytes, count: i64) -> result<I8> {
+  if count != len(data) / 1 || len(data) % 1 != 0 {
+    return err("E_SHAPE", "buffer length differs from element count");
+  }
+  return ok(I8(data));
+}
+
+/// Convert checked values into packed I8 storage.
+pub fn pack_i8(values: list<i64>) -> result<I8> {
+  return ok(I8(dense_pack_i8(values)?));
+}
+
+/// Borrow a contiguous range of elements from immutable storage.
+pub fn slice_i8(values: I8, start: i64, count: i64) -> result<I8> {
+  return ok(I8(region(values.data, start, count, 1)?));
+}
+
+/// Read one I8 element at a checked zero-based index.
+pub fn i8_at(values: I8, index: i64) -> result<i64> {
+  return dense_i8_at(values.data, index);
+}
+
+/// Require exactly count U8 elements. Floating values are checked when read.
+pub fn view_u8(data: bytes, count: i64) -> result<U8> {
+  if count != len(data) / 1 || len(data) % 1 != 0 {
+    return err("E_SHAPE", "buffer length differs from element count");
+  }
+  return ok(U8(data));
+}
+
+/// Convert checked values into packed U8 storage.
+pub fn pack_u8(values: list<i64>) -> result<U8> {
+  return ok(U8(dense_pack_u8(values)?));
+}
+
+/// Borrow a contiguous range of elements from immutable storage.
+pub fn slice_u8(values: U8, start: i64, count: i64) -> result<U8> {
+  return ok(U8(region(values.data, start, count, 1)?));
+}
+
+/// Read one U8 element at a checked zero-based index.
+pub fn u8_at(values: U8, index: i64) -> result<i64> {
+  return dense_u8_at(values.data, index);
+}
+
+/// Multiply binary32 inputs and accumulate in input order in binary64.
+/// @example
+/// ~~~nex
+/// let a = unwrap(pack_f32([1.0, 2.0, 3.0]));
+/// assert(unwrap(dot_f32(a, a)) == 14.0);
+/// ~~~
+pub fn dot_f32(left: F32, right: F32) -> result<f64> {
+  return dense_dot_f32(left.data, right.data);
+}
+
+/// Round scale, bias, each product and sum separately to finite binary32.
+pub fn affine_f32(input: F32, scale: f64, bias: f64) -> result<F32> {
+  return ok(F32(dense_affine_f32(input.data, scale, bias)?));
+}
+
+/// Row-major M by K times K by N. Sum in binary64 and round once per result.
+pub fn matmul_f32(a: F32, b: F32, m: i64, k: i64, n: i64) -> result<F32> {
+  return ok(F32(dense_matmul_f32(a.data, b.data, m, k, n)?));
+}
+
+/// Row-major signed bytes. Return exact checked signed 32-bit results.
+pub fn matmul_i8(a: I8, b: I8, m: i64, k: i64, n: i64) -> result<I32> {
+  return ok(I32(dense_matmul_i8(a.data, b.data, m, k, n)?));
+}
+
+/// Return the k greatest indices by score, breaking ties by original position.
+pub fn top_k_f32(scores: F32, k: i64) -> result<list<i64>> {
+  return dense_top_k_f32(scores.data, k);
+}
+
+/// Select original row indices from [left, top, right, bottom, score] rows.
+/// Equal scores keep input order. Suppress when IoU is at least threshold.
+pub fn nms_f32(rows: F32, threshold: f64) -> result<list<i64>> {
+  return dense_nms_f32(rows.data, threshold);
+}
+
+/// Sort integer values in ascending order without modifying the input.
+pub fn sorted_i64(values: list<i64>) -> result<list<i64>> {
+  return dense_sorted_i64(values);
+}
+
+/// Keep the first occurrence of each key in input order.
+pub fn unique_i64(values: list<i64>) -> result<list<i64>> {
+  return dense_unique_i64(values);
+}
+
+/// Maximum of each complete sliding window in linear time.
+pub fn window_max_i64(values: list<i64>, width: i64) -> result<list<i64>> {
+  return dense_window_max_i64(values, width);
+}
+
+/// Add in input order and report the first signed overflow.
+pub fn sum_i64(values: list<i64>) -> result<i64> {
+  return dense_sum_i64(values);
+}
+
+/// Return all inclusive prefix sums with signed overflow checks.
+pub fn prefix_i64(values: list<i64>) -> result<list<i64>> {
+  return dense_prefix_i64(values);
+}
+
+/// Flat key, count pairs in order of first occurrence.
+pub fn histogram_i64(values: list<i64>) -> result<list<i64>> {
+  return dense_histogram_i64(values);
+}
+
+/// A fixed pair of values stored in record fields.
+pub struct Array2<T> {
+  a: T;
+  b: T;
+}
+
+/// A fixed triple of values stored in record fields.
+pub struct Array3<T> {
+  a: T;
+  b: T;
+  c: T;
+}
+
+/// A fixed four-element array suitable for nesting inside a record.
+pub struct Array4<T> {
+  a: T;
+  b: T;
+  c: T;
+  d: T;
+}
+
+/// Borrow a range of an immutable list while retaining its owner.
+pub struct Span<T> {
+  source: list<T>;
+  start: i64;
+  count: i64;
+}
+
+/// Construct a checked read-only list view in constant space.
+pub fn span<T>(source: list<T>, start: i64, count: i64) -> result<Span<T>> {
+  if start < 0 || count < 0 || start > len(source) || count > len(source) - start {
+    return err("E_BOUNDS", "invalid span");
+  }
+  return ok(Span<T>(source, start, count));
+}
+
+/// Read an element relative to the view.
+pub fn span_at<T>(view: Span<T>, index: i64) -> result<T> {
+  if index < 0 || index >= view.count || view.start < 0 || view.start > len(view.source) || view.count > len(view.source) - view.start {
+    return err("E_BOUNDS", "invalid span index");
+  }
+  return ok(view.source[view.start + index]);
+}
+
+/// Apply a transform and fold each result immediately in input order.
+pub fn transform_reduce<T, U, R>(items: list<T>, initial: R, transform: fn(T) -> U,
+  combine: fn(R, U) -> R) -> R {
+  var result_value = initial;
+  for item in items {
+    result_value = combine(result_value, transform(item));
+  }
+  return result_value;
+}
+
+/// Accumulate checked F32 transforms directly into an ordered binary64 sum.
+pub fn affine_sum_f32(input: F32, scale: f64, bias: f64) -> result<f64> {
+  return dense_affine_sum_f32(input.data, scale, bias);
+}
+
+/// A UTF-8 view. Offsets in this API count bytes, never Unicode characters.
+pub struct TextView {
+  data: bytes;
+}
+
+/// Retain the immutable UTF-8 storage of a string.
+pub fn text_view(value: str) -> TextView {
+  return TextView(utf8_bytes(value));
+}
+
+/// Return a subview on scalar boundaries, including the empty end span.
+pub fn text_slice(view: TextView, start: i64, count: i64) -> result<TextView> {
+  let part = region(view.data, start, count, 1)?;
+  let end = start + count;
+  if start < len(view.data) && view.data[start] >= 128 && view.data[start] < 192 {
+    return err("E_UTF8", "start splits a Unicode scalar");
+  }
+  if end < len(view.data) && view.data[end] >= 128 && view.data[end] < 192 {
+    return err("E_UTF8", "end splits a Unicode scalar");
+  }
+  return ok(TextView(part));
+}
+
+/// Find a literal UTF-8 string starting at a byte offset. Missing text gives -1.
+pub fn text_find(view: TextView, needle: str, start: i64) -> result<i64> {
+  return dense_find_bytes(view.data, utf8_bytes(needle), start);
+}
+
+/// Validate and materialize the selected range as a string.
+pub fn text_value(view: TextView) -> result<str> {
+  return decode_utf8(view.data);
+}
+
+/// Return indices in ascending order, preserving ties by input index.
+pub fn order_i64(keys: list<i64>) -> result<list<i64>> {
+  return dense_order_i64(keys);
+}
+
+/// Return the first k indices in ascending order without sorting all keys.
+pub fn partial_order_i64(keys: list<i64>, k: i64) -> result<list<i64>> {
+  return dense_partial_order_i64(keys, k);
+}
+
+/// Return the index of the zero-based nth key in stable ascending order.
+pub fn nth_i64(keys: list<i64>, rank: i64) -> result<i64> {
+  return dense_nth_i64(keys, rank);
+}
+
+/// Return indices in ascending order, preserving ties by input index.
+pub fn order_f64(keys: list<f64>) -> result<list<i64>> {
+  return dense_order_f64(keys);
+}
+
+/// Return the first k indices in ascending order without sorting all keys.
+pub fn partial_order_f64(keys: list<f64>, k: i64) -> result<list<i64>> {
+  return dense_partial_order_f64(keys, k);
+}
+
+/// Return the index of the zero-based nth key in stable ascending order.
+pub fn nth_f64(keys: list<f64>, rank: i64) -> result<i64> {
+  return dense_nth_f64(keys, rank);
+}
+
+/// Return indices in ascending order, preserving ties by input index.
+pub fn order_str(keys: list<str>) -> result<list<i64>> {
+  return dense_order_str(keys);
+}
+
+/// Return the first k indices in ascending order without sorting all keys.
+pub fn partial_order_str(keys: list<str>, k: i64) -> result<list<i64>> {
+  return dense_partial_order_str(keys, k);
+}
+
+/// Return the index of the zero-based nth key in stable ascending order.
+pub fn nth_str(keys: list<str>, rank: i64) -> result<i64> {
+  return dense_nth_str(keys, rank);
+}

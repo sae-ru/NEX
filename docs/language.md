@@ -17,6 +17,52 @@ Toolchain0.280.1 preserves native owner-thread task deadline/cancellation outcom
 at reference-context acquisition. This runtime correction adds no source syntax,
 language version, graph migration or runtime ABI.
 
+## Fixed widths and arrays in the 2.0 development SDK
+
+Use the 2.0 compiler with source language 0.30 for the following extensions.
+Existing programs keep their default literal types and wire format.
+
+```nex
+struct Reading<T> { id: i32; tag: u8; samples: Array<T,5>; }
+fn scale(x: f32) -> f32 { return x * 0.5; }
+fn values() -> Array<i32,257> {
+  return list(257, fn(i:i64) -> i32 { return i32(i); });
+}
+```
+
+- `i32` ranges from −2³¹ through 2³¹−1 and `u8` from 0 through 255. Checked
+  integer arithmetic and narrowing trap with `E_OVERFLOW` instead of wrapping.
+- `f32` stores a finite binary32 value. Each operation rounds separately to the
+  nearest representable value with ties to even and normalizes zero. A result
+  outside this range traps with `E_FLOAT_RANGE`. Division by zero retains
+  `E_DIV_ZERO`.
+- Literals take their width from the expected type. An out-of-range literal
+  gives `E_RANGE`. Use `i32(x)`, `u8(x)`, `i64(x)`, `f32(x)` or `f64(x)` to
+  change width within a numeric family. Use `as_f64(i64(x))` or
+  `unwrap(as_i64(f64(x)))` to cross families. Operands must have equal types.
+- The length in `Array<T,N>` is a nonnegative decimal literal in the i64
+  range. It participates in type identity and generic inference. Empty arrays,
+  arrays of records and nested arrays are allowed. Construction uses an exact
+  literal or `list(N, generator)` with the same literal length. Ordinary
+  list construction and execution limits still apply. A runtime count or
+  different length is rejected. Indexing, `len`, iteration and immutable
+  `set` preserve the length. `push` and concatenation are rejected.
+- At a JSON or foreign boundary widen narrow scalars explicitly and convert
+  a fixed array to a supported list or packed bytes. The existing scalar
+  calling convention is retained at runtime boundaries. Fixed length alone
+  gives no C layout or inline storage guarantee for a field.
+
+See [the executable example](../examples/widths.nex) and
+[mutable collections for user types](dense.md#mutable-collections).
+Use [`std/dense.nex`](dense.md) for an explicit packed layout.
+
+`Array2<T>`, `Array3<T>`, `Array4<T>` and `Span<T>` use the existing
+generic record rules. A span retains its immutable source. Mutable vectors,
+integer tables, double-ended queues and arenas in [storage](dense.md#owned-storage)
+carry one invocation-owned cell and require `!{state}`. A successful freeze
+transfers storage to an immutable byte value and closes every alias. Only
+qualified SDK implementations can use their private primitives.
+
 ## Source extensions for 0.30
 
 Query `nex describe --field source_syntax --json` on the selected compiler.
@@ -415,15 +461,15 @@ struct Pair<T: add> { left:T; right:T; }
 
 A declaration can attach one or more builtin capabilities to each parameter:
 `<T: add + ordered, U: integer, V>`. `add` permits `+` on two values of the same
-T and accepts i64, f64, str, bytes or any list type. `ordered` permits `<`, `<=`, `>`, `>=`
-on equal T and accepts i64 or f64. `integer` permits checked integer arithmetic,
-unary minus and contextual i64 literals; it currently accepts i64 and implies
-`number`, `add`, `ordered` and `wire`. `number` permits equal-type arithmetic
-and negation for i64 or f64, and implies `add`, `ordered`, `wire`. It does not
+T and accepts numeric types, str, bytes and variable-length lists. `ordered`
+permits `<`, `<=`, `>`, `>=` on equal numeric types. `integer` permits checked
+integer arithmetic, unary minus and contextual integer literals. It accepts
+i64, i32 and u8 and implies `number`, `add` and `ordered`. `number` permits
+equal-type arithmetic and negation for all five numeric types. It does not
 permit contextual integer literals: a T:number may be f64, so use operands of T. Bounds express the operations available in the body:
 `T: ordered` alone does not authorize arithmetic even though its concrete implementations are numeric types. Equality and formatting remain available for every non-unit type without a
-bound. Typed JSON requires `wire`; integer, number and ordered imply wire in their
-current domains. See the function-value and wire rules below.
+bound. Typed JSON requires a concrete wire-compatible specialization. Narrow
+numbers and fixed arrays require explicit conversion. See the function-value and wire rules below.
 
 All declared bounds must hold, including phantom parameters and unused templates.
 Forwarding an abstract U to a bounded parameter requires U's declared capabilities
@@ -534,14 +580,9 @@ precedence. Use parentheses around a binary expression to update its result.
 
 Lists use `[a, b]`; nested lists are supported. An empty list needs an element type from a variable declaration, return signature, parameter, constructor field, or another contextual type. `push([], value)` can infer its element type from the value. An unconstrained `[]` is rejected with `E_INFER`. Indexing is checked; lists concatenate using `+`.
 
-`push(list, value)` returns a list with an appended item. `set(list, index, value)` returns a list with one replaced item and checks the index. Earlier values and aliases remain unchanged. `==`/`!=` compare list contents recursively; structure equality requires the same nominal type and compares its fields recursively. Ordering comparisons accept i64 or f64, with equal operand types.
+`push(list, value)` returns a list with an appended item. `set(list, index, value)` returns a list with one replaced item and checks the index. Earlier values and aliases remain unchanged. `==`/`!=` compare list contents recursively; structure equality requires the same nominal type and compares its fields recursively. Ordering comparisons require equal numeric operand types.
 
-Heap-backed values have automatic reference-counted ownership. Parameters borrow values during a call; returned values remain valid independently of the caller's temporaries. Assignment releases the previous owned value; block exit and return release local values. Immutable aggregates can share their children, and source programs cannot form mutable reference cycles. Native application/test wrappers verify that normal execution released all managed values. This is the implemented ownership model; a future mutable/resource/concurrent model needs additional rules.
-
-The toolchain's private [managed-reference kernel](managed-references-design.md)
-does not extend this source contract. It enables no reference type, mutation
-effect or source cycle construction; those require versioned checker/backend
-integration and an explicit history-preserving migration.
+Heap-backed values have automatic reference-counted ownership. Parameters borrow values during a call; returned values remain valid independently of the caller's temporaries. Assignment releases the previous owned value; block exit and return release local values. Immutable aggregates can share their children. Cycles through 0.30 cells are tracked by the [managed heap](managed-references-design.md). Native application/test wrappers verify that normal execution released all managed values.
 
 The separately selected [private source candidate](managed-references-prototype.md)
 in toolchain0.256 composes cells with 0.29 generic kinds and static traits using
@@ -1175,9 +1216,9 @@ files in opaque immutable captures are rejected at runtime before callbacks star
 Results retain input order; ordinary checked failures select the lowest failing
 index after the group joins. Global cancellation, budget/deadline exhaustion and
 memory failure take precedence. A `result` error is a value, not a group trap.
-Native macOS/Linux 64-bit and Windows x86-64 GNU/UCRT use bounded joined CPU
-threads. Nested groups reuse their worker, and hosted groups inherit request
-control. The reference and synchronous
+The 2.0 native runtime uses a bounded pool per coordinator and joins all
+work before returning a result. Idle workers can steal unclaimed indices.
+Nested groups reuse their worker. Hosted groups inherit request control. The reference and synchronous
 TypeScript implementations evaluate serially and provide no parallelism claim.
 See [the full contract](concurrency-design.md) for limits, scheduling, resources,
 validation status and remaining browser/async/accelerator work. `parallel_map`

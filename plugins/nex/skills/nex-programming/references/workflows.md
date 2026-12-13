@@ -38,6 +38,14 @@ and [language specification](https://github.com/sae-ru/NEX/blob/main/docs/langua
 are source references. Prefer the corresponding installed compiler's guides
 when their versions differ from GitHub main.
 
+## Packages and generated bindings
+
+SDK 2.1 supports offline `nex find "task" --limit 1 --json`, including installed packages even before import. Supply `--registry DIR` for a local catalog or `--registry https://HOST/registry` for a selected HTTPS index. A remote lookup downloads matching releases. Read the first declaration, import and `package`. For an uninstalled dependency use its `install_argv` from a trusted source, compare the pin with `sha256`, then run `nex dep verify`. Keep exact project pins. The `nex_adapters` CLI package needs a separate, operator-selected subprocess grant per operation. Use the installed `tools/optional_packages/README.md` before requesting any of those adapters. Consume a system or prebuilt package before writing a custom adapter.
+
+Only for explicitly trusted native code, review the platform, bundle and exports, then run `nex dep host NAME` or supply comma-separated names. Use the returned file with `--foreign` for a test or `--nex-foreign` for a standalone app. Execute the focused example and test the actual application. A digest identifies bytes. It cannot establish publisher trust.
+
+For trusted local headers see `nex help bindgen` and the SDK's `examples/native-packages`. Select named functions and explicit byte pairs. The generator accepts C++ strings, string views, byte spans, vectors and fixed byte arrays. For private shared dependencies list only reviewed `bundle_dirs` and check the inventory. For a local JSON service contract use `nex openapi SPEC.json --name NAME --version X.Y.Z --directory REGISTRY`. Both produce immutable local registry entries. Check `nex help COMMAND` on older SDKs and use an existing reviewed adapter if the generator lacks the required type.
+
 ## Web SDK discovery
 
 Query only the needed selectors with `python3 <skill-dir>/scripts/api.py --nex PATH SELECTOR`.
@@ -88,3 +96,18 @@ edit, replay the diagnostic's test entry and symbol against the physical source.
 If the failure has no repair context, use its code, span and a brief for the
 failing symbol. Query `nex explain CODE --json` for an unfamiliar diagnostic.
 Preserve the test's expected behavior.
+
+## Numeric code and inference
+
+Check SDK capabilities before using 2.0 APIs. Query the exact operations you need in
+`std/dense.nex`, `std/storage.nex`, `std/mapped.nex` or `std/model.nex`.
+For fixed-shape inference, inspect `nex describe --field model.session_provider --json`.
+Use the selected SDK's `tools/models/prepare_session.py` under `share/nex`.
+Pin the model and prepared module, reuse a session, and verify the requested
+provider on the target hardware. For independent frames with one input and
+one output, `--batch` adds `infer_batch_bytes`. Respect the reported frame
+and aggregate byte limits. Measure single-frame latency separately from
+amortized throughput. Use `--benchmark DIR` with two distinct inputs
+`x0` and `x1`, then run `bench_session.py` in the generated project.
+For GPU chains see `docs/models.md`. Include copies and synchronization
+when reporting host-to-host latency. Keep raw timings and model hashes.

@@ -1,0 +1,6 @@
+module answer;
+import "nex_crypto/bindings.nex" as lib;
+
+pub server fn solve(input: bytes) -> str !{ffi} {
+    return lib::sha256_hex(input);
+}

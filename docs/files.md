@@ -7,6 +7,52 @@ fs-only functions retain the synchronous contract below. See task-file-reads.md,
 task-file-streams.md and server.md for their separate execution and grant rules.
 Browser filesystem remains unsupported.
 
+## Direct file windows
+
+SDK 2.0 provides `std/mapped.nex` for synchronous native server functions.
+The call uses the same anchored file scope as normal reads.
+
+```nex
+import "std/mapped.nex" as mapped;
+server fn header(path: str) -> result<bytes> !{fs} {
+  return mapped::region(path, 29, 512);
+}
+```
+
+Offsets need no page alignment. A window retains its mapping until the last
+byte slice is released. Negative ranges and reads beyond EOF give `E_BOUNDS`.
+At EOF a zero-length request succeeds. The limit is 1 MiB per call (`LIMIT`).
+Read larger files in separate windows.
+
+For repeated access to one region, bind the returned bytes to a local
+`let` outside the loop. Native release builds can borrow the byte address
+and length for indexed reads, including reads through a slice. Each access
+still checks the index against that view's length. The runtime retains the
+directory grant during a top-level open. Nested paths still traverse every
+component. A fresh call to `mapped::region` always opens and verifies the
+file again. In a standalone release, an immediately unwrapped literal-path
+window used only for indexed reads can have one owner in the call frame.
+On Windows the owner keeps the share reservation until the view is unmapped.
+Passing the bytes to another function, returning them or taking a slice
+keeps shared ownership.
+
+On Linux a standalone application can retain one released local mapping
+(up to 1 MiB) until replacement or application exit. Reuse requires a
+freshly opened, verified regular file on a read-only ext4, XFS or tmpfs
+mount with matching device, inode, offset and length. The live mapping
+pins the previous inode. Other filesystems, request handlers and escaping
+values do not use this cache.
+[Reproduce the two access patterns](nex-2.0.md#mixed-cpu).
+
+On macOS and Linux a nonempty window requires an immutable file or a read-only
+filesystem. A writable source can be truncated while its pages are in use and
+returns `E_MAP_MUTABLE`. A read-only file descriptor alone is insufficient.
+The Windows implementation requests a read-only sharing mode and retains
+the file and view. Use `file_read_bytes` to obtain a snapshot of a mutable
+file. The explicit mapping operation never falls back to copying.
+
+## Whole-file and stream access
+
 Whole-text intrinsics were introduced in language 0.12, binary intrinsics in
 0.13 and owned streaming files in 0.14. This guide describes their current
 capability contract; older introduction versions do not select current syntax.
@@ -91,6 +137,16 @@ source async/await, a stock HTTP file-grant policy and additional platforms rema
 pending. Current filesystem support is macOS/Linux; the Windows target rejects
 these calls. The underlying adapter design and direct native probes are recorded
 in [files-design.md](files-design.md).
+
+In the SDK 2.0 POSIX runtime, synchronous byte reads of at least 64 KiB
+can go directly into anonymous mapped pages. A successful read makes the
+pages read-only. Slices keep those pages alive without copying. The input
+file can then close, change or be truncated without invalidating any
+published bytes. For large streams use `file_seek` and bounded `file_read`
+windows. The existing file grant and per-read limits still apply.
+Small reads, failed mapping allocations, growing whole-file inputs and
+Windows can use ordinary owned buffers. Async task leases retain their
+existing transport. No live file mapping is exposed to source programs.
 
 Language 0.13 also exposes `file_read_bytes(str)->result<bytes>` and
 `file_write_bytes(str,bytes)->result<bool>`. They require server/fs and share all

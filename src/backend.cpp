@@ -1,4 +1,6 @@
 #include "nex/sdk_intrinsics.h"
+#include "native_collections.h"
+#include "native_ranges.h"
 #include "nex/private_task_modules.h"
 #include "nex/task_frontend.h"
 #include "nex/task_native.h"
@@ -16,6 +18,7 @@
 #include "nex/incremental.h"
 #include "nex/operations.h"
 #include "llvm/IR/LLVMContext.h"
+#include "llvm/IR/Instructions.h"
 #include "llvm/IR/Module.h"
 #include "llvm/IR/Verifier.h"
 #include "llvm/IRReader/IRReader.h"
@@ -45,6 +48,8 @@
 #include "mlir/Target/LLVMIR/Dialect/Builtin/BuiltinToLLVMIRTranslation.h"
 #include "mlir/Target/LLVMIR/Dialect/LLVMIR/LLVMToLLVMIRTranslation.h"
 #include "mlir/Target/LLVMIR/Export.h"
+#include <bit>
+#include <cmath>
 #include <cstdlib>
 #include <cwchar>
 #include <array>
@@ -184,7 +189,7 @@ void validateNativeTaskFunction(const Program &p,const Function &function,bool m
   };
   if(supportsTaskFileReads(p)){checkType(function.result);for(const auto &parameter:function.params)checkType(parameter.type);for(const auto &capture:function.captures)checkType(capture.type);}
   std::function<void(E)> expression=[&](E value){if(!value)return;
-    const bool fileOperation=taskFileReadOperation(value->text)||value->text=="file_write_text"||value->text=="file_write_bytes"||streamFileBuiltins().contains(value->text);
+    const bool fileOperation=value->text=="$map_readonly"||taskFileReadOperation(value->text)||value->text=="file_write_text"||value->text=="file_write_bytes"||streamFileBuiltins().contains(value->text);
     if(value->kind==Expr::Call&&fileOperation&&!(reads&&(taskFileReadOperation(value->text)||(supportsTaskFileWrites(p)&&taskFileWriteOperation(value->text))||(supportsTaskFileStreams(p)&&streamFileBuiltins().contains(value->text)))))throw Error("E_TASK_UNIMPLEMENTED",supportsTaskFileWrites(p)?"task filesystem support is limited to checked server task/fs whole-file operations for the selected language":"task filesystem support is limited to server task/fs file_read_text and file_read_bytes",value->span);
     for(auto argument:value->args)expression(argument);
   };
@@ -280,8 +285,18 @@ public:
     return attribute("#llvm.di_subprogram<id = distinct["+std::to_string(serial+1)+"]<>, compileUnit = "+unit+", scope = "+source+", name = "+json(f.name,false)+", linkageName = "+json(nativeSymbol(f.name),false)+", file = "+source+", line = "+std::to_string(f.span.line)+", scopeLine = "+std::to_string(f.span.line)+", subprogramFlags = "+json(optimized?"Definition|Optimized":"Definition",false)+", type = "+subroutine+">");
   }
   std::string block(Span span){return attribute("#llvm.di_lexical_block<scope = "+scope+", file = "+file(p.location(span))+", line = "+std::to_string(span.line)+", column = "+std::to_string(span.column)+">");}
-  std::string variable(const std::string &name,Type t,Span span,unsigned argument=0){
-    return attribute("#llvm.di_local_variable<scope = "+scope+", name = "+json(name,false)+", file = "+file(p.location(span))+", line = "+std::to_string(span.line)+", arg = "+std::to_string(argument)+", type = "+type(t)+">");
+  std::string variable(const std::string &name,Type t,Span span,unsigned argument=0,bool packed=false){
+    std::string storage;
+    if(packed){
+      const auto key="$slot_"+t.name;
+      if(!types.contains(key)){
+        const std::string encoding=t.name=="u8"?"DW_ATE_unsigned":t.name=="i32"?"DW_ATE_signed":"DW_ATE_float";
+        types[key]=attribute("#llvm.di_basic_type<tag = DW_TAG_base_type, name = "+json(t.name,false)+
+          ", sizeInBits = "+(t.name=="u8"?"8":"32")+", encoding = "+encoding+">");
+      }
+      storage=types.at(key);
+    }else storage=type(t);
+    return attribute("#llvm.di_local_variable<scope = "+scope+", name = "+json(name,false)+", file = "+file(p.location(span))+", line = "+std::to_string(span.line)+", arg = "+std::to_string(argument)+", type = "+storage+">");
   }
   std::string location(Span span,const std::string &site="")const {
     auto point=json(p.location(span),false)+":"+std::to_string(span.line)+":"+std::to_string(span.column);
@@ -294,9 +309,401 @@ public:
 // Keep its callable/worker analysis outside per-object IR generation. In
 // particular, repeatedly resolving every function through Program::function
 // made the old bridge discovery cubic on large source graphs.
+// A selector has no side effects, new values, ownership or error sites. Inline
+// by shape, not by the function's spelling. Its body participates in the
+// caller's unit key, including when a previously eligible selector changes.
+struct FloatSelector {
+  std::string predicate;
+  unsigned left, right, yes, no;
+};
+std::optional<FloatSelector> floatSelector(const Function &f){
+  if(f.closure || f.foreign || !f.effects.empty() || f.result!=Type::F64 ||
+     f.sourceRequires || f.sourceEnsures || f.params.size()!=2 ||
+     f.params[0].type!=Type::F64 || f.params[1].type!=Type::F64 ||
+     f.body.size()!=2 || f.body[0]->kind!=Stmt::If)return {};
+  const auto &branch=f.body[0];
+  if(!branch->alternative.empty() || branch->body.size()!=1 ||
+     branch->body[0]->kind!=Stmt::Return || f.body[1]->kind!=Stmt::Return)return {};
+  auto condition=branch->expr;
+  if(!condition || condition->kind!=Expr::Binary || condition->args.size()!=2 ||
+     condition->args[0]->type!=Type::F64 || condition->type!=Type::Bool)return {};
+  auto index=[&](const E &e)->unsigned{
+    if(!e || e->kind!=Expr::Name)return 2;
+    return e->text==f.params[0].name?0:e->text==f.params[1].name?1:2;
+  };
+  FloatSelector result{condition->text,index(condition->args[0]),index(condition->args[1]),
+                       index(branch->body[0]->expr),index(f.body[1]->expr)};
+  if(std::max({result.left,result.right,result.yes,result.no})>=2)return {};
+  return result;
+}
+// Private, non-escaping numeric records have a second representation in a
+// closed executable. One word per scalar in declaration order, no heap fields.
+// Bound recursion as well as the number of words for recursive source types.
+static unsigned numericWords(const Program &p,const Type &type,unsigned depth=0){
+  if(type==Type::F64 || type==Type::I64 || type==Type::Bool)return 1;
+  if(depth>=4 || type.kind!=Type::Record || !p.hasStructure(type.name))return 0;
+  const auto &record=p.structure(type.name);
+  if(record.enumeration || record.fields.empty() || record.fields.size()>16)return 0;
+  unsigned count=0;
+  for(const auto &field:record.fields){
+    auto n=numericWords(p,field.type,depth+1);
+    if(!n || count+n>16)return 0;
+    count+=n;
+  }
+  return count;
+}
+
+// The return buffer is an internal calling convention. Only flat scalar
+// records are returned this way. Other uses still receive normal owned values.
+struct RecordPlan {
+  std::map<std::string,unsigned> outputs;
+  std::set<std::string> probes,views;
+};
+static bool flatConstructor(const Program &p,const E &e){
+  return e && e->kind==Expr::Call && e->type.kind==Type::Record &&
+    e->text==e->type.name && numericWords(p,e->type) &&
+    std::all_of(e->args.begin(),e->args.end(),[](const E &a){return !a->type.heap();});
+}
+static bool scalarFactory(const Program &p,const Function &f,
+                          const std::map<std::string,FloatSelector> &selectors,bool standardRound){
+  if(f.result.kind!=Type::Record || f.body.empty() || f.body.size()>20 ||
+     f.body.back()->kind!=Stmt::Return || !flatConstructor(p,f.body.back()->expr))return false;
+  // No control flow that can return a different representation. The only
+  // out-of-unit dependencies allowed in a cloned body are known selectors
+  // and the pinned rounding helper (including its exceptional path).
+  for(const auto &dep:f.dependencies)
+    if(!selectors.contains(dep) && !(standardRound && dep=="std::float_math::round_f32"))return false;
+  unsigned budget=160;
+  auto valid=[&](auto &&self,const E &e)->bool{
+    if(!e || !budget || !e->arms.empty())return false;
+    --budget;
+    switch(e->kind){
+      case Expr::Floating:case Expr::Integer:case Expr::Boolean:case Expr::Name:return true;
+      case Expr::Field:case Expr::Index:case Expr::Unary:case Expr::Binary:break;
+      case Expr::Call:
+        if(!selectors.contains(e->text) && !flatConstructor(p,e) &&
+           !(standardRound && (e->text=="std::float_math::round_f32" ||
+              (e->text=="unwrap" && e->args.front()->kind==Expr::Call &&
+               e->args.front()->text=="std::float_math::round_f32"))))return false;
+        break;
+      default:return false;
+    }
+    for(const auto &a:e->args)if(!self(self,a))return false;
+    return true;
+  };
+  for(const auto &s:f.body){
+    if(s!=f.body.back() && (s->kind!=Stmt::Let || s->type.heap()))return false;
+    if(!valid(valid,s->expr))return false;
+  }
+  return true;
+}
+
+// An immutable record can stay owned by its source list while a local
+// reads scalar fields or forwards it to a private, read-only factory.
+// No handle, closure, mutable alias or returned reference may observe it.
+static bool onlyRecordReads(const Program &p,const Function &f,const std::string &name,
+                            const Stmt *binding,const std::set<std::string> &views){
+  auto same=[&](const E &e){return e->kind==Expr::Name && e->text==name;};
+  auto expr=[&](auto &&self,const E &e)->bool{
+    if(!e)return true;
+    if(same(e) || e->kind==Expr::Match || !e->arms.empty())return false;
+    if(e->kind==Expr::Lambda && (e->text.empty() || !p.function(e->text).captures.empty()))return false;
+    if(e->kind==Expr::Field && !e->type.heap() && same(e->args[0]))return true;
+    if(e->kind==Expr::Index && !e->type.heap()){
+      const auto &base=e->args[0],&i=e->args[1];
+      if(base->kind==Expr::Field && base->type.kind==Type::List && same(base->args[0]) &&
+         (i->kind==Expr::Integer || i->kind==Expr::Name))return !same(i);
+    }
+    if(e->kind==Expr::Call && views.contains(e->text) && e->args.size()==1 && same(e->args[0]))return true;
+    for(const auto &arg:e->args)if(!self(self,arg))return false;
+    return true;
+  };
+  // A for loop snapshots its input in an immutable let. A mutable source
+  // (including a shadowing declaration) could otherwise die before last use.
+  const auto source=binding?binding->expr->args[0]->text:std::string{};
+  bool stable=!binding;
+  for(const auto &arg:f.params){
+    if(binding && arg.name==name)return false;
+    if(binding && arg.name==source)stable=true;
+  }
+  auto block=[&](auto &&self,const std::vector<S> &body)->bool{
+    for(const auto &s:body){
+      switch(s->kind){
+        case Stmt::Let:case Stmt::Var:case Stmt::Assign:case Stmt::Expression:
+        case Stmt::Return:case Stmt::If:case Stmt::While:break;
+        default:return false;
+      }
+      if(binding && s->name==source){
+        if(s->kind!=Stmt::Let || stable)return false;
+        stable=true;
+      }
+      if((s->name==name && s.get()!=binding) || !s->arms.empty() || !expr(expr,s->expr) ||
+         !self(self,s->body) || !self(self,s->alternative))return false;
+    }
+    return true;
+  };
+  return block(block,f.body) && stable;
+}
+
+// A packed binding can be read through scalar projections or forwarded to a
+// known packed callee. Decline the entire binding for unanalysed control flow,
+// capture, pattern matching, escaping reads or shadowing.
+static bool projectedOnly(const std::vector<S> &body,const std::string &name,
+                          const std::set<std::string> &packed,const Stmt *binding=nullptr,
+                          const Program *program=nullptr,const RecordPlan *records=nullptr,
+                          const std::set<std::string> *arrays=nullptr){
+  auto check=[&](auto &&self,const E &e,bool consumed)->bool{
+    if(!e)return true;
+    if(e->kind==Expr::Name)return e->text!=name || consumed;
+    if(e->kind==Expr::Lambda && (!program || e->text.empty() ||
+       !program->function(e->text).captures.empty()))return false;
+    if(e->kind==Expr::Match || !e->arms.empty())return false;
+    bool next=(e->kind==Expr::Field && (!e->type.heap() || consumed)) ||
+              (e->kind==Expr::Call && packed.contains(e->text));
+    const bool probe=records && e->kind==Expr::Call && records->probes.contains(e->text);
+    const bool append=arrays && e->kind==Expr::Call && e->text=="push" &&
+        e->args[0]->kind==Expr::Name && arrays->contains(e->args[0]->text);
+    for(size_t i=0;i<e->args.size();++i)
+      if(!self(self,e->args[i],next || (i==1 && (probe || append))))return false;
+    return true;
+  };
+  for(const auto &s:body){
+    switch(s->kind){
+      case Stmt::Let:case Stmt::Var:case Stmt::Assign:case Stmt::Expression:
+      case Stmt::Return:case Stmt::If:case Stmt::While:break;
+      default:return false;
+    }
+    if((s->name==name && s.get()!=binding) || !s->arms.empty() || !check(check,s->expr,false) ||
+       !projectedOnly(s->body,name,packed,binding,program,records,arrays) ||
+       !projectedOnly(s->alternative,name,packed,binding,program,records,arrays))return false;
+  }
+  return true;
+}
+
+static bool numericCallee(const Program &p,const Function &f){
+  if(f.closure || f.foreign || f.exported || f.test || !f.effects.empty() || f.result.heap() ||
+     f.sourceRequires || f.sourceEnsures || f.params.size()>8)return false;
+  bool hasRecord=false;
+  for(const auto &param:f.params)if(param.type.heap()){
+    if(!numericWords(p,param.type) || !projectedOnly(f.body,param.name,{}))return false;
+    hasRecord=true;
+  }
+  return hasRecord;
+}
+// Prove the depth bound on paths reaching this leaf. Unrelated calls to
+// callbacks (for example a sort comparator) cannot affect this frame.
+using NumericParents=std::map<std::string,std::vector<std::string>>;
+static bool boundedNumericGraph(const Program &p,const NumericParents &parents,
+                                const std::set<std::string> &bridges,const std::string &leaf){
+  std::set<std::string> visiting,done;
+  auto visit=[&](auto &&self,const std::string &name)->bool{
+    if(done.contains(name))return true;
+    const auto &f=p.function(name);
+    if(f.closure || bridges.contains(name) || !visiting.insert(name).second)return false;
+    if(auto it=parents.find(name);it!=parents.end())
+      for(const auto &caller:it->second)if(!self(self,caller))return false;
+    visiting.erase(name);done.insert(name);return true;
+  };
+  return visit(visit,leaf);
+}
+
+// The record parameters are borrowed word arrays. Restrict the body to
+// scalar temporaries, direct projections and pure selectors, with no handles,
+// exceptions, indirect calls, loops or hidden ownership operations.
+static bool numericLeaf(const Function &f,const std::map<std::string,FloatSelector> &selectors){
+  unsigned budget=160;
+  auto expr=[&](auto &&self,const E &e)->bool{
+    if(!e || budget==0 || e->type.heap())return false;
+    --budget;
+    switch(e->kind){
+      case Expr::Name:case Expr::Integer:case Expr::Boolean:case Expr::Floating:return true;
+      case Expr::Field:{
+        auto base=e->args[0];
+        while(base->kind==Expr::Field)base=base->args[0];
+        return base->kind==Expr::Name;
+      }
+      case Expr::Unary:case Expr::Binary:break;
+      case Expr::Call:if(!selectors.contains(e->text))return false;break;
+      default:return false;
+    }
+    for(const auto &a:e->args)if(!self(self,a))return false;
+    return true;
+  };
+  auto block=[&](auto &&self,const std::vector<S> &body)->bool{
+    for(const auto &s:body){
+      if(s->kind!=Stmt::Let && s->kind!=Stmt::Return && s->kind!=Stmt::If)return false;
+      if(!expr(expr,s->expr) || !self(self,s->body) || !self(self,s->alternative))return false;
+    }
+    return true;
+  };
+  return block(block,f.body);
+}
+
+// Exact standard-library revisions are part of the optimisation proof.
+// Edited and archived implementations execute their own code.
+struct NumericSort {
+  int64_t field;
+  bool floating,descending;
+};
+static std::optional<NumericSort> numericSort(const Function &f){
+  if(f.foreign || !f.captures.empty() || !f.effects.empty() || f.result!=Type::Bool ||
+     f.params.size()!=2 || f.params[0].type!=f.params[1].type || f.sourceRequires ||
+     f.sourceEnsures || f.body.size()!=1 || f.body[0]->kind!=Stmt::Return)return {};
+  const auto &binary=f.body[0]->expr;
+  if(!binary || binary->kind!=Expr::Binary || binary->args.size()!=2 ||
+     (binary->text!="<" && binary->text!=">"))return {};
+  auto a=binary->args[0],b=binary->args[1];
+  if(a->type!=b->type || (a->type!=Type::F64 && a->type!=Type::I64))return {};
+  NumericSort key{-1,a->type==Type::F64,binary->text==">"};
+  if(a->kind==Expr::Field && b->kind==Expr::Field && a->number==b->number &&
+     a->args[0]->type.kind==Type::Record){
+    key.field=a->number;
+    a=a->args[0];b=b->args[0];
+  }
+  if(a->kind!=Expr::Name || b->kind!=Expr::Name || a->text!=f.params[0].name ||
+     b->text!=f.params[1].name)return {};
+  return key;
+}
+
+// A local list can shed all its element handles when the only consumers
+// are known read-only traversals. Every other use, including an alias,
+// capture, return or unknown callback, keeps the ordinary list ABI.
+static bool simpleBorrowedCall(const E &e){
+  return std::all_of(e->args.begin(),e->args.end(),[](const E &a){
+    return a->kind==Expr::Name || a->kind==Expr::Integer ||
+           a->kind==Expr::Floating || a->kind==Expr::Boolean ||
+           (a->kind==Expr::Field && !a->type.heap() && a->args[0]->kind==Expr::Name);
+  });
+}
+using ArrayReaders=std::map<std::string,std::string>;
+static std::string arrayReader(const Program &p,const Function &f,const std::set<std::string> &packed){
+  if(f.foreign || f.closure || !f.effects.empty() || f.sourceRequires || f.sourceEnsures ||
+     f.params.empty() || f.params.front().type.kind!=Type::List)return {};
+  const auto &param=f.params.front();
+  const auto &elem=*param.type.element;
+  if(elem.kind!=Type::Record || !numericWords(p,elem))return {};
+  const Stmt *binding=nullptr;
+  auto find=[&](auto &&self,const std::vector<S> &body)->void{
+    for(const auto &s:body){
+      if(s->kind==Stmt::Let && s->expr->kind==Expr::Name && s->expr->text==param.name)
+        binding=s.get();
+      self(self,s->body);self(self,s->alternative);
+    }
+  };
+  find(find,f.body);
+  if(!binding || param.name==binding->name)return {};
+  const auto &alias=binding->name;
+  for(const auto &arg:f.params)if(arg.name==alias)return {};
+  auto expression=[&](auto &&self,const E &e)->bool{
+    if(!e)return true;
+    if(e->kind==Expr::Name)return e->text!=param.name && e->text!=alias;
+    if(e->kind==Expr::Lambda || e->kind==Expr::Match || !e->arms.empty())return false;
+    if(e->kind==Expr::Call && e->text=="len" && e->args[0]->kind==Expr::Name &&
+       e->args[0]->text==alias)return true;
+    for(const auto &a:e->args)if(!self(self,a))return false;
+    return true;
+  };
+  unsigned reads=0;
+  auto valid=[&](auto &&self,const std::vector<S> &body)->bool{
+    for(const auto &s:body){
+      if(s.get()==binding)continue;
+      if(s->name==alias || s->name==param.name || !s->arms.empty())return false;
+      const auto &e=s->expr;
+      if(s->kind==Stmt::Let && e->kind==Expr::Index &&
+         e->args[0]->kind==Expr::Name && e->args[0]->text==alias){
+        if(++reads>16 || e->args[1]->kind!=Expr::Name ||
+           !projectedOnly(f.body,s->name,packed,s.get()))return false;
+      }else if(!expression(expression,e))return false;
+      if(!self(self,s->body) || !self(self,s->alternative))return false;
+    }
+    return true;
+  };
+  return valid(valid,f.body) && reads?alias:std::string{};
+}
+
+static bool privateArray(const Program &p,const Function &f,const Stmt &binding,
+                         const ArrayReaders &readers){
+  if(f.closure || f.sourceRequires || f.sourceEnsures || readers.empty())return false;
+  const auto &name=binding.name;
+  for(const auto &param:f.params)if(param.name==name)return false;
+  bool appended=false,read=false;
+  auto valid=[&](auto &&self,const E &e)->bool{
+    if(!e)return true;
+    if(e->kind==Expr::Name)return e->text!=name;
+    if(e->kind==Expr::Match || !e->arms.empty())return false;
+    if(e->kind==Expr::Lambda && (e->text.empty() || !p.function(e->text).captures.empty()))return false;
+    for(size_t i=0;i<e->args.size();++i){
+      const auto &a=e->args[i];
+      if(i==0 && a->kind==Expr::Name && a->text==name && e->kind==Expr::Call &&
+         readers.contains(e->text) && f.dependencies.contains(e->text) && simpleBorrowedCall(e)){
+        read=true;
+      }else if(!self(self,a))return false;
+    }
+    return true;
+  };
+  auto block=[&](auto &&self,const std::vector<S> &body)->bool{
+    for(const auto &s:body){
+      if(s.get()==&binding)continue;
+      if(s->kind!=Stmt::Let && s->kind!=Stmt::Var && s->kind!=Stmt::Assign &&
+         s->kind!=Stmt::Return && s->kind!=Stmt::If && s->kind!=Stmt::While &&
+         s->kind!=Stmt::Expression)return false;
+      if(s->name==name){
+        const auto &e=s->expr;
+        if(s->kind!=Stmt::Assign || e->kind!=Expr::Call || e->text!="push" ||
+           e->args.size()!=2 || e->args[0]->kind!=Expr::Name || e->args[0]->text!=name ||
+           e->args[1]->kind!=Expr::Name || e->args[1]->text==name)return false;
+        appended=true;
+      }else if(!valid(valid,s->expr))return false;
+      if(!self(self,s->body) || !self(self,s->alternative))return false;
+    }
+    return true;
+  };
+  return block(block,f.body) && read && appended;
+}
+
+// Mixed binaries keep the public ABI, host polling and normal ownership.
+// A numeric frame lasts for one synchronous call or one task resume only.
+struct ScopedKernels {
+  std::set<std::string> arithmetic;
+  bool nms=false;
+  bool localValues=false;
+  local_collections::HelperPlans helperPlans;
+  bool privateCollections=false;
+  bool directStorage=false;
+  bool directAffine=false,directClock=false,directMapping=false,localWindows=false;
+  bool select(const Function &fn) const {
+    return nms && fn.name=="std::nms::select" && fn.unit=="@std/nms.nex";
+  }
+};
+
+static bool scopedArithmetic(const Function &fn){
+  if(fn.foreign || !fn.effects.empty() || fn.sourceRequires || fn.sourceEnsures)return false;
+  bool found=false;
+  std::function<void(const E&)> visit=[&](const E &e){
+    if(!e || found)return;
+    if(e->kind==Expr::Binary && e->args.at(0)->type==Type::F64){found=true;return;}
+    for(const auto &a:e->args)visit(a);
+  };
+  std::function<void(const std::vector<S>&)> block=[&](const std::vector<S> &statements){
+    for(const auto &s:statements){
+      visit(s->expr);
+      if(!found)childBlocks(s,block);
+    }
+  };
+  block(fn.body);
+  return found;
+}
+
 struct NativeEmissionContext {
+  const RecordPlan &records;
+  const ArrayReaders &readers;
   const std::set<std::string> &bridges;
   bool parallel;
+  bool numericApplication;
+  const std::map<std::string,FloatSelector> &selectors;
+  const std::set<std::string> &packed;
+  bool standardSort,standardRound,standardNms;
+  const std::set<std::string> &leaves;
 };
 class Emitter {
   const Program &p; DebugInfo debug; std::ostringstream out,globals; unsigned serial=0;bool prologue=false,profiling=false,wasm=false,taskDebug=false;
@@ -304,6 +711,64 @@ class Emitter {
   std::map<const Stmt*,std::string> slots;std::map<const Pattern*,std::string> patternSlots;std::map<const Expr*,std::string> shortSlots,matchSlots,matchResults;
   OperationIndex ownedSites;const OperationIndex &sites;std::string activeSite;
   const NativeEmissionContext *context;
+  std::map<const Expr*,std::string> numericSlots,outputSlots;
+  std::set<std::string> privateArrays,recordViews;
+  std::set<const Stmt*> borrowedItems;
+  std::string returnBuffer;
+  std::set<std::string> numericBindings,rowCandidates;
+  struct RowView { Value base,count; };
+  std::map<std::string,RowView> rowViews;
+  std::map<std::string,Value> rowLengths;
+  std::map<std::string,Value> fixedViews;
+  struct ByteView {Value data,length;};
+  std::map<std::string,ByteView> byteViews;
+  std::set<std::string> indexedBytes,localWindows;
+  bool indexOnlyWindow(const S &definition)const{
+    const auto &name=definition->name;
+    if(!numericFunction || !kernels || !kernels->localWindows || !indexedBytes.contains(name) ||
+       definition->kind!=Stmt::Let || definition->type!=Type::Bytes || numericFunction->sourceEnsures ||
+       numericFunction->closure || definition->expr->kind!=Expr::Call || definition->expr->text!="unwrap")
+      return false;
+    const auto &e=definition->expr->args[0];
+    if(e->kind!=Expr::Call || e->text!="std::mapped::region" ||
+       p.function(e->text).unit!="@std/mapped.nex" || e->args[0]->kind!=Expr::String)return false;
+    for(auto &param:numericFunction->params)if(param.name==name)return false;
+    auto uses=[&](auto &&self,const E &item)->bool{
+      if(!item)return true;
+      if(item->kind==Expr::Name && item->text==name)return false;
+      if(item->kind==Expr::Match || !item->arms.empty() || item->kind==Expr::Lambda)return false;
+      if(item->kind==Expr::Index && item->args[0]->kind==Expr::Name && item->args[0]->text==name)
+        return self(self,item->args[1]);
+      for(auto &arg:item->args)if(!self(self,arg))return false;
+      return true;
+    };
+    auto visit=[&](auto &&self,const std::vector<S> &body)->bool{
+      for(const auto &s:body){
+        if(s->kind!=Stmt::Let && s->kind!=Stmt::Var && s->kind!=Stmt::Assign &&
+           s->kind!=Stmt::If && s->kind!=Stmt::While && s->kind!=Stmt::Expression &&
+           s->kind!=Stmt::Return)return false;
+        if((s!=definition && s->name==name) || !uses(uses,s->expr) ||
+           !self(self,s->body) || !self(self,s->alternative))return false;
+      }
+      return true;
+    };
+    return visit(visit,numericFunction->body);
+  }
+  // Locals in numerical functions keep the declared width across loop backedges.
+  // Arguments and returns still use the normal externally visible ABI.
+  std::map<std::string,Type> narrowSlots;
+  static std::string slotWidth(const Type &t){return t.name=="u8"?"i8":t.name;}
+  std::string readerAlias;
+  const Function *numericFunction=nullptr;
+  const ScopedKernels *kernels=nullptr;
+  bool scopedArithmeticActive=false;
+  // Independent of the application FP guard and of private call conventions.
+  // Only set while emitting a synchronous checked function.
+  const Function *localValues=nullptr;
+  native_ranges::Facts ranges;
+  local_collections::Plan collectionPlan;
+  std::map<std::string,Value> localViews,storageViews;
+  std::map<const Expr*,std::string> localScratch;
   Value ownedToken;
   bool exceptionPrototype=false;
   nexrt::CellHeapLimits cellLimits;
@@ -318,7 +783,9 @@ class Emitter {
   struct Finalizer {S statement;size_t scopes,handlers,owners,caught;std::string debugScope;};
   std::vector<Finalizer> finalizers;
   unsigned finalizerCopies=0;
-  void setSlotOwner(const std::string &slot){if(exceptionPrototype)slotOwners[slot]=exceptionOwners.back();}
+  void setSlotOwner(const std::string &slot){
+    if(exceptionPrototype && !exceptionOwners.empty())slotOwners[slot]=exceptionOwners.back();
+  }
   void leaveExceptionOwners(size_t baseline,Value kept,Span span){
     for(size_t i=exceptionOwners.size();i>baseline;--i)
       call("nex_owned_leave",{exceptionOwners[i-1],kept.type.heap()?kept:null(Type::Str,span)},Type::Unit,span);
@@ -556,12 +1023,25 @@ class Emitter {
   }
   Value load(Value v,Span span,bool retain=true){
     if(v.address){
-      auto n=fresh();line(n+" = llvm.load "+v.name+" : !llvm.ptr -> "+ty(v.type),span);v={n,v.type};
+      auto n=fresh();
+      if(auto it=narrowSlots.find(v.name);it!=narrowSlots.end()){
+        const auto &t=it->second;
+        auto raw=fresh(),width=slotWidth(t);
+        const std::string extend=t.name=="u8"?"extui":t.name=="i32"?"extsi":"extf";
+        line(raw+" = llvm.load "+v.name+" : !llvm.ptr -> "+width,span);
+        line(n+" = arith."+extend+" "+raw+" : "+width+" to "+ty(t),span);
+      }else line(n+" = llvm.load "+v.name+" : !llvm.ptr -> "+ty(v.type),span);
+      v={n,v.type};
     }
     if(retain&&v.type.heap())return call("nex_retain",{v},v.type,span);return v;
   }
   void writeSlot(Value value,const std::string &slot,Span span){
-    line("llvm.store "+value.name+", "+slot+" : "+ty(value.type)+", !llvm.ptr",span);
+    if(auto it=narrowSlots.find(slot);it!=narrowSlots.end()){
+      const auto &t=it->second;
+      auto raw=fresh(),width=slotWidth(t);
+      line(raw+(t.kind==Type::F64?" = arith.truncf ":" = arith.trunci ")+value.name+" : "+ty(t)+" to "+width,span);
+      line("llvm.store "+raw+", "+slot+" : "+width+", !llvm.ptr",span);
+    }else line("llvm.store "+value.name+", "+slot+" : "+ty(value.type)+", !llvm.ptr",span);
   }
   void store(Value value,const std::string &slot,Span span){
     if(value.type.heap()){
@@ -570,14 +1050,20 @@ class Emitter {
     }writeSlot(value,slot,span);
   }
   void describeStorage(const std::string &name,Type type,Span span,const std::string &slot,unsigned argument=0){
-    line("llvm.intr.dbg.declare "+debug.variable(name,type,span,argument)+" = "+slot+" : !llvm.ptr",span);
+    line("llvm.intr.dbg.declare "+debug.variable(name,type,span,argument,narrowSlots.contains(slot))+" = "+slot+" : !llvm.ptr",span);
   }
-  std::string allocateSlot(Type type,Span span){
+  std::string allocateSlot(Type type,Span span,bool local=false){
     auto count=constant(1,Type::I64,span);auto slot=fresh();
-    line(slot+" = llvm.alloca "+count.name+" x "+ty(type)+" : (i64) -> !llvm.ptr",span);return slot;
+    const bool compact=local&&localValues&&type.narrow();
+    if(compact)narrowSlots.emplace(slot,type);
+    line(slot+" = llvm.alloca "+count.name+" x "+(compact?slotWidth(type):ty(type))+" : (i64) -> !llvm.ptr",span);return slot;
   }
   void cleanup(const std::map<std::string,Value> &scope,Span span){
     for(const auto &[name,value]:scope)if(value.address&&value.type.heap()){
+      if(localWindows.contains(value.name)){
+        call("nex_drop_window",{byteViews.at(value.name).data},Type::Unit,span);
+        continue;
+      }
       release(load(value,span,false),span);writeSlot(null(value.type,span),value.name,span);
     }
   }
@@ -626,8 +1112,40 @@ class Emitter {
   Value text(const std::string &text,Span span){
     auto bytes=rawBytes(text,span);return call("nex_string_new",{bytes,constant(text.size(),Type::I64,span),constant(span.line,Type::I64,span)},Type::Str,span);
   }
+  bool numericTarget(const std::string &name) const {
+    return directFloats() && context->packed.contains(name);
+  }
+  bool returnsWords(const std::string &name) const {
+    return directFloats() && context->records.outputs.contains(name);
+  }
+  bool borrowsProbe(const std::string &name) const {
+    return directFloats() && context->records.probes.contains(name);
+  }
+  std::string allocateWords(const E &e){
+    auto size=constant(numericWords(p,e->type),Type::I64,e->span);
+    auto slot=fresh();
+    line(slot+" = llvm.alloca "+size.name+" x i64 : (i64) -> !llvm.ptr",e->span);
+    return slot;
+  }
+  void allocateNumeric(const E &e){numericSlots[e.get()]=allocateWords(e);}
   void allocateExpr(E e){
     if(!e)return;
+    if(auto item=collectionPlan.operations.find(e.get());item!=collectionPlan.operations.end()){
+      const auto &use=item->second;
+      const auto width=std::max<int64_t>(1,use.layout.width);
+      auto size=constant(width,Type::I64,e->span);
+      auto slot=fresh();
+      line(slot+" = llvm.alloca "+size.name+" x i64 : (i64) -> !llvm.ptr",e->span);
+      localScratch.emplace(e.get(),slot);
+      for(const auto &arg:{use.key,use.input})if(arg&&arg->type.heap())allocateNumeric(arg);
+    }
+    if(e->kind==Expr::Call){
+      if(numericTarget(e->text)){
+        for(const auto &arg:e->args)if(arg->type.heap())allocateNumeric(arg);
+      }else if(borrowsProbe(e->text))allocateNumeric(e->args[1]);
+      else if(returnsWords(e->text) && !numericSlots.contains(e.get()))
+        outputSlots[e.get()]=allocateWords(e);
+    }
     if(e->kind==Expr::Binary&&(e->text=="&&"||e->text=="||")){
       shortSlots[e.get()]=allocateSlot(Type::Bool,e->span);
     }
@@ -638,10 +1156,40 @@ class Emitter {
     }
     for(auto a:e->args)allocateExpr(a);
   }
-  void allocate(const std::vector<S> &body){
+  void allocate(const std::vector<S> &body,bool inLoop=false){
     for(auto s:body){
       if(s->kind==Stmt::Let||s->kind==Stmt::Var){
-        auto n=allocateSlot(s->type,s->span);slots[s.get()]=n;
+        if(collectionPlan.unboxed.contains(s.get()) && !collectionPlan.operations.contains(s->expr.get()))
+          allocateNumeric(s->expr);
+        if(numericFunction && s->kind==Stmt::Var && s->type.kind==Type::List &&
+           s->type.element->kind==Type::Record && s->expr->kind==Expr::List && s->expr->args.empty() &&
+           numericWords(p,*s->type.element) && privateArray(p,*numericFunction,*s,context->readers))
+          privateArrays.insert(s->name);
+        if(numericFunction && numericSlots.size()<64 && s->kind==Stmt::Let &&
+           s->type.kind==Type::Record && s->expr->kind==Expr::Call &&
+           (returnsWords(s->expr->text) || flatConstructor(p,s->expr)) &&
+           projectedOnly(numericFunction->body,s->name,context->packed,s.get(),
+                         &p,&context->records,&privateArrays))allocateNumeric(s->expr);
+        const bool readerItem=!readerAlias.empty() && s->expr->kind==Expr::Index &&
+            s->expr->args[0]->kind==Expr::Name && s->expr->args[0]->text==readerAlias;
+        if(numericFunction && (readerItem || numericSlots.size()<64) && s->kind==Stmt::Let && s->type.kind==Type::Record &&
+           s->expr->kind==Expr::Index && s->expr->args[0]->kind==Expr::Name &&
+           numericWords(p,s->type) &&
+           projectedOnly(numericFunction->body,s->name,context->packed,s.get(),
+                         &p,&context->records,&privateArrays)){
+          allocateNumeric(s->expr);
+          if(inLoop)rowCandidates.insert(s->expr->args[0]->text);
+        }else if(numericFunction && !numericFunction->closure && inLoop && !readerItem &&
+                 borrowedItems.size()<64 &&
+                 s->kind==Stmt::Let && s->type.kind==Type::Record &&
+                 s->expr->kind==Expr::Index && s->expr->args[0]->kind==Expr::Name &&
+                 s->expr->args[0]->type.kind==Type::List &&
+                 !privateArrays.contains(s->expr->args[0]->text) &&
+                 (s->expr->args[1]->kind==Expr::Name || s->expr->args[1]->kind==Expr::Integer) &&
+                 onlyRecordReads(p,*numericFunction,s->name,s.get(),context->records.views)){
+          borrowedItems.insert(s.get());
+        }
+        auto n=allocateSlot(s->type,s->span,true);slots[s.get()]=n;
         if(s->type.heap())writeSlot(null(s->type,s->span),n,s->span);
       }
 
@@ -650,12 +1198,12 @@ class Emitter {
       if(s->kind==Stmt::CatchClause){auto &entries=catchSlots[s.get()];auto t=s->type==Type::Unknown?Type(Type::Str):s->type;auto slot=allocateSlot(t,s->span);if(t.heap())writeSlot(null(t,s->span),slot,s->span);entries.push_back(slot);if(s->type==Type::Unknown){auto message=allocateSlot(Type::Str,s->span);writeSlot(null(Type::Str,s->span),message,s->span);entries.push_back(message);}}
 
       if(s->kind==Stmt::Finally){auto slot=allocateSlot(Type::Str,s->span);writeSlot(null(Type::Str,s->span),slot,s->span);catchSlots[s.get()]={slot};}
-      allocateExpr(s->expr);childBlocks(s,[&](const auto &body){allocate(body);});
+      allocateExpr(s->expr);childBlocks(s,[&](const auto &body){allocate(body,inLoop || s->kind==Stmt::While);});
     }
   }
-  Value get(Value base,Value index,Type result,Span span){
+  Value get(Value base,Value index,Type result,Span span,bool owned=true){
     auto value=call(result.heap()?"nex_collection_get_heap":"nex_collection_get_i64",{base,index,constant(span.line,Type::I64,span)},result.heap()?result:Type(Type::I64),span);
-    release(base,span);return fromScalar(value,result,span);
+    if(owned)release(base,span);return fromScalar(value,result,span);
   }
   void patternBranch(Value condition,const std::string &failure,Span span){auto yes=label();line("cf.cond_br "+condition.name+", ^"+yes+", ^"+failure,span);blockLabel(yes);}
   Value equalScalar(Value a,Value b,Span span){auto value=fresh();line(value+" = arith.cmpi eq, "+a.name+", "+b.name+" : "+ty(a.type),span);return {value,Type::Bool};}
@@ -692,7 +1240,1293 @@ class Emitter {
     }
     Value result{"",Type::Unit};if(!all){blockLabel(end);if(e->type!=Type::Unit)result=load(output,e->span);cleanup(scopes.back(),e->span);}scopes.pop_back();return {result,all};
   }
-  Value expression(E e){
+  bool directFloats() const {return context && context->numericApplication;}
+
+  // Binary64 values enter arithmetic finite and with a canonical +0.
+  // Adding less than half an ulp at DBL_MAX cannot round to infinity.
+  // Sums/differences are integral multiples of the least subnormal, so a
+  // zero result is exact and positive in round-to-nearest. Positive factors
+  // in (1/2,1] also cannot round a negative subnormal to negative zero.
+  static bool finiteByConstruction(const std::string &op,const E &e){
+    constexpr uint64_t halfUlpAtMax=uint64_t(970+1023)<<52;
+    constexpr uint64_t half=UINT64_C(0x3fe0000000000000);
+    constexpr uint64_t one=UINT64_C(0x3ff0000000000000);
+    constexpr uint64_t two=UINT64_C(0x4000000000000000);
+    for(size_t i=0;i<2;++i){
+      const auto &operand=e->args[i];
+      if(operand->kind!=Expr::Floating)continue;
+      auto bits=uint64_t(operand->number);
+      if((op=="add"||op=="sub") && (bits&INT64_MAX)<halfUlpAtMax)return true;
+      if(op=="mul" && bits>half && bits<=one)return true;
+      if(op=="div" && i==1 && bits>=one && bits<two)return true;
+    }
+    return false;
+  }
+
+  // Ordered |x| < infinity rejects both NaNs and infinities. Keep the
+  // check in FP registers on targets that can compare directly.
+  std::string finiteFloats(const std::string &value,bool pair,Span span){
+    std::string type=pair?"vector<2xf64>":"f64";
+    std::string limit=pair?"dense<0x7FF0000000000000>":"0x7FF0000000000000";
+    auto magnitude=fresh(),infinity=fresh(),finite=fresh();
+    line(magnitude+" = llvm.intr.fabs("+value+") : ("+type+") -> "+type,span);
+    line(infinity+" = arith.constant "+limit+" : "+type,span);
+    line(finite+" = arith.cmpf olt, "+magnitude+", "+infinity+" : "+type,span);
+    if(!pair)return finite;
+    auto flags=fresh(),both=fresh(),ok=fresh();
+    line(flags+" = llvm.bitcast "+finite+" : vector<2xi1> to i2",span);
+    line(both+" = arith.constant -1 : i2",span);
+    line(ok+" = arith.cmpi eq, "+flags+", "+both+" : i2",span);
+    return ok;
+  }
+  // Only multiplication and division can produce -0 from canonical
+  // operands. Adding +0 under round-to-nearest preserves all other finite
+  // bit patterns, including subnormals. No fast-math flags or contraction.
+  std::string canonicalFloat(const std::string &value,const std::string &op,bool pair,Span span){
+    if(op!="mul" && op!="div")return value;
+    std::string type=pair?"vector<2xf64>":"f64";
+    std::string literal=pair?"dense<0.0>":"0.0";
+    auto zero=fresh(),canonical=fresh();
+    line(zero+" = arith.constant "+literal+" : "+type,span);
+    line(canonical+" = arith.addf "+value+", "+zero+" : "+type,span);
+    return canonical;
+  }
+  // Only used inside the standalone application's default floating environment.
+  // Replay non-finite operations in the runtime for the original diagnostic.
+  Value checkedFloat(const std::string &op,Value a,Value b,const E &e){
+    auto span=e->span;
+    auto answer=fresh();
+    line(answer+" = arith."+op+"f "+a.name+", "+b.name+" : f64",span);
+    if(finiteByConstruction(op,e))return {answer,Type::F64};
+    auto ok=finiteFloats(answer,false,span);
+    auto slow=label(),done=label();
+    line("cf.cond_br "+ok+", ^"+done+", ^"+slow,span);
+    blockLabel(slow);
+    call("nex_f64_"+op,{a,b,constant(span.line,Type::I64,span)},Type::F64,span);
+    line("llvm.unreachable",span);
+    blockLabel(done);
+    return {canonicalFloat(answer,op,false,span),Type::F64};
+  }
+  // A true min/max over canonical finite operands can use the LLVM
+  // intrinsic. Equal operands have the same bits, including zero.
+  std::string extreme(const std::string &name)const{
+    auto found=context->selectors.find(name);
+    if(found==context->selectors.end())return {};
+    const auto &s=found->second;
+    if(s.left==s.right || s.yes==s.no ||
+       (s.predicate!=">" && s.predicate!=">=" && s.predicate!="<" && s.predicate!="<="))return {};
+    return (s.yes==s.left)==(s.predicate.front()=='>')?"maxnumf":"minnumf";
+  }
+  // Only adjacent, independent bindings in a private scalar leaf. Inputs
+  // are registers or fields in already checked word arrays. There is one
+  // potentially trapping operation per lane, with no intervening effects.
+  bool pairShape(const E &a,const E &b,const std::string &first,unsigned &ops)const{
+    if(a->type!=Type::F64 || b->type!=Type::F64)return false;
+    auto input=[&](E e){
+      if(e->kind==Expr::Floating)return true;
+      while(e->kind==Expr::Field)e=e->args[0];
+      return e->kind==Expr::Name && e->text!=first;
+    };
+    if(input(a) && input(b))return true;
+    if(a->kind!=b->kind || a->text!=b->text || a->args.size()!=2 || b->args.size()!=2)return false;
+    if(a->kind==Expr::Binary){
+      if(++ops>1 || (a->text!="+" && a->text!="-" && a->text!="*" && a->text!="/"))return false;
+    }else if(a->kind!=Expr::Call || extreme(a->text).empty())return false;
+    return pairShape(a->args[0],b->args[0],first,ops) && pairShape(a->args[1],b->args[1],first,ops);
+  }
+  std::string joinPair(Value left,Value right,Span span){
+    auto undef=fresh(),first=fresh(),both=fresh();
+    auto put=[&](const std::string &dest,const std::string &src,Value scalar,int lane){
+      auto index=constant(lane,Type::I64,span);
+      line(dest+" = llvm.insertelement "+scalar.name+", "+src+"["+index.name+" : i64] : vector<2xf64>",span);
+    };
+    line(undef+" = llvm.mlir.undef : vector<2xf64>",span);
+    put(first,undef,left,0);put(both,first,right,1);
+    return both;
+  }
+  Value pairLane(const std::string &pair,int lane,Span span){
+    auto index=constant(lane,Type::I64,span);
+    auto value=fresh();
+    line(value+" = llvm.extractelement "+pair+"["+index.name+" : i64] : vector<2xf64>",span);
+    return {value,Type::F64};
+  }
+  std::string emitPair(const E &a,const E &b){
+    if(a->kind!=Expr::Call && a->kind!=Expr::Binary){
+      auto x=expression(a);
+      auto y=expression(b);
+      return joinPair(x,y,a->span);
+    }
+    auto left=emitPair(a->args[0],b->args[0]);
+    auto right=emitPair(a->args[1],b->args[1]);
+    SiteScope site(activeSite,sites.at(a.get()));
+    auto result=fresh();
+    auto span=a->span;
+    if(a->kind==Expr::Call){
+      line(result+" = arith."+extreme(a->text)+" "+left+", "+right+" : vector<2xf64>",span);
+      return result;
+    }
+    static const std::map<std::string,std::string> arithmetic={{"+","add"},{"-","sub"},{"*","mul"},{"/","div"}};
+    const auto &op=arithmetic.at(a->text);
+    line(result+" = arith."+op+"f "+left+", "+right+" : vector<2xf64>",span);
+    auto ok=finiteFloats(result,true,span);
+    auto slow=label(),done=label();
+    line("cf.cond_br "+ok+", ^"+done+", ^"+slow,span);
+    blockLabel(slow);
+    // At least one lane is non-finite. Replay just the arithmetic in
+    // source order at the original sites. No input expression runs twice.
+    for(int i=0;i<2;++i){
+      const auto &expr=i?b:a;
+      SiteScope lane(activeSite,sites.at(expr.get()));
+      auto at=expr->span;
+      call("nex_f64_"+op,{pairLane(left,i,at),pairLane(right,i,at),
+           constant(at.line,Type::I64,at)},Type::F64,at);
+    }
+    line("llvm.unreachable",span);
+    blockLabel(done);
+    return canonicalFloat(result,op,true,span);
+  }
+  bool emitPairedBindings(const S &a,const S &b){
+    if(a->type.narrow()||b->type.narrow())return false;
+    if(a->kind!=Stmt::Let || b->kind!=Stmt::Let || !numericFunction ||
+       !context->leaves.contains(numericFunction->name))return false;
+    unsigned operations=0;
+    if(!pairShape(a->expr,b->expr,a->name,operations) || !operations)return false;
+    auto pair=emitPair(a->expr,b->expr);
+    for(int i=0;i<2;++i){
+      const auto &s=i?b:a;
+      SiteScope site(activeSite,sites.at(s.get()));
+      auto slot=slots.at(s.get());
+      setSlotOwner(slot);
+      store(pairLane(pair,i,s->span),slot,s->span);
+      debug.scope=debug.block(s->span);
+      describeStorage(s->name,s->type,s->span,slot);
+      scopes.back()[s->name]={slot,s->type,true};
+    }
+    return true;
+  }
+  Value compareFloat(const std::string &op,Value a,Value b,Span span){
+    static const std::map<std::string,std::string> predicates{
+      {"==","oeq"},{"!=","one"},{"<","olt"},{"<=","ole"},{">","ogt"},{">=","oge"}};
+    auto value=fresh();
+    line(value+" = arith.cmpf "+predicates.at(op)+", "+a.name+", "+b.name+" : f64",span);
+    return {value,Type::Bool};
+  }
+  // Lower a complete for-in count to a straight reduction. The generated
+  // iteration binding guarantees one bounded index per snapshot element.
+  // Count starts at zero and grows by at most one on each iteration, so
+  // neither the count nor the index can overflow i64. No arithmetic inside
+  // the predicate is speculated. LLVM chooses vector width and the tail.
+  void tryCountLoop(const Function &f){
+    if(f.foreign || f.closure || f.sourceRequires || f.sourceEnsures || !f.effects.empty() ||
+       f.body.size()!=3 || f.result!=Type(Type::I64) || f.params.size()!=2 ||
+       f.params[0].type.kind!=Type::List ||
+       (f.params[1].type!=Type::F64 && f.params[1].type!=Type::I64))return;
+    const auto &counter=f.body[0],&scope=f.body[1],&ret=f.body[2];
+    auto name=[](const E &e,const std::string &n){return e && e->kind==Expr::Name && e->text==n;};
+    auto literal=[](const E &e,int n){return e && e->kind==Expr::Integer && e->number==n;};
+    if(counter->kind!=Stmt::Var || counter->type!=Type(Type::I64) || !literal(counter->expr,0) ||
+       ret->kind!=Stmt::Return || !name(ret->expr,counter->name) ||
+       scope->kind!=Stmt::If || scope->expr->kind!=Expr::Boolean || !scope->expr->number ||
+       !scope->alternative.empty() || scope->body.size()!=3)return;
+    const auto &snapshot=scope->body[0],&loop=scope->body[2];
+    if(snapshot->kind!=Stmt::Let || !name(snapshot->expr,f.params[0].name) ||
+       loop->kind!=Stmt::While || loop->body.size()!=3)return;
+    const auto &item=loop->body[0],&branch=loop->body[2];
+    if(!item->iterationBinding || branch->kind!=Stmt::If ||
+       branch->body.size()!=1 || !branch->alternative.empty())return;
+    const auto &increment=branch->body[0];
+    if(increment->kind!=Stmt::Assign || increment->name!=counter->name ||
+       increment->expr->kind!=Expr::Binary || increment->expr->text!="+" ||
+       !name(increment->expr->args[0],counter->name) || !literal(increment->expr->args[1],1))return;
+    const auto &cmp=branch->expr;
+    if(cmp->kind!=Expr::Binary || cmp->type!=Type::Bool ||
+       cmp->args[0]->type!=f.params[1].type || !name(cmp->args[1],f.params[1].name) ||
+       std::set<std::string>{f.params[0].name,f.params[1].name,counter->name,item->name}.size()!=4)return;
+    auto source=cmp->args[0];
+    unsigned offset=0;
+    if(source->kind==Expr::Field && item->type.kind==Type::Record){
+      const auto &fields=p.structure(item->type.name).fields;
+      for(int64_t i=0;i<source->number;++i)offset+=numericWords(p,fields.at(i).type);
+      source=source->args[0];
+    }
+    const unsigned width=numericWords(p,item->type);
+    if(!width || offset>=width || !name(source,item->name))return;
+    static const std::map<std::string,std::string> predicates={
+      {"==","eq"},{"!=","ne"},{"<","slt"},{"<=","sle"},{">","sgt"},{">=","sge"}};
+    if(!predicates.contains(cmp->text))return;
+
+    auto span=scope->span;
+    SiteScope site(activeSite,sites.at(scope.get()));
+    auto number=[&](int64_t n){return constant(n,Type::I64,span);};
+    auto zero=number(0),one=number(1),stride=number(width),field=number(1+offset);
+    auto rows=call("nex_numeric_rows",{lookup(f.params[0].name),stride},Type::Str,span);
+    auto count=load({rows.name,Type::I64,true},span,false);
+    auto valid=fresh(),start=label(),body=label(),fallback=label(),done=label();
+    line(valid+" = arith.cmpi ugt, "+count.name+", "+zero.name+" : i64",span);
+    line("cf.cond_br "+valid+", ^"+start+", ^"+fallback,span);
+    blockLabel(start);
+    line("cf.br ^"+body+"("+zero.name+", "+zero.name+" : i64, i64)",span);
+    auto index=fresh(),hits=fresh(),base=fresh(),pos=fresh(),ptr=fresh();
+    blockLabel(body+"("+index+" : i64, "+hits+" : i64)");
+    line(base+" = arith.muli "+index+", "+stride.name+" : i64",span);
+    line(pos+" = arith.addi "+base+", "+field.name+" : i64",span);
+    line(ptr+" = llvm.getelementptr "+rows.name+"["+pos+"] : (!llvm.ptr, i64) -> !llvm.ptr, i64",span);
+    auto word=load({ptr,Type::I64,true},span,false);
+    auto limit=lookup(f.params[1].name);
+    Value match;
+    if(limit.type==Type::F64)match=compareFloat(cmp->text,fromScalar(word,Type::F64,span),limit,cmp->span);
+    else{
+      match={fresh(),Type::Bool};
+      line(match.name+" = arith.cmpi "+predicates.at(cmp->text)+", "+word.name+", "+limit.name+" : i64",cmp->span);
+    }
+    auto total=fresh(),next=fresh(),again=fresh();
+    line(total+" = arith.addi "+hits+", "+asI64(match,span).name+" : i64",span);
+    line(next+" = arith.addi "+index+", "+one.name+" : i64",span);
+    line(again+" = arith.cmpi ult, "+next+", "+count.name+" : i64",span);
+    line("cf.cond_br "+again+", ^"+body+"("+next+", "+total+" : i64, i64), ^"+done,span);
+    blockLabel(done);
+    returnValue({total,Type::I64},ret->span);
+    // Empty or unavailable view. The ordinary loop handles both cases.
+    blockLabel(fallback);
+  }
+  // Resolve a chain of projections into its stack offset. No evaluation is
+  // skipped here: the only possible base is an already initialized binding.
+  std::optional<Value> numericAddress(const E &e){
+    if(e->kind==Expr::Name){
+      auto value=lookup(e->text);
+      if(numericBindings.contains(value.name))return value;
+      return {};
+    }
+    if(e->kind!=Expr::Field)return {};
+    auto parent=numericAddress(e->args[0]);
+    if(!parent)return {};
+    const auto &record=p.structure(parent->type.name);
+    unsigned offset=0;
+    for(int64_t i=0;i<e->number;++i)offset+=numericWords(p,record.fields.at(i).type);
+    auto address=fresh();
+    line(address+" = llvm.getelementptr "+parent->name+"["+std::to_string(offset)+
+         "] : (!llvm.ptr) -> !llvm.ptr, i64",e->span);
+    return Value{address,e->type};
+  }
+  std::string wordAddress(const std::string &base,size_t index,Span span){
+    if(!index)return base;
+    auto field=fresh();
+    line(field+" = llvm.getelementptr "+base+"["+std::to_string(index)+
+         "] : (!llvm.ptr) -> !llvm.ptr, i64",span);
+    return field;
+  }
+  // The destination is fresh storage, disjoint from all inputs. Evaluate
+  // fields once, in checked source order, and expose them only after success.
+  void constructWords(const E &ctor,const std::string &destination){
+    SiteScope site(activeSite,sites.at(ctor.get()));
+    for(size_t i=0;i<ctor->args.size();++i){
+      const auto &arg=ctor->args[i];
+      auto field=asI64(expression(arg),arg->span);
+      writeSlot(field,wordAddress(destination,i,arg->span),arg->span);
+    }
+  }
+  Value boxedRecord(const std::string &typeName,Type type,const std::vector<Value> &fields,Span span){
+    const auto &record=p.structure(typeName);
+    auto c=[&](int64_t n){return constant(n,Type::I64,span);};
+    auto result=call("nex_record_new",{c(record.fields.size())},type,span);
+    auto name=rawBytes(record.name,span);
+    call("nex_record_name",{result,name,c(record.name.size())},Type::Unit,span);
+    for(size_t i=0;i<fields.size();++i){
+      const auto &label=record.fields[i].name;
+      auto pointer=rawBytes(label,span);
+      call("nex_record_field_name",{result,c(i),pointer,c(label.size())},Type::Unit,span);
+      if(fields[i].type.heap())call("nex_record_init_heap",{result,c(i),fields[i]},Type::Unit,span);
+      else call("nex_record_init_i64",{result,c(i),asI64(fields[i],span),c(scalarTag(fields[i].type))},Type::Unit,span);
+    }
+    return result;
+  }
+  // Private factories write into the first argument. A general expression
+  // materialises an owned record at the escape point. A proven projection,
+  // array append or private call reads the result words directly.
+  Value factoryCall(const E &e,const std::string &destination,bool escaping){
+    Value storage{destination,e->type};
+    std::vector<Value> args{storage};
+    const bool borrow=simpleBorrowedCall(e);
+    for(const auto &a:e->args)
+      args.push_back(borrow && a->type.heap()?load(lookup(a->text),a->span,false):expression(a));
+    if(context->records.views.contains(e->text)){
+      auto input=args[1];
+      if(!recordViews.contains(input.name))
+        args[1]=call("nex_numeric_view",{input},input.type,e->span);
+      call(nativeSymbol(e->text),args,Type::Unit,e->span);
+      if(!borrow)release(input,e->span);
+    }else{
+      call(nativeSymbol(e->text),args,Type::Unit,e->span);
+      if(!borrow)for(size_t i=1;i<args.size();++i)release(args[i],e->span);
+    }
+    if(!escaping)return storage;
+    const auto &record=p.structure(e->type.name);
+    std::vector<Value> fields;
+    for(size_t i=0;i<record.fields.size();++i){
+      auto word=load({wordAddress(destination,i,e->span),Type::I64,true},e->span,false);
+      fields.push_back(fromScalar(word,record.fields[i].type,e->span));
+    }
+    return boxedRecord(e->type.name,e->type,fields,e->span);
+  }
+  Value callWithProbe(const E &e){
+    // The first argument is a borrowed list, the second a numeric record.
+    // Preserve the list snapshot across any non-trivial later expressions.
+    const auto &first=e->args[0];
+    const bool borrow=simpleBorrowedCall(e);
+    auto owner=borrow?load(lookup(first->text),first->span,false):expression(first);
+    std::vector<Value> args{owner,packNumeric(e->args[1])};
+    for(size_t i=2;i<e->args.size();++i)args.push_back(expression(e->args[i]));
+    auto result=call(nativeSymbol(e->text),args,e->type,e->span);
+    if(!borrow)release(owner,e->span);
+    return result;
+  }
+  // The immutable traversal snapshot owns (or borrows) the same rows for
+  // the entire loop. A failed view has count zero even for a nonempty list,
+  // so keep the actual list length separate for the fallback path.
+  void bindRows(const std::string &binding,Value owner,unsigned width,Span span){
+    auto base=call("nex_numeric_rows",{owner,constant(width,Type::I64,span)},Type::Str,span);
+    auto count=load({base.name,Type::I64,true},span,false);
+    rowViews[binding]={base,count};
+  }
+  // Keep the public aggregate ABI and hoist packing out of scalar traversal.
+  // A slice or mapped window retains its backing store. Select a view
+  // only for immutable parameters and lets that are actually indexed.
+  void selectByteViews(const std::vector<S> &body){
+    auto visit=[&](auto &&self,const E &e)->void{
+      if(!e)return;
+      if(e->kind==Expr::Index && e->args[0]->kind==Expr::Name && e->args[0]->type==Type::Bytes)
+        indexedBytes.insert(e->args[0]->text);
+      for(const auto &arg:e->args)self(self,arg);
+    };
+    for(const auto &s:body){
+      visit(visit,s->expr);
+      childBlocks(s,[&](const auto &block){selectByteViews(block);});
+    }
+  }
+  void bindBytes(const std::string &slot,Value owner,Span span){
+    auto data=call("nex_bytes_view",{owner},Type::Bytes,span);
+    auto length=call("nex_length",{owner},Type::I64,span);
+    byteViews[slot]={data,length};
+  }
+  Value byteRead(const E &e,Value owner,ByteView view){
+    auto span=e->span;
+    auto index=expression(e->args[1]);
+    auto valid=fresh(),fast=label(),bad=label();
+    line(valid+" = arith.cmpi ult, "+index.name+", "+view.length.name+" : i64",span);
+    line("cf.cond_br "+valid+", ^"+fast+", ^"+bad,span);
+    blockLabel(bad);
+    if(localWindows.contains(owner.name))
+      call("nex_window_bounds",{constant(span.line,Type::I64,span)},Type::Unit,span);
+    else call("nex_collection_get_i64",{load(owner,span,false),index,constant(span.line,Type::I64,span)},Type::I64,span);
+    line("llvm.unreachable",span);
+    blockLabel(fast);
+    auto address=fresh(),octet=fresh(),result=fresh();
+    line(address+" = llvm.getelementptr "+view.data.name+"["+index.name+"] : (!llvm.ptr, i64) -> !llvm.ptr, i8",span);
+    line(octet+" = llvm.load "+address+" : !llvm.ptr -> i8",span);
+    line(result+" = arith.extui "+octet+" : i8 to i64",span);
+    return {result,Type::I64};
+  }
+  // The view follows an immutable binding, never a reassignable slot.
+  void bindFixed(const std::string &binding,Value owner,Type array,Span span){
+    if(!localValues||!array.fixed()||!array.extent())return;
+    auto t=*array.element;
+    if(t.kind!=Type::I64&&t.kind!=Type::F64)return;
+    const int tag=t.name=="u8"?0:t.name=="i32"?1:t.name=="f32"?2:t.kind==Type::I64?3:4;
+    fixedViews[binding]=call("nex_fixed_elements",
+        {owner,constant(array.extent(),Type::I64,span),constant(tag,Type::I64,span)},Type::Str,span);
+  }
+  // A short scalar block can share a budget check. Any possible exit,
+  // callback, mutation of either bound or nested loop retains normal polls.
+  bool tryScalarBatch(const S &s){
+    if(!localValues || !localValues->effects.empty() ||
+       s->body.empty() || s->expr->kind!=Expr::Binary || s->expr->text!="<")return false;
+    const auto &index=s->expr->args[0],&limit=s->expr->args[1];
+    if(index->kind!=Expr::Name || index->type!=Type(Type::I64) ||
+       (limit->kind!=Expr::Name && limit->kind!=Expr::Integer) ||
+       (limit->kind==Expr::Name && index->text==limit->text))return false;
+    const auto &step=s->body.back();
+    if(step->kind!=Stmt::Assign || step->name!=index->text || step->expr->kind!=Expr::Binary ||
+       step->expr->text!="+" || step->expr->args[0]->kind!=Expr::Name ||
+       step->expr->args[0]->text!=index->text || step->expr->args[1]->kind!=Expr::Integer ||
+       step->expr->args[1]->number!=1)return false;
+    size_t cost=0;
+    auto scalar=[&](auto &&self,const E &e)->bool{
+      if(!e || ++cost>32 || e->type.heap() || (e->type==Type::F64 && !scopedArithmeticActive && !directFloats()))return false;
+      if(e->kind==Expr::Integer || e->kind==Expr::Floating || e->kind==Expr::Name || e->kind==Expr::Boolean)
+        return true;
+      return e->kind==Expr::Binary && e->text!="/" && e->text!="%" &&
+             self(self,e->args[0]) && self(self,e->args[1]);
+    };
+    auto simple=[&](auto &&self,const std::vector<S> &body)->bool{
+      for(const auto &statement:body){
+        if(!scalar(scalar,statement->expr))return false;
+        if(statement->kind==Stmt::If){
+          if(!self(self,statement->body) || !self(self,statement->alternative))return false;
+        }else if(statement->kind!=Stmt::Assign ||
+                 (statement!=step && statement->name==index->text) ||
+                 (limit->kind==Expr::Name && statement->name==limit->text))return false;
+      }
+      return true;
+    };
+    if(!simple(simple,s->body))return false;
+    // Summarize only pure, one-accumulator loops. Evaluate literals using
+    // the ordinary lowering and leave unrelated statements in source order.
+    const auto &update=s->body.front();
+    const auto &value=update->expr;
+    auto binary=[](const E &e,std::string_view op){
+      return e && e->kind==Expr::Binary && e->text==op;
+    };
+    auto accumulator=[&](const E &e){
+      return e->kind==Expr::Name && e->text==update->name;
+    };
+    const bool candidate=update->kind==Stmt::Assign && update!=step &&
+      binary(value,"+") && value->type.narrow();
+    const auto fp=candidate && s->body.size()==2 && value->type.name=="f32" &&
+      (directFloats() || scopedArithmeticActive) && binary(value->args[0],"*") &&
+      accumulator(value->args[0]->args[0]) &&
+      value->args[0]->args[1]->kind==Expr::Floating && value->args[1]->kind==Expr::Floating &&
+      finiteSingle(value->args[0],"mul") && finiteSingle(value,"add");
+    int64_t modulus=0,stride=0;
+    if(candidate && s->body.size()==3 && value->type.kind==Type::I64 &&
+       accumulator(value->args[0]) && value->args[1]->kind==Expr::Integer){
+      const auto &guard=s->body[1];
+      if(guard->kind==Stmt::If && guard->alternative.empty() && guard->body.size()==1 &&
+         binary(guard->expr,">=") && accumulator(guard->expr->args[0]) &&
+         guard->expr->args[1]->kind==Expr::Integer){
+        const auto &wrap=guard->body.front();
+        const int64_t m=guard->expr->args[1]->number,inc=value->args[1]->number;
+        if(wrap->kind==Stmt::Assign && wrap->name==update->name && binary(wrap->expr,"-") &&
+           accumulator(wrap->expr->args[0]) && wrap->expr->args[1]->kind==Expr::Integer &&
+           wrap->expr->args[1]->number==m && inc>0 && inc<m &&
+           m<=native_ranges::limits(value->type).hi-inc+1 && m<=INT32_MAX){
+          modulus=m;
+          stride=inc;
+        }
+      }
+    }
+    if(directFloats() && !modulus && !fp)return false;
+    auto span=s->span;
+    auto condition=label(),body=label(),end=label();
+    line("cf.br ^"+condition,span);
+    blockLabel(condition);
+    auto start=expression(index),bound=expression(limit);
+    auto stop=directFloats()?bound:call("nex_loop_limit",{start,bound,constant(span.line,Type::I64,span)},Type::I64,span);
+    auto enter=fresh();
+    line(enter+" = arith.cmpi slt, "+start.name+", "+bound.name+" : i64",span);
+    line("cf.cond_br "+enter+", ^"+body+", ^"+end,span);
+    blockLabel(body);
+    // A request grants bounded chunks. Neither transformation skips a
+    // poll or charges fewer logical steps than the corresponding loop.
+    if(fp || modulus){
+      auto acc=lookup(update->name),seed=load(acc,span);
+      auto resume=[&](Value result){
+        store(result,acc.name,span);
+        store(stop,lookup(index->text).name,span);
+        line("cf.br ^"+(directFloats()?end:condition),span);
+      };
+      if(fp){
+        auto scale=expression(value->args[0]->args[1]);
+        auto bias=expression(value->args[1]);
+        resume(call("nex_f32_recurrence",{seed,scale,bias,start,stop},value->type,span));
+        blockLabel(end);
+        return true;
+      }
+      // Check the seed at runtime. If it is outside [0,m) the first
+      // increment might overflow or a single subtraction might not wrap.
+      auto m=constant(modulus,Type::I64,span),inc=constant(stride,Type::I64,span);
+      auto inside=fresh(),fast=label(),slow=label();
+      line(inside+" = arith.cmpi ult, "+seed.name+", "+m.name+" : i64",span);
+      line("cf.cond_br "+inside+", ^"+fast+", ^"+slow,span);
+      blockLabel(fast);
+      auto count=fresh(),reduced=fresh(),distance=fresh(),sum=fresh(),result=fresh();
+      // Unsigned subtraction handles even an interval spanning INT64_MIN
+      // through INT64_MAX. Reduce before multiplying to fit in 63 bits.
+      line(count+" = arith.subi "+stop.name+", "+start.name+" : i64",span);
+      line(reduced+" = arith.remui "+count+", "+m.name+" : i64",span);
+      line(distance+" = arith.muli "+reduced+", "+inc.name+" : i64",span);
+      line(sum+" = arith.addi "+seed.name+", "+distance+" : i64",span);
+      line(result+" = arith.remui "+sum+", "+m.name+" : i64",span);
+      resume({result,value->type});
+      blockLabel(slow);
+    }
+    statements(s->body);
+    auto next=expression(index);
+    auto more=fresh();
+    line(more+" = arith.cmpi slt, "+next.name+", "+stop.name+" : i64",span);
+    line("cf.cond_br "+more+", ^"+body+", ^"+condition,span);
+    blockLabel(end);
+    return true;
+  }
+  // Recognize a plain forward reduction, including the equivalent for-in.
+  // Only the accumulator and the induction variable can change. Keep the
+  // complete checked loop for bad bounds or a possible prefix overflow.
+  bool tryFixedSum(const S &s,const std::string &fallback,const std::string &end){
+    if(!localValues||s->expr->kind!=Expr::Binary||s->expr->text!="<")return false;
+    const auto &body=s->body;
+    const bool iteration=body.size()==3&&body[0]->iterationBinding;
+    if(!iteration&&body.size()!=2)return false;
+    const auto &step=body[1],&add=body[iteration?2:0];
+    auto named=[](const E &e,const std::string &n){return e->kind==Expr::Name&&e->text==n;};
+    auto increment=[&](const S &statement){
+      const auto &e=statement->expr;
+      return statement->kind==Stmt::Assign&&e->kind==Expr::Binary&&e->text=="+"&&
+             named(e->args[0],statement->name);
+    };
+    if(!increment(step)||!increment(add)||!named(s->expr->args[0],step->name)||
+       step->expr->type!=Type(Type::I64)||step->expr->args[1]->kind!=Expr::Integer||
+       step->expr->args[1]->number!=1||add->expr->type!=Type::scalar("i32"))return false;
+    auto input=add->expr->args[1];
+    if(iteration){
+      if(!named(input,body[0]->name))return false;
+      input=body[0]->expr;
+    }
+    if(input->kind!=Expr::Index||input->args[0]->kind!=Expr::Name||
+       !named(input->args[1],step->name)||!input->args[0]->type.fixed())return false;
+    const auto &source=input->args[0];
+    const auto &bound=s->expr->args[1];
+    int64_t count=source->type.extent();
+    if(bound->kind==Expr::Integer){
+      if(bound->number>count)return false;
+      count=bound->number;
+    }else if(bound->kind!=Expr::Call||bound->text!="len"||
+             bound->args.size()!=1||!named(bound->args[0],source->text))return false;
+    auto binding=lookup(source->text);
+    if(count<=0||!fixedViews.contains(binding.name))return false;
+    auto span=s->span;
+    const auto &base=fixedViews.at(binding.name);
+    auto acc=lookup(add->name),counter=lookup(step->name);
+    auto initial=load(acc,span),start=load(counter,span),limit=constant(count,Type::I64,span);
+    auto room=call("nex_fixed_sum_safe",{base,initial},Type::I64,span);
+    auto inside=fresh(),allowed=fresh(),safe=fresh(),seed=fresh(),loop=label(),done=label();
+    line(inside+" = arith.cmpi ult, "+start.name+", "+limit.name+" : i64",span);
+    line(allowed+" = arith.trunci "+room.name+" : i64 to i1",span);
+    line(safe+" = arith.andi "+inside+", "+allowed+" : i1",span);
+    line(seed+" = arith.trunci "+initial.name+" : i64 to i32",span);
+    // Full reductions can use the exact signed totals in the immutable
+    // view. A suffix still uses the checked/vectorized loop below.
+    if(count==source->type.extent()){
+      auto zero=constant(0,Type::I64,span);
+      auto first=fresh(),complete=fresh(),summary=label(),partial=label();
+      line(first+" = arith.cmpi eq, "+start.name+", "+zero.name+" : i64",span);
+      line(complete+" = arith.andi "+first+", "+safe+" : i1",span);
+      line("cf.cond_br "+complete+", ^"+summary+", ^"+partial,span);
+      blockLabel(summary);
+      auto total=call("nex_fixed_sum_full",{base,initial,limit,constant(span.line,Type::I64,span)},Type::I64,span);
+      store({total.name,acc.type},acc.name,span);
+      store(limit,counter.name,span);
+      line("cf.br ^"+end,span);
+      blockLabel(partial);
+    }
+    const auto grant=directFloats()?loop:label();
+    line("cf.cond_br "+safe+", ^"+grant+"("+start.name+", "+seed+" : i64, i32), ^"+fallback,span);
+    auto stop=limit;
+    if(!directFloats()){
+      auto at=fresh(),carry=fresh();
+      blockLabel(grant+"("+at+" : i64, "+carry+" : i32)");
+      stop=call("nex_reduction_limit",{{at,Type::I64},limit,constant(span.line,Type::I64,span)},Type::I64,span);
+      line("cf.br ^"+loop+"("+at+", "+carry+" : i64, i32)",span);
+    }
+    auto i=fresh(),sum=fresh(),address=fresh(),v=fresh(),total=fresh(),next=fresh(),again=fresh();
+    blockLabel(loop+"("+i+" : i64, "+sum+" : i32)");
+    auto one=constant(1,Type::I64,span);
+    line(address+" = llvm.getelementptr "+base.name+"["+i+"] : (!llvm.ptr, i64) -> !llvm.ptr, i32",span);
+    line(v+" = llvm.load "+address+" : !llvm.ptr -> i32",span);
+    line(total+" = arith.addi "+sum+", "+v+" : i32",span);
+    line(next+" = arith.addi "+i+", "+one.name+" : i64",span);
+    line(again+" = arith.cmpi ult, "+next+", "+stop.name+" : i64",span);
+    auto chunkEnd=directFloats()?done:label();
+    line("cf.cond_br "+again+", ^"+loop+"("+next+", "+total+" : i64, i32), ^"+chunkEnd,span);
+    if(!directFloats()){
+      blockLabel(chunkEnd);
+      auto more=fresh();
+      line(more+" = arith.cmpi ult, "+next+", "+limit.name+" : i64",span);
+      line("cf.cond_br "+more+", ^"+grant+"("+next+", "+total+" : i64, i32), ^"+done,span);
+    }
+    blockLabel(done);
+    if(!directFloats())call("nex_poll",{constant(span.line,Type::I64,span)},Type::Unit,span);
+    auto wide=fresh();
+    line(wide+" = arith.extsi "+total+" : i32 to i64",span);
+    store({wide,acc.type},acc.name,span);
+    store(limit,counter.name,span);
+    line("cf.br ^"+end,span);
+    return true;
+  }
+  Value fixedRead(const E &e,Value source,Value base){
+    auto span=e->span;
+    auto index=expression(e->args[1]);
+    // A request may decline a packed view. Read directly from the retained
+    // original in that case, including the original bounds diagnostic.
+    std::string merge,merged;
+    if(!directFloats()){
+      auto absent=fresh(),slow=label(),fast=label();
+      merge=label();merged=fresh();
+      line(absent+" = llvm.icmp \"eq\" "+base.name+", "+null(Type::Str,span).name+" : !llvm.ptr",span);
+      line("cf.cond_br "+absent+", ^"+slow+", ^"+fast,span);
+      blockLabel(slow);
+      auto word=call("nex_collection_get_i64",{load(source,span,false),index,constant(span.line,Type::I64,span)},Type::I64,span);
+      auto item=fromScalar(word,e->type,span);
+      line("cf.br ^"+merge+"("+item.name+" : "+ty(e->type)+")",span);
+      blockLabel(fast);
+    }
+    if(!ranges.indices.contains(e.get())){
+      auto limit=constant(source.type.extent(),Type::I64,span);
+      auto valid=fresh(),good=label(),bad=label();
+      line(valid+" = arith.cmpi ult, "+index.name+", "+limit.name+" : i64",span);
+      line("cf.cond_br "+valid+", ^"+good+", ^"+bad,span);
+      blockLabel(bad);
+      call("nex_collection_get_i64",{load(source,span,false),index,constant(span.line,Type::I64,span)},Type::I64,span);
+      line("llvm.unreachable",span);
+      blockLabel(good);
+    }
+    auto t=e->type;
+    auto width=typeName(t);
+    if(width=="u8")width="i8";
+    auto address=fresh(),value=fresh();
+    line(address+" = llvm.getelementptr "+base.name+"["+index.name+"] : (!llvm.ptr, i64) -> !llvm.ptr, "+width,span);
+    line(value+" = llvm.load "+address+" : !llvm.ptr -> "+width,span);
+    if(t.narrow()){
+      auto wide=fresh();
+      const std::string extend=width=="f32"?"extf":width=="i8"?"extui":"extsi";
+      line(wide+" = arith."+extend+" "+value+" : "+width+" to "+ty(t),span);
+      value=wide;
+    }
+    if(!merge.empty()){
+      line("cf.br ^"+merge+"("+value+" : "+ty(t)+")",span);
+      blockLabel(merge+"("+merged+" : "+ty(t)+")");value=merged;
+    }
+    return {value,t};
+  }
+  // Cursor pointers are compiler-private, bound once and borrowed from the
+  // normal owned handles. No generated code depends on STL layouts.
+  struct CursorIR {
+    Emitter &emitter;
+    Span span;
+    Value c(int64_t v){return emitter.constant(v,Type::I64,span);}
+    Value ptr(Value base,size_t offset){
+      return {emitter.wordAddress(base.name,offset/sizeof(int64_t),span),Type::Str};
+    }
+    Value field(Value base,size_t offset,Type t=Type::I64){
+      return emitter.load({ptr(base,offset).name,t,true},span,false);
+    }
+    void set(Value base,size_t offset,Value v){
+      emitter.writeSlot(v,ptr(base,offset).name,span);
+    }
+    Value op(const std::string &name,Value a,Value b){
+      auto result=emitter.fresh();
+      emitter.line(result+" = arith."+name+" "+a.name+", "+b.name+" : "+ty(a.type),span);
+      return {result,a.type};
+    }
+    Value cmp(const std::string &pred,Value a,Value b){
+      auto result=emitter.fresh();
+      emitter.line(result+" = arith.cmpi "+pred+", "+a.name+", "+b.name+" : i64",span);
+      return {result,Type::Bool};
+    }
+    Value choose(Value condition,Value yes,Value no){
+      auto result=emitter.fresh();
+      emitter.line(result+" = arith.select "+condition.name+", "+yes.name+", "+no.name+" : i64",span);
+      return {result,Type::I64};
+    }
+    Value element(Value base,Value index){
+      auto address=emitter.fresh();
+      emitter.line(address+" = llvm.getelementptr "+base.name+"["+index.name+
+            "] : (!llvm.ptr, i64) -> !llvm.ptr, i64",span);
+      return {address,Type::Str};
+    }
+    void copy(Value dst,Value src,size_t words){
+      for(size_t i=0;i<words;++i)set(dst,i*8,field(src,i*8));
+    }
+    Value join(Value fast,const std::string &slow,const std::function<Value()> &fallback){
+      auto end=emitter.label(),result=emitter.fresh();
+      emitter.line("cf.br ^"+end+"("+fast.name+" : i64)",span);
+      emitter.blockLabel(slow);
+      auto cold=fallback();
+      emitter.line("cf.br ^"+end+"("+cold.name+" : i64)",span);
+      emitter.blockLabel(end+"("+result+" : i64)");
+      return {result,Type::I64};
+    }
+    void guard(Value condition,const std::string &slow){
+      auto ready=emitter.label();
+      emitter.line("cf.cond_br "+condition.name+", ^"+ready+", ^"+slow,span);
+      emitter.blockLabel(ready);
+    }
+  };
+
+  // Private queues with a proven peak use a fixed ring. Monotone
+  // counters and a power-of-two mask let LLVM keep the cursors in registers.
+  struct StackCollection {Value words,read,write;int64_t mask,width;Value buckets;};
+  local_collections::CapacityPlan boundedCollections;
+  std::map<std::string,StackCollection> stackCollections;
+  void initBoundedCollection(const S &s,const local_collections::CollectionBound &bound){
+    CursorIR ir{*this,s->span};
+    auto words=fresh();
+    auto count=ir.c(bound.words());
+    auto buckets=ir.c(bound.peak);
+    if(bound.table && !bound.byArgument.empty()){
+      auto argument=load(lookup(numericFunction->params[0].name),s->span,false);
+      for(auto [n,capacity]:bound.byArgument)if(capacity<bound.peak)
+        buckets=ir.choose(ir.cmp("eq",argument,ir.c(n)),ir.c(capacity),buckets);
+      count=ir.op("addi",ir.c(1),ir.op("addi",ir.op("shrui",buckets,ir.c(3)),
+                      ir.op("muli",buckets,ir.c(bound.width+1))));
+    }
+    if(bound.words()>8192)
+      words=call("nex_table_workspace",{count,ir.c(s->span.line)},Type::Str,s->span).name;
+    else line(words+" = llvm.alloca "+count.name+" x i64 : (i64) -> !llvm.ptr",s->span);
+    if(bound.table){
+      call("nex_small_table_init",{{words,Type::Str},buckets},Type::Unit,s->span);
+      auto payload=allocateSlot(Type::I64,s->span);
+      stackCollections.emplace(s->name,StackCollection{{words,Type::Str},{payload,Type::Str},{},0,bound.width,buckets});
+      return;
+    }
+    auto counter=[&]{
+      auto slot=allocateSlot(Type::I64,s->span);
+      writeSlot(ir.c(0),slot,s->span);
+      return Value{slot,Type::Str};
+    };
+    stackCollections.emplace(s->name,StackCollection{{words,Type::Str},counter(),counter(),bound.peak-1,bound.width,{}});
+  }
+  Value queueAccess(const StackCollection &q,nexrt::storage::LocalOp op,Value payload,bool packed,Span span){
+    using Op=nexrt::storage::LocalOp;
+    CursorIR ir{*this,span};
+    if(op==Op::length)return ir.op("subi",ir.field(q.write,0),ir.field(q.read,0));
+    bool push=op==Op::pushBack;
+    auto slot=push?q.write:q.read;
+    auto index=ir.field(slot,0);
+    auto offset=ir.op("muli",ir.op("andi",index,ir.c(q.mask)),ir.c(q.width));
+    auto address=ir.element(q.words,offset);
+    auto value=ir.c(1);
+    if(packed){
+      if(push)ir.set(address,0,payload);
+      else value=ir.field(address,0);
+    }else if(push)ir.copy(address,payload,q.width);
+    else ir.copy(payload,address,q.width);
+    ir.set(slot,0,ir.op("addi",index,ir.c(1)));
+    return value;
+  }
+
+  // Shared fast path for a private mutable ring (power-of-two capacity)
+  // and std/storage's scalar deque (arbitrary initial capacity). Growth,
+  // empty reads, failed quotas and index errors keep their original sites.
+  Value inlineRing(Value view,nexrt::storage::LocalOp op,Value key,Value payload,
+                   int64_t width,bool packed,Span span,const std::function<Value()> &fallback){
+    using Op=nexrt::storage::LocalOp;
+    using Cursor=nexrt::storage::Cursor;
+    using Quota=nexrt::storage::RowQuota;
+    CursorIR ir{*this,span};
+    auto size=ir.field(view,offsetof(Cursor,size));
+    if(op==Op::length)return size;
+    if(op==Op::clear)return fallback();
+    auto zero=ir.c(0),one=ir.c(1);
+    const bool push=op==Op::pushBack || op==Op::pushFront;
+    const bool pop=op==Op::popBack || op==Op::popFront;
+    const bool indexed=op==Op::at || op==Op::put;
+    const bool front=op==Op::pushFront || op==Op::popFront;
+    const bool record=width>0;
+    const auto stride=record?width:1;
+    auto limit=ir.field(view,packed?offsetof(Cursor,capacity):offsetof(Cursor,slots));
+    auto valid=push?ir.cmp("ult",size,limit):
+               indexed?ir.cmp("ult",key,size):ir.cmp("ne",size,zero);
+    Value quota,nodes,edges;
+    if(record && (push||pop)){
+      quota=ir.field(view,offsetof(Cursor,quota),Type::Str);
+      nodes=ir.field(quota,offsetof(Quota,rowNodes));
+      edges=ir.field(quota,offsetof(Quota,rowEdges));
+      nodes=ir.op(push?"addi":"subi",nodes,one);
+      edges=ir.op(push?"addi":"subi",edges,ir.c(width));
+      if(push){
+        auto nodeRoom=ir.cmp("ule",nodes,ir.field(quota,offsetof(Quota,nodeCapacity)));
+        auto edgeRoom=ir.cmp("ule",edges,ir.field(quota,offsetof(Quota,edgeCapacity)));
+        valid=ir.op("andi",valid,ir.op("andi",nodeRoom,edgeRoom));
+      }
+    }
+    auto slow=label();
+    ir.guard(valid,slow);
+    auto head=ir.field(view,offsetof(Cursor,head));
+    auto capacity=packed?limit:ir.field(view,offsetof(Cursor,capacity));
+    auto last=ir.op("subi",capacity,one);
+    auto wrap=[&](Value at){
+      return packed?ir.choose(ir.cmp("ult",at,capacity),at,ir.op("subi",at,capacity))
+                   :ir.op("andi",at,last);
+    };
+    auto next=push?ir.op("addi",size,one):ir.op("subi",size,one);
+    auto position=head;
+    if(front){
+      auto nextHead=push?ir.choose(ir.cmp("eq",head,zero),last,ir.op("subi",head,one))
+                        :wrap(ir.op("addi",head,one));
+      if(push)position=nextHead;
+      ir.set(view,offsetof(Cursor,head),nextHead);
+    }else position=wrap(ir.op("addi",head,indexed?key:(push?size:next)));
+    auto words=ir.field(view,offsetof(Cursor,words),Type::Str);
+    auto address=ir.element(words,ir.op("muli",position,ir.c(stride)));
+    auto result=one;
+    if(packed){
+      if(push)ir.set(address,0,payload);
+      else result=ir.field(address,0);
+    }else if(push || op==Op::put)ir.copy(address,payload,stride);
+    else ir.copy(payload,address,stride);
+    if(push||pop){
+      ir.set(view,offsetof(Cursor,size),next);
+      if(record){
+        ir.set(quota,offsetof(Quota,rowNodes),nodes);
+        ir.set(quota,offsetof(Quota,rowEdges),edges);
+      }
+    }
+    return ir.join(result,slow,fallback);
+  }
+
+  // Probe one primary bucket inline. Only a live, exactly matching key may
+  // hit. Collisions, tombstones and new insertions go to the runtime.
+  Value inlineTable(Value view,const local_collections::Access &use,Value key,
+                    Value payload,Span span,const std::function<Value()> &fallback){
+    using Op=nexrt::storage::LocalOp;
+    using Cursor=nexrt::storage::Cursor;
+    CursorIR ir{*this,span};
+    if(use.op==Op::length)return ir.field(view,offsetof(Cursor,size));
+    if(use.op!=Op::get && use.op!=Op::insert && use.op!=Op::has && use.op!=Op::erase)return fallback();
+    auto slow=label();
+    ir.guard(ir.cmp("ne",ir.field(view,offsetof(Cursor,capacity)),ir.c(0)),slow);
+    auto mixed=ir.op("muli",key,ir.c(std::bit_cast<int64_t>(nexrt::storage::hashMultiplier)));
+    auto index=ir.op("shrui",mixed,ir.field(view,offsetof(Cursor,shift)));
+    auto marks=ir.field(view,offsetof(Cursor,marks),Type::Str);
+    auto addr=fresh(),flag=fresh(),wide=fresh();
+    line(addr+" = llvm.getelementptr "+marks.name+"["+index.name+"] : (!llvm.ptr, i64) -> !llvm.ptr, i8",span);
+    line(flag+" = llvm.load "+addr+" : !llvm.ptr -> i8",span);
+    line(wide+" = arith.extui "+flag+" : i8 to i64",span);
+    auto live=ir.cmp("eq",{wide,Type::I64},ir.c(1));
+    auto width=std::max<int64_t>(1,use.layout.width);
+    auto offset=ir.op("muli",index,ir.c(width+1));
+    auto row=ir.element(ir.field(view,offsetof(Cursor,words),Type::Str),offset);
+    ir.guard(ir.op("andi",live,ir.cmp("eq",ir.field(row,0),key)),slow);
+    if(use.op==Op::insert)ir.copy(ir.ptr(row,8),payload,width);
+    if(use.op==Op::get)ir.copy(payload,ir.ptr(row,8),width);
+    if(use.op==Op::erase){
+      // Leave a tombstone so a later probe still finds displaced keys.
+      // Capacity and occupied buckets stay unchanged until the next rehash.
+      using Quota=nexrt::storage::RowQuota;
+      auto cost=nexrt::storage::rowCost(width,true,use.layout.width>0,use.layout.keyRecord);
+      auto quota=ir.field(view,offsetof(Cursor,quota),Type::Str);
+      auto subtract=[&](Value base,size_t offset,size_t n){
+        ir.set(base,offset,ir.op("subi",ir.field(base,offset),ir.c(n)));
+      };
+      auto erased=fresh();
+      line(erased+" = arith.constant 2 : i8",span);
+      line("llvm.store "+erased+", "+addr+" : i8, !llvm.ptr",span);
+      subtract(view,offsetof(Cursor,size),1);
+      subtract(quota,offsetof(Quota,rowNodes),cost.nodes);
+      subtract(quota,offsetof(Quota,rowEdges),cost.edges);
+    }
+    return ir.join(ir.c(1),slow,fallback);
+  }
+  // Match only an unmodified SDK wrapper forwarding its owner and
+  // positional scalar parameters to a single storage intrinsic.
+  std::optional<Value> directStorageRead(const E &e){
+    const auto &invoke=e->args.front();
+    if(invoke->kind!=Expr::Call || !invoke->text.starts_with("std::storage::") ||
+       invoke->args.empty() || invoke->args.size()>5 || invoke->args[0]->kind!=Expr::Name ||
+       e->type.heap() || p.hasStructure(invoke->text))return {};
+    const auto &f=p.function(invoke->text);
+    if(f.unit!="@std/storage.nex" || f.body.size()!=1 || f.body.front()->kind!=Stmt::Return)return {};
+    const auto &op=f.body.front()->expr;
+    if(!op || op->kind!=Expr::Call || !op->text.starts_with('$') ||
+       op->args.size()!=invoke->args.size())return {};
+    const auto index=storageIntrinsicIndex(op->text);
+    if(index<0 || op->args[0]->kind!=Expr::Field || op->args[0]->number!=0 ||
+       op->args[0]->args[0]->kind!=Expr::Name ||
+       op->args[0]->args[0]->text!=f.params[0].name)return {};
+    for(size_t i=1;i<op->args.size();++i)
+      if(op->args[i]->kind!=Expr::Name || op->args[i]->text!=f.params[i].name ||
+         invoke->args[i]->type.heap())return {};
+    const auto span=e->span;
+    auto c=[&](int64_t n){return constant(n,Type::I64,span);};
+    auto source=lookup(invoke->args[0]->text);
+    // Retain a mutable binding if further arguments may assign to it.
+    const bool retain=source.address && invoke->args.size()>1 &&
+      std::any_of(invoke->args.begin()+1,invoke->args.end(),[](const E &x){
+        return x->kind!=Expr::Integer && x->kind!=Expr::Floating && x->kind!=Expr::Name;
+      });
+    if(auto q=stackCollections.find(invoke->args[0]->text);q!=stackCollections.end()){
+      const auto op=collectionPlan.storageUses.at(invoke.get()).second;
+      auto data=invoke->args.size()>1?asI64(expression(invoke->args[1]),span):c(0);
+      const auto &local=q->second;
+      if(!local.buckets.name.empty()){
+        using Op=nexrt::storage::LocalOp;
+        if(op==Op::insert)writeSlot(expression(invoke->args[2]),local.read.name,span);
+        auto found=call("nex_small_table_op",{local.words,local.buckets,c(1),c(int64_t(op)),data,
+                            local.read,c(op==Op::get?2:0),c(span.line)},Type::I64,span);
+        if(op==Op::get)return load({local.read.name,Type::I64,true},span,false);
+        return fromScalar(found,e->type,span);
+      }
+      return fromScalar(queueAccess(local,op,data,true,span),e->type,span);
+    }
+    auto borrowed=storageViews.find(source.name);
+    bool fast=borrowed!=storageViews.end();
+    auto root=fast?borrowed->second:load(source,span,retain);
+    std::vector<Value> args{c(index),root};
+    for(size_t i=1;i<=4;++i)
+      args.push_back(i<invoke->args.size()?asI64(expression(invoke->args[i]),span):c(0));
+    args.push_back(c(span.line));
+    auto fallback=[&]{return call(fast?"nex_storage_fast":"nex_storage_scalar",args,Type::I64,span);};
+    if(fast){
+      using Op=nexrt::storage::Op;
+      using Local=nexrt::storage::LocalOp;
+      std::optional<Local> ring;
+      switch(Op(index)){
+        case Op::push_front:ring=Local::pushFront;break;
+        case Op::push_back:ring=Local::pushBack;break;
+        case Op::pop_front:ring=Local::popFront;break;
+        case Op::pop_back:ring=Local::popBack;break;
+        case Op::length:ring=Local::length;break;
+        default:break;
+      }
+      if(ring)return fromScalar(inlineRing(root,*ring,c(0),args[2],-1,true,span,fallback),e->type,span);
+    }
+    auto value=fallback();
+    if(!fast && retain)release(root,span);
+    return fromScalar(value,e->type,span);
+  }
+  // The caller owns one normal cell-backed root. The compiler-private
+  // pointer stays within the root's lexical lifetime. Writes copy words
+  // synchronously and reads use a distinct scratch slot per expression.
+  Value localOperation(const E &e,const local_collections::Access &use,bool raw=false){
+    using Op=local_collections::Op;
+    const auto span=e->span;
+    SiteScope site(activeSite,sites.at(e.get()));
+    auto c=[&](int64_t n){return constant(n,Type::I64,span);};
+    auto local=stackCollections.find(use.name);
+    auto owner=local==stackCollections.end()?localViews.at(lookup(use.name).name):Value{};
+    auto key=c(0);
+    if(use.key){
+      if(use.layout.keyRecord){
+        auto address=packNumeric(use.key);
+        key=load({address.name,Type::I64,true},span,false);
+      }else key=expression(use.key);
+    }
+    auto payload=Value{localScratch.at(e.get()),Type::Str};
+    if(use.input){
+      if(use.input->type.heap())payload.name=packNumeric(use.input).name;
+      else writeSlot(asI64(expression(use.input),span),payload.name,span);
+    }
+    auto fallback=[&]{return call("nex_local_op",{owner,c(int64_t(use.op)),key,payload,
+                     c(use.strict),c(span.line)},Type::I64,span);};
+    Value status;
+    if(local!=stackCollections.end()){
+      const auto &q=local->second;
+      if(use.layout.table)
+        status=call("nex_small_table_op",{q.words,q.buckets,c(q.width),c(int64_t(use.op)),key,payload,
+                    c(use.strict),c(span.line)},Type::I64,span);
+      else status=queueAccess(q,use.op,payload,false,span);
+    }else status=use.layout.table?inlineTable(owner,use,key,payload,span,fallback):
+                     inlineRing(owner,use.op,key,payload,use.layout.width,false,span,fallback);
+    if(use.read && use.strict){
+      if(raw)return {payload.name,use.layout.item};
+      if(e->type.kind!=Type::Record)
+        return fromScalar(load({payload.name,Type::I64,true},span,false),e->type,span);
+      std::vector<Value> fields;
+      const auto &record=p.structure(e->type.name);
+      for(const auto &field:record.fields){
+        auto address=wordAddress(payload.name,fields.size(),span);
+        fields.push_back(fromScalar(load({address,Type::I64,true},span,false),field.type,span));
+      }
+      return boxedRecord(e->type.name,e->type,fields,span);
+    }
+    if(e->type==Type::Unit)return {"",Type::Unit};
+    if(use.op==Op::length)return status;
+    return asBool(status,span);
+  }
+  Value packNumeric(const E &e){
+    if(auto address=numericAddress(e))return *address;
+    SiteScope site(activeSite,sites.at(e.get()));
+    auto c=[&](int64_t n){return constant(n,Type::I64,e->span);};
+    Value slot{numericSlots.at(e.get()),e->type};
+    if(e->kind==Expr::Call && returnsWords(e->text))return factoryCall(e,slot.name,false);
+    if(flatConstructor(p,e)){
+      constructWords(e,slot.name);
+      return slot;
+    }
+    // An arbitrary expression in the index may contain statement blocks.
+    // Only borrow across scalar arithmetic, never across a possible reassignment.
+    auto simple=[](auto &&self,const E &x)->bool{
+      if(x->kind==Expr::Integer || x->kind==Expr::Name)return true;
+      if(x->kind!=Expr::Unary && x->kind!=Expr::Binary)return false;
+      for(const auto &arg:x->args)if(!self(self,arg))return false;
+      return true;
+    };
+    bool indexed=e->kind==Expr::Index && e->args[0]->kind==Expr::Name &&
+                 simple(simple,e->args[1]);
+    const bool named=e->kind==Expr::Name;
+    auto owner=indexed?load(lookup(e->args[0]->text),e->span,false):
+               named?load(lookup(e->text),e->span,false):expression(e);
+    auto index=indexed?expression(e->args[1]):c(0);
+    auto width=c(numericWords(p,e->type));
+    auto pack=[&]{call("nex_numeric_pack",{owner,c(indexed),index,slot,width,c(e->span.line)},
+                       Type::Unit,e->span);};
+    if(indexed && rowViews.contains(lookup(e->args[0]->text).name)){
+      // The data pointer is owned by this immutable list binding. Keep the
+      // ordinary bounds trap (and its site) on the slow edge. Unsigned compare
+      // rejects negative indices before forming any address.
+      auto [rows,length]=rowViews.at(lookup(e->args[0]->text).name);
+      auto valid=fresh(),fast=label(),slow=label(),done=label(),result=fresh();
+      line(valid+" = arith.cmpi ult, "+index.name+", "+length.name+" : i64",e->span);
+      line("cf.cond_br "+valid+", ^"+fast+", ^"+slow,e->span);
+      blockLabel(fast);
+      auto offset=fresh(),start=fresh(),address=fresh();
+      line(offset+" = arith.muli "+index.name+", "+width.name+" : i64",e->span);
+      line(start+" = arith.addi "+offset+", "+c(1).name+" : i64",e->span);
+      line(address+" = llvm.getelementptr "+rows.name+"["+start+
+           "] : (!llvm.ptr, i64) -> !llvm.ptr, i64",e->span);
+      line("cf.br ^"+done+"("+address+" : !llvm.ptr)",e->span);
+      blockLabel(slow);
+      pack();
+      line("cf.br ^"+done+"("+slot.name+" : !llvm.ptr)",e->span);
+      blockLabel(done+"("+result+" : !llvm.ptr)");
+      return {result,e->type};
+    }
+    pack();
+    if(!indexed && !named)release(owner,e->span);
+    return slot;
+  }
+  // The destination must be the same mutable local read by push. A simple
+  // item cannot reassign it between the read and the write. Other expressions
+  // keep the ordinary evaluation order and ownership path.
+  bool appendLocal(const S &s){
+    const auto &e=s->expr;
+    if(!numericFunction || e->kind!=Expr::Call || e->text!="push" ||
+       e->type.kind!=Type::List || e->args.size()!=2 ||
+       e->args[0]->kind!=Expr::Name || e->args[0]->text!=s->name)return false;
+    const auto &item=e->args[1];
+    const bool named=item->kind==Expr::Name;
+    if(!named && item->kind!=Expr::Integer && item->kind!=Expr::Floating &&
+       item->kind!=Expr::Boolean &&
+       !(item->kind==Expr::Field && item->args[0]->kind==Expr::Name))return false;
+    auto slot=lookup(s->name);
+    if(!slot.address || rowViews.contains(slot.name))return false;
+    SiteScope site(activeSite,sites.at(e.get()));
+    auto list=load(slot,e->span,false);
+    auto value=named?load(lookup(item->text),item->span,false):expression(item);
+    auto c=[&](int64_t n){return constant(n,Type::I64,e->span);};
+    if(named && numericBindings.contains(value.name)){
+      if(!privateArrays.contains(s->name))throw Error("E_INTERNAL","packed record escapes array",e->span);
+      call("nex_numeric_append_words",{list,value,c(numericWords(p,value.type)),c(e->span.line)},
+           Type::Unit,e->span);
+      return true;
+    }
+    auto object=value.type.heap()?value:null(Type::Str,e->span);
+    auto word=value.type.heap()?c(0):asI64(value,e->span);
+    call("nex_numeric_append",{list,object,word,c(scalarTag(value.type)),c(e->span.line)},
+         Type::Unit,e->span);
+    if(!named)release(value,e->span);
+    return true;
+  }
+  // Fuse only an immediate unwrap. On overflow reconstruct the original
+  // result and unwrap at their own sites, without evaluating the input twice.
+  Value roundBinary32(const E &e){
+    auto inner=e->args[0];
+    auto x=expression(inner->args[0]);
+    auto span=e->span;
+    auto single=fresh(),wide=fresh(),valid=fresh(),canonical=fresh();
+    line(single+" = arith.truncf "+x.name+" : f64 to f32",span);
+    line(wide+" = arith.extf "+single+" : f32 to f64",span);
+    auto bits=asI64({wide,Type::F64},span);
+    auto magnitude=fresh(),mask=constant(INT64_MAX,Type::I64,span).name;
+    line(magnitude+" = arith.andi "+bits.name+", "+mask+" : i64",span);
+    auto inf=constant(INT64_C(0x7ff0000000000000),Type::I64,span);
+    line(valid+" = arith.cmpi ult, "+magnitude+", "+inf.name+" : i64",span);
+    auto zero=constant(0,Type::I64,span);
+    auto isZero=equalScalar({magnitude,Type::I64},zero,span);
+    line(canonical+" = arith.select "+isZero.name+", "+zero.name+", "+bits.name+" : i64",span);
+    auto slow=label(),done=label(),result=fresh();
+    line("cf.cond_br "+valid+", ^"+done+"("+canonical+" : i64), ^"+slow,span);
+    blockLabel(slow);
+    Value box;
+    {
+      SiteScope site(activeSite,sites.at(inner.get()));
+      box=call(nativeSymbol(inner->text),{x},inner->type,inner->span);
+    }
+    auto word=call("nex_unwrap_i64",{box,constant(span.line,Type::I64,span)},Type::I64,span);
+    release(box,span);
+    line("cf.br ^"+done+"("+word.name+" : i64)",span);
+    blockLabel(done+"("+result+" : i64)");
+    return fromScalar({result,Type::I64},Type::F64,span);
+  }
+  // The fast path uses actual i8/i32 arithmetic with the appropriate
+  // unsigned/signed overflow flag. Widen only when crossing the scalar ABI.
+  Value smallInteger(const E &e,Value a,Value b,const std::string &op) {
+    const auto span=e->span;
+    const bool byte=e->type.name=="u8";
+    const std::string narrow=byte?"i8":"i32",prefix=byte?"u":"s";
+    auto truncate=[&](Value v){
+      auto t=fresh();line(t+" = arith.trunci "+v.name+" : i64 to "+narrow,span);return t;
+    };
+    auto extend=[&](const std::string &v){
+      auto t=fresh();line(t+" = arith.ext"+prefix+"i "+v+" : "+narrow+" to i64",span);return t;
+    };
+    if(!op.empty() && ranges.arithmetic.contains(e.get())){
+      auto left=truncate(a),right=truncate(b),value=fresh();
+      // Range analysis proved every operand pair fits the result type.
+      // Preserve that fact through LLVM lowering. Signed comparisons can
+      // then reuse flags from a prior operation. Unproven paths trap below.
+      const char *flags=byte?" overflow<nuw>":" overflow<nsw>";
+      line(value+" = arith."+op+"i "+left+", "+right+flags+" : "+narrow,span);
+      return {extend(value),e->type};
+    }
+    std::string invalid=fresh(),wide;
+    if(op.empty()){
+      wide=extend(truncate(a));
+      line(invalid+" = arith.cmpi ne, "+a.name+", "+wide+" : i64",span);
+    }else{
+      auto left=truncate(a),right=truncate(b),pair=fresh(),value=fresh();
+      auto structure="!llvm.struct<("+narrow+", i1)>";
+      line(pair+" = \"llvm.intr."+prefix+op+".with.overflow\"("+left+", "+right+") : ("+narrow+", "+narrow+") -> "+structure,span);
+      line(value+" = llvm.extractvalue "+pair+"[0] : "+structure,span);
+      line(invalid+" = llvm.extractvalue "+pair+"[1] : "+structure,span);
+      wide=extend(value);
+    }
+    auto bad=label(),done=label();
+    line("cf.cond_br "+invalid+", ^"+bad+", ^"+done,span);
+    blockLabel(bad);call("nex_small_overflow",{constant(byte?8:32,Type::I64,span),constant(span.line,Type::I64,span)},Type::Unit,span);
+    line("llvm.unreachable",span);blockLabel(done);
+    return {wide,e->type};
+  }
+  // Both operands of a binary32 operation have already been checked
+  // and rounded. A literal of magnitude <= 2^102 stays below half an
+  // ulp at FLT_MAX (2^103), even after its conversion from binary64.
+  // This only proves finiteness. Preserve the sign-of-zero fixup below.
+  static bool finiteSingle(const E &e,const std::string &op){
+    if(op.empty())return false; // A cast or literal still needs a range check.
+    for(size_t i=0;i<2;++i){
+      const auto &arg=e->args[i];
+      if(arg->kind!=Expr::Floating)continue;
+      const auto magnitude=std::abs(std::bit_cast<double>(arg->number));
+      if((op=="add" || op=="sub") && magnitude<=0x1p102)return true;
+      if(op=="mul" && magnitude<=1.0)return true;
+      if(op=="div" && i==1 && magnitude>=1.0)return true;
+    }
+    return false;
+  }
+  Value singleResult(const E &e,Value a,Value b,const std::string &op,bool normalize=true) {
+    const auto span=e->span;
+    auto truncate=[&](Value v){
+      auto t=fresh();line(t+" = arith.truncf "+v.name+" : f64 to f32",span);return t;
+    };
+    auto value=truncate(a);
+    if(!op.empty()){
+      auto right=truncate(b),result=fresh();
+      line(result+" = arith."+op+"f "+value+", "+right+" : f32",span);
+      value=result;
+    }
+    if(!finiteSingle(e,op)){
+      auto mag=fresh(),inf=fresh(),good=fresh(),bad=label(),done=label();
+      line(mag+" = llvm.intr.fabs("+value+") : (f32) -> f32",span);
+      line(inf+" = arith.constant 0x7F800000 : f32",span);
+      line(good+" = arith.cmpf olt, "+mag+", "+inf+" : f32",span);
+      line("cf.cond_br "+good+", ^"+done+", ^"+bad,span);
+      blockLabel(bad);
+      // Replay the exceptional edge in the oracle so that division by zero
+      // and finite f64 values rounding to infinity stay distinct diagnostics.
+      auto original=a;
+      if(!op.empty())original=call("nex_f64_"+op,{a,b,constant(span.line,Type::I64,span)},Type::F64,span);
+      call("nex_single",{original,constant(span.line,Type::I64,span)},Type::F64,span);
+      line("llvm.unreachable",span);
+      blockLabel(done);
+    }
+    if(normalize&&op!="add"&&op!="sub"){
+      auto zero=fresh(),normalized=fresh();
+      line(zero+" = arith.constant 0.0 : f32",span);
+      line(normalized+" = arith.addf "+value+", "+zero+" : f32",span);
+      value=normalized;
+    }
+    auto wide=fresh();
+    line(wide+" = arith.extf "+value+" : f32 to f64",span);
+    return {wide,e->type};
+  }
+  // A Tick used only by elapsed() needs one signed word. Sample at the
+  // original call site, including when elapsed is evaluated much later.
+  std::set<const Stmt*> clockBindings;
+  std::set<const Expr*> clockDeltas;
+  std::map<std::string,Value> ticks;
+  void selectClocks(const Function &f){
+    clockBindings.clear();clockDeltas.clear();ticks.clear();
+    if(!localValues || !kernels || !kernels->directClock || f.closure || f.sourceEnsures)return;
+    std::set<std::string> names;
+    auto collect=[&](auto &&self,const std::vector<S> &body)->void{
+      for(const auto &s:body){
+        if(s->kind==Stmt::Let && s->expr->kind==Expr::Call && s->expr->text=="std::time::monotonic" &&
+           p.function(s->expr->text).unit=="@std/time.nex"){
+          clockBindings.insert(s.get());
+          names.insert(s->name);
+        }
+        self(self,s->body);
+        self(self,s->alternative);
+      }
+    };
+    collect(collect,f.body);
+    if(names.empty())return;
+    auto visit=[&](auto &&self,const E &expr)->bool{
+      if(!expr)return true;
+      if(expr->kind==Expr::Name)return !names.contains(expr->text);
+      if(expr->kind==Expr::Match || !expr->arms.empty())return false;
+      if(expr->kind==Expr::Lambda && (expr->text.empty() || !p.function(expr->text).captures.empty()))return false;
+      if(expr->kind==Expr::Call && expr->text=="unwrap"){
+        const auto &elapsed=expr->args.front();
+        if(elapsed->kind==Expr::Call && elapsed->text=="std::time::elapsed" &&
+           p.function(elapsed->text).unit=="@std/time.nex" && elapsed->args.size()==2 &&
+           std::all_of(elapsed->args.begin(),elapsed->args.end(),[&](const E &arg){
+             return arg->kind==Expr::Name && names.contains(arg->text);
+           })){
+          clockDeltas.insert(expr.get());
+          return true;
+        }
+      }
+      for(auto &arg:expr->args)if(!self(self,arg))return false;
+      return true;
+    };
+    auto check=[&](auto &&self,const std::vector<S> &body)->bool{
+      for(auto &s:body){
+        if(!s->arms.empty() || (s->kind!=Stmt::Let && s->kind!=Stmt::Var &&
+           s->kind!=Stmt::Assign && s->kind!=Stmt::Expression && s->kind!=Stmt::If &&
+           s->kind!=Stmt::While && s->kind!=Stmt::Return))return false;
+        if((names.contains(s->name) && !clockBindings.contains(s.get())) ||
+           !visit(visit,s->expr) || !self(self,s->body) || !self(self,s->alternative))return false;
+      }
+      return true;
+    };
+    if(!check(check,f.body) || names.size()!=clockBindings.size() ||
+       std::any_of(f.params.begin(),f.params.end(),[&](const auto &a){return names.contains(a.name);})){
+      clockBindings.clear();clockDeltas.clear();
+    }
+  }
+  Value expression(E e,bool normalizeSingle=true){
+    if(!e->type.narrow() && !(e->kind==Expr::Call && e->text.starts_with("$cast_")))
+      return wideExpression(e);
+    SiteScope site(activeSite,sites.at(e.get()));
+    if(e->kind==Expr::Binary){
+      const std::map<std::string,std::string> ops={{"+","add"},{"-","sub"},{"*","mul"},{"/","div"}};
+      if(ops.contains(e->text)){
+        const auto &op=ops.at(e->text);
+        if(e->type.kind==Type::I64 && op!="div"){
+          auto a=expression(e->args[0]);auto b=expression(e->args[1]);
+          return smallInteger(e,a,b,op);
+        }
+        if(e->type.kind==Type::F64 && (directFloats()||scopedArithmeticActive)){
+          // A following addition or subtraction of a nonzero normal
+          // constant makes the sign of a zero product unobservable.
+          const auto &rhs=e->args[1];
+          const bool masksZero=(op=="add"||op=="sub")&&rhs->kind==Expr::Floating&&
+            std::abs(std::bit_cast<double>(rhs->number))>=0x1p-126;
+          auto a=expression(e->args[0],!masksZero);auto b=expression(rhs);
+          return singleResult(e,a,b,op,normalizeSingle);
+        }
+      }
+    }
+    const bool cast=e->kind==Expr::Call&&e->text.starts_with("$cast_");
+    auto result=cast?expression(e->args[0]):wideExpression(e);
+    result.type=e->type;
+    if(!e->type.narrow() || (!cast&&e->kind!=Expr::Binary&&e->kind!=Expr::Unary&&e->kind!=Expr::Floating))
+      return result;
+    if(e->type.kind==Type::I64)return smallInteger(e,result,{}, {});
+    if(directFloats()||scopedArithmeticActive)return singleResult(e,result,{},{});
+    return call("nex_single",{result,constant(e->span.line,Type::I64,e->span)},e->type,e->span);
+  }
+  Value wideExpression(E e){
     SiteScope site(activeSite,sites.at(e.get()));
     if(e->kind==Expr::FunctionRef||e->kind==Expr::Lambda){
       const auto &target=p.function(e->text);auto function=fresh(),pointer=fresh();auto signature=callableType(e->type);
@@ -719,18 +2553,151 @@ class Emitter {
     if(e->kind==Expr::String)return text(e->text,e->span);
     if(e->kind==Expr::Name)return load(lookup(e->text),e->span);
     if(e->kind==Expr::List){
-      auto list=call("nex_list_new",{},e->type,e->span);
+      auto list=numericFunction && !e->args.empty()
+          ?call("nex_list_reserved",{constant(e->args.size(),Type::I64,e->span)},e->type,e->span)
+          :call("nex_list_new",{},e->type,e->span);
       for(auto item:e->args){
         auto value=expression(item);
+        if(numericFunction && value.type.heap()){
+          call("nex_list_take_heap",{list,value},Type::Unit,item->span);
+          continue;
+        }
         if(value.type.heap())call("nex_list_append_heap",{list,value},Type::Unit,item->span);
         else call("nex_list_append_i64",{list,asI64(value,item->span),constant(scalarTag(value.type),Type::I64,item->span)},Type::Unit,item->span);
         release(value,item->span);
       }
       return list;
     }
-    if(e->kind==Expr::Field){auto base=expression(e->args[0]);return get(base,constant(e->number,Type::I64,e->span),e->type,e->span);}
-    if(e->kind==Expr::Index){auto base=expression(e->args[0]);auto index=expression(e->args[1]);return get(base,index,e->type,e->span);}
+    if(e->kind==Expr::Field){
+      if(auto item=collectionPlan.operations.find(e->args[0].get());item!=collectionPlan.operations.end()){
+        auto record=localOperation(e->args[0],item->second,true);
+        auto address=wordAddress(record.name,e->number,e->span);
+        return fromScalar(load({address,Type::I64,true},e->span,false),e->type,e->span);
+      }
+      if(!numericBindings.empty() && !e->type.heap())if(auto ptr=numericAddress(e)){
+        auto word=load({ptr->name,Type::I64,true},e->span,false);
+        return fromScalar(word,e->type,e->span);
+      }
+      // The binding remains alive throughout this single scalar projection.
+      // An index expression or a temporary parent would need different lifetime proofs.
+      if(directFloats() && !e->type.heap() && e->args[0]->kind==Expr::Name){
+        auto parent=load(lookup(e->args[0]->text),e->span,false);
+        if(recordViews.contains(parent.name)){
+          auto word=call("nex_numeric_view_field",{parent,constant(e->number,Type::I64,e->span)},Type::I64,e->span);
+          return fromScalar(word,e->type,e->span);
+        }
+        auto word=call("nex_numeric_field",{parent,constant(e->number,Type::I64,e->span),
+                       constant(e->span.line,Type::I64,e->span)},Type::I64,e->span);
+        return fromScalar(word,e->type,e->span);
+      }
+      bool borrow=localValues && e->args[0]->kind==Expr::Name;
+      auto base=borrow?load(lookup(e->args[0]->text),e->span,false):expression(e->args[0]);
+      return get(base,constant(e->number,Type::I64,e->span),e->type,e->span,!borrow);
+    }
+    if(e->kind==Expr::Index){
+      auto source=e->args[0],offset=e->args[1];
+      if(localValues && source->kind==Expr::Name && source->type==Type::Bytes){
+        auto binding=lookup(source->text);
+        if(auto it=byteViews.find(binding.name);it!=byteViews.end())return byteRead(e,binding,it->second);
+      }
+      if(source->kind==Expr::Name&&source->type.fixed()){
+        auto binding=lookup(source->text);
+        if(auto it=fixedViews.find(binding.name);it!=fixedViews.end())return fixedRead(e,binding,it->second);
+      }
+      bool simple=localValues && (offset->kind==Expr::Integer || offset->kind==Expr::Name);
+      if(directFloats() && simple && source->kind==Expr::Field && source->type.kind==Type::List &&
+         source->args[0]->kind==Expr::Name && !e->type.heap()){
+        auto record=load(lookup(source->args[0]->text),source->span,false);
+        auto fn=recordViews.contains(record.name)?"nex_numeric_view_subscript":"nex_numeric_subscript";
+        auto word=call(fn,{record,constant(source->number,Type::I64,source->span),
+                       expression(offset),constant(e->span.line,Type::I64,e->span)},Type::I64,e->span);
+        return fromScalar(word,e->type,e->span);
+      }
+      bool borrow=simple && source->kind==Expr::Name;
+      auto base=borrow?load(lookup(source->text),source->span,false):expression(source);
+      auto index=expression(offset);
+      return get(base,index,e->type,e->span,!borrow);
+    }
     if(e->kind==Expr::Call){
+      if(auto item=collectionPlan.operations.find(e.get());item!=collectionPlan.operations.end())
+        return localOperation(e,item->second);
+      if(numericFunction && kernels && kernels->directMapping && e->text=="unwrap"){
+        const auto &mapped=e->args.front();
+        if(mapped->kind==Expr::Call && mapped->text=="std::mapped::region" &&
+           p.function(mapped->text).unit=="@std/mapped.nex" && mapped->args[0]->kind==Expr::String){
+          const auto &path=mapped->args[0]->text;
+          return call("nex_map_literal",{rawBytes(path,e->span),constant(path.size(),Type::I64,e->span),
+            expression(mapped->args[1]),expression(mapped->args[2]),constant(e->span.line,Type::I64,e->span)},
+            e->type,e->span);
+        }
+      }
+      if(clockDeltas.contains(e.get())){
+        const auto &args=e->args.front()->args;
+        return call("nex_elapsed_unwrap",{ticks.at(args[0]->text),ticks.at(args[1]->text),
+                    constant(e->span.line,Type::I64,e->span)},Type::I64,e->span);
+      }
+      if(numericFunction && kernels && kernels->directAffine && e->text=="unwrap" &&
+         e->args[0]->kind==Expr::Call && e->args[0]->text=="std::dense::affine_f32" &&
+         p.function(e->args[0]->text).unit=="@std/dense.nex"){
+        const auto &args=e->args[0]->args;
+        auto input=expression(args[0]);
+        auto scale=asI64(expression(args[1]),e->span);
+        auto bias=asI64(expression(args[2]),e->span);
+        auto result=call("nex_dense_affine_unwrap",
+          {input,scale,bias,constant(e->span.line,Type::I64,e->span)},e->type,e->span);
+        release(input,e->span);
+        return result;
+      }
+      if(numericFunction && kernels && kernels->directStorage && e->text=="unwrap")
+        if(auto result=directStorageRead(e))return *result;
+      if(localValues && e->text=="unwrap" && e->args.size()==1 &&
+         e->args[0]->kind==Expr::Call && e->args[0]->text=="ok")
+        return expression(e->args[0]->args.at(0));
+      if(localValues && e->text=="len" && e->args[0]->kind==Expr::Name){
+        auto source=lookup(e->args[0]->text);
+        if(source.type.fixed())return constant(source.type.extent(),Type::I64,e->span);
+        if(auto it=byteViews.find(source.name);it!=byteViews.end())return it->second.length;
+        if(rowLengths.contains(source.name))return rowLengths.at(source.name);
+        return call("nex_length",{load(source,e->span,false)},Type::I64,e->span);
+      }
+      if(numericFunction && context->standardRound && e->text=="unwrap" &&
+         e->args[0]->kind==Expr::Call && e->args[0]->text=="std::float_math::round_f32")
+        return roundBinary32(e);
+      if(numericFunction && context->standardSort && e->text.starts_with("std::lists::sort_by<") &&
+         e->args.size()==2 && (e->args[1]->kind==Expr::Lambda || e->args[1]->kind==Expr::FunctionRef)){
+        if(auto sort=numericSort(p.function(e->args[1]->text))){
+          auto input=expression(e->args[0]);
+          auto c=[&](int64_t n){return constant(n,Type::I64,e->span);};
+          auto result=call("nex_numeric_sort",{input,c(sort->field),c(sort->floating),
+                           c(sort->descending),c(e->span.line)},e->type,e->span);
+          release(input,e->span);
+          return result;
+        }
+      }
+      if(returnsWords(e->text))return factoryCall(e,outputSlots.at(e.get()),true);
+      if(borrowsProbe(e->text))return callWithProbe(e);
+      if(numericTarget(e->text)){
+        std::vector<Value> values;
+        for(const auto &arg:e->args)
+          values.push_back(arg->type.heap()?packNumeric(arg):expression(arg));
+        return call(nativeSymbol(e->text),values,e->type,e->span);
+      }
+      // Direct synchronous calls take borrowed parameters. Keep a named input alive
+      // in its caller instead of allocating a temporary handle. In particular
+      // the list retains its dense view across repeated read-only traversals.
+      if(localValues && localValues->dependencies.contains(e->text) &&
+         (!context || !context->selectors.contains(e->text)) &&
+         std::any_of(e->args.begin(),e->args.end(),[](const E &a){return a->type.heap();}) &&
+         simpleBorrowedCall(e)){
+        const auto &target=p.function(e->text);
+        if(!target.foreign && !target.closure &&
+           (target.effects.empty() || (numericFunction && target.effects==std::set<std::string>{"state"}))){
+          std::vector<Value> values;
+          for(const auto &arg:e->args)
+            values.push_back(arg->type.heap()?load(lookup(arg->text),arg->span,false):expression(arg));
+          return call(nativeSymbol(target.name),values,e->type,e->span);
+        }
+      }
       std::vector<Value> args;for(auto a:e->args)args.push_back(expression(a));Value result;
       auto c=[&](int64_t v){return constant(v,Type::I64,e->span);};
       if(auto variant=p.variant(e->text)){
@@ -739,13 +2706,7 @@ class Emitter {
         for(size_t i=0;i<args.size();++i){const auto &field=variant->fields[i];auto name=rawBytes(field.name,e->span);call("nex_record_field_name",{result,c(i),name,c(field.name.size())},Type::Unit,e->span);
           if(args[i].type.heap())call("nex_record_init_heap",{result,c(i),args[i]},Type::Unit,e->span);else call("nex_record_init_i64",{result,c(i),asI64(args[i],e->span),c(scalarTag(args[i].type))},Type::Unit,e->span);}
       }else if(p.hasStructure(e->text)){
-        const auto &s=p.structure(e->text);result=call("nex_record_new",{c(s.fields.size())},e->type,e->span);
-        auto name=rawBytes(s.name,e->span);call("nex_record_name",{result,name,c(s.name.size())},Type::Unit,e->span);
-        for(size_t i=0;i<args.size();++i){
-          auto name=rawBytes(s.fields[i].name,e->span);call("nex_record_field_name",{result,c(i),name,c(s.fields[i].name.size())},Type::Unit,e->span);
-          if(args[i].type.heap())call("nex_record_init_heap",{result,c(i),args[i]},Type::Unit,e->span);
-          else call("nex_record_init_i64",{result,c(i),asI64(args[i],e->span),c(scalarTag(args[i].type))},Type::Unit,e->span);
-        }
+        result=boxedRecord(e->text,e->type,args,e->span);
       }else if(supportsManagedReferences(p)&&e->text=="cell_new"){
         if(args[0].type.heap())result=call("nex_cell_new_heap",{args[0],c(e->span.line)},e->type,e->span);
         else result=call("nex_cell_new_i64",{asI64(args[0],e->span),c(scalarTag(args[0].type)),c(e->span.line)},e->type,e->span);
@@ -757,11 +2718,21 @@ class Emitter {
         else call("nex_cell_write_i64",{args[0],asI64(args[1],e->span),c(scalarTag(args[1].type)),c(e->span.line)},Type::Unit,e->span);
         result={"",Type::Unit};
       }else if(supportsManagedReferences(p)&&e->text=="cell_collect")result=call("nex_cell_collect",{c(e->span.line)},Type::Unit,e->span);
-      else if(e->text=="$list_start")result=call("nex_list_new",{},e->type,e->span);
+      else if(e->text=="$list_start"){
+        // The compiler's bulk constructor has already evaluated and checked
+        // the count. A predicate can discard every item, so reserve only for
+        // exact-length generators, transforms and scans.
+        if(numericFunction && numericFunction->compilerListBuilder && numericFunction->params.size()!=3)
+          result=call("nex_list_reserved",{load(lookup("nex_bulk_count"),e->span,false)},e->type,e->span);
+        else result=call("nex_list_new",{},e->type,e->span);
+      }
       else if(e->text=="$read_utc_millis"||e->text=="$read_monotonic_nanos")
         result=call("nex_"+e->text.substr(1),{},e->type,e->span);
       else if(e->text=="$list_append"){
-        if(args[1].type.heap())call("nex_list_append_heap",args,Type::Unit,e->span);
+        if(numericFunction && args[1].type.heap()){
+          call("nex_list_take_heap",args,Type::Unit,e->span);
+          args.pop_back();
+        }else if(args[1].type.heap())call("nex_list_append_heap",args,Type::Unit,e->span);
         else call("nex_list_append_i64",{args[0],asI64(args[1],e->span),c(scalarTag(args[1].type))},Type::Unit,e->span);
         result={"",Type::Unit};
       }else if(e->text=="$list_finish"){
@@ -807,12 +2778,35 @@ class Emitter {
       else if(supportsExternalResources(p)&&externalResourceBuiltins().contains(e->text))result=asBool(call("nex_"+e->text,{args[0],c(e->span.line)},Type::I64,e->span),e->span);
       else if(e->text=="$os_random_bytes")result=call("nex_sdk_random",{args[0],c(e->span.line)},e->type,e->span);
       else if(e->text=="$run_process")result=call("nex_sdk_process",{args[0],args[1],args[2],args[3],c(e->span.line)},e->type,e->span);
+      else if(const auto op=collectionIntrinsicIndex(e->text);e->text.starts_with('$')&&op>=0){
+        const bool key=op==5||op==6||(op>=9&&op<=11);
+        const bool value=op==1||op==2||op==6||op==10;
+        const bool heap=value&&args.back().type.heap();
+        result=call("nex_collection_op",{c(op),args[0],key?args[1]:c(0),heap?args.back():null(Type::Str,e->span),
+          value&&!heap?asI64(args.back(),e->span):c(0),c(value&&!heap?scalarTag(args.back().type):0),
+          c(e->span.line)},e->type,e->span);
+      }
+      else if(const auto storage=storageIntrinsicIndex(e->text);e->text.starts_with('$')&&storage>=0){
+        std::vector<Value> inputs{c(storage),args[0]};
+        for(size_t i=1;i<=4;++i)inputs.push_back(i<args.size()?asI64(args[i],e->span):c(0));
+        inputs.push_back(c(e->span.line));
+        result=call("nex_storage",inputs,e->type,e->span);
+      }
       else if(const auto buffer=bufferIntrinsicIndex(e->text);e->text.starts_with('$')&&buffer>=0)
         result=call("nex_buffer",{c(buffer),args[0],args.size()>1?args[1]:c(0),args.size()>2?args[2]:c(0),c(e->span.line)},e->type,e->span);
       else if(const auto sql=sqlIntrinsicIndex(e->text);e->text.starts_with('$')&&sql>=0){
         const bool migration=sql%3==2;
         result=call("nex_sdk_sql",{c(sql),migration?null(Type::Str,e->span):args[0],args[1],
           migration?args[0]:c(0),c(e->span.line)},e->type,e->span);
+      }
+      else if(const auto op=denseIntrinsicIndex(e->text);e->text.starts_with('$')&&op>=0){
+        std::vector<Value> inputs{c(op),args[0],null(Type::Bytes,e->span),c(0),c(0),c(0),c(e->span.line)};
+        size_t next=3;
+        for(size_t i=1;i<args.size();++i){
+          if(args[i].type.heap())inputs[2]=args[i];
+          else inputs.at(next++)=asI64(args[i],e->span);
+        }
+        result=call("nex_dense",inputs,e->type,e->span);
       }
       else if(const auto utility=utilityIntrinsicIndex(e->text);e->text.starts_with('$')&&utility>=0){
         const auto line=c(e->span.line);
@@ -838,6 +2832,7 @@ class Emitter {
         result=call("nex_sdk_icu",operands,e->type,e->span);
       }
       else if(e->text=="$http_public_query")result=call("nex_http_public_query",{args[0],args[1],c(e->span.line)},e->type,e->span);
+      else if(e->text=="$map_readonly")result=call("nex_map_readonly",{args[0],args[1],args[2],c(e->span.line)},e->type,e->span);
       else if(e->text=="$scan_files")result=call("nex_scan_files",{args[0],args[1],args[2],c(e->span.line)},e->type,e->span);
       else if(e->text=="file_read_text"||e->text=="file_write_text"||e->text=="file_read_bytes"||e->text=="file_write_bytes"||streamFileBuiltins().contains(e->text)){
         auto operands=args;operands.push_back(c(e->span.line));bool scalar=e->type==Type::Bool;
@@ -853,6 +2848,22 @@ class Emitter {
         if(value.type.heap())result=call("nex_list_update_heap",{args[0],index,value,c(set),c(e->span.line)},e->type,e->span);
         else result=call("nex_list_update_i64",{args[0],index,asI64(value,e->span),c(scalarTag(value.type)),c(set),c(e->span.line)},e->type,e->span);
       }else {
+        if(directFloats() && args.size()==2){
+          auto found=context->selectors.find(e->text);
+          if(found!=context->selectors.end()){
+            const auto &sel=found->second;
+            if(auto op=extreme(e->text);!op.empty()){
+              auto name=fresh();
+              line(name+" = arith."+op+" "+args[0].name+", "+args[1].name+" : f64",e->span);
+              return {name,Type::F64};
+            }
+            auto choose=compareFloat(sel.predicate,args[sel.left],args[sel.right],e->span);
+            auto name=fresh();
+            line(name+" = arith.select "+choose.name+", "+args[sel.yes].name+", "+
+                 args[sel.no].name+" : f64",e->span);
+            return {name,Type::F64};
+          }
+        }
         auto error=p.function(e->text).effects.contains("throw")?exceptionSlot(e->span):Value{};
         if(!error.name.empty())args.push_back(error);
         result=call(nativeSymbol(e->text),args,e->type,e->span);
@@ -892,19 +2903,30 @@ class Emitter {
     }
     static const std::map<std::string,std::string> arithmetic={{"+","add"},{"-","sub"},{"*","mul"},{"/","div"},{"%","mod"}};
     if(a.type==Type::F64){
+      if((directFloats() || scopedArithmeticActive) && op!="%"){
+        if(arithmetic.contains(op))return checkedFloat(arithmetic.at(op),a,b,e);
+        return compareFloat(op,a,b,e->span);
+      }
       if(arithmetic.contains(op))return call("nex_f64_"+arithmetic.at(op),{a,b,constant(e->span.line,Type::I64,e->span)},Type::F64,e->span);
       const std::map<std::string,int64_t> comparisons={{"==",0},{"!=",1},{"<",2},{"<=",3},{">",4},{">=",5}};
       return asBool(call("nex_f64_compare",{a,b,constant(comparisons.at(op),Type::I64,e->span),constant(e->span.line,Type::I64,e->span)},Type::I64,e->span),e->span);
     }
-    if(arithmetic.contains(op))return checkedInteger(arithmetic.at(op),a,b,e->span);
+    if(arithmetic.contains(op)){
+      if(!ranges.arithmetic.contains(e.get()))return checkedInteger(arithmetic.at(op),a,b,e->span);
+      auto value=fresh();
+      line(value+" = arith."+arithmetic.at(op)+"i "+a.name+", "+b.name+" : i64",e->span);
+      return {value,e->type};
+    }
     static const std::map<std::string,std::string> predicates={{"==","eq"},{"!=","ne"},{"<","slt"},{"<=","sle"},{">","sgt"},{">=","sge"}};
     auto n=fresh();line(n+" = arith.cmpi "+predicates.at(op)+", "+a.name+", "+b.name+" : "+ty(a.type),e->span);return {n,Type::Bool};
   }
   bool statements(const std::vector<S> &body,bool scoped=true){
     auto previousDebugScope=debug.scope;
     if(scoped){scopes.emplace_back();if(!body.empty())debug.scope=debug.block(body.front()->span);}bool returned=false;
-    for(auto s:body){
+    for(size_t index=0;index<body.size();++index){
+      auto s=body[index];
       SiteScope site(activeSite,sites.at(s.get()));
+      if(index+1<body.size() && emitPairedBindings(s,body[index+1])){++index;continue;}
       switch(s->kind){
       case Stmt::TypedThrow:{
         auto key=text(s->errorTypeKey,s->span),name=text(typeName(s->type),s->span);auto value=expression(s->expr);Value error;
@@ -1020,12 +3042,129 @@ class Emitter {
         caughtErrors.pop_back();scopes.pop_back();exceptionOwners.pop_back();
         if(!(a&&b))blockLabel(end);returned=a&&b;break;
       }
-      case Stmt::Let:case Stmt::Var:{auto value=expression(s->expr);auto slot=slots.at(s.get());setSlotOwner(slot);store(value,slot,s->span);
+      case Stmt::Let:case Stmt::Var:{
+        if(collectionPlan.unboxed.contains(s.get()) && collectionPlan.operations.contains(s->expr.get())){
+          auto words=localOperation(s->expr,collectionPlan.operations.at(s->expr.get()),true);
+          numericBindings.insert(words.name);
+          scopes.back()[s->name]=words;
+          break;
+        }
+        if(borrowedItems.contains(s.get())){
+          const auto &e=s->expr;
+          SiteScope read(activeSite,sites.at(e.get()));
+          auto owner=load(lookup(e->args[0]->text),e->span,false);
+          auto index=expression(e->args[1]);
+          auto item=call("nex_numeric_item",{owner,index,constant(e->span.line,Type::I64,e->span)},s->type,e->span);
+          recordViews.insert(item.name);
+          scopes.back()[s->name]=item;
+          break;
+        }
+        if(numericSlots.contains(s->expr.get())){
+          auto slot=packNumeric(s->expr);
+          numericBindings.insert(slot.name);
+          scopes.back()[s->name]=slot;
+          break;
+        }
+        if(!readerAlias.empty() && s->name==readerAlias){
+          auto source=lookup(s->expr->text);
+          const auto width=numericWords(p,*s->type.element);
+          scopes.back()[readerAlias]=source;
+          bindRows(source.name,source,width,s->span);
+          rowLengths[source.name]=call("nex_length",{source},Type::I64,s->span);
+          break;
+        }
+        const bool dense=s->kind==Stmt::Var && privateArrays.contains(s->name);
+        if(indexOnlyWindow(s)){
+          const auto &args=s->expr->args.front()->args;
+          const auto &path=args.front()->text;
+          auto span=s->expr->span;
+          SiteScope at(activeSite,sites.at(s->expr.get()));
+          auto offset=expression(args[1]);
+          auto count=expression(args[2]);
+          auto data=call("nex_map_window",{rawBytes(path,span),constant(path.size(),Type::I64,span),
+                 offset,count,constant(span.line,Type::I64,span)},Type::Bytes,span);
+          auto slot=slots.at(s.get());
+          byteViews[slot]={data,count};
+          localWindows.insert(slot);
+          scopes.back()[s->name]={slot,Type::Bytes,true};
+          break;
+        }
+        if(clockBindings.contains(s.get())){
+          SiteScope at(activeSite,sites.at(s->expr.get()));
+          ticks.emplace(s->name,call("nex_read_monotonic_nanos",{},Type::I64,s->expr->span));
+          break;
+        }
+        if(auto q=boundedCollections.find(s->name);q!=boundedCollections.end()){
+          initBoundedCollection(s,q->second);
+          scopes.back()[s->name]={slots.at(s.get()),s->type,true};
+          break;
+        }
+        auto root=collectionPlan.roots.find(s.get());
+        auto storeInit=collectionPlan.privateStores.find(s.get());
+        auto value=storeInit!=collectionPlan.privateStores.end()?call("nex_storage_init",
+          {constant(int64_t(storeInit->second),Type::I64,s->span),expression(s->expr->args[0]->args[0]),
+           constant(s->expr->span.line,Type::I64,s->expr->span)},s->type,s->expr->span):
+          root!=collectionPlan.roots.end()?call("nex_local_init",
+          {constant(root->second.table,Type::I64,s->span),constant(s->span.line,Type::I64,s->span)},s->type,s->span):
+          dense?call("nex_numeric_array",
+          {constant(numericWords(p,*s->type.element),Type::I64,s->span)},s->type,s->span):expression(s->expr);
+        auto slot=slots.at(s.get());setSlotOwner(slot);store(value,slot,s->span);
+        if(storeInit!=collectionPlan.privateStores.end())
+          storageViews[slot]=call("nex_storage_view",{value,constant(s->span.line,Type::I64,s->span)},Type::Str,s->span);
+        if(root!=collectionPlan.roots.end()){
+          const auto &layout=root->second;
+          auto c=[&](int64_t n){return constant(n,Type::I64,s->span);};
+          localViews[slot]=call("nex_local_rows",{value,c(layout.width),
+             c(layout.table?1+int(layout.keyRecord):0),c(s->span.line)},Type::Str,s->span);
+        }
+        if(localValues && s->kind==Stmt::Let && s->type==Type::Bytes && indexedBytes.contains(s->name))
+          bindBytes(slot,value,s->span);
+        if(s->kind==Stmt::Let && s->type.fixed() && localValues){
+          const auto origin=s->expr->kind==Expr::Name?lookup(s->expr->text).name:std::string{};
+          if(fixedViews.contains(origin))fixedViews[slot]=fixedViews.at(origin);
+          else bindFixed(slot,value,s->type,s->span);
+        }
+        if(s->kind==Stmt::Let && rowCandidates.contains(s->name) && s->type.kind==Type::List &&
+           s->type.element->kind==Type::Record){
+          auto width=numericWords(p,*s->type.element);
+          if(width){
+            // An immutable parameter outlives all local traversal snapshots.
+            // Mutable sources must use the snapshot's own retained handle.
+            auto owner=value;
+            if(s->expr->kind==Expr::Name){
+              auto source=lookup(s->expr->text);
+              if(!source.address)owner=source;
+            }
+            bindRows(slot,owner,width,s->span);
+          }
+        }
         // Initializers see the outer binding; the new scope begins afterwards.
         debug.scope=debug.block(s->span);describeStorage(s->name,s->type,s->span,slot);scopes.back()[s->name]={slot,s->type,true};break;}
-      case Stmt::Assign:{auto value=expression(s->expr);store(value,lookup(s->name).name,s->span);break;}
+      case Stmt::Assign:{
+        if(appendLocal(s))break;
+        auto value=expression(s->expr);store(value,lookup(s->name).name,s->span);break;
+      }
       case Stmt::Expression:release(expression(s->expr),s->span);break;
       case Stmt::Return:{
+        if(!returnBuffer.empty()){
+          constructWords(s->expr,returnBuffer);
+          returnValue({"",Type::Unit},s->span);
+          returned=true;break;
+        }
+        // A returned local is at its last use if no finally block can see
+        // it. Transfer the existing owned handle through the normal unwind.
+        // Parameters, captures and non-owning projections stay borrowed.
+        if(numericFunction && finalizers.empty() && s->expr &&
+           s->expr->kind==Expr::Name && s->expr->type.heap()){
+          const auto local=lookup(s->expr->text);
+          if(local.address && std::any_of(slots.begin(),slots.end(),[&](const auto &entry){
+              return entry.second==local.name;
+          })){
+            auto moved=load(local,s->span,false);
+            writeSlot(null(local.type,s->span),local.name,s->span);
+            returnValue(moved,s->span);returned=true;break;
+          }
+        }
         Value value{"",Type::Unit};if(s->expr)value=expression(s->expr);returnValue(value,s->span);returned=true;break;
       }
       case Stmt::If:{
@@ -1037,7 +3176,14 @@ class Emitter {
       }
       case Stmt::Match:returned=matching(s->expr).second;break;
       case Stmt::While:{
-        auto condition=label(),bodyLabel=label(),end=label();line("cf.br ^"+condition,s->span);blockLabel(condition);call("nex_poll",{constant(s->span.line,Type::I64,s->span)},Type::Unit,s->span);
+        if(tryScalarBatch(s))break;
+        auto condition=label(),bodyLabel=label(),end=label();
+        if(!tryFixedSum(s,condition,end))line("cf.br ^"+condition,s->span);
+        blockLabel(condition);
+        if(!directFloats()){
+          auto poll=localValues && localValues->effects.empty()?"nex_pure_poll":"nex_poll";
+          call(poll,{constant(s->span.line,Type::I64,s->span)},Type::Unit,s->span);
+        }
         auto value=expression(s->expr);line("cf.cond_br "+value.name+", ^"+bodyLabel+", ^"+end,s->span);
         blockLabel(bodyLabel);if(!statements(s->body))line("cf.br ^"+condition,s->span);blockLabel(end);break;
       }
@@ -1087,11 +3233,12 @@ class Emitter {
     runtimeDeclarations=false;
     if(taskDebug){declaration("nex_task_debug_prepare","!llvm.ptr, i64");declaration("nex_task_debug_checkpoint","!llvm.ptr, i64");}
   }
-  void taskStep(const TaskFunctionIR &ir){
+  void taskStep(const TaskFunctionIR &ir,bool hasSyncBody){
     const auto &function=p.function(ir.name);selectFunction(function);debug.scope.clear();
     out<<"  llvm.func "<<(internalTaskSteps?"internal ":"")<<"@"<<nativeSymbol(ir.name)<<"__task_step(%task_frame: !llvm.ptr) -> i64 {\n";
     scopes.clear();scopes.emplace_back();patternSlots.clear();ownedToken={};
-    ownedToken=call("nex_owned_enter",{},Type::I64,function.span);
+    scopedArithmeticActive=kernels && kernels->arithmetic.contains(function.name);
+    ownedToken=call(scopedArithmeticActive?"nex_owned_numeric":"nex_owned_enter",{},Type::I64,function.span);
     exceptionOwners={ownedToken};slotOwners.clear();
     call("nex_parallel_enter",{},Type::Unit,function.span);
     for(const auto &op:ir.code)if(op.kind==TaskInstruction::Pattern)visitPattern(op.pattern,[&](P pat){if(pat->kind!=Pattern::Wildcard){auto slot=allocateSlot(pat->type,pat->span);patternSlots[pat.get()]=slot;setSlotOwner(slot);if(pat->type.heap())writeSlot(null(pat->type,pat->span),slot,pat->span);}});
@@ -1101,6 +3248,60 @@ class Emitter {
     auto put=[&](TaskSlotId id,Value value,Span span){if(id==noTaskSlot)return;if(value.type.heap())call("nex_task_frame_put_heap",{frame,c(id,span),value},Type::Unit,span);else call("nex_task_frame_put_i64",{frame,c(id,span),asI64(value,span),c(scalarTag(value.type),span)},Type::Unit,span);};
     auto finish=[&](int64_t transition,Span span){leaveOwned({},span);call("nex_parallel_leave",{},Type::Unit,span);line("llvm.return "+c(transition,span).name+" : i64",span);};
     auto pc=call("nex_task_frame_pc",{frame},Type::I64,function.span);
+    // Source-exception tasks keep resumable descriptors even for pure
+    // functions. Only a first entry into a non-suspending numeric leaf may
+    // use its synchronous implementation. It has the same entry and loop
+    // polls. A resumed frame always continues at its original program counter.
+    auto numericInput=[](const auto &param){
+      const auto &t=param.type;
+      return local_collections::scalar(t) || (t.fixed() && local_collections::scalar(*t.element));
+    };
+    auto syncOp=[](const TaskInstruction &op){
+      switch(op.kind){
+        case TaskInstruction::Poll:case TaskInstruction::Eval:case TaskInstruction::Copy:
+        case TaskInstruction::Drop:case TaskInstruction::Jump:case TaskInstruction::Branch:
+        case TaskInstruction::Return:return true;
+        default:return false;
+      }
+    };
+    if(hasSyncBody && kernels && kernels->localValues && !taskDebug && !profiling &&
+       !function.closure && function.effects.empty() && !function.sourceRequires && !function.sourceEnsures &&
+       local_collections::scalar(function.result) &&
+       std::all_of(function.params.begin(),function.params.end(),numericInput) &&
+       std::all_of(ir.code.begin(),ir.code.end(),syncOp) &&
+       std::count_if(ir.code.begin(),ir.code.end(),[](const auto &op){return op.kind==TaskInstruction::Poll;})>1){
+      auto first=fresh(),start=label(),fallback=label();
+      line(first+" = arith.cmpi eq, "+pc.name+", "+c(0,function.span).name+" : i64",function.span);
+      line("cf.cond_br "+first+", ^"+start+", ^"+fallback,function.span);
+      blockLabel(start);
+      std::vector<Value> args;
+      for(auto id:ir.parameters)args.push_back(read(id,function.span));
+      auto value=call(nativeSymbol(function.name),args,function.result,function.span);
+      for(auto &arg:args)release(arg,function.span);
+      call("nex_task_frame_return_i64",{frame,asI64(value,function.span),
+           c(scalarTag(value.type),function.span)},Type::Unit,function.span);
+      finish(0,function.span);
+      blockLabel(fallback);
+    }
+    if(kernels && kernels->select(function)){
+      // Never restart an invocation after it has resumed in the source body.
+      auto first=fresh(),start=label(),fallback=label(),ready=label();
+      line(first+" = arith.cmpi eq, "+pc.name+", "+c(0,function.span).name+" : i64",function.span);
+      line("cf.cond_br "+first+", ^"+start+", ^"+fallback,function.span);
+      blockLabel(start);
+      auto items=read(ir.parameters.at(0),function.span);
+      auto limit=read(ir.parameters.at(1),function.span);
+      auto ids=call("nex_numeric_nms",{items,limit},function.result,function.span);
+      release(items,function.span);
+      auto valid=fresh();
+      line(valid+" = llvm.icmp \"ne\" "+ids.name+", "+null(function.result,function.span).name+" : !llvm.ptr",function.span);
+      line("cf.cond_br "+valid+", ^"+ready+", ^"+fallback,function.span);
+      blockLabel(ready);
+      call("nex_task_frame_return_heap",{frame,ids},Type::Unit,function.span);
+      release(ids,function.span);
+      finish(0,function.span);
+      blockLabel(fallback);
+    }
     std::string dispatch="cf.switch "+pc.name+" : i64, [default: ^task_invalid";
     for(size_t i=0;i<ir.code.size();++i)dispatch+=", "+std::to_string(i)+": ^task_"+std::to_string(i);
     dispatch+="]";line(dispatch,function.span);
@@ -1208,9 +3409,10 @@ class Emitter {
       }
       }
     }
-    out<<"  }\n";ownedToken={};
+    out<<"  }\n";ownedToken={};scopedArithmeticActive=false;
   }
 public:
+  Emitter &withKernels(const ScopedKernels *value){kernels=value;return *this;}
   std::string request(const std::string &entry){managedRequestEntry=true;return run(entry,false,true);}
   explicit Emitter(const Program &p,bool optimized=false,bool profiling=false,const OperationIndex *sharedSites=nullptr,bool wasm=false,const NativeEmissionContext *context=nullptr,bool taskDebug=false,bool exceptionPrototype=false,const nexrt::CellHeapLimits *limits=nullptr):p(p),debug(p,optimized),profiling(profiling),wasm(wasm),taskDebug(taskDebug),sites(sharedSites?*sharedSites:ownedSites),context(context),exceptionPrototype(exceptionPrototype||(isPublicSourceExceptionLanguage(p.sourceLanguage)&&!wasm)),cellLimits(limits?*limits:nexrt::CellHeapLimits{}){if(!sharedSites)for(const auto &f:p.functions)for(const auto &o:operationTree(p,f))if(o.ast)ownedSites[o.ast]=o.site;}
   std::string run(const std::string &entry,bool testEntry,bool libraryEntry,const std::set<std::string> *selected=nullptr,const std::set<std::string> *closure=nullptr,bool allCallableBridges=false,bool parallelScopes=false,const std::vector<TaskFunctionIR> *tasks=nullptr,const nexrt::TaskExecutionLimits &taskLimits={},const std::map<std::string,NativeTaskExport> *taskImports=nullptr,const std::set<std::string> *taskExports=nullptr,bool taskImageFileReads=false,bool taskInternalSteps=false,const std::string &profileRegistryAccessor={},const std::string &profileComponent={},const std::string &debugRegistryAccessor={},const std::string &debugComponent={},bool taskImageFileWrites=false,bool taskImageFileStreams=false,bool taskImageForeign=false,int64_t forcedExceptionABI=0){
@@ -1223,16 +3425,35 @@ public:
     out<<"module {\n";runtimeDeclarations=true;
     for(auto name:{"add","sub","mul","div","mod"})declaration("nex_"+std::string(name),"i64, i64, i64","i64");
     for(auto name:{"add","sub","mul","div","mod"})declaration("nex_f64_"+std::string(name),"f64, f64, i64","f64");
+    declaration("nex_single","f64, i64","f64");declaration("nex_small_overflow","i64, i64");
     declaration("nex_f64_neg","f64, i64","f64");declaration("nex_f64_validate","f64, i64","f64");declaration("nex_f64_compare","f64, f64, i64, i64","i64");
     declaration("nex_as_f64","i64, i64","f64");declaration("nex_as_i64","f64, i64","!llvm.ptr");declaration("nex_print_f64","f64");
     declaration("nex_neg","i64, i64","i64");declaration("nex_print_i64","i64");declaration("nex_print_bool","i64");declaration("nex_assert","i64, i64");declaration("nex_match_fail","i64");
     declaration("nex_retain","!llvm.ptr","!llvm.ptr");declaration("nex_release","!llvm.ptr");declaration("nex_runtime_finish","");
     declaration("nex_poll","i64");
+    if(kernels && kernels->localValues)declaration("nex_pure_poll","i64");
     declaration("nex_read_utc_millis","","i64");
     declaration("nex_read_monotonic_nanos","","i64");
+    if(kernels && kernels->directClock)declaration("nex_elapsed_unwrap","i64, i64, i64","i64");
     if(supportsManagedReferences(p)){
       declaration("nex_cell_request_enter","i64");
       declaration("nex_cell_context_limits","i64, i64, i64, i64");
+      if(kernels && (kernels->privateCollections || kernels->directStorage)){
+        declaration("nex_table_workspace","i64, i64","!llvm.ptr");
+        declaration("nex_small_table_init","!llvm.ptr, i64");
+        declaration("nex_small_table_op","!llvm.ptr, i64, i64, i64, i64, !llvm.ptr, i64, i64","i64");
+        declaration("nex_local_init","i64, i64","!llvm.ptr");
+        declaration("nex_local_rows","!llvm.ptr, i64, i64, i64","!llvm.ptr");
+        declaration("nex_local_op","!llvm.ptr, i64, i64, !llvm.ptr, i64, i64","i64");
+      }
+      declaration("nex_collection_op","i64, !llvm.ptr, i64, !llvm.ptr, i64, i64, i64","!llvm.ptr");
+      if(kernels && kernels->directStorage){
+        declaration("nex_storage_scalar","i64, !llvm.ptr, i64, i64, i64, i64, i64","i64");
+        declaration("nex_storage_init","i64, i64, i64","!llvm.ptr");
+        declaration("nex_storage_view","!llvm.ptr, i64","!llvm.ptr");
+        declaration("nex_storage_fast","i64, !llvm.ptr, i64, i64, i64, i64, i64","i64");
+      }
+      declaration("nex_storage","i64, !llvm.ptr, i64, i64, i64, i64, i64","!llvm.ptr");
       declaration("nex_buffer","i64, !llvm.ptr, i64, i64, i64","!llvm.ptr");
       declaration("nex_cell_new_i64","i64, i64, i64","!llvm.ptr");declaration("nex_cell_new_heap","!llvm.ptr, i64","!llvm.ptr");
       declaration("nex_cell_read_i64","!llvm.ptr, i64, i64","i64");declaration("nex_cell_read_heap","!llvm.ptr, i64","!llvm.ptr");
@@ -1244,6 +3465,8 @@ public:
       declaration("nex_parallel_map","!llvm.ptr, !llvm.ptr, i64, !llvm.ptr, i64, i64, i64","!llvm.ptr");
       declaration("nex_parallel_return_i64","!llvm.ptr, i64, i64");declaration("nex_parallel_return_heap","!llvm.ptr, !llvm.ptr");
     }
+    if(kernels && !kernels->arithmetic.empty())declaration("nex_owned_numeric","","i64");
+    if(kernels && kernels->nms)declaration("nex_numeric_nms","!llvm.ptr, f64","!llvm.ptr");
     declaration("nex_owned_enter","","i64");declaration("nex_owned_leave","i64, !llvm.ptr");
     if(exceptionPrototype){
       declaration("nex_owned_promote","!llvm.ptr, i64");
@@ -1257,12 +3480,13 @@ public:
       declaration("nex_source_error_heap","!llvm.ptr, !llvm.ptr, i64, i64","!llvm.ptr");
       declaration("nex_source_error_unmatched","i64");
     }
-    declaration("nex_application_run","!llvm.ptr, i64, !llvm.ptr","i64");
+    declaration(directFloats()?"nex_numeric_application_run":"nex_application_run","!llvm.ptr, i64, !llvm.ptr","i64");
     if(tasks){
       declaration((sourceExceptionTasksPrototype(p)||(isTypedSourceErrorLanguage(p.sourceLanguage)&&!nexrt::publicSourceExceptionTaskABI(forcedExceptionABI)))?"nex_task_source_exception_application_execute_limits":"nex_task_application_execute_limits","!llvm.ptr, i64, !llvm.ptr, i64, i64, i64","i64");
       if(profiling){declaration("nex_task_profile_prepare","!llvm.ptr, i64");if(!profileRegistryAccessor.empty())declaration("nex_task_profile_prepare_application_v1","");}
     }
     if(wasm){declaration("nex_wasm_enter","i64");declaration("nex_wasm_leave","");}
+    declaration("nex_foreign_unary_heap","!llvm.ptr, i64, !llvm.ptr, i64","!llvm.ptr");
     declaration("nex_foreign_invoke","!llvm.ptr, i64, !llvm.ptr, i64","!llvm.ptr");declaration("nex_foreign_configure","i64, !llvm.ptr");
     if(profiling){declaration("nex_profile_enter","!llvm.ptr, !llvm.ptr, i64, !llvm.ptr");declaration("nex_profile_leave","");}
     declaration("nex_string_new","!llvm.ptr, i64, i64","!llvm.ptr");declaration("nex_list_new","","!llvm.ptr");declaration("nex_record_new","i64","!llvm.ptr");declaration("nex_enum_new","i64, i64","!llvm.ptr");declaration("nex_enum_tag","!llvm.ptr, i64, i64","i64");
@@ -1270,6 +3494,34 @@ public:
     declaration("nex_record_name","!llvm.ptr, !llvm.ptr, i64");declaration("nex_record_field_name","!llvm.ptr, i64, !llvm.ptr, i64");
     declaration("nex_list_append_i64","!llvm.ptr, i64, i64");declaration("nex_list_append_heap","!llvm.ptr, !llvm.ptr");
     declaration("nex_record_init_i64","!llvm.ptr, i64, i64, i64");declaration("nex_record_init_heap","!llvm.ptr, i64, !llvm.ptr");
+    if(directFloats() || (kernels && kernels->localValues)){
+      declaration("nex_bytes_view","!llvm.ptr","!llvm.ptr");
+      declaration("nex_fixed_elements","!llvm.ptr, i64, i64","!llvm.ptr");
+      declaration("nex_f32_recurrence","f64, f64, f64, i64, i64","f64");
+      declaration("nex_fixed_sum_safe","!llvm.ptr, i64","i64");
+      declaration("nex_fixed_sum_full","!llvm.ptr, i64, i64, i64","i64");
+      if(!directFloats()){
+        declaration("nex_loop_limit","i64, i64, i64","i64");
+        declaration("nex_reduction_limit","i64, i64, i64","i64");
+      }
+    }
+    if(directFloats()){
+      declaration("nex_list_reserved","i64","!llvm.ptr");
+      declaration("nex_list_take_heap","!llvm.ptr, !llvm.ptr");
+      declaration("nex_numeric_array","i64","!llvm.ptr");
+      declaration("nex_numeric_rows","!llvm.ptr, i64","!llvm.ptr");
+      declaration("nex_numeric_append","!llvm.ptr, !llvm.ptr, i64, i64, i64");
+      declaration("nex_numeric_append_words","!llvm.ptr, !llvm.ptr, i64, i64");
+      if(context->standardNms)declaration("nex_numeric_nms","!llvm.ptr, f64","!llvm.ptr");
+      declaration("nex_numeric_sort","!llvm.ptr, i64, i64, i64, i64","!llvm.ptr");
+      declaration("nex_numeric_item","!llvm.ptr, i64, i64","!llvm.ptr");
+      declaration("nex_numeric_view","!llvm.ptr","!llvm.ptr");
+      declaration("nex_numeric_view_field","!llvm.ptr, i64","i64");
+      declaration("nex_numeric_view_subscript","!llvm.ptr, i64, i64, i64","i64");
+      declaration("nex_numeric_subscript","!llvm.ptr, i64, i64, i64","i64");
+    }
+    if(directFloats())declaration("nex_numeric_pack","!llvm.ptr, i64, i64, !llvm.ptr, i64, i64");
+    if(directFloats())declaration("nex_numeric_field","!llvm.ptr, i64, i64","i64");
     declaration("nex_collection_get_i64","!llvm.ptr, i64, i64","i64");declaration("nex_collection_get_heap","!llvm.ptr, i64, i64","!llvm.ptr");
     declaration("nex_list_update_i64","!llvm.ptr, i64, i64, i64, i64, i64","!llvm.ptr");declaration("nex_list_update_heap","!llvm.ptr, i64, !llvm.ptr, i64, i64","!llvm.ptr");
     declaration("nex_text_join","!llvm.ptr","!llvm.ptr");declaration("nex_bytes_from_octets","!llvm.ptr","!llvm.ptr");declaration("nex_length","!llvm.ptr","i64");declaration("nex_heap_equal","!llvm.ptr, !llvm.ptr","i64");declaration("nex_heap_concat","!llvm.ptr, !llvm.ptr, i64","!llvm.ptr");
@@ -1285,9 +3537,20 @@ public:
     declaration("nex_sdk_icu","i64, !llvm.ptr, !llvm.ptr, !llvm.ptr, i64, i64","!llvm.ptr");
     declaration("nex_sdk_console","i64, i64, !llvm.ptr, i64","!llvm.ptr");
     declaration("nex_sdk_sql","i64, !llvm.ptr, !llvm.ptr, i64, i64","!llvm.ptr");
+    if(kernels && kernels->directAffine)
+      declaration("nex_dense_affine_unwrap","!llvm.ptr, i64, i64, i64","!llvm.ptr");
+    declaration("nex_dense","i64, !llvm.ptr, !llvm.ptr, i64, i64, i64, i64","!llvm.ptr");
     declaration("nex_sdk_float","i64, f64, i64","!llvm.ptr");
     declaration("nex_fs_mutate","i64, !llvm.ptr, !llvm.ptr, i64","!llvm.ptr");
     declaration("nex_http_public_query","i64, !llvm.ptr, i64","!llvm.ptr");
+    if(kernels && kernels->localWindows){
+      declaration("nex_map_window","!llvm.ptr, i64, i64, i64, i64","!llvm.ptr");
+      declaration("nex_drop_window","!llvm.ptr");
+      declaration("nex_window_bounds","i64");
+    }
+    if(kernels && kernels->directMapping)
+      declaration("nex_map_literal","!llvm.ptr, i64, i64, i64, i64","!llvm.ptr");
+    declaration("nex_map_readonly","!llvm.ptr, i64, i64, i64","!llvm.ptr");
     declaration("nex_scan_files","!llvm.ptr, i64, i64, i64","!llvm.ptr");
     declaration("nex_file_read_text","!llvm.ptr, i64","!llvm.ptr");declaration("nex_file_write_text","!llvm.ptr, !llvm.ptr, i64","!llvm.ptr");
     declaration("nex_file_read_bytes","!llvm.ptr, i64","!llvm.ptr");declaration("nex_file_write_bytes","!llvm.ptr, !llvm.ptr, i64","!llvm.ptr");
@@ -1361,19 +3624,47 @@ public:
         if(!names.contains(callee)&&!p.function(callee).effects.contains("task"))external.insert(callee);
       for(const auto &name:external){
         const auto &f=p.function(name);std::string args;
+        if(returnsWords(f.name))args="!llvm.ptr";
         if(f.closure)args="!llvm.ptr";for(const auto &param:f.params){if(!args.empty())args+=", ";args+=ty(param.type);}
         if(f.effects.contains("throw")){if(!args.empty())args+=", ";args+="!llvm.ptr";}
-        declaration(nativeSymbol(f.name),args,f.result==Type::Unit?"":ty(f.result));
+        declaration(nativeSymbol(f.name),args,returnsWords(f.name) || f.result==Type::Unit?"":ty(f.result));
         if(!f.closure&&bridges.contains(f.name))declaration(closureSymbol(f),"!llvm.ptr"+(args.empty()?"":", "+args),f.result==Type::Unit?"":ty(f.result));
       }
     }
     for(const auto &f:p.functions)if(names.contains(f.name)){
       selectFunction(f);debug.scope=debug.function(f);
+      narrowSlots.clear();fixedViews.clear();rowViews.clear();rowLengths.clear();rowCandidates.clear();numericSlots.clear();numericBindings.clear();
+      outputSlots.clear();privateArrays.clear();returnBuffer.clear();
+      recordViews.clear();borrowedItems.clear();
+      numericFunction=directFloats() && !profiling?&f:nullptr;
+      localViews.clear();
+      storageViews.clear();
+      localScratch.clear();
+      collectionPlan=numericFunction && kernels && (kernels->privateCollections || kernels->directStorage)
+         ?local_collections::analyze(p,f,kernels->privateCollections,kernels->directStorage)
+         :local_collections::Plan{};
+      boundedCollections.clear();stackCollections.clear();
+      if(numericFunction && f.name==main.name && !f.test &&
+         cellLimits.maximumCells>=500000 && cellLimits.maximumNodes>=2000000 &&
+         cellLimits.maximumEdges>=10000000 &&
+         (!collectionPlan.roots.empty() || !collectionPlan.privateStores.empty()))
+        boundedCollections=local_collections::Bounds(p,collectionPlan).prove(f);
+      else if(numericFunction && kernels && kernels->helperPlans.contains(f.name))
+        boundedCollections=kernels->helperPlans.at(f.name);
+      localValues=numericFunction || (kernels && kernels->localValues && !f.foreign &&
+          !f.effects.contains("task") && !f.sourceRequires && !f.sourceEnsures)?&f:nullptr;
+      selectClocks(f);
+      byteViews.clear();indexedBytes.clear();localWindows.clear();
+      if(localValues)selectByteViews(f.body);
+      ranges=localValues?native_ranges::Analysis{}.analyze(f):native_ranges::Facts{};
+      scopedArithmeticActive=kernels && kernels->arithmetic.contains(f.name);
+      readerAlias=numericFunction && context->readers.contains(f.name)?context->readers.at(f.name):"";
       exceptionScratch.clear();scopes.clear();scopes.emplace_back();slots.clear();matchSlots.clear();patternSlots.clear();shortSlots.clear();exceptionOwners.clear();caughtErrors.clear();handlers.clear();finalizers.clear();finalizerCopies=0;slotOwners.clear();catchSlots.clear();exceptionOutput={};out<<"  func.func @"<<nativeSymbol(f.name)<<"(";
       std::string environment;if(f.closure){environment=fresh();out<<environment<<": !llvm.ptr";}
-      for(size_t i=0;i<f.params.size();++i){if(i||f.closure)out<<", ";auto n=fresh();out<<n<<": "<<ty(f.params[i].type);scopes.back()[f.params[i].name]={n,f.params[i].type};}
+      if(returnsWords(f.name)){returnBuffer=fresh();out<<returnBuffer<<": !llvm.ptr";}
+      for(size_t i=0;i<f.params.size();++i){if(i||f.closure||!returnBuffer.empty())out<<", ";auto n=fresh();out<<n<<": "<<ty(f.params[i].type);scopes.back()[f.params[i].name]={n,f.params[i].type};}
       if(f.effects.contains("throw")){exceptionOutput={fresh(),Type::Str};if(f.closure||!f.params.empty())out<<", ";out<<exceptionOutput.name<<": !llvm.ptr";}
-      out<<")";if(f.result!=Type::Unit)out<<" -> "<<ty(f.result);out<<" {\n";
+      out<<")";if(f.result!=Type::Unit && returnBuffer.empty())out<<" -> "<<ty(f.result);out<<" {\n";
       ownedToken={};prologue=true;
       // Function breakpoints can stop at the first runtime call. Publish the
       // borrowed argument locations before that call can clobber registers;
@@ -1381,33 +3672,108 @@ public:
       std::vector<std::string> parameterDebugSlots;
       for(size_t i=0;i<f.params.size();++i){
         const auto &param=f.params[i];SiteScope parameterSite(activeSite,pathSites.at("parameter/"+std::to_string(i)));auto slot=allocateSlot(param.type,param.span);
+        if(numericFunction && context->records.views.contains(f.name)){
+          recordViews.insert(scopes.back().at(param.name).name);
+          parameterDebugSlots.emplace_back();
+          continue;
+        }
+        if((numericTarget(f.name) && param.type.heap()) || (borrowsProbe(f.name) && i==1)){
+          // A word array does not have the debugger's heap Handle layout.
+          numericBindings.insert(scopes.back().at(param.name).name);
+          parameterDebugSlots.emplace_back();
+          continue;
+        }
         // Debug storage borrows the parameter and never participates in cleanup.
         writeSlot(scopes.back().at(param.name),slot,param.span);describeStorage(param.name,param.type,param.span,slot,i+1+(f.closure?1:0));
         parameterDebugSlots.push_back(slot);
       }
-      if(propagatesResult(f)||exceptionPrototype)ownedToken=call("nex_owned_enter",{},Type::I64,f.span);if(exceptionPrototype){exceptionOwners.push_back(ownedToken);exceptionScratch=allocateSlot(Type::Str,f.span);}
-      for(size_t i=0;i<f.params.size();++i)if(f.params[i].type==Type::F64){
+      // View factories have a single borrowed input, scalar-only locals
+      // and caller-owned output. Like scalar leaves, they cannot recurse,
+      // keep a handle, or publish a reference to their temporary storage.
+      const bool leaf=numericFunction && (context->leaves.contains(f.name) ||
+                                         context->records.views.contains(f.name));
+      if(!leaf && (propagatesResult(f)||exceptionPrototype||scopedArithmeticActive))
+        ownedToken=call(scopedArithmeticActive?"nex_owned_numeric":"nex_owned_enter",{},Type::I64,f.span);
+      if(!leaf && exceptionPrototype){
+        exceptionOwners.push_back(ownedToken);
+        exceptionScratch=allocateSlot(Type::Str,f.span);
+      }
+      if(localValues)for(size_t i=0;i<f.params.size();++i){
+        const auto &param=f.params[i];
+        bool bytes=param.type==Type::Bytes && indexedBytes.contains(param.name);
+        if(!bytes && !param.type.fixed())continue;
+        SiteScope parameterSite(activeSite,pathSites.at("parameter/"+std::to_string(i)));
+        const auto &arg=scopes.back().at(param.name);
+        if(bytes)bindBytes(arg.name,arg,param.span);
+        else bindFixed(arg.name,arg,param.type,param.span);
+      }
+      // Every incoming scalar at this private leaf was checked at production.
+      for(size_t i=0;i<f.params.size();++i)if(!leaf && f.params[i].type==Type::F64){
         const auto &param=f.params[i];SiteScope parameterSite(activeSite,pathSites.at("parameter/"+std::to_string(i)));
         scopes.back()[param.name]=call("nex_f64_validate",{scopes.back().at(param.name),constant(param.span.line,Type::I64,param.span)},Type::F64,param.span);
         writeSlot(scopes.back().at(param.name),parameterDebugSlots[i],param.span);
       }
       for(size_t i=0;i<f.captures.size();++i){const auto &capture=f.captures[i];SiteScope captureSite(activeSite,pathSites.at("capture/"+std::to_string(i)));auto slot=allocateSlot(capture.type,capture.span);auto value=call(capture.type.heap()?"nex_collection_get_heap":"nex_collection_get_i64",{{environment,Type::Str},constant(i,Type::I64,capture.span),constant(capture.span.line,Type::I64,capture.span)},capture.type.heap()?capture.type:Type(Type::I64),capture.span);value=fromScalar(value,capture.type,capture.span);setSlotOwner(slot);writeSlot(value,slot,capture.span);describeStorage(capture.name,capture.type,capture.span,slot);scopes.back()[capture.name]={slot,capture.type,true};}
+      // A list-taking function keeps its handle ABI. Hoist invariant numeric
+      // arguments forwarded to packed callees out of its traversal loop.
+      if(numericFunction && !f.closure && !f.sourceRequires && !f.sourceEnsures &&
+         !numericTarget(f.name) && !borrowsProbe(f.name) && f.params.size()<=8 &&
+         std::any_of(f.dependencies.begin(),f.dependencies.end(),
+                     [&](const auto &name){return numericTarget(name);})){
+        for(size_t i=0;i<f.params.size();++i){
+          const auto &param=f.params[i];
+          if(param.type.kind!=Type::Record || !numericWords(p,param.type) ||
+             !projectedOnly(f.body,param.name,context->packed))continue;
+          SiteScope parameterSite(activeSite,pathSites.at("parameter/"+std::to_string(i)));
+          auto c=[&](int64_t n){return constant(n,Type::I64,param.span);};
+          auto size=c(numericWords(p,param.type));
+          Value dest{fresh(),param.type};
+          line(dest.name+" = llvm.alloca "+size.name+" x i64 : (i64) -> !llvm.ptr",param.span);
+          auto &source=scopes.back().at(param.name);
+          call("nex_numeric_pack",{source,c(0),c(0),dest,size,c(param.span.line)},Type::Unit,param.span);
+          source=dest;
+          numericBindings.insert(dest.name);
+        }
+      }
       allocate(f.body);prologue=false;
       if(parallelEnabled)call("nex_parallel_enter",{},Type::Unit,f.span);
       if(wasm)call("nex_wasm_enter",{constant(f.span.line,Type::I64,f.span)},Type::Unit,f.span);
       if(profiling){auto name=rawBytes(f.name,f.span),file=rawBytes(p.location(f.span),f.span),content=rawBytes(hash(json(canonical(f),false)),f.span);call("nex_profile_enter",{name,file,constant(f.span.line,Type::I64,f.span),content},Type::Unit,f.span);}
-      call("nex_poll",{constant(f.span.line,Type::I64,f.span)},Type::Unit,f.span);
-      if(f.foreign){
+      if(!directFloats())call("nex_poll",{constant(f.span.line,Type::I64,f.span)},Type::Unit,f.span);
+      if(numericFunction)tryCountLoop(f);
+      if((numericFunction && context->standardNms && f.name=="std::nms::select" &&
+          f.unit=="@std/nms.nex") || (kernels && kernels->select(f))){
+        // Both branches see the same arguments. A null result requests the
+        // source implementation, preserving diagnostics on unsupported inputs.
+        auto ids=call("nex_numeric_nms",{lookup("items"),lookup("threshold")},f.result,f.span);
+        auto empty=null(f.result,f.span);
+        auto ready=fresh(),fast=label(),fallback=label();
+        line(ready+" = llvm.icmp \"ne\" "+ids.name+", "+empty.name+" : !llvm.ptr",f.span);
+        line("cf.cond_br "+ready+", ^"+fast+", ^"+fallback,f.span);
+        blockLabel(fast);
+        returnValue(ids,f.span);
+        blockLabel(fallback);
+      }
+      if(f.foreign && f.params.size()==1 && f.result.heap() &&
+         scopes.back().at(f.params.front().name).type.heap()){
+        const auto description=json(foreignBinding(p,f),false);
+        const auto arg=scopes.back().at(f.params.front().name);
+        auto result=call("nex_foreign_unary_heap",{rawBytes(description,f.span),
+          constant(description.size(),Type::I64,f.span),arg,constant(f.span.line,Type::I64,f.span)},f.result,f.span);
+        returnValue(result,f.span);
+      }else if(f.foreign){
         auto packed=call("nex_list_new",{},Type::list(Type::I64),f.span);
         for(const auto &parameter:f.params){auto value=scopes.back().at(parameter.name);if(value.type.heap())call("nex_list_append_heap",{packed,value},Type::Unit,parameter.span);else call("nex_list_append_i64",{packed,asI64(value,parameter.span),constant(scalarTag(value.type),Type::I64,parameter.span)},Type::Unit,parameter.span);}
         auto description=json(foreignBinding(p,f),false);auto resultBox=call("nex_foreign_invoke",{rawBytes(description,f.span),constant(description.size(),Type::I64,f.span),packed,constant(f.span.line,Type::I64,f.span)},Type::list(Type::I64),f.span);release(packed,f.span);Value value{"",f.result};
         if(f.result!=Type::Unit){value=call(f.result.heap()?"nex_collection_get_heap":"nex_collection_get_i64",{resultBox,constant(0,Type::I64,f.span),constant(f.span.line,Type::I64,f.span)},f.result.heap()?f.result:Type(Type::I64),f.span);value=fromScalar(value,f.result,f.span);}
         release(resultBox,f.span);returnValue(value,f.span);
-      }else if(!statements(f.body,false)){if(exceptionPrototype)leaveExceptionOwners(0,{},f.span);if(profiling)call("nex_profile_leave",{},Type::Unit,f.span);if(wasm)call("nex_wasm_leave",{},Type::Unit,f.span);if(parallelEnabled)call("nex_parallel_leave",{},Type::Unit,f.span);line("func.return",f.span);}out<<"  }"<<loc(f.span)<<"\n";
+      }else if(!statements(f.body,false)){if(exceptionPrototype)leaveExceptionOwners(0,{},f.span);else if(scopedArithmeticActive)leaveOwned({},f.span);if(profiling)call("nex_profile_leave",{},Type::Unit,f.span);if(wasm)call("nex_wasm_leave",{},Type::Unit,f.span);if(parallelEnabled)call("nex_parallel_leave",{},Type::Unit,f.span);line("func.return",f.span);}out<<"  }"<<loc(f.span)<<"\n";
       if(!f.closure&&bridges.contains(f.name)){debug.scope.clear();out<<"  func.func @"<<closureSymbol(f)<<"(%closure_environment: !llvm.ptr";std::vector<Value> args;for(const auto &param:f.params){auto name=fresh();out<<", "<<name<<": "<<ty(param.type);args.push_back({name,param.type});}if(f.effects.contains("throw")){auto name=fresh();out<<", "<<name<<": !llvm.ptr";args.push_back({name,Type::Str});}out<<")"<<(f.result==Type::Unit?"":" -> "+ty(f.result))<<" {\n";auto value=call(nativeSymbol(f.name),args,f.result,f.span);line(value.type==Type::Unit?"func.return":"func.return "+value.name+" : "+ty(value.type),f.span);out<<"  }\n";}
     }
+    scopedArithmeticActive=false;
+    localValues=nullptr;
     if(tasks){
-      for(const auto &ir:*tasks)taskStep(ir);
+      for(const auto &ir:*tasks)taskStep(ir,names.contains(ir.name));
       auto accessors=taskExports?*taskExports:std::set<std::string>{main.name};
       if(!libraryEntry)accessors.insert(main.name);
       for(const auto &name:accessors){const auto &f=p.function(name);selectFunction(f);debug.scope.clear();auto pointer=fresh();
@@ -1476,7 +3842,7 @@ public:
     auto function=fresh(),pointer=fresh();
     line(function+" = func.constant @nex_application_entry : (i64, !llvm.ptr) -> i64",main.span);
     line(pointer+" = builtin.unrealized_conversion_cast "+function+" : (i64, !llvm.ptr) -> i64 to !llvm.ptr",main.span);
-    auto status=call("nex_application_run",{{pointer,Type::Str},{"%nex_argc64",Type::I64},{"%nex_argv",Type::Str}},Type::I64,main.span);
+    auto status=call(directFloats()?"nex_numeric_application_run":"nex_application_run",{{pointer,Type::Str},{"%nex_argc64",Type::I64},{"%nex_argv",Type::Str}},Type::I64,main.span);
     auto process=fresh();line(process+" = arith.trunci "+status.name+" : i64 to i32",main.span);line("func.return "+process+" : i32",main.span);
     out<<"  }"<<loc(main.span)<<"\n"<<globals.str()<<"}\n";return debug.str()+out.str();
   }
@@ -1552,7 +3918,9 @@ std::string nativeEntryABI(const Program &p,const BuildOptions &options,const Bu
       {"runtime_unload",false},{"guide","docs/reference-library-abi.md"}};
   return json(std::move(record),false);
 }
-std::string lower(const std::string &source,const std::string &sourcePath,const std::string &triple,const std::string &layout) {
+std::string lower(const std::string &source,const std::string &sourcePath,const std::string &triple,
+                  const std::string &layout,const std::set<std::string> &inlineBodies={},
+                  const std::map<std::string,unsigned> &recordOutputs={}) {
   mlir::DialectRegistry registry;
   registry.insert<mlir::arith::ArithDialect,mlir::cf::ControlFlowDialect,mlir::func::FuncDialect,mlir::memref::MemRefDialect,mlir::LLVM::LLVMDialect>();
   mlir::registerBuiltinDialectTranslation(registry);mlir::registerLLVMDialectTranslation(registry);
@@ -1572,6 +3940,32 @@ std::string lower(const std::string &source,const std::string &sourcePath,const 
   if(mlir::failed(pm.run(*module)))throw Error("E_MLIR","MLIR to LLVM conversion failed");
   llvm::LLVMContext llvmContext;auto llvmModule=mlir::translateModuleToLLVMIR(*module,llvmContext,"NEX");
   if(!llvmModule)throw Error("E_LLVM","LLVM translation failed");
+  // Match the caller-allocated aggregate return convention on both sides.
+  // Every destination is a separate entry-block alloca, never an input.
+  for(const auto &[name,words]:recordOutputs){
+    auto *fn=llvmModule->getFunction(nativeSymbol(name));
+    if(!fn)continue;
+    if(!fn->getReturnType()->isVoidTy() || fn->arg_empty() || !fn->getArg(0)->getType()->isPointerTy())
+      throw Error("E_LLVM","invalid numeric record return signature");
+    auto *storage=llvm::ArrayType::get(llvm::Type::getInt64Ty(llvmContext),words);
+    auto sret=llvm::Attribute::getWithStructRetType(llvmContext,storage);
+    fn->addParamAttr(0,sret);
+    fn->addParamAttr(0,llvm::Attribute::NoAlias);
+    for(auto *user:fn->users()){
+      auto *call=llvm::dyn_cast<llvm::CallBase>(user);
+      if(!call || call->getCalledFunction()!=fn)
+        throw Error("E_LLVM","indirect use of a private numeric record producer");
+      call->addParamAttr(0,sret);
+    }
+  }
+  // Retain the definitive function in its original object. The caller gets
+  // an optimisation-only definition which emits no second linker symbol.
+  for(const auto &name:inlineBodies){
+    auto *fn=llvmModule->getFunction(nativeSymbol(name));
+    if(!fn || fn->isDeclaration())throw Error("E_LLVM","missing numeric inline definition");
+    fn->setLinkage(llvm::GlobalValue::AvailableExternallyLinkage);
+    fn->addFnAttr(llvm::Attribute::AlwaysInline);
+  }
   if(llvm::verifyModule(*llvmModule,&llvm::errs()))throw Error("E_LLVM","translated LLVM IR failed verification");
   llvmModule->setSourceFileName(sourcePath);
   llvmModule->setTargetTriple(llvm::Triple(triple));llvmModule->setDataLayout(layout);
@@ -1825,7 +4219,7 @@ struct TaskNativeLinkage {
   bool foreign=false;
   int64_t privateExceptionABI=0;
 };
-TaskNativeStep emitTaskNative(const Program &p,const std::string &entry,bool application,bool optimized=false,const nexrt::TaskExecutionLimits &taskLimits={},bool profiling=false,bool taskDebug=false,const TaskNativeLinkage *linkage=nullptr,bool exceptionTasks=false,int64_t forcedExecutionABI=0){
+TaskNativeStep emitTaskNative(const Program &p,const std::string &entry,bool application,bool optimized=false,const nexrt::TaskExecutionLimits &taskLimits={},bool profiling=false,bool taskDebug=false,const TaskNativeLinkage *linkage=nullptr,bool exceptionTasks=false,int64_t forcedExecutionABI=0,const ScopedKernels *kernels=nullptr){
   const bool managedTasks=nexrt::managedReferenceTaskABI(forcedExecutionABI);
   if(forcedExecutionABI&&(!isTypedSourceErrorLanguage(p.sourceLanguage)||(forcedExecutionABI!=nexrt::taskCodeTypedSourceExceptionABI&&!(managedTasks&&p.sourceLanguage==SourceLanguage::References030))))throw Error("E_TASK_PROVIDER","invalid typed task build cohort");
   const auto selectedExceptionABI=forcedExecutionABI?forcedExecutionABI:linkage?linkage->privateExceptionABI:0;
@@ -1847,7 +4241,7 @@ TaskNativeStep emitTaskNative(const Program &p,const std::string &entry,bool app
   if(exceptionTasks&&linkage&&linkage->privateExceptionABI)pure.clear();
   TaskNativeStep result;result.descriptorABI=supportsSourceExceptionTasks(p)?(selectedExceptionABI?selectedExceptionABI:privateExceptionTaskABI(p,tasks)):supportsTaskFileStreams(p)?nexrt::taskCodeStreamABI:supportsTaskFileWrites(p)?nexrt::taskCodeWriteABI:nexrt::taskCodeABI;result.symbol=nativeSymbol(function.name)+"__task_step";result.descriptorSymbol=nativeSymbol(function.name)+"__task_code_address";result.parameters=ir.parameters;
   for(const auto &slot:ir.slots)result.slotKinds.push_back(slot.type.heap()?3:scalarTag(slot.type));
-  result.mlir=Emitter(p,optimized,profiling,nullptr,false,nullptr,taskDebug,exceptionTasks).run(entry,function.test,!application,&pure,&complete,bool(linkage),true,&tasks,taskLimits,linkage?&linkage->imports:nullptr,linkage?&linkage->exports:nullptr,linkage&&linkage->fileReads,linkage&&linkage->internalSteps,linkage?linkage->profileRegistryAccessor:std::string{},linkage?linkage->profileComponent:std::string{},linkage?linkage->debugRegistryAccessor:std::string{},linkage?linkage->debugComponent:std::string{},linkage&&linkage->fileWrites,linkage&&linkage->fileStreams,linkage&&linkage->foreign,selectedExceptionABI);return result;
+  result.mlir=Emitter(p,optimized,profiling,nullptr,false,nullptr,taskDebug,exceptionTasks).withKernels(kernels).run(entry,function.test,!application,&pure,&complete,bool(linkage),true,&tasks,taskLimits,linkage?&linkage->imports:nullptr,linkage?&linkage->exports:nullptr,linkage&&linkage->fileReads,linkage&&linkage->internalSteps,linkage?linkage->profileRegistryAccessor:std::string{},linkage?linkage->profileComponent:std::string{},linkage?linkage->debugRegistryAccessor:std::string{},linkage?linkage->debugComponent:std::string{},linkage&&linkage->fileWrites,linkage&&linkage->fileStreams,linkage&&linkage->foreign,selectedExceptionABI);return result;
 }
 }
 void detail::validatePrivateTaskModuleFunction(const Program &p,const Function &f){validateNativeTaskFunction(p,f);}
@@ -2522,12 +4916,13 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
   for(const auto &entry:options.libraryExports){auto more=reachable(p,entry);names.insert(more.begin(),more.end());}
   auto callableTargets=nativeFunctionBridges(p,names);
   if(options.projectLibraryABI)for(const auto &name:names)if(!p.function(name).closure)callableTargets.insert(name);
-  bool sdkDataRuntime=false,sdkSystemRuntime=false,sdkIcuRuntime=false,sdkSqlRuntime=false;
+  bool sdkDenseRuntime=false,sdkDataRuntime=false,sdkSystemRuntime=false,sdkIcuRuntime=false,sdkSqlRuntime=false;
   std::function<void(const std::vector<S>&)> inspectBlock;
   std::function<void(E)> inspect=[&](E e){
     if(!e)return;
     if(e->kind==Expr::Call){
       if(e->text.starts_with('$')){
+        sdkDenseRuntime|=denseIntrinsicIndex(e->text)>=0;
         sdkDataRuntime|=dataIntrinsicIndex(e->text)>=0;
         sdkIcuRuntime|=icuIntrinsicIndex(e->text)>=0;
         sdkSqlRuntime|=sqlIntrinsicIndex(e->text)>=0||isAsyncSql(e->text);
@@ -2536,7 +4931,7 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
       if(e->text=="$os_random_bytes"||e->text=="$run_process")sdkSystemRuntime=true;
       if(e->text=="encode_json"||e->text=="decode_json")wire=true;
       if(e->text.starts_with("store_")||e->text=="$http_public_query")storage=true;
-      if(e->text=="$scan_files"||e->text=="file_read_text"||e->text=="file_write_text"||
+      if(e->text=="$scan_files"||e->text=="$map_readonly"||e->text=="file_read_text"||e->text=="file_write_text"||
          e->text=="file_read_bytes"||e->text=="file_write_bytes"||streamFileBuiltins().contains(e->text))files=true;
     }
     for(auto arg:e->args)inspect(arg);
@@ -2571,10 +4966,14 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
   if(foreign&&(toolchain.opensslInclude.empty()||toolchain.opensslCrypto.empty()))throw Error("E_TARGET_LIBRARY","foreign calls require target OpenSSL Crypto include/library paths");
   bool profiling=options.profile=="profile";
   const bool managedCells=p.sourceLanguage==SourceLanguage::References030&&(options.managedTaskABI||usesManagedReferences(p,names)||usesOwnerThreadTasks(p,names));
-  std::vector<std::string> components={"runtime.cpp"},headers={"nex_clocks.h","nex_sdk_console.h","nex_sdk_float.h","nex_value.h","nex_value_owner.h","nex_bytes.h","nex_file_resource.h","nex_resource.h","nex_external_resource.h","nex_resource_executor.h","nex_resource_region.h","nex_error.h","nex_float.h","nex_host.h","nex_source_error.h","nex_io.h","nex_platform.h","nex_profile.h","third_party/dragonbox/dragonbox.h","third_party/dragonbox/manifest.json","third_party/dragonbox/LICENSE-Apache2-LLVM"};
+  std::vector<std::string> components={"runtime.cpp"},headers={"nex_clocks.h","nex_sdk_console.h","nex_sdk_float.h","nex_nms.h","nex_value.h","nex_value_owner.h","nex_bytes.h","nex_file_resource.h","nex_resource.h","nex_external_resource.h","nex_resource_executor.h","nex_resource_region.h","nex_error.h","nex_float.h","nex_host.h","nex_source_error.h","nex_io.h","nex_platform.h","nex_profile.h","third_party/dragonbox/dragonbox.h","third_party/dragonbox/manifest.json","third_party/dragonbox/LICENSE-Apache2-LLVM"};
   if(sdkIcuRuntime){
     components.push_back("sdk_icu.cpp");
     headers.push_back("nex_sdk_icu.h");
+  }
+  if(sdkDenseRuntime){
+    components.push_back("sdk_dense.cpp");
+    headers.insert(headers.end(),{"nex_dense.h","nex_dense_ops.h"});
   }
   if(sdkDataRuntime){
     components.push_back("sdk_data.cpp");
@@ -2586,7 +4985,7 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
   }
   if(managedCells)components.insert(components.end(),{"nex_cells.cpp","nex_cell_host.cpp"});
   if(managedTasks){components.push_back("nex_task_session.cpp");headers.push_back("nex_task_session.h");}
-  if(p.sourceLanguage==SourceLanguage::References030)headers.insert(headers.end(),{"nex_cells.h","nex_cell_host.h"});
+  if(p.sourceLanguage==SourceLanguage::References030)headers.insert(headers.end(),{"nex_cells.h","nex_cell_host.h","nex_storage.h","nex_storage_ops.h"});
   if(profiling)components.insert(components.end(),{"nex_profile.cpp","third_party/tracy/public/TracyClient.cpp"});
   if(parallel||tasks)headers.insert(headers.end(),{"nex_parallel.h","nex_parallel_value.h"});
   if(tasks){
@@ -2772,6 +5171,48 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
     (void)nativeTaskDebugInfo(catalog,sources);(void)validateNativeTaskDebugSources(catalog,sources,pendingDebugBundles);
     debugCatalogText=json(nativeTaskDebugCatalogJSON(catalog))+"\n";debugSourcesText=json(nativeTaskDebugSourceUnionJSON(sources))+"\n";taskDebugHash=nativeTaskDebugMetadataHash(catalog,sources);linkageIdentity+=":task-debug-catalog="+hash(debugCatalogText)+":task-debug-sources="+hash(debugSourcesText)+":task-debug-metadata="+taskDebugHash;
   }
+  // Only final host executables may inherit opt-in local tuning. Archive ABI,
+  // profiling/debug builds and cross compilation retain their selected settings.
+  const auto lto=environment("NEX_NATIVE_LTO");
+  const auto pgo=environment("NEX_NATIVE_PGO");
+  const auto cpu=environment("NEX_NATIVE_CPU");
+  const auto level=environment("NEX_NATIVE_OPT");
+  const bool tuned=!lto.empty() || !pgo.empty() || !cpu.empty() || !level.empty();
+  std::string tuning,profileBytes,profileDigest;
+  std::vector<std::string> compileTuning,linkTuning;
+  if(tuned){
+    if(options.profile!="release" || objectArchive || options.functionsOnly ||
+       !toolchain.hostCompatible || options.projectLibraryABI || taskProviders ||
+       !(driverABI.isMacOSX() || driverABI.isOSLinux()) ||
+       identity.output.find("clang")==std::string::npos)
+      throw Error("E_OPTION","native tuning requires a final release build with host Clang on Linux or macOS");
+    if(!level.empty() && level!="2" && level!="3")
+      throw Error("E_OPTION","NEX_NATIVE_OPT must be 2 or 3");
+    if(!cpu.empty()){
+      if(cpu!="native")throw Error("E_OPTION","NEX_NATIVE_CPU must be native");
+      compileTuning.push_back(driverABI.getArch()==llvm::Triple::aarch64?"-mcpu=native":"-march=native");
+    }
+    if(!lto.empty()){
+      if(lto!="thin" && lto!="full")throw Error("E_OPTION","NEX_NATIVE_LTO must be thin or full");
+      compileTuning.push_back("-flto="+lto);
+      linkTuning.push_back("-flto="+lto);
+    }
+    if(pgo=="generate"){
+      compileTuning.push_back("-fprofile-generate");
+      linkTuning.push_back("-fprofile-generate");
+    }else if(!pgo.empty()){
+      if(!std::filesystem::path(pgo).is_absolute() || !std::filesystem::is_regular_file(pgo))
+        throw Error("E_OPTION","NEX_NATIVE_PGO must be generate or an absolute path to a merged .profdata file");
+      profileBytes=readFile(pgo);
+      if(profileBytes.empty())throw Error("E_OPTION","empty PGO profile");
+      profileDigest=llvm::toHex(llvm::SHA256::hash(llvm::arrayRefFromStringRef(profileBytes)),true);
+    }
+    tuning=json(llvm::json::Object{{"schema","nex.native-tuning/1"},{"lto",lto},
+      {"level",level.empty()?"2":level},{"cpu",cpu},
+      {"host_cpu",cpu.empty()?std::string():llvm::sys::getHostCPUName().str()},
+      {"profile_sha256",profileDigest},
+      {"pgo",pgo.empty()?"off":pgo=="generate"?"generate":"use"}},false);
+  }
   std::filesystem::path sharedRuntime;
   if(auto selected=std::getenv("NEX_RUNTIME_CACHE_DIR");selected&&*selected){
     std::filesystem::path requested(selected);
@@ -2782,13 +5223,14 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
     for(auto name:{"CPATH","CPLUS_INCLUDE_PATH","C_INCLUDE_PATH","OBJC_INCLUDE_PATH","CCC_OVERRIDE_OPTIONS",
                    "COMPILER_PATH","GCC_EXEC_PREFIX","CLANG_CONFIG_FILE_USER_DIR","CLANG_CONFIG_FILE_SYSTEM_DIR"})
       if(auto value=std::getenv(name);value&&*value)injectedInputs=true;
-    if(!injectedInputs&&options.profile=="release"&&toolchain.hostCompatible&&!windows&&!options.taskDebug&&
+    if(!tuned&&!injectedInputs&&options.profile=="release"&&toolchain.hostCompatible&&!windows&&!options.taskDebug&&
        !options.deferredLink&&!options.codeOnlyLibrary&&options.foreignCatalogue.empty()&&
        options.toolchain.empty()&&!std::getenv("NEX_CLANG")&&!std::getenv("NEX_RESOURCE_DIR")&&
        identity.output.find("clang")!=std::string::npos)
       sharedRuntime=std::filesystem::weakly_canonical(requested)/"nex-runtime-v1";
   }
   std::string key=hash(revision(p)+json(sourceBundle(p),false)+p.path+options.profile+target+toolchain.identity+toolchainFingerprint+compilerTarget+dataLayout+options.entry+std::to_string(options.libraryEntry)+std::to_string(server)+NEX_BUILD_ID+LLVM_VERSION_STRING+compiler+identity.output+runtimeIdentity+hash(formatter)+hash(dapAdapter)+environment("SDKROOT")+environment("MACOSX_DEPLOYMENT_TARGET")+linkageIdentity);
+  if(tuned)key=hash(key+tuning);
   if(!sharedRuntime.empty())key=hash(key+sharedRuntime.string());
   auto folder=std::filesystem::absolute(std::filesystem::path(directory)/key);
   // The linkage key pins the original checked inputs. Profile reports and
@@ -2842,11 +5284,12 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
   auto nativeSeed=json(llvm::json::Object{{"schema","nex.native-toolchain/1"},{"compiler_build",NEX_BUILD_ID},{"llvm",LLVM_VERSION_STRING},
     {"position_independent",options.positionIndependent},{"parallel_call_scopes",parallel||options.projectLibraryABI||tasks},{"task_continuations",tasks},{"task_profiling",tasks&&profiling},{"task_debug",options.taskDebug},{"task_debug_metadata_hash",taskDebugHash},{"task_debug_abi",options.taskDebug?int64_t(taskProviders?nexrt::taskDebugProviderCatalogABI:nexrt::taskDebugCatalogABI):0},{"task_limits",taskLimitsJSON(options.taskLimits,tasks)},{"task_file_reads",taskFileReads},{"task_file_writes",taskFileWrites},{"task_execution_abi",tasks?taskExecutionABI:0},{"toolchain_fingerprint",toolchainFingerprint},{"compiler",compiler},{"compiler_identity",identity.output},{"compiler_target",compilerTarget},{"data_layout",dataLayout},{"profile",options.profile},{"target",target},{"host",host},{"host_compatible",toolchain.hostCompatible},{"toolchain_inputs",toolchain.identity},
     {"sdkroot",environment("SDKROOT")},{"deployment",environment("MACOSX_DEPLOYMENT_TARGET")}},false);
-  std::string coreABI;for(const auto &file:{"runtime.cpp","nex_clocks.h","nex_sdk_console.h","nex_sdk_float.h","nex_host.h","nex_source_error.h","nex_value.h","nex_value_owner.h","nex_bytes.h","nex_file_resource.h","nex_resource.h","nex_external_resource.h","nex_resource_executor.h","nex_resource_region.h","nex_error.h","nex_float.h","nex_io.h","nex_platform.h","nex_profile.h"})coreABI+=file+hash(runtimeFiles.at(file));
+  if(tuned)nativeSeed+=tuning;
+  std::string coreABI;for(const auto &file:{"runtime.cpp","nex_clocks.h","nex_sdk_console.h","nex_sdk_float.h","nex_nms.h","nex_host.h","nex_source_error.h","nex_value.h","nex_value_owner.h","nex_bytes.h","nex_file_resource.h","nex_resource.h","nex_external_resource.h","nex_resource_executor.h","nex_resource_region.h","nex_error.h","nex_float.h","nex_io.h","nex_platform.h","nex_profile.h"})coreABI+=file+hash(runtimeFiles.at(file));
   // Contracts028 is an independently versioned source cohort, even though
   // its lowered checks reuse the typed source/task ABI7 packet representation.
   if(p.sourceLanguage==SourceLanguage::References030)coreABI+=":source_language=0.30";else if(p.sourceLanguage==SourceLanguage::Contracts029)coreABI+=":source_language=0.29";else if(p.sourceLanguage==SourceLanguage::Contracts028)coreABI+=":source_language=0.28";
-  if(p.sourceLanguage==SourceLanguage::References030)for(const auto *file:{"nex_cells.cpp","nex_cells.h","nex_cell_host.cpp","nex_cell_host.h"})coreABI+=file+hash(runtimeFiles.at(file));
+  if(p.sourceLanguage==SourceLanguage::References030)for(const auto *file:{"nex_cells.cpp","nex_cells.h","nex_cell_host.cpp","nex_cell_host.h","nex_storage.h","nex_storage_ops.h"})coreABI+=file+hash(runtimeFiles.at(file));
   result.libraryABI=hash(nativeSeed+coreABI+(tasks?runtimeIdentity:std::string()));
   if(taskProviders){
     std::string cohort=coreABI;for(const auto &file:taskCohortFiles)cohort+=file+hash(runtimeFiles.at(file));if(profiling)for(const auto &[file,data]:runtimeFiles)if(file=="nex_profile.cpp"||file=="nex_task_profile.cpp"||file=="nex_task_profile.h"||file.starts_with("third_party/tracy/"))cohort+=file+hash(data);if(profiling)cohort+=":instrumentation=task-profile/1:registry=1";if(options.taskDebug){for(const auto &file:{"nex_task_debug.h","nex_task_debug_site.h","nex_task_debug.cpp"})cohort+=file+hash(runtimeFiles.at(file));cohort+=":instrumentation=task-debug/1:registry=1:catalog=2";}
@@ -2890,15 +5333,115 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
     image.contract=json(llvm::json::Object{{"schema",taskProviders?"nex.native-task-component/1":"nex.native-task-image/1"},{"component",options.taskComponent},{"language",programLanguage(p)},{"units",std::move(contracts)}},false);
     image.source=json(std::move(sources),false);plan.units={std::move(image)};
   }
+  // An invocation-local cell does not install a host request or a callback.
+  // Keep its lifetime and quotas under ApplicationScope without penalizing
+  // unrelated loops. Library, request and task paths keep their own guards.
+  // This entry has no host request, imported code, worker or foreign callback.
+  // Never share its units with an embedding host: they rely on the entry guard
+  // and have no request budget to poll. All other contexts keep checked helpers.
+  const bool numericApplication=options.profile=="release" && !tasks && !parallel &&
+    !foreign && !server && !options.libraryEntry && !options.functionsOnly &&
+    !options.deferredLink && options.libraries.empty() && !options.projectLibraryABI &&
+    (configuredABI.isMacOSX() || configuredABI.isOSLinux() || windows) &&
+    (configuredABI.getArch()==llvm::Triple::aarch64 || configuredABI.getArch()==llvm::Triple::x86_64);
+  const bool mixed=!numericApplication && options.profile=="release" && !profiling &&
+    !options.taskDebug && !options.libraryEntry && !options.functionsOnly && !options.deferredLink &&
+    !options.projectLibraryABI && !taskProviders && options.libraries.empty() &&
+    (configuredABI.isMacOSX() || configuredABI.isOSLinux() || windows) &&
+    (configuredABI.getArch()==llvm::Triple::aarch64 || configuredABI.getArch()==llvm::Triple::x86_64);
+  auto pinned=[&](const std::string &unit,const std::string &digest){
+    return (numericApplication || mixed) && !profiling && p.units.contains(unit) &&
+      llvm::toHex(llvm::SHA256::hash(llvm::arrayRefFromStringRef(p.units.at(unit).source)),true)==digest;
+  };
+  const bool standardSort=pinned("@std/list.nex","04be7257ced138fc83cb67cb9c220eac8ded09ccdfaa2a71861a02dda3beb63a");
+  const bool standardRound=pinned("@std/float_math.nex","c7cf0cdf52bb6d3297e1ea9fb9336e8fe027abac94507e0047089f5556be8744");
+  const bool standardNms=standardSort && standardRound &&
+    pinned("@std/nms.nex","389ab3932c79ead14b614ffa02881c6413632d173580f6ae10c6bba3ddd4afb0");
+  ScopedKernels scoped;
+  scoped.directMapping=numericApplication &&
+    pinned("@std/mapped.nex","4d23f8d2d6ca3d6f2b0eec55d88f88ec0334bd997369096e23c239b0be6d0729");
+  scoped.localWindows=scoped.directMapping;
+  scoped.directClock=(numericApplication || (mixed && !tasks && !server)) && pinned("@std/time.nex","5a74ef12498b0a7baa65da08b418b4f50a42a164d1bc0f6d82acdf0dc5bdab9f");
+  scoped.directAffine=numericApplication &&
+    pinned("@std/dense.nex","322f308b5ed4d8f6fd44ac3e87f7e77b9c79399d543abc30c5aa28b3c06b5148");
+  scoped.directStorage=numericApplication && managedCells &&
+    pinned("@std/storage.nex","0eec7644c92a01460d21721ca24b17a6d10a779ac1a9433ab7a26348700e1f5d");
+  scoped.privateCollections=numericApplication && managedCells &&
+    pinned("@std/mutable.nex","2df45af2844e9aef5885e11b1641430d60762d41d293b0a73507a17f21f30fef") &&
+    pinned("@std/hash_map.nex","3c2a3a4bfe332ee7824bfda5cee153fa5c444f498f76e0a18940c89dee377b6e");
+  if(scoped.directStorage || scoped.privateCollections)
+    scoped.helperPlans=local_collections::boundedHelpers(p,p.function(options.entry),scoped.privateCollections,scoped.directStorage);
+  if(mixed){
+    scoped.nms=standardNms;
+    scoped.localValues=true;
+    for(const auto &name:localNames)
+      if(scoped.select(p.function(name)) || scopedArithmetic(p.function(name)))scoped.arithmetic.insert(name);
+  }
+  std::map<std::string,FloatSelector> selectors;
+  std::set<std::string> packed;
+  if(numericApplication && !profiling){
+    const auto &entry=p.function(options.entry);
+    for(const auto &f:p.functions)
+      if(localNames.contains(f.name) && !callableTargets.contains(f.name) &&
+         f.name!=entry.name && numericCallee(p,f))packed.insert(f.name);
+  }
+  if(numericApplication)for(const auto &function:p.functions)
+    if(localNames.contains(function.name))if(auto value=floatSelector(function))
+      selectors.emplace(function.name,*value);
+  ArrayReaders readers;
+  if(numericApplication && !profiling)for(const auto &name:localNames){
+    auto alias=arrayReader(p,p.function(name),packed);
+    if(!alias.empty())readers[name]=std::move(alias);
+  }
+  RecordPlan records;
+  std::set<std::string> leaves;
+  std::map<std::string,std::string> leafKeys;
+  std::vector<std::set<std::string>> inlineBodies(plan.units.size());
+  if(numericApplication && !profiling && localNames.size()<=256){
+    NumericParents parents;
+    for(const auto &name:localNames)
+      for(const auto &dep:p.function(name).dependencies)parents[dep].push_back(name);
+    for(const auto &unit:plan.units){
+      if(!localNames.contains(unit.identity) || callableTargets.contains(unit.identity) ||
+         unit.identity==p.function(options.entry).name)continue;
+      const auto &f=p.function(unit.identity);
+      if(f.foreign || f.exported || f.closure || f.test || f.sourceRequires || f.sourceEnsures ||
+         !f.effects.empty() || f.params.size()>8)continue;
+      if(scalarFactory(p,f,selectors,standardRound) &&
+         boundedNumericGraph(p,parents,callableTargets,f.name)){
+        records.outputs[f.name]=numericWords(p,f.result);
+        if(f.params.size()==1 && f.params[0].type.kind==Type::Record &&
+           onlyRecordReads(p,f,f.params[0].name,nullptr,{}))records.views.insert(f.name);
+        leafKeys[f.name]=hash(unit.contract)+hash(unit.source);
+      }else if(readers.contains(f.name) && !f.result.heap() && f.params.size()>=2 &&
+               f.params[1].type.kind==Type::Record && numericWords(p,f.params[1].type) &&
+               std::none_of(f.params.begin()+2,f.params.end(),[](const Param &a){return a.type.heap();}) &&
+               projectedOnly(f.body,f.params[1].name,packed)){
+        records.probes.insert(f.name);
+      }
+    }
+    for(const auto &unit:plan.units)if(packed.contains(unit.identity) &&
+        numericLeaf(p.function(unit.identity),selectors) &&
+        boundedNumericGraph(p,parents,callableTargets,unit.identity)){
+      leaves.insert(unit.identity);
+      leafKeys[unit.identity]=hash(unit.contract)+hash(unit.source);
+    }
+    for(size_t i=0;i<plan.units.size();++i){
+      const auto &unit=plan.units[i];
+      for(const auto &name:unit.functions)for(const auto &dep:p.function(name).dependencies)
+        if(leafKeys.contains(dep) && p.function(dep).unit==unit.unit && inlineBodies[i].size()<8)
+          inlineBodies[i].insert(dep);
+    }
+  }
   std::vector<std::string> unitKeys;std::vector<llvm::json::Value> unitInputs;std::vector<NativeArtifact> unitArtifacts(plan.units.size());
   bool nativeIntact=true;std::set<std::string> sourceUnits,compiledSourceUnits;
   if(tasks)for(const auto &name:names)sourceUnits.insert(p.function(name).unit);
   for(size_t i=0;i<plan.units.size();++i){
     const auto &unit=plan.units[i];auto source=codeSnapshot.units.contains(unit.unit)?codeSnapshot.units.at(unit.unit).path:codeSnapshot.path;sourceUnits.insert(unit.unit);
     std::string runtimeABI;
-    for(const auto &file:{"runtime.cpp","nex_clocks.h","nex_sdk_console.h","nex_sdk_float.h","nex_value.h","nex_value_owner.h","nex_bytes.h","nex_file_resource.h","nex_resource.h","nex_external_resource.h","nex_resource_executor.h","nex_resource_region.h","nex_error.h","nex_float.h","third_party/dragonbox/dragonbox.h","nex_host.h","nex_source_error.h","nex_io.h","nex_platform.h","nex_profile.h"})runtimeABI+=file+hash(runtimeFiles.at(file));
+    for(const auto &file:{"runtime.cpp","nex_clocks.h","nex_sdk_console.h","nex_sdk_float.h","nex_nms.h","nex_value.h","nex_value_owner.h","nex_bytes.h","nex_file_resource.h","nex_resource.h","nex_external_resource.h","nex_resource_executor.h","nex_resource_region.h","nex_error.h","nex_float.h","third_party/dragonbox/dragonbox.h","nex_host.h","nex_source_error.h","nex_io.h","nex_platform.h","nex_profile.h"})runtimeABI+=file+hash(runtimeFiles.at(file));
     if(profiling)runtimeABI+="nex_profile.cpp"+hash(runtimeFiles.at("nex_profile.cpp"));
-    if(p.sourceLanguage==SourceLanguage::References030)for(const auto *file:{"nex_cells.cpp","nex_cells.h","nex_cell_host.cpp","nex_cell_host.h"})runtimeABI+=file+hash(runtimeFiles.at(file));
+    if(p.sourceLanguage==SourceLanguage::References030)for(const auto *file:{"nex_cells.cpp","nex_cells.h","nex_cell_host.cpp","nex_cell_host.h","nex_storage.h","nex_storage_ops.h"})runtimeABI+=file+hash(runtimeFiles.at(file));
     if(unit.wire)for(const auto &file:{"wire_runtime.cpp","nex_json.h"})runtimeABI+=file+hash(runtimeFiles.at(file));
     if(unit.storage)runtimeABI+="store_runtime.cpp"+hash(runtimeFiles.at("store_runtime.cpp"));
     if(unit.foreign)for(const auto &file:{"foreign_runtime.cpp","nex_foreign.cpp","nex_ffi_loader.cpp","nex_ffi.cpp","nex_ffi_types.cpp","nex_ffi_resources.cpp","nex_external_resource.cpp","nex_resource_region.cpp","nex_resource_executor.cpp","nex_foreign.h","nex_foreign_abi.h","nex_ffi_loader.h","nex_ffi_module.h","nex_ffi.h","nex_ffi_host.h","nex_ffi_types.h","nex_ffi_resources.h","nex_task_foreign.h"})runtimeABI+=file+hash(runtimeFiles.at(file));
@@ -2906,7 +5449,103 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
     if(tasks)runtimeABI+=runtimeIdentity;
     auto wrapper=!options.libraryEntry&&!server&&!options.functionsOnly&&unit.functions.contains(p.function(options.entry).name)?p.function(options.entry).name:"";
     unitInputs.push_back(llvm::json::Object{{"schema","nex.native-unit/2"},{"toolchain_key",hash(nativeSeed)},{"semantic_key",hash(unit.contract)},
-      {"source_hash",hash(unit.source)},{"debug_path",source},{"runtime_abi_key",hash(runtimeABI)},{"wrapper_entry",wrapper}});
+      {"source_hash",hash(unit.source)},{"debug_path",source},{"runtime_abi_key",hash(runtimeABI)},{"wrapper_entry",wrapper},{"numeric_application",numericApplication}});
+    // A caller-only change can change a private helper's proven capacity.
+    for(const auto &fn:unit.functions)if(scoped.helperPlans.contains(fn)){
+      llvm::json::Object capacities;
+      for(const auto &[name,bound]:scoped.helperPlans.at(fn)){
+        llvm::json::Object sizes;
+        for(auto [arg,n]:bound.byArgument)sizes[std::to_string(arg)]=n;
+        capacities[name]=std::move(sizes);
+      }
+      (*unitInputs.back().getAsObject())["bounded_arguments/"+fn]=std::move(capacities);
+    }
+    if(scoped.directMapping)(*unitInputs.back().getAsObject())["direct_mapping"]=true;
+    if(scoped.directClock)(*unitInputs.back().getAsObject())["direct_clock"]=true;
+    if(scoped.directAffine)(*unitInputs.back().getAsObject())["direct_affine"]=true;
+    if(scoped.directStorage)(*unitInputs.back().getAsObject())["direct_storage"]=true;
+    if(scoped.privateCollections){
+      llvm::json::Object callbacks;
+      for(const auto &name:unit.functions){
+        const auto &fn=p.function(name);
+        if(!fn.effects.contains("state"))continue;
+        for(const auto &dep:fn.dependencies)if(callableTargets.contains(dep) || p.function(dep).closure)
+          callbacks[dep]=hash(json(canonical(p.function(dep)),false));
+      }
+      (*unitInputs.back().getAsObject())["private_collection_callbacks"]=std::move(callbacks);
+    }
+    if(mixed){
+      (*unitInputs.back().getAsObject())["local_values"]=true;
+      llvm::json::Array enabled;
+      for(const auto &name:unit.functions)
+        if(scoped.arithmetic.contains(name)||scoped.select(p.function(name)))enabled.push_back(name);
+      if(!enabled.empty())(*unitInputs.back().getAsObject())["scoped_numeric"]=std::move(enabled);
+    }
+    if(leaves.contains(unit.identity))(*unitInputs.back().getAsObject())["numeric_leaf"]=true;
+    if(!records.outputs.empty() || !records.probes.empty()){
+      llvm::json::Object layout;
+      auto describe=[&](const std::string &name){
+        if(auto item=records.outputs.find(name);item!=records.outputs.end())
+          layout[name]=int64_t(item->second);
+        if(records.probes.contains(name))layout[name]="probe";
+        if(records.views.contains(name))layout[name]=llvm::json::Object{
+          {"output_words",int64_t(records.outputs.at(name))},{"borrowed_input",true}};
+      };
+      for(const auto &name:unit.functions){
+        describe(name);
+        for(const auto &dep:p.function(name).dependencies)describe(dep);
+      }
+      if(!layout.empty())(*unitInputs.back().getAsObject())["numeric_record_storage"]=std::move(layout);
+    }
+    if(!readers.empty()){
+      llvm::json::Object borrowed;
+      for(const auto &name:unit.functions){
+        if(readers.contains(name))borrowed[name]=readers.at(name);
+        for(const auto &dep:p.function(name).dependencies)if(readers.contains(dep))borrowed[dep]=true;
+      }
+      if(!borrowed.empty())(*unitInputs.back().getAsObject())["numeric_array_readers"]=std::move(borrowed);
+    }
+    if(!inlineBodies[i].empty()){
+      llvm::json::Object definitions;
+      for(const auto &name:inlineBodies[i]){
+        definitions[name]=leafKeys.at(name);
+        for(const auto &dep:p.function(name).dependencies)
+          definitions[dep]=hash(json(canonical(p.function(dep)),false));
+      }
+      (*unitInputs.back().getAsObject())["numeric_inline"]=std::move(definitions);
+    }
+    // A new address-taken use can switch a target back to the handle ABI.
+    // Invalidate both sides, including callers in a different source unit.
+    if(!packed.empty()){
+      llvm::json::Object signatures;
+      for(const auto &name:unit.functions){
+        if(packed.contains(name))signatures[name]=true;
+        for(const auto &dep:p.function(name).dependencies)
+          if(packed.contains(dep))signatures[dep]=true;
+      }
+      if(!signatures.empty())(*unitInputs.back().getAsObject())["numeric_record_abi"]=std::move(signatures);
+    }
+    if(standardSort || standardRound){
+      llvm::json::Object lowering;
+      if(standardNms && unit.functions.contains("std::nms::select"))lowering["nms"]=true;
+      bool sorting=false;
+      for(const auto &name:unit.functions)for(const auto &dep:p.function(name).dependencies){
+        if(standardSort && dep.starts_with("std::lists::sort_by<"))sorting=true;
+        if(standardRound && dep=="std::float_math::round_f32")lowering["round_f32"]=true;
+      }
+      if(sorting){
+        lowering["sort_by"]=true;
+        for(const auto &name:unit.functions)for(const auto &dep:p.function(name).dependencies)
+          lowering[dep]=hash(json(canonical(p.function(dep)),false));
+      }
+      if(!lowering.empty())(*unitInputs.back().getAsObject())["numeric_stdlib"]=std::move(lowering);
+    }
+    if(!selectors.empty()){
+      llvm::json::Object inlined;
+      for(const auto &name:unit.functions)for(const auto &dep:p.function(name).dependencies)
+        if(selectors.contains(dep))inlined[dep]=hash(json(canonical(p.function(dep)),false));
+      if(!inlined.empty())(*unitInputs.back().getAsObject())["inlined_selectors"]=std::move(inlined);
+    }
     // Accessor publication and imported descriptor ownership are code inputs
     // even when the source closure was already reachable before an export was
     // selected. Never reuse an object with a different advertised interface.
@@ -2994,21 +5633,38 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
   if(snapshot.units.empty()){captureFile(snapshot.path,snapshot.source);writeFile((folder/"source.nex").string(),snapshot.source);}
   writeFile(debugFile,debugText);writeFile(formatterFile,formatter);writeFile(adapterFile,dapAdapter);
   writeFile((folder/"source-bundle.json").string(),json(sourceBundle(p))+"\n");
-  const NativeEmissionContext emissionContext{callableTargets,parallel};
+  const NativeEmissionContext emissionContext{records,readers,callableTargets,parallel,numericApplication,selectors,packed,standardSort,standardRound,standardNms,leaves};
   auto emittedTaskAccessors=taskExportNames;if(taskMode==NativeTaskLinkageMode::SharedFixed&&options.functionsOnly)emittedTaskAccessors.insert(p.function(options.entry).name);
   const TaskNativeLinkage taskLinkage{localNames,names,emittedTaskAccessors,importedTaskExports,taskFileReads,taskMode==NativeTaskLinkageMode::SharedFixed,taskFileWrites,taskProviders&&profiling?nativeTaskProfileRegistryAccessor(options.taskComponent):std::string{},options.taskComponent,taskProviders&&options.taskDebug?nativeTaskDebugRegistryAccessor(options.taskComponent):std::string{},options.taskComponent,taskFiles.streams};
-  auto mlir=tasks?emitTaskNative(snapshot,options.entry,!options.libraryEntry&&!options.functionsOnly&&!server,options.profile!="debug",options.taskLimits,profiling,options.taskDebug,taskProviders?&taskLinkage:nullptr,false,isTypedSourceErrorLanguage(p.sourceLanguage)?taskExecutionABI:0).mlir:Emitter(snapshot,options.profile!="debug",profiling,&operationIndex,false,&emissionContext).run(options.entry,options.testEntry,options.libraryEntry||server||options.functionsOnly,&localNames,&names,options.projectLibraryABI,parallel);writeFile(result.mlir,mlir);
-  std::string optimization=options.profile=="debug"?"-O0":"-O2";
+  auto mlir=tasks?emitTaskNative(snapshot,options.entry,!options.libraryEntry&&!options.functionsOnly&&!server,options.profile!="debug",options.taskLimits,profiling,options.taskDebug,taskProviders?&taskLinkage:nullptr,false,isTypedSourceErrorLanguage(p.sourceLanguage)?taskExecutionABI:0,&scoped).mlir:Emitter(snapshot,options.profile!="debug",profiling,&operationIndex,false,&emissionContext).withKernels(&scoped).run(options.entry,options.testEntry,options.libraryEntry||server||options.functionsOnly,&localNames,&names,options.projectLibraryABI,parallel);writeFile(result.mlir,mlir);
+  std::string optimization=options.profile=="debug"?"-O0":level=="3"?"-O3":"-O2";
+  if(!profileDigest.empty()){
+    // Capture the exact bytes used to derive the cache key before invoking Clang.
+    auto path=folder/"training.profdata";
+    captureFile(path,profileBytes);
+    compileTuning.push_back("-fprofile-use="+path.string());
+    compileTuning.push_back("-Werror=profile-instr-out-of-date");
+  }
+  if(!lto.empty() && driverABI.isMacOSX()){
+    auto ltoOutput=folder/"lto";
+    std::filesystem::create_directories(ltoOutput);
+    linkTuning.insert(linkTuning.end(),{"-Xlinker","-object_path_lto","-Xlinker",
+      (ltoOutput/(lto=="thin"?"":"linked.o")).string()});
+  }
   auto link=toolchain.driver;llvm::json::Array compiledUnits;
+  link.insert(link.end(),linkTuning.begin(),linkTuning.end());
   for(size_t i=0;i<plan.units.size();++i){
     const auto &unit=plan.units[i];auto &artifact=unitArtifacts[i];
     if(!artifact.reused){
       std::filesystem::path stage(createTemporaryDirectory("nex-native-unit"));
       try{
         auto unitSnapshot=codeSnapshot;if(unitSnapshot.units.contains(unit.unit))unitSnapshot.path=unitSnapshot.units.at(unit.unit).path;
-        artifact.mlir=tasks?emitTaskNative(unitSnapshot,options.entry,!options.libraryEntry&&!options.functionsOnly&&!server,options.profile!="debug",options.taskLimits,profiling,options.taskDebug,taskProviders?&taskLinkage:nullptr,false,isTypedSourceErrorLanguage(p.sourceLanguage)?taskExecutionABI:0).mlir:Emitter(unitSnapshot,options.profile!="debug",profiling,&operationIndex,false,&emissionContext).run(options.entry,options.testEntry,options.libraryEntry||server||options.functionsOnly,&unit.functions,&names,options.projectLibraryABI,parallel);
-        writeFile((stage/"program.mlir").string(),artifact.mlir);artifact.llvm=lower(artifact.mlir,unitSnapshot.path,compilerTarget,dataLayout);writeFile((stage/"program.ll").string(),artifact.llvm);
+        auto emitted=unit.functions;
+        emitted.insert(inlineBodies[i].begin(),inlineBodies[i].end());
+        artifact.mlir=tasks?emitTaskNative(unitSnapshot,options.entry,!options.libraryEntry&&!options.functionsOnly&&!server,options.profile!="debug",options.taskLimits,profiling,options.taskDebug,taskProviders?&taskLinkage:nullptr,false,isTypedSourceErrorLanguage(p.sourceLanguage)?taskExecutionABI:0,&scoped).mlir:Emitter(unitSnapshot,options.profile!="debug",profiling,&operationIndex,false,&emissionContext).withKernels(&scoped).run(options.entry,options.testEntry,options.libraryEntry||server||options.functionsOnly,&emitted,&names,options.projectLibraryABI,parallel);
+        writeFile((stage/"program.mlir").string(),artifact.mlir);artifact.llvm=lower(artifact.mlir,unitSnapshot.path,compilerTarget,dataLayout,inlineBodies[i],records.outputs);writeFile((stage/"program.ll").string(),artifact.llvm);
         auto compile=command({"-c",(stage/"program.ll").string(),"-o",(stage/"program.o").string(),"-g",optimization});
+        compile.insert(compile.end(),compileTuning.begin(),compileTuning.end());
         if(options.profile=="profile")compile.push_back("-fno-omit-frame-pointer");
         if(options.positionIndependent)compile.push_back("-fPIC");
         if(executeNativeBuildTool(compile)!=0)throw Error("E_LINK","native unit compiler failed");
@@ -3070,6 +5726,7 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
     auto destination=folder/std::filesystem::path(component).replace_extension(".o");
     std::filesystem::create_directories(destination.parent_path());
     auto runtimeFlags=[&](std::vector<std::string> arguments){
+      arguments.insert(arguments.end(),compileTuning.begin(),compileTuning.end());
       if(foreign){
         if(!windows)arguments.insert(arguments.end(),{"-I",toolchain.opensslInclude});
         arguments.insert(arguments.end(),{"-pthread","-DNEX_FOREIGN_ENABLED"});
@@ -3103,6 +5760,7 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
       link.push_back(destination.string());continue;
     }
     auto source=(runtimeProjection/component).string();auto runtimeKey=hash("nex.runtime-object/2"+runtimeProjection.string()+runtimeIdentity+component+(component=="nex_resource_executor.cpp"&&!windows?"pthread/1":"")+compiler+identity.output+optimization+options.profile+std::to_string(options.positionIndependent)+target+toolchain.identity+toolchainFingerprint+compilerTarget+dataLayout+environment("SDKROOT")+environment("MACOSX_DEPLOYMENT_TARGET"));
+    if(tuned)runtimeKey=hash(runtimeKey+tuning);
     auto cache=std::filesystem::absolute(std::filesystem::path(directory)/"runtime-cache"/runtimeKey);auto cached=cache/"runtime.o",marker=cache/"complete";
     std::filesystem::create_directories(cache);
     if(!std::filesystem::is_regular_file(cached)||!std::filesystem::is_regular_file(marker)||readFile(marker.string())!=hash(readFile(cached.string()))+"\n"){
@@ -3241,6 +5899,10 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
   writeFile((folder/"library-abi.json").string(),json(llvm::json::Value(std::move(abiRecord)))+"\n");
   auto buildRecord=llvm::json::Object{{"schema","nex.build/1"},{"task_limits",taskLimitsJSON(options.taskLimits,tasks)},{"task_file_reads",taskFileReads},{"task_file_writes",taskFileWrites},{"task_execution_abi",tasks?taskExecutionABI:0},{"task_debug",options.taskDebug},{"task_debug_metadata_hash",taskDebugHash},{"task_limits_specified",options.taskLimitsSpecified},{"revision",revision(p)},{"key",key},{"compiler_build",NEX_BUILD_ID},{"profile",options.profile},{"target",target},{"host",host},{"host_compatible",toolchain.hostCompatible},{"toolchain_inputs",toolchain.identity},{"compiler_target",compilerTarget},{"data_layout",dataLayout},{"linker",toolchain.linker},{"kind",options.deferredLink?"object_archive":server?"http_server":options.libraryEntry?"static_library":"executable"},{"final_kind",server?"http_server":options.libraryEntry?"static_library":"executable"},{"position_independent",options.positionIndependent},{"deferred_link",options.deferredLink},{"entry",options.entry},{"foreign_catalogue",options.foreignCatalogue},{"compiler",compiler},{"compiler_identity",identity.output},{"llvm",LLVM_VERSION_STRING},{"source_projection",snapshot.path},{"runtime_source_projection",runtimeProjection.string()},{"toolchain_fingerprint",toolchainFingerprint},{"runtime_components",std::move(runtimeComponents)},{"runtime_inputs",std::move(runtimeInputs)},{"runtime_requirements",llvm::json::Object{{"wire",wire},{"storage",storage},{"files",files},{"foreign",foreign},{"profiling",profiling},{"parallel",parallel},{"tasks",tasks},{"task_file_reads",taskFileReads},{"task_file_writes",taskFileWrites},{"task_execution_abi",tasks?taskExecutionABI:0},{"task_debug",options.taskDebug}}},{"notices",result.notices},{"compilation",result.compilation},{"compiled_modules",result.compiledModules},{"reused_modules",result.reusedModules},{"completion_schema",taskProviders?"nex.native-completion/4":"nex.native-completion/2"},{"completion_inputs",llvm::json::Array(completionInputs)}};
   buildRecord["static_link_inputs"]=nativeStaticLinkInputs(toolchain,!options.deferredLink&&storage,!options.deferredLink&&foreign,!options.deferredLink&&server);
+  if(tuned)buildRecord["native_tuning"]=std::move(*llvm::json::parse(tuning));
+  buildRecord["numeric_application"]=numericApplication;
+  buildRecord["scoped_numeric_functions"]=int64_t(scoped.arithmetic.size());
+  buildRecord["native_nms"]=standardNms && localNames.contains("std::nms::select");
   if(server&&managedCells)buildRecord["reference_context"]=llvm::json::Object{
     {"schema","nex.reference-http-context/1"},{"owner","one RequestScope per HTTP request"},
     {"thread_affine",true},{"shared_between_requests",false},{"task_transfer",tasks},

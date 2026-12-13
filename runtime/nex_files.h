@@ -50,6 +50,8 @@ public:
   Value mutate(FileMutation operation,const std::string &path,const std::string &destination,const Poll &poll={}) const;
   Value scan(const std::string &relative,int64_t depth,int64_t limit,const Poll &poll={}) const;
   Value write(const std::string &relative, const std::string &text, const Poll &poll = {}) const;
+  Value mapReadOnly(const std::string &relative,int64_t offset,int64_t count,const Poll &poll={}) const;
+  MappedWindow mappedWindow(std::string path,int64_t offset,int64_t count,Poll poll={},MappedWindow *spare=nullptr) const;
   Value readBytes(const std::string &relative, const Poll &poll = {}) const;
   Value writeBytes(const std::string &relative, const ByteBuffer &bytes, const Poll &poll = {}) const;
   ResourceDomain resourceScope(size_t limit=64) const;
@@ -157,6 +159,8 @@ public:
 };
 Value fileReadText(const std::string &relative, bool environmentAllowed = true, const TextFiles::Poll &poll = {});
 Value fileWriteText(const std::string &relative, const std::string &text, bool environmentAllowed = true, const TextFiles::Poll &poll = {});
+MappedWindow fileMappedWindow(std::string path,int64_t offset,int64_t count,MappedWindow *spare=nullptr);
+Value fileMapReadOnly(const std::string &relative,int64_t offset,int64_t count,bool environmentAllowed=true,const TextFiles::Poll &poll={});
 Value fileReadBytes(const std::string &relative, bool environmentAllowed = true, const TextFiles::Poll &poll = {});
 Value fileWriteBytes(const std::string &relative, const ByteBuffer &bytes, bool environmentAllowed = true, const TextFiles::Poll &poll = {});
 FileResource fileOpen(const std::string &relative,FileMode mode,bool environmentAllowed=true,const TextFiles::Poll &poll={});

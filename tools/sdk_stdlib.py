@@ -19,7 +19,18 @@ EVERYDAY_FILES=(*EVERYDAY_1_1,'lib/time_format.nex')
 APPLICATION_FILES=tuple(f'lib/{name}.nex' for name in (
     'async_io','buffer','cli','float32','float_math','integers','option','sql',
 ))
-FILES=(*SDK_1_1_FILES,*EVERYDAY_FILES,*APPLICATION_FILES)
+NUMERIC_FILES=('lib/nms.nex','lib/dense.nex','lib/storage.nex','lib/mutable.nex','lib/mapped.nex')
+FILES=(*SDK_1_1_FILES,*EVERYDAY_FILES,*APPLICATION_FILES,*NUMERIC_FILES)
+
+
+def has_numeric_library(toolchain):
+    return toolchain is None or tuple(map(int,toolchain.split('.'))) >= (2,0,0)
+
+
+def application_files(toolchain):
+    return (*APPLICATION_FILES,*NUMERIC_FILES) if has_numeric_library(toolchain) else APPLICATION_FILES
+
+
 # Each module's examples are independently verified in the installed tree.
 CONTAINER_EXAMPLES={
     'hash_containers':('hash-containers','nex.hash-container-consumption/1',
@@ -53,7 +64,7 @@ def resource_names(include_streams=True,include_everyday=False,include_applicati
         *('examples/'+example+'/'+name for example,_,programs in CONTAINER_EXAMPLES.values()
             for name in sorted(example_files(programs)))]
     files=SDK_1_1_FILES if include_streams else SDK_1_0_FILES
-    return (*files,*(everyday_files(toolchain) if include_everyday else ()),*(APPLICATION_FILES if include_application else ()),*examples)
+    return (*files,*(everyday_files(toolchain) if include_everyday else ()),*(application_files(toolchain) if include_application else ()),*examples)
 
 
 def require(condition,message):
@@ -66,7 +77,7 @@ def resource_pins(resources,capability,include_streams=True,*,toolchain=None):
     if set(modules).intersection(Path(name).stem for name in EVERYDAY_FILES):
         files=(*files,*everyday_files(toolchain))
     if set(modules).intersection(Path(name).stem for name in APPLICATION_FILES):
-        files=(*files,*APPLICATION_FILES)
+        files=(*files,*application_files(toolchain))
     require(set(modules)=={Path(name).stem for name in files},'standard library module set differs')
     pins={}
     for name in files:
@@ -178,11 +189,15 @@ def validate(report):
             'SDK library evidence omits application library pins')
     require(application or not set(APPLICATION_FILES).intersection(inventory),
             'SDK library evidence omits expanded application library pins')
+    if has_numeric_library(proof['toolchain']):
+        require(application,'SDK library evidence predates the numeric library')
+    else:
+        require(not set(NUMERIC_FILES).intersection(inventory),'unexpected numeric library for this SDK')
     expected_files=SDK_1_1_FILES if current else (LEGACY_FILES if legacy else SDK_1_0_FILES)
     if everyday:
         expected_files=(*expected_files,*everyday_files(proof['toolchain']))
     if application:
-        expected_files=(*expected_files,*APPLICATION_FILES)
+        expected_files=(*expected_files,*application_files(proof['toolchain']))
     require(isinstance(pins,dict) and set(pins)==set(expected_files) and
         all(isinstance(digest,str) and re.fullmatch('[0-9a-f]{64}',digest) and inventory.get(name)==digest
             for name,digest in pins.items()),'SDK compiled standard-library pins differ')

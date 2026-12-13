@@ -1,0 +1,6 @@
+module answer;
+import "nex_zlib/bindings.nex" as lib;
+
+pub server fn solve(input: bytes) -> i64 !{ffi} {
+    return lib::crc32(0, input);
+}

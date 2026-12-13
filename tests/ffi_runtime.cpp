@@ -179,6 +179,24 @@ int main(){try{
  });
  run("reference release consumes tokens and retain preserves aliases",[]{
   auto v=call([](auto c,auto a,auto,auto o){nex_ffi_ref keep=0;ok(api->retain(c,a[0],&keep));ok(api->release(c,a[0]));require(api->release(c,a[0])==NEX_FFI_REF,"double release accepted");*o=keep;return NEX_FFI_OK;},{Value(string("kept"))});require(v.object->text=="kept","retain lost owner");
+  auto mixed=call([](auto c,auto a,auto,auto out){
+    nex_ffi_ref refs[12]{};
+    for(auto &ref:refs)ok(api->retain(c,a[0],&ref));
+    for(auto index:{0,9}){
+      auto old=refs[index];
+      ok(api->release(c,old));
+      ok(api->retain(c,a[0],&refs[index]));
+      require(api->release(c,old)==NEX_FFI_REF,"stale reference reused");
+    }
+    for(auto ref:refs){
+      int64_t item=0;
+      ok(api->get_i64(c,ref,&item));
+      require(item==92,"reference lost during spill or refill");
+    }
+    *out=refs[11];
+    return NEX_FFI_OK;
+  },{Value(92)});
+  require(mixed.scalar==92,"overflow reference returned the wrong result");
  });
  run("C failure builders preserve UTF-8 code and embedded NUL message",[]{
   auto v=call([](auto c,auto,auto,auto o){const uint8_t code[]={'E','_','C'},message[]={0xd0,0xaf,0,0xf0,0x9f,0xa7,0xa0};return api->make_failure(c,code,sizeof(code),message,sizeof(message),o);});

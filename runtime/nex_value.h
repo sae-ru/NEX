@@ -89,6 +89,15 @@ public:
 struct ByteData final : Data {
   const ByteBuffer buffer;
   explicit ByteData(ByteBuffer buffer):Data(Bytes,sizeof(ByteData)),buffer(std::move(buffer)){}
+  static ByteBuffer utf8View(const ValueOwner<Data> &text){
+    if(!text||text->kind!=String)throw DataError("E_RUNTIME","expected a string");
+    if(text->text.empty())return {};
+    // Only immutable language strings use this path. The bytes keep their
+    // source alive through a shared owner even after the original slot dies.
+    auto pin=std::make_shared<const ValueOwner<Data>>(text);
+    const auto *begin=reinterpret_cast<const uint8_t*>(text->text.data());
+    return ByteBuffer(std::shared_ptr<const uint8_t>(pin,begin),0,text->text.size());
+  }
   static ByteBuffer fromList(const std::vector<Value> &values){
     ByteBuffer::sizeAllowed(values.size());std::vector<uint8_t> storage;storage.reserve(values.size());
     for(const auto &value:values){

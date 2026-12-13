@@ -36,9 +36,24 @@ inline uint32_t tensorBytes(const JSON &port){
  auto shape=port.at("shape").get<std::vector<int64_t>>();if(shape.empty()||shape.size()>4)throw Failure("E_MODEL_CONFIGURATION","rank outside1..4");uint32_t n=1;
  for(auto d:shape){if(d<1||d>262144||n>262144/uint32_t(d))throw Failure("E_MODEL_CONFIGURATION","tensor element bound exceeded");n*=uint32_t(d);}return n*(dtype(port)==1||dtype(port)==6?4:1);
 }
+inline void validateTensor(const std::vector<uint8_t>&data,uint32_t size,uint32_t type){
+ if(data.size()!=size)throw Failure("E_MODEL_SIZE","tensor bytes disagree with prepared port");
+ if(type!=1)return;
+ static_assert(sizeof(float)==4&&std::numeric_limits<float>::is_iec559);
+ static_assert(std::endian::native==std::endian::little);
+ if(size%4)throw Failure("E_MODEL_SIZE","binary32 tensor must contain complete words");
+ // Reduce unsigned IEEE magnitudes. This keeps the inner loop branchless,
+ // and also catches signalling NaNs without touching the FP environment.
+ uint32_t maximum=0;
+ for(size_t i=0;i<data.size();i+=4){
+   uint32_t word;
+   std::memcpy(&word,data.data()+i,4);
+   maximum=std::max(maximum,word&0x7fffffffu);
+ }
+ if(maximum>=0x7f800000u)throw Failure("E_MODEL_NONFINITE","binary32 tensor must be finite");
+}
 inline void validateBytes(const std::vector<uint8_t>&data,const JSON &port){
- if(data.size()!=tensorBytes(port))throw Failure("E_MODEL_SIZE","tensor bytes disagree with prepared port");
- if(dtype(port)==1){static_assert(sizeof(float)==4&&std::numeric_limits<float>::is_iec559);static_assert(std::endian::native==std::endian::little);for(size_t i=0;i<data.size();i+=4){float f;std::memcpy(&f,data.data()+i,4);if(!std::isfinite(f))throw Failure("E_MODEL_NONFINITE","binary32 tensor must be finite");}}
+ validateTensor(data,tensorBytes(port),dtype(port));
 }
 inline void validateConfiguration(){
  auto precision=config().at("precision").get<std::string>();if(precision!="match-cpu"&&precision!="vendor")throw Failure("E_MODEL_CONFIGURATION","unknown explicit model precision policy");

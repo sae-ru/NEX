@@ -1,0 +1,9 @@
+/// Direct read-only file mappings on the server.
+module std::mapped;
+
+/// Map exactly count bytes starting at offset in an immutable regular file.
+/// The byte view owns the mapping. Offset need not be page-aligned.
+/// A single window is limited to 1 MiB. There is no snapshot fallback.
+pub server fn region(path: str, offset: i64, count: i64) -> result<bytes> !{fs} {
+  return map_readonly(path, offset, count);
+}

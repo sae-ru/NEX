@@ -1,14 +1,19 @@
-"""Find checked NEX APIs and short, maintained examples without a network or model."""
+"""Find checked NEX APIs locally or with an explicitly selected HTTPS registry."""
 import argparse
 import json
 from pathlib import Path
+import os
+import shlex
 import re
 import subprocess
 import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from nex_dep import read_regular, transport_package
+from nex_dep import (DIGEST, MAX_BYTES, NAME, VERSION, document, host_platform, identity,
+                     host_catalogue, native_grant, native_sample, package, read_regular,
+                     registry_fetch, registry_root, registry_package, require, transport_package)
+from nex_registry import INDEX_LIMIT
 
 REGISTRY = "https://sae-ru.github.io/NEX/registry"
 IMPORT = re.compile(r'^import "([^"]+)" as \w+;', re.MULTILINE)
@@ -28,8 +33,17 @@ def search_terms(value):
                "сохранить": "write", "запись": "write", "прочитать": "read",
                "читать": "read", "чтение": "read", "файл": "file",
                "файла": "file", "файле": "file", "текст": "text",
-               "строку": "string", "байты": "bytes"}
+               "строку": "string", "байты": "bytes", "скачать": "get", "загрузить": "put",
+               "отправить": "publish", "удалить": "remove", "диапазон": "range",
+               "получить": "get", "download": "get", "upload": "put",
+               "сжать": "compress", "распаковать": "decompress", "разжать": "decompress",
+               "закодировать": "encode", "декодировать": "decode", "страниц": "pages"}
     task.update(aliases[w] for w in tuple(task) if w in aliases)
+    if task & {"webp", "png", "jpeg", "jpg"}:
+        if task & {"write", "создать", "create", "кодировать"}:
+            task.add("encode")
+        if task & {"read", "открыть", "open"}:
+            task.add("decode")
     # "group by" is an operation, not a match for "process group".
     if re.search(r"\bgroup[\s_-]+by\b", value.casefold()):
         task.add("by")
@@ -115,8 +129,224 @@ def package_declarations(nex, recipe, registry):
             "entry": entry.name, "libraries": {name: vendor.relative_to(root).as_posix()}}), encoding="utf8")
         found = dict(declarations(checked_json(nex, "doc", "--symbol", recipe["symbols"][0].rsplit("::", 1)[0], cwd=root), "registry"))
     package = {"id": recipe["package"], "sha256": sha256,
-               "install_argv": ["nex", "dep", "add", recipe["package"], "--registry", REGISTRY]}
+               "install_argv": ["nex", "dep", "add", recipe["package"], "--sha256", sha256, "--registry", REGISTRY]}
     return found, package
+
+
+
+def remote_packages(registry, task, search, available, include):
+    index = document(registry_fetch(registry + "/index.json", INDEX_LIMIT))
+    rows = index.get("releases")
+    require(index.get("schema") == "nex.registry-index/1" and isinstance(rows, list)
+            and len(rows) <= 4096, "invalid registry index")
+    by_key, candidates = {}, []
+    for row in rows:
+        require(isinstance(row, dict), "invalid registry row")
+        name, version = row.get("name"), row.get("version")
+        identity(name, version)
+        key = name, version
+        require(key not in by_key and isinstance(row.get("sha256"), str) and DIGEST.fullmatch(row["sha256"]),
+                "duplicate or invalid indexed release")
+        if row.get("platform") is not None and row["platform"] != host_platform():
+            continue
+        by_key[key] = row
+        require(all(isinstance(row.get(k), list) and all(isinstance(s, str) for s in row[k])
+                    for k in ("keywords", "symbols")), "invalid registry search hints")
+        if "@" in search and search.strip() != f"{name}@{version}":
+            continue
+        hits = words(name) & task
+        keywords, _ = query_terms(task, row["keywords"])
+        operations = words(" ".join(row["symbols"])) & task
+        score = 4 * len(hits | keywords) + len(operations)
+        if score:
+            candidates.append((-score, key))
+
+    # Resolve only matching releases and their exact dependency closure.
+    visiting = set()
+    fetched = 0
+
+    def get(key):
+        nonlocal fetched
+        if key in available:
+            return
+        require(key in by_key and key not in visiting, "missing or cyclic dependency in registry index")
+        require(fetched < 16, "remote search reached 16 releases, narrow your query")
+        visiting.add(key)
+        fetched += 1
+        release = registry_package(registry, *key)
+        require(release[0] == by_key[key]["sha256"], "registry release does not match index SHA-256")
+        for dep in release[1].items():
+            get(dep)
+        visiting.remove(key)
+        include(*key, release, False, registry)
+
+    for _, key in sorted(candidates)[:4]:
+        get(key)
+
+
+def indexed_packages(registries, project, task, search):
+    """Build a bounded offline index from immutable releases and installed pins.
+
+    Keep source text only. Registry metadata is a search hint, never authority for
+    a signature, an install hook, a grant or an invocation.
+    """
+    available = {}
+    remaining = MAX_BYTES * 4
+
+    def include(name, version, release, installed, origin=None):
+        nonlocal remaining
+        digest, deps, files = release
+        remaining -= sum(map(len, files.values()))
+        require(remaining >= 0 and len(available) < 256, "offline package index exceeds budget")
+        meta = document(files["nex-package.json"])
+        if "native" in meta and meta["native"]["platform"] != host_platform():
+            return
+        sources = {p: data for p, data in files.items() if p.endswith(".nex")}
+        if "native" in meta:
+            exports = document(files["bundle/manifest.json"])["exports"]
+            meta["_host"] = host_catalogue({name: native_grant(name, digest, meta, exports)})[0]
+        meta["_registry"] = origin
+        available[name, version] = (digest, deps, sources, meta, installed)
+
+    if project:
+        state = document(read_regular(project / "nex.json", 1048576))
+        pins = state.get("packages", {})
+        vendor = project / "vendor"
+        if isinstance(pins, dict) and vendor.is_dir() and not vendor.is_symlink():
+            for name, pin in sorted(pins.items()):
+                if not isinstance(pin, dict):
+                    continue
+                version, digest = pin.get("version"), pin.get("sha256")
+                if not NAME.fullmatch(name) or not isinstance(version, str) or not VERSION.fullmatch(version):
+                    continue
+                if not isinstance(digest, str) or not DIGEST.fullmatch(digest):
+                    continue
+                folder = vendor / f"{name}-{digest}"
+                if state.get("libraries", {}).get(name) != folder.relative_to(project).as_posix():
+                    continue
+                if folder.is_dir():
+                    release = package(folder, name, version)
+                    require(release[0] == digest, f"vendored package changed: {name}@{version}")
+                    include(name, version, release, True)
+    installed = {key[0] for key in available}
+    for registry in registries:
+        if isinstance(registry, str):
+            remote_packages(registry, task, search, available, include)
+            continue
+        for folder in sorted(registry.iterdir()):
+            if folder.is_symlink() or not folder.is_dir() or not NAME.fullmatch(folder.name):
+                continue
+            name = folder.name
+            if name in installed:
+                continue
+            for path in sorted(folder.iterdir()):
+                if path.is_symlink() or not (path.is_dir() or path.suffix == ".json"):
+                    continue
+                version = path.name if path.is_dir() else path.stem
+                if not VERSION.fullmatch(version) or (name, version) in available:
+                    continue
+                identity(name, version)
+                include(name, version, registry_package(registry, name, version), False, registry)
+    return available
+
+
+def checked_package(nex, available, key, relative, project):
+    """Resolve exact dependencies and ask the compiler about an isolated import."""
+    digest, _, _, _, installed = available[key]
+    if installed:
+        # The validated vendor tree already has the project's exact dependency
+        # roots. Inspect it directly, including on read-only agent mounts.
+        entry = f"vendor/{key[0]}-{digest}/{relative}"
+        doc = checked_json(nex, "doc", entry, cwd=project)
+        rows = []
+        for _, row in declarations(doc, "project"):
+            if row["imports"] in (["./" + entry], [key[0] + "/" + relative]):
+                row["imports"] = [key[0] + "/" + relative]
+                rows.append(row)
+        return rows
+    with tempfile.TemporaryDirectory(prefix="nex-find-") as directory:
+        root = Path(directory)
+        versions = {}
+        libraries = {}
+
+        def visit(current):
+            name, version = current
+            if name in versions:
+                require(versions[name] == version and name in libraries, f"conflict or cycle at {name}")
+                return
+            versions[name] = version
+            require(current in available, f"missing local dependency {name}@{version}")
+            _, deps, files, _, _ = available[current]
+            for dep in deps.items():
+                visit(dep)
+            libraries[name] = "vendor/" + name
+            for path, source in files.items():
+                dest = root / libraries[name] / path
+                dest.parent.mkdir(exist_ok=True, parents=True)
+                dest.write_bytes(source)
+
+        visit(key)
+        location = key[0] + "/" + relative
+        (root / "nex.json").write_text(json.dumps({"schema": "nex.project/1", "language": "0.30",
+            "entry": "demo.nex", "libraries": libraries}), encoding="utf8")
+        (root / "demo.nex").write_text(f'module discovery;\nimport "{location}" as library;\n', encoding="utf8")
+        doc = checked_json(nex, "doc", "--include-packages", cwd=root)
+        return [row for _, row in declarations(doc, "registry") if row["imports"] == [location]]
+
+
+def registry_candidates(nex, search, task, registries, project):
+    packages = indexed_packages(registries, project, task, search)
+    selected = []
+    for key, (_, _, files, meta, installed) in packages.items():
+        name, version = key
+        if "@" in search and search.strip() != f"{name}@{version}":
+            continue
+        keywords = meta.get("keywords", [])
+        require(isinstance(keywords, list) and all(isinstance(k, str) for k in keywords),
+                f"invalid search keywords for {name}")
+        related, _ = query_terms(task, keywords)
+        related.update(words(name) & task)
+        exact_package = search.casefold().strip() in (name.casefold(), f"{name}@{version}".casefold())
+        for relative, blob in files.items():
+            text = blob.decode("utf8")
+            # Only a prefilter. Never print an unchecked declaration.
+            names = re.findall(r"\bpub\s+(?:(?:shared|client|server|extern)\s+)*fn\s+(\w+)", text)
+            if not names:
+                continue
+            overlap = task & words(" ".join(names))
+            description_hits = task & words(" ".join(re.findall(r"^\s*///(.*)$", text, re.MULTILINE)))
+            if not (related or overlap or exact_package or len(description_hits) >= min(2, len(task))):
+                continue
+            selected.append((-(len(related) * 3 + len(overlap) + int(exact_package) * 10),
+                             key, relative, related, exact_package))
+    for _, key, relative, related, exact_package in sorted(selected)[:12]:
+        name, version = key
+        digest, _, _, meta, installed = packages[key]
+        package_id = f"{name}@{version}"
+        info = {"id": package_id, "sha256": digest, "installed": installed,
+                "kind": "native" if "native" in meta else "source"}
+        if not installed:
+            info["install_argv"] = ["nex", "dep", "add", package_id, "--sha256", digest, "--registry", str(meta["_registry"])]
+        if "native" in meta:
+            info.update(platform=meta["native"]["platform"], host_argv=["nex", "dep", "host", name])
+        for row in checked_package(nex, packages, key, relative, project):
+            score, hits = symbols_score(search, task, row["symbol"], row["imports"], row["description"])
+            if not related and not exact_package and not score:
+                continue
+            score += 12 * len(related) + 30 * int(exact_package) + 2 * int(installed)
+            if related and task & words(row["symbol"].split("::")[-1]):
+                score += 6
+            if installed:
+                row["scope"] = "project"
+            if "native" in meta and relative == "bindings.nex":
+                function = row["symbol"].split("::")[-1]
+                samples = meta.get("examples", {})
+                if isinstance(samples, dict) and function in samples:
+                    source = native_sample(name, function, samples[function])
+                    row["example"] = {"file": "demo.nex", "source": source,
+                                      "argv": ["nex", "test", "demo.nex", "--foreign", meta["_host"]]}
+            row["package"] = info
+            yield score, row["symbol"], hits | related, None, row
 
 
 def recipe_card(recipe, available, package=None):
@@ -141,7 +371,7 @@ def sdk_declarations(nex, catalogue, candidates, task, search, floor):
     # supply a declaration, signature or description. Fall back to the full SDK
     # for broad queries, non-standard layouts or ambiguous module headers.
     needed = {name.rsplit("::", 1)[0] for _, _, _, recipe, _ in candidates
-              if not recipe.get("package") for name in recipe["symbols"] if "::" in name}
+              if recipe and not recipe.get("package") for name in recipe["symbols"] if "::" in name}
     modules = set()
     files = sorted((catalogue.parent.parent / "lib").glob("*.nex"))
     for path in files:
@@ -166,12 +396,19 @@ def sdk_declarations(nex, catalogue, candidates, task, search, floor):
     yield from declarations(checked_json(nex, "doc", "--kind", "stdlib"), "sdk")
 
 
-def selected_cards(nex, search, language, catalogue, project, limit):
+def selected_cards(nex, search, language, catalogue, project, limit, registry=None):
     task = search_terms(search)
     if not task:
         return [], None
     standard = {}
-    candidates = []
+    bundled = (catalogue.parent.parent / "registry").resolve()
+    registries = [bundled]
+    if registry is not None:
+        registry = registry_root(str(registry))
+        require(isinstance(registry, str) or registry.is_dir(), "find requires a directory or HTTPS registry")
+        if registry != bundled:
+            registries.insert(0, registry)
+    candidates = list(registry_candidates(nex, search, task, registries, project))
     if language == "0.30":
         recipes = json.loads(catalogue.read_text(encoding="utf8"))["recipes"]
         for recipe in recipes:
@@ -229,7 +466,11 @@ def selected_cards(nex, search, language, catalogue, project, limit):
                 continue
             card = {"scope": declaration["scope"], "title": title, "imports": declaration["imports"],
                     "declarations": [{"symbol": declaration["symbol"], "signature": declaration["signature"]}],
-                    "example": None}
+                    "example": declaration.get("example")}
+            if "package" in declaration:
+                card["package"] = declaration["package"]
+                if "host_argv" in declaration["package"]:
+                    card["requirements"] = "Native code requires an explicit trusted host catalogue via --foreign."
             if declaration["description"]:
                 card["description"] = declaration["description"][:360]
         results.append(card)
@@ -248,7 +489,13 @@ def render(report):
         example = item["example"]
         lines = [item["title"] + " [" + item["scope"] + "]"]
         if item.get("package"):
-            lines.append("Install: " + " ".join(item["package"]["install_argv"]))
+            package = item["package"]
+            command = subprocess.list2cmdline if os.name == "nt" else shlex.join
+            lines.append("Package: " + package["id"] + (" (installed)" if package.get("installed") else ""))
+            if package.get("install_argv"):
+                lines.append("Install: " + command(package["install_argv"]))
+            if package.get("host_argv"):
+                lines.append("After review: " + command(package["host_argv"]))
         if item["imports"]:
             lines.append("Import: " + ", ".join(item["imports"]))
         lines.extend(row["signature"] for row in item["declarations"])
@@ -275,6 +522,7 @@ def main():
     parser.add_argument("--catalogue", required=True, type=Path)
     parser.add_argument("--language", required=True)
     parser.add_argument("--project", type=Path)
+    parser.add_argument("--registry")
     parser.add_argument("--limit", type=int, default=2)
     parser.add_argument("--task", required=True)
     parser.add_argument("--json", action="store_true")
@@ -282,7 +530,7 @@ def main():
     try:
         if not args.task.strip() or len(args.task.encode("utf8")) > 1024 or not 1 <= args.limit <= 4:
             raise ValueError("find requires a nonempty task up to 1024 bytes and --limit 1..4")
-        results, project = selected_cards(args.nex, args.task, args.language, args.catalogue, args.project, args.limit)
+        results, project = selected_cards(args.nex, args.task, args.language, args.catalogue, args.project, args.limit, args.registry)
         report = {"schema": "nex.find/1", "ok": True, "language": args.language,
                   "project_api": project, "results": results}
         print(json.dumps(report, ensure_ascii=False) if args.json else render(report))

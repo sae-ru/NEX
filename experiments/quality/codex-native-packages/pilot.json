@@ -1,0 +1,78 @@
+{
+  "model": "gpt-6.3-astra",
+  "effort": "low",
+  "sdk_sha256": "2363499150e064ad7fb2881dfc8f84a37899ea2ca04714e5601fa043e17a0c28",
+  "codex": "codex-cli 0.177.4",
+  "trials": [
+    {
+      "task": "crc",
+      "mode": "manual",
+      "attempt": 1,
+      "accepted": false,
+      "input": 33871,
+      "cached_input": 26591,
+      "output": 149,
+      "total": 34020,
+      "uncached_plus_output": 7429,
+      "commands": 2,
+      "seconds": 14.9,
+      "log_sha256": "3370521521188c509361506fad61df2ee687027a6d47959212dc41fc04180947",
+      "source_sha256": "7277f595b20b4fbc4c772bf1a4d316ba8a4b6c6d35ae7a613fe380d4866fda7e"
+    },
+    {
+      "task": "crc",
+      "mode": "manual",
+      "attempt": 2,
+      "accepted": false,
+      "input": 34039,
+      "cached_input": 22094,
+      "output": 160,
+      "total": 34199,
+      "uncached_plus_output": 12105,
+      "commands": 2,
+      "seconds": 15.2,
+      "log_sha256": "755f603b708ce01d8f0a6ea97a03bd33f43f7b5e961afe097bee0500c81006ee",
+      "source_sha256": "db09c1f76b21b6fbae18c580fa9e3f46f836f5e32b4df18ac0015293299cb73e"
+    },
+    {
+      "task": "crc",
+      "mode": "find",
+      "attempt": 1,
+      "accepted": false,
+      "input": 125980,
+      "cached_input": 118227,
+      "output": 567,
+      "total": 126547,
+      "uncached_plus_output": 8320,
+      "commands": 12,
+      "seconds": 45.63,
+      "log_sha256": "a15c5956a83ce80e4851732ce1b07314f6e8349949feb6cd3898c49cbdef38d1",
+      "source_sha256": "b03725915885a92ec6261d3d82ac04ea01c02946617bb208626d879b9a4c01c0"
+    },
+    {
+      "task": "crc",
+      "mode": "find",
+      "attempt": 2,
+      "accepted": false,
+      "input": 181621,
+      "cached_input": 155743,
+      "output": 456,
+      "total": 182077,
+      "uncached_plus_output": 26334,
+      "commands": 9,
+      "seconds": 30.56,
+      "log_sha256": "f3f11eac66701e7693695a7086f7041a4140248c30e544a8516f7e0145272723",
+      "source_sha256": "4228343eb123b1574d042c80976d907802e36051161fe129a2a2a881263a4889"
+    }
+  ],
+  "incomplete": [
+    {
+      "task": "sha",
+      "mode": "find",
+      "attempt": 1,
+      "log_sha256": "3565b878b999c24dc8785dca9a385f87e551225e379f8fafb93312de53284f29",
+      "usage": null,
+      "status": "interrupted"
+    }
+  ]
+}

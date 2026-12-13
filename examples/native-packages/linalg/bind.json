@@ -1,0 +1,14 @@
+{
+  "schema": "nex.bindgen/1",
+  "name": "nex_linalg",
+  "version": "1.0.0",
+  "language": "c++",
+  "header": "adapter.hpp",
+  "libraries": ["openblas"],
+  "notice": "NOTICE",
+  "keywords": ["eigen", "openblas", "linear algebra", "линейная алгебра"],
+  "functions": {
+    "eigen_norm": {"symbol": "nexkit::eigen_norm", "description": "L2 norm of a nonempty std/dense F32.data buffer."},
+    "openblas_dot": {"symbol": "nexkit::openblas_dot", "description": "Dot product of two equal nonempty std/dense F32.data buffers."}
+  }
+}

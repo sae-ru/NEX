@@ -1,0 +1,61 @@
+{
+  "schema": "nex.bindgen/1",
+  "name": "nex_png",
+  "version": "1.0.0",
+  "language": "c++",
+  "header": "adapter.hpp",
+  "libraries": [
+    "png"
+  ],
+  "notice": "NOTICE",
+  "keywords": [
+    "png",
+    "image",
+    "изображение"
+  ],
+  "functions": {
+    "encode_rgba": {
+      "symbol": "nexkit::encode_rgba",
+      "bytes": [
+        0
+      ],
+      "returns": "bytes",
+      "description": "Encode packed RGBA8 pixels as PNG. Supply width and height.",
+      "example": {
+        "expression": {
+          "call": "decode_rgba",
+          "args": [
+            {
+              "call": "encode_rgba",
+              "args": [
+                "RGBA",
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        "equals": "RGBA"
+      }
+    },
+    "decode_rgba": {
+      "symbol": "nexkit::decode_rgba",
+      "bytes": [
+        0
+      ],
+      "returns": "bytes",
+      "description": "Decode a PNG image to packed RGBA8 pixels.",
+      "example": [
+        {
+          "call": "encode_rgba",
+          "args": [
+            "RGBA",
+            1,
+            1
+          ]
+        },
+        "RGBA"
+      ]
+    }
+  }
+}

@@ -67,6 +67,19 @@ struct Type {
   std::string realm="shared";std::set<std::string> effects;
   Type() = default;
   Type(Kind kind) : kind(kind) {}
+  // Use the existing scalar calling convention at runtime boundaries.
+  // The type's name retains the width or constant extent through substitution.
+  static Type scalar(std::string width){
+    Type t(width=="f32"||width=="f64"?F64:I64);
+    if(width!="i64"&&width!="f64")t.name=std::move(width);
+    return t;
+  }
+  bool narrow() const {return (kind==I64||kind==F64)&&!name.empty();}
+  bool fixed() const {return kind==List&&!name.empty();}
+  static Type array(Type item,int64_t extent){
+    auto t=list(std::move(item));t.name=std::to_string(extent);return t;
+  }
+  int64_t extent() const {return fixed()?std::stoll(name):-1;}
   static Type list(Type item) { Type t(List); t.element=std::make_shared<Type>(std::move(item)); return t; }
   static Type result(Type item) { Type t(Result); t.element=std::make_shared<Type>(std::move(item)); return t; }
   static Type task(Type item) { Type t(Task); t.element=std::make_shared<Type>(std::move(item)); return t; }
@@ -78,6 +91,11 @@ struct Type {
     Type t(Function);t.arguments=std::move(parameters);t.element=std::make_shared<Type>(std::move(result));t.realm=std::move(realm);t.effects=std::move(effects);return t;
   }
   bool heap() const { return kind==Str||kind==List||kind==Record||kind==Result||kind==Function||kind==Bytes||kind==File||kind==Task||kind==Channel||kind==TaskScope||kind==Cell; }
+  // Comparisons with an enum select a representation. Checking two Types
+  // compares their source identity, including every width and array extent.
+  bool operator==(Kind tag) const {
+    return tag==I64||tag==F64?kind==tag:*this==Type(tag);
+  }
   bool operator==(const Type &other) const {
     return kind==other.kind && name==other.name && constructorArity==other.constructorArity && arguments==other.arguments && realm==other.realm && effects==other.effects && ((!element&&!other.element) || (element&&other.element&&*element==*other.element));
   }

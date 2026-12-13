@@ -2,6 +2,133 @@
   "schema": "nex.api-recipes/1",
   "recipes": [
     {
+      "title": "Keep user records in a mutable queue and a hash table",
+      "terms": [
+        "mutable records",
+        "generic deque",
+        "custom key",
+        "fixed array",
+        "очередь структур",
+        "массив фиксированной длины",
+        "изменяемая таблица"
+      ],
+      "symbols": [
+        "std::mutable::vector",
+        "std::mutable::push_back",
+        "std::mutable::pop_front",
+        "std::mutable::table",
+        "std::mutable::map_put",
+        "std::mutable::map_get"
+      ],
+      "source": "module readings;\nimport \"std/mutable.nex\" as m;\n\nstruct Reading {\n  id: i32;\n  channel: u8;\n  samples: Array<f32,5>;\n}\n\nfn hash(r: i32) -> i64 { return i64(r); }\nfn equal(a: i32, b: i32) -> bool { return a == b; }\n\ntest fn remember_latest() -> unit !{state} {\n  let pending = m::vector<Reading>();\n  m::push_back(pending, Reading(17, 3, [0.5, 1.5, 2.0, 1.0, 3.5]));\n  let row = unwrap(m::pop_front(pending));\n  let latest = m::table<i32,Reading>(hash, equal);\n  m::map_put(latest, row.id, row);\n  assert(unwrap(m::map_get(latest, 17)).samples[4] == 3.5);\n  assert(m::length(pending) == 0);\n}\n"
+    },
+    {
+      "title": "Grow a packed vector and freeze its storage",
+      "terms": [
+        "vector",
+        "reserve capacity",
+        "grow array",
+        "динамический массив",
+        "вектор",
+        "резерв памяти"
+      ],
+      "symbols": [
+        "std::storage::vector_f32",
+        "std::storage::push_f32",
+        "std::storage::freeze_f32",
+        "std::dense::f32_at"
+      ],
+      "source": "module demo;\nimport \"std/storage.nex\" as s;\nimport \"std/dense.nex\" as d;\n\ntest fn vector() -> unit !{state} {\n  let v = unwrap(s::vector_f32(8));\n  assert(unwrap(s::push_f32(v, 2.5)) == 0);\n  let data = unwrap(s::freeze_f32(v));\n  assert(unwrap(d::f32_at(data, 0)) == 2.5);\n}\n"
+    },
+    {
+      "title": "Mutable integer hash table and double-ended queue",
+      "terms": [
+        "mutable hash table",
+        "unordered map",
+        "ring buffer",
+        "кольцевая очередь",
+        "изменяемая хеш таблица"
+      ],
+      "symbols": [
+        "std::storage::int_map",
+        "std::storage::map_set",
+        "std::storage::map_get",
+        "std::storage::deque",
+        "std::storage::push_back",
+        "std::storage::pop_front"
+      ],
+      "source": "module demo;\nimport \"std/storage.nex\" as s;\n\ntest fn table_queue() -> unit !{state} {\n  let ids = unwrap(s::deque(4));\n  let table = unwrap(s::int_map(4));\n  assert(unwrap(s::map_set(table, 3, 90)));\n  assert(unwrap(s::push_back(ids, 3)));\n  let id = unwrap(s::pop_front(ids));\n  assert(unwrap(s::map_get(table, id)) == 90);\n}\n"
+    },
+    {
+      "title": "Stable ordering, nth key and partial sorting",
+      "terms": [
+        "nth element",
+        "partial sort",
+        "stable order",
+        "частичная сортировка",
+        "сортировка индексов"
+      ],
+      "symbols": [
+        "std::dense::partial_order_i64",
+        "std::dense::nth_i64",
+        "std::dense::order_str"
+      ],
+      "source": "module demo;\nimport \"std/dense.nex\" as d;\n\ntest fn order() -> unit {\n  assert(unwrap(d::partial_order_i64([4, 2, 2], 2)) == [1, 2]);\n  assert(unwrap(d::nth_i64([4, 2, 2], 1)) == 2);\n  assert(unwrap(d::order_str([\"z\", \"a\"])) == [1, 0]);\n}\n"
+    },
+    {
+      "title": "Slice a UTF-8 string view",
+      "terms": [
+        "string view",
+        "utf8 view",
+        "срез строки",
+        "поиск подстроки"
+      ],
+      "symbols": [
+        "std::dense::text_view",
+        "std::dense::text_find",
+        "std::dense::text_slice",
+        "std::dense::text_value"
+      ],
+      "source": "module demo;\nimport \"std/dense.nex\" as d;\n\ntest fn extract() -> unit {\n  let text = d::text_view(\"key=abc\");\n  let start = unwrap(d::text_find(text, \"=\", 0)) + 1;\n  let part = unwrap(d::text_slice(text, start, 3));\n  assert(unwrap(d::text_value(part)) == \"abc\");\n}\n"
+    },
+    {
+      "title": "Non-maximum suppression of overlapping bounding boxes (NMS)",
+      "terms": [
+        "nms",
+        "non maximum suppression",
+        "filter overlapping boxes",
+        "iou",
+        "подавление немаксимумов",
+        "убрать дубликаты рамок"
+      ],
+      "symbols": [
+        "std::nms::select"
+      ],
+      "source": "module demo;\nimport \"std/nms.nex\" as nms;\ntest fn suppress() -> unit {\n  let a = nms::Candidate(7, 0.9, [0.0, 0.0, 3.0, 1.0]);\n  let b = nms::Candidate(9, 0.8, [1.0, 0.0, 4.0, 1.0]);\n  assert(nms::select([b, a], 0.5) == [7]);\n}\n"
+    },
+    {
+      "title": "Dense f32 arrays, matrix multiply, dot product and top K",
+      "terms": [
+        "dense",
+        "f32",
+        "top k",
+        "dot product",
+        "matrix multiplication",
+        "matmul",
+        "плотный массив",
+        "матрицы",
+        "скалярное произведение",
+        "лучшие k"
+      ],
+      "symbols": [
+        "std::dense::pack_f32",
+        "std::dense::matmul_f32",
+        "std::dense::top_k_f32",
+        "std::dense::dot_f32"
+      ],
+      "source": "module demo;\nimport \"std/dense.nex\" as d;\ntest fn use_dense() -> unit {\n  let x = unwrap(d::pack_f32([1.0, 2.0, 3.0, 4.0]));\n  let y = unwrap(d::matmul_f32(x, x, 2, 2, 2));\n  assert(unwrap(d::top_k_f32(y, 2)) == [3, 2]);\n  assert(unwrap(d::dot_f32(x, x)) == 30.0);\n}\n"
+    },
+    {
       "title": "Write text to a file",
       "terms": [
         "write text file",

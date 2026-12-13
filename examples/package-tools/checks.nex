@@ -1,0 +1,22 @@
+module integrations;
+import "nex_json_tool/tool.nex" as adapter;
+
+server test fn python_markdown() -> unit !{io} {
+  let html: str = unwrap(adapter::call_json<str, str>("MARKDOWN", "Hello **NEX**", 5000, 8192));
+  assert(html == "<p>Hello <strong>NEX</strong></p>");
+}
+
+server test fn oversized_message() -> unit !{io} {
+  var text: str = "a";
+  while len(text) < 4096 {
+    text = text + text;
+  }
+  let answer: result<str> = adapter::call_json<str, str>("MARKDOWN", text, 5000, 8192);
+  assert(error_code(answer) == "E_ADAPTER_INPUT");
+}
+
+server test fn npm_postcss() -> unit !{io} {
+  let css: str = "h1, .title { color: red; } @media print { p { color: black; } }";
+  let selectors: list<str> = unwrap(adapter::call_json<str, list<str>>("POSTCSS", css, 5000, 8192));
+  assert(selectors == ["h1", ".title", "p"]);
+}

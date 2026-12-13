@@ -1,4 +1,5 @@
 #pragma once
+#include <string_view>
 #include "nex_ffi_loader.h"
 namespace nexrt {
 // Explicit operator configuration, never an ambient environment grant.
@@ -40,7 +41,7 @@ public:
 CapturedForeignScope captureForeignScope(bool unavailableDeferred=false);
 // Used by the interpreter and native value bridge. A retained context cannot
 // extend its lexical authority. No module pointer or owner crosses this API.
-Value invokeScopedForeign(const std::string &binding,std::span<const Value> arguments,
+Value invokeScopedForeign(std::string_view binding,std::span<const Value> arguments,
                           std::function<void()> poll={});
 // Terminal cleanup for standalone native finish/failure. Explicit host catalogues
 // shared by these contexts are revoked; request-local failures use unwinding.

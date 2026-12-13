@@ -17,9 +17,17 @@
 #include <fcntl.h>
 #include <sys/random.h>
 #include <sys/stat.h>
-#ifdef __linux__
+#include <sys/mman.h>
+#ifdef __APPLE__
+#include <sys/mount.h>
+#elif defined(__linux__)
+#include <sys/statvfs.h>
+#include <sys/vfs.h>
+#include <sys/ioctl.h>
 #include <sys/syscall.h>
 #include <linux/fs.h>
+#include <linux/magic.h>
+#include <sys/sysmacros.h>
 #endif
 #include <unistd.h>
 
@@ -228,6 +236,15 @@ Value TextFiles::mutate(FileMutation operation,const std::string &path,const std
   return success(Value(1,true));
 }
 std::unique_ptr<TextFiles> TextFiles::retain() const {return std::unique_ptr<TextFiles>(new TextFiles(impl));}
+static std::shared_ptr<uint8_t> readPages(size_t size){
+  if(size<65536)return {};
+  auto *p=::mmap(nullptr,size,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANON,-1,0);
+  if(p==MAP_FAILED)return {};
+  return std::shared_ptr<uint8_t>(static_cast<uint8_t*>(p),[size](uint8_t *ptr){::munmap(ptr,size);});
+}
+static void sealPages(const std::shared_ptr<uint8_t> &pages,size_t capacity){
+  if(::mprotect(pages.get(),capacity,PROT_READ)!=0)ioError(errno);
+}
 template<class Content> Content TextFiles::Impl::read(const std::string &relative,const Poll &poll,size_t reservedBytes) const {
   check(poll);auto parts=components(relative);auto directory=parent(root.get(),parts,poll);
   Descriptor file(::openat(directory.get(),parts.back().c_str(),O_RDONLY|O_CLOEXEC|O_NOFOLLOW|O_NONBLOCK));
@@ -235,17 +252,56 @@ template<class Content> Content TextFiles::Impl::read(const std::string &relativ
   struct stat info{};if(::fstat(file.get(),&info))ioError(errno);
   if(!S_ISREG(info.st_mode))throw DataError("VALIDATION","only regular files are supported");
   if(info.st_size<0 || uint64_t(info.st_size)>byteLimit)throw DataError("LIMIT","file exceeds byte limit");
-  Content content;content.reserve(reservedBytes?reservedBytes:size_t(info.st_size));
-  if(reservedBytes&&content.capacity()>reservedBytes)throw DataError("LIMIT","file read storage exceeds its reservation");
-  std::array<char,65536> buffer{};
-  for(;;){
-    check(poll);auto count=::read(file.get(),buffer.data(),buffer.size());
-    if(count<0){if(errno==EINTR)continue;ioError(errno);}
-    if(!count)break;
-    if(size_t(count)>byteLimit-content.size())throw DataError("LIMIT","file exceeds byte limit");
-    content.insert(content.end(),buffer.data(),buffer.data()+size_t(count));
+  auto drain=[&](auto &content){
+    std::array<char,65536> chunk;
+    for(;;){
+      check(poll);
+      auto n=::read(file.get(),chunk.data(),chunk.size());
+      if(n<0){if(errno==EINTR)continue;ioError(errno);}
+      if(!n)break;
+      if(size_t(n)>byteLimit-content.size())throw DataError("LIMIT","file exceeds byte limit");
+      content.insert(content.end(),chunk.data(),chunk.data()+n);
+    }
+  };
+  if constexpr(std::is_same_v<Content,ByteBuffer>){
+    // A mutable file mapping can fault after truncation. Read into the
+    // final pages, seal them, and let every slice share the same snapshot.
+    const size_t capacity=size_t(info.st_size);
+    std::vector<uint8_t> copy;
+    if(auto pages=readPages(capacity)){
+      size_t used=0;
+      while(used<capacity){
+        check(poll);
+        auto n=::read(file.get(),pages.get()+used,std::min<size_t>(65536,capacity-used));
+        if(n<0){if(errno==EINTR)continue;ioError(errno);}
+        if(!n)break;
+        used+=size_t(n);
+      }
+      if(!used)return {};
+      uint8_t extra;
+      ssize_t more=0;
+      if(used==capacity){
+        do{check(poll);more=::read(file.get(),&extra,1);}while(more<0&&errno==EINTR);
+        if(more<0)ioError(errno);
+      }
+      if(!more){
+        sealPages(pages,capacity);
+        return ByteBuffer(std::move(pages),0,used);
+      }
+      // For a growing file keep reading the same open descriptor.
+      if(used==byteLimit)throw DataError("LIMIT","file exceeds byte limit");
+      copy.assign(pages.get(),pages.get()+used);
+      copy.push_back(extra);
+    }else copy.reserve(capacity);
+    drain(copy);
+    return ByteBuffer::take(std::move(copy));
+  }else{
+    Content content;
+    content.reserve(reservedBytes?reservedBytes:size_t(info.st_size));
+    if(reservedBytes&&content.capacity()>reservedBytes)throw DataError("LIMIT","file read storage exceeds its reservation");
+    drain(content);
+    return content;
   }
-  return content;
 }
 struct FileReadLease::State {
   struct Pin {
@@ -395,9 +451,108 @@ Value TextFiles::write(const std::string &relative,const std::string &text,const
     return success(Value(1,true));
   }catch(const DataError &error){return failure(error.code,error.message);}
 }
+Value TextFiles::mapReadOnly(const std::string &relative,int64_t offset,int64_t count,const Poll &poll) const {
+  try{return success(Value(bytes(ByteBuffer::publish(mappedWindow(relative,offset,count,poll)))));}
+  catch(const DataError &e){return failure(e.code,e.message);}
+}
+MappedWindow TextFiles::mappedWindow(std::string path,int64_t offset,int64_t count,Poll callback,MappedWindow *spare) const {
+  auto retained=impl;
+  if(offset<0||count<0)throw DataError("E_BOUNDS","negative mapped range");
+  if(uint64_t(count)>byteLimit)throw DataError("LIMIT","mapping exceeds the window limit");
+  check(callback);
+  (void)spare;
+  // A plain ASCII leaf needs no Unicode offsets or component vector.
+  // Keep a private copy across callbacks and verify each newly opened fd.
+  Descriptor directory;
+  int baseFd=retained->root.get();
+  bool leaf=!path.empty() && path.size()<=pathLimit && path!="." && path!=".." &&
+            std::all_of(path.begin(),path.end(),[](unsigned char ch){return ch && ch<128 && ch!='/';});
+  if(!leaf){
+    auto parts=components(path);
+    if(parts.size()>1){
+      directory=parent(baseFd,parts,callback);
+      baseFd=directory.get();
+    }
+    path=std::move(parts.back());
+  }
+  Descriptor file(::openat(baseFd,path.c_str(),O_RDONLY|O_CLOEXEC|O_NOFOLLOW|O_NONBLOCK));
+  if(file.get()<0)ioError(errno);
+  struct stat info{};
+  bool stable=false;
+#if defined(__linux__) && defined(SYS_statx) && defined(STATX_ATTR_IMMUTABLE) && defined(AT_EMPTY_PATH)
+  // Query the opened descriptor, not its pathname. On filesystems which
+  // report the immutable bit this also proves stability in one syscall.
+  // A missing mask, a blocked syscall or an old kernel uses fstat below.
+  struct statx meta{};
+  constexpr unsigned fields=STATX_TYPE|STATX_INO|STATX_SIZE;
+  if(::syscall(SYS_statx,file.get(),"",AT_EMPTY_PATH,fields,&meta)==0 &&
+     (meta.stx_mask&fields)==fields && meta.stx_size<=uint64_t(std::numeric_limits<off_t>::max())){
+    info.st_mode=meta.stx_mode;
+    info.st_size=off_t(meta.stx_size);
+    info.st_ino=meta.stx_ino;
+    info.st_dev=makedev(meta.stx_dev_major,meta.stx_dev_minor);
+    stable=(meta.stx_attributes_mask&meta.stx_attributes&STATX_ATTR_IMMUTABLE)!=0;
+  }else
+#endif
+  if(::fstat(file.get(),&info))ioError(errno);
+  if(!S_ISREG(info.st_mode))throw DataError("VALIDATION","only regular files can be mapped");
+  if(offset>info.st_size||count>info.st_size-offset)throw DataError("E_BOUNDS","mapped range exceeds file");
+  if(!count)return {};
+  // MAP_PRIVATE alone cannot protect a reader from SIGBUS after truncation.
+  // Accept only an OS-enforced immutable source. No anonymous copy fallback.
+#ifdef __APPLE__
+  struct statfs fs{};
+  stable=(::fstatfs(file.get(),&fs)==0 && (fs.f_flags&MNT_RDONLY)) ||
+         (info.st_flags&(UF_IMMUTABLE|SF_IMMUTABLE));
+#elif defined(__linux__)
+  // Read the mount flags directly on every new descriptor. No need to
+  // convert the remaining filesystem statistics to POSIX statvfs.
+  struct statfs fs{};
+  if(!stable)stable=::fstatfs(file.get(),&fs)==0 && (fs.f_flags&ST_RDONLY);
+  // Recycle one local view only on filesystems with stable inode
+  // identity. The live VMA pins the old inode against number reuse.
+  // Never bypass openat, type, range or read-only mount checks.
+  const bool reusable=spare && stable && !callback &&
+    (fs.f_type==EXT4_SUPER_MAGIC || fs.f_type==TMPFS_MAGIC || fs.f_type==XFS_SUPER_MAGIC);
+  if(reusable && spare->base && spare->device==info.st_dev && spare->inode==info.st_ino &&
+     spare->fileOffset==uint64_t(offset) && spare->count==size_t(count))
+    return std::move(*spare);
+  int attributes=0;
+  if(!stable && ::ioctl(file.get(),FS_IOC_GETFLAGS,&attributes)==0){
+    stable|=(attributes&FS_IMMUTABLE_FL)!=0;
+#ifdef FS_VERITY_FL
+    stable|=(attributes&FS_VERITY_FL)!=0;
+#endif
+  }
+#ifdef F_GET_SEALS
+  const auto seals=stable ? -1 : ::fcntl(file.get(),F_GET_SEALS);
+  constexpr int required=F_SEAL_WRITE|F_SEAL_SHRINK|F_SEAL_GROW;
+  stable|=seals>=0 && (seals&required)==required;
+#endif
+#endif
+  if(!stable)throw DataError("E_MAP_MUTABLE","mapping requires an immutable file or read-only filesystem");
+  static const auto page=::sysconf(_SC_PAGESIZE);
+  if(page<=0)throw DataError("E_FILE","cannot query mapping granularity");
+  const size_t delta=size_t(offset%page),length=size_t(count)+delta;
+  check(callback);
+  void *base=::mmap(nullptr,length,PROT_READ,MAP_PRIVATE,file.get(),off_t(offset-int64_t(delta)));
+  if(base==MAP_FAILED)ioError(errno);
+  MappedWindow result{{static_cast<const uint8_t*>(base),MappedWindow::Release{length,
+    [](const uint8_t *p,size_t len)noexcept{::munmap(const_cast<uint8_t*>(p),len);}}},
+    delta,size_t(count)};
+#ifdef __linux__
+  if(reusable){
+    result.device=info.st_dev;
+    result.inode=info.st_ino;
+    result.fileOffset=uint64_t(offset);
+  }
+#endif
+  check(callback);
+  return result;
+}
 Value TextFiles::readBytes(const std::string &relative,const Poll &poll) const {
   auto retained=impl;auto path=relative;auto callback=poll;
-  try{return success(Value(bytes(ByteBuffer::owned(retained->read<std::vector<uint8_t>>(path,callback)))));}
+  try{return success(Value(bytes(retained->read<ByteBuffer>(path,callback))));}
   catch(const DataError &error){return failure(error.code,error.message);}
 }
 Value TextFiles::writeBytes(const std::string &relative,const ByteBuffer &bytes,const Poll &poll) const {
@@ -497,7 +652,19 @@ void FileStreamLease::flush(const Poll &poll)const {
   retained.check();if(lease.value().mode==FileMode::Read)throw DataError("CAPABILITY","file handle does not permit writes");
   streamCall(lease,callback,FileIOOperation::Flush,0,[](const auto &state){return ::fsync(state.descriptor.get());});
 }
-ByteBuffer FileResource::read(int64_t maximum,const Poll &poll)const {return ByteBuffer::owned(lease().read(maximum,poll));}
+ByteBuffer FileResource::read(int64_t maximum,const Poll &poll)const {
+  auto held=lease();
+  held.checkRead(maximum);
+  auto pages=readPages(size_t(maximum));
+  if(!pages)return ByteBuffer::take(held.read(maximum,poll));
+  auto callback=[held,copy=poll]{held.check();if(copy)copy();held.check();};
+  auto count=streamCall(held.physical,callback,FileIOOperation::Read,maximum,[&](const auto &state){
+    return ::read(state.descriptor.get(),pages.get(),size_t(maximum));
+  });
+  if(!count)return {};
+  sealPages(pages,size_t(maximum));
+  return ByteBuffer(std::move(pages),0,size_t(count));
+}
 int64_t FileResource::write(const ByteBuffer &bytes,const Poll &poll)const {
   auto content=bytes;return lease().write(content.view(),poll);
 }
@@ -658,6 +825,14 @@ Value fileReadText(const std::string &relative,bool environmentAllowed,const Tex
 Value fileWriteText(const std::string &relative,const std::string &text,bool environmentAllowed,const TextFiles::Poll &poll){
   try{return access(environmentAllowed).capability().write(relative,text,poll);}
   catch(const DataError &error){return failure(error.code,error.message);}
+}
+MappedWindow fileMappedWindow(std::string path,int64_t offset,int64_t count,MappedWindow *spare){
+  try{return access(true).capability().mappedWindow(std::move(path),offset,count,{},spare);}
+  catch(const DataError &e){throw DataError("E_RESULT",e.code+": "+e.message);}
+}
+Value fileMapReadOnly(const std::string &relative,int64_t offset,int64_t count,bool environmentAllowed,const TextFiles::Poll &poll){
+  try{return access(environmentAllowed).capability().mapReadOnly(relative,offset,count,poll);}
+  catch(const DataError &e){return failure(e.code,e.message);}
 }
 Value fileReadBytes(const std::string &relative,bool environmentAllowed,const TextFiles::Poll &poll){
   try{return access(environmentAllowed).capability().readBytes(relative,poll);}

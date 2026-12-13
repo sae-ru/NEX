@@ -10,6 +10,10 @@
 
 [Что нового в SDK 1.4.0](#что-нового-в-sdk-140) · [Пример с переводами](examples/source-syntax/README.md) · [Проверка автоисправлений](docs/local-repair-030-2026-12-12.ru.md)
 
+**В разработке — SDK 2.1.** [Библиотеки C/C++ и клиенты OpenAPI](docs/native-packages.ru.md) можно найти через `nex find`, установить с фиксацией версии и проверить в проекте на языке 0.30. [Проверки по платформам](docs/sdk-2.1-checks.md) · [Замер на Codex](experiments/quality/codex-native-packages/README.md) · [Плагин 0.1.18](plugins/releases/nex-developer-tools-0.1.18-codex.zip) · [Навык 0.1.18](plugins/releases/nex-programming-0.1.18.zip)
+
+**Изменения SDK 2.0.** [Плотные массивы, SIMD и сборка по профилю](docs/dense.md) · [Результаты на CPU, Metal и CUDA](docs/nex-2.0.md) · [Запуск моделей ONNX, RKNN и PyTorch](docs/models.md#reusable-sessions-in-sdk-20-development-builds). Ниже доступны стабильные сборки SDK 1.4.0. Язык остаётся на версии 0.30.
+
 ## Запустите первую программу
 
 **Скачайте SDK 1.4.0**, чтобы попробовать `nex prompt` и `nex sample`. [Windows x64](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-sdk-1.4.0-windows-x86_64.tar.gz) · [macOS ARM64](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-sdk-1.4.0-macos-arm64.tar.gz) · [Linux x86-64](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-sdk-1.4.0-linux-x86_64.tar.gz) · [Linux ARM64](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-sdk-1.4.0-linux-arm64.tar.gz)

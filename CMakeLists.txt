@@ -103,6 +103,11 @@ list(APPEND NEX_COMPILER_FILES
   "${CMAKE_CURRENT_SOURCE_DIR}/lib/option.nex"
   "${CMAKE_CURRENT_SOURCE_DIR}/lib/sql.nex"
   "${CMAKE_CURRENT_SOURCE_DIR}/lib/float_math.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/nms.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/dense.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/storage.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/mutable.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/mapped.nex"
   "${CMAKE_CURRENT_SOURCE_DIR}/lib/float32.nex"
   "${CMAKE_CURRENT_SOURCE_DIR}/lib/integers.nex"
   "${CMAKE_CURRENT_SOURCE_DIR}/lib/async_io.nex"
@@ -119,6 +124,10 @@ list(APPEND NEX_COMPILER_FILES
   "${CMAKE_CURRENT_SOURCE_DIR}/lib/log.nex"
   "${CMAKE_CURRENT_SOURCE_DIR}/tools/nex_sample.py"
   "${CMAKE_CURRENT_SOURCE_DIR}/tools/nex_dep.py"
+  "${CMAKE_CURRENT_SOURCE_DIR}/tools/nex_registry.py"
+  "${CMAKE_CURRENT_SOURCE_DIR}/tools/nex_bindgen.py"
+  "${CMAKE_CURRENT_SOURCE_DIR}/tools/nex_link.py"
+  "${CMAKE_CURRENT_SOURCE_DIR}/tools/nex_openapi.py"
   "${CMAKE_CURRENT_SOURCE_DIR}/tools/nex_find.py"
   "${CMAKE_CURRENT_SOURCE_DIR}/llm/api-recipes.json"
   "${CMAKE_CURRENT_SOURCE_DIR}/tools/nex_incident.py"
@@ -153,7 +162,7 @@ target_sources(nex_frontend PRIVATE runtime/nex_cells.cpp)
 target_sources(nex_frontend PRIVATE runtime/nex_cell_host.cpp)
 target_sources(nex_frontend PRIVATE src/managed_references.cpp)
 target_sources(nex_frontend PRIVATE src/diagnostic_catalogue.cpp)
-foreach(module IN ITEMS csv decimal file_io time time_format time_zone path glob fs cli buffer option float_math float32 integers async_io sql regex unicode bigint fixed_decimal archive xml toml random uuid process log)
+foreach(module IN ITEMS csv decimal file_io time time_format time_zone path glob fs cli buffer option float_math float32 nms dense storage mutable mapped integers async_io sql regex unicode bigint fixed_decimal archive xml toml random uuid process log)
   string(TOUPPER "${module}" macro)
   file(SHA256 "${CMAKE_CURRENT_SOURCE_DIR}/lib/${module}.nex" module_hash)
   list(APPEND NEX_STREAM_LIBRARY_PINS "NEX_STDLIB_${macro}_SHA256=\"${module_hash}\"")
@@ -190,7 +199,7 @@ file(SHA256 "${CMAKE_CURRENT_SOURCE_DIR}/lib/priority_queue.nex" NEX_STDLIB_PRIO
 set_source_files_properties(src/standard_library.cpp PROPERTIES COMPILE_DEFINITIONS
   "${NEX_STREAM_LIBRARY_PINS};NEX_STDLIB_INSERTION_ORDERED_MAP_SHA256=\"${NEX_STDLIB_INSERTION_ORDERED_MAP_SHA256}\";NEX_STDLIB_SEQUENCE_SHA256=\"${NEX_STDLIB_SEQUENCE_SHA256}\";NEX_STDLIB_FIFO_SHA256=\"${NEX_STDLIB_FIFO_SHA256}\";NEX_STDLIB_LIFO_SHA256=\"${NEX_STDLIB_LIFO_SHA256}\";NEX_STDLIB_HEAP_SHA256=\"${NEX_STDLIB_HEAP_SHA256}\";NEX_STDLIB_HASH_SHA256=\"${NEX_STDLIB_HASH_SHA256}\";NEX_STDLIB_HASH_MAP_SHA256=\"${NEX_STDLIB_HASH_MAP_SHA256}\";NEX_STDLIB_HASH_SET_SHA256=\"${NEX_STDLIB_HASH_SET_SHA256}\";NEX_STDLIB_TEXT_SHA256=\"${NEX_STDLIB_TEXT_SHA256}\";NEX_STDLIB_LIST_SHA256=\"${NEX_STDLIB_LIST_SHA256}\";NEX_STDLIB_MATH_SHA256=\"${NEX_STDLIB_MATH_SHA256}\";NEX_STDLIB_MAP_SHA256=\"${NEX_STDLIB_MAP_SHA256}\";NEX_STDLIB_SET_SHA256=\"${NEX_STDLIB_SET_SHA256}\";NEX_STDLIB_QUEUE_SHA256=\"${NEX_STDLIB_QUEUE_SHA256}\";NEX_STDLIB_STACK_SHA256=\"${NEX_STDLIB_STACK_SHA256}\";NEX_STDLIB_DEQUE_SHA256=\"${NEX_STDLIB_DEQUE_SHA256}\";NEX_STDLIB_PRIORITY_QUEUE_SHA256=\"${NEX_STDLIB_PRIORITY_QUEUE_SHA256}\";NEX_STDLIB_ORDERED_MAP_SHA256=\"${NEX_STDLIB_ORDERED_MAP_SHA256}\";NEX_STDLIB_ORDERED_SET_SHA256=\"${NEX_STDLIB_ORDERED_SET_SHA256}\";NEX_STDLIB_JAVA_INT_SHA256=\"${NEX_STDLIB_JAVA_INT_SHA256}\";NEX_STDLIB_JAVA_LONG_SHA256=\"${NEX_STDLIB_JAVA_LONG_SHA256}\"")
 target_sources(nex_frontend PRIVATE src/editor.cpp src/task_frontend.cpp src/task_lifetime.cpp src/task_ir.cpp src/task_machine.cpp src/task_ast.cpp src/task_reference.cpp)
-target_sources(nex_frontend PRIVATE runtime/runtime.cpp runtime/sdk_sql.cpp runtime/sdk_data.cpp runtime/sdk_system.cpp)
+target_sources(nex_frontend PRIVATE runtime/runtime.cpp runtime/sdk_dense.cpp runtime/sdk_sql.cpp runtime/sdk_data.cpp runtime/sdk_system.cpp)
 target_include_directories(nex_frontend PUBLIC include runtime)
 target_include_directories(nex_frontend PRIVATE runtime)
 target_include_directories(nex_frontend SYSTEM PUBLIC ${LLVM_INCLUDE_DIRS})

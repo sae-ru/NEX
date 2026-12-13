@@ -53,6 +53,24 @@ Value ordered(const Value &item,const Value &environment){
   auto *result=nex_string_new(text.data(),int64_t(text.size()),11);
   return nexrt::readHandle(result); // The job releases this handle before handoff.
 }
+// A thread-local generation distinguishes reused workers from recycled OS IDs.
+thread_local unsigned seenGeneration=0;
+std::atomic<bool> stolen=false;
+Value markWorkers(const Value &item,const Value &generation){
+  require(++seenGeneration==generation.scalar,"parallel worker was not reused");
+  rendezvous->arrive_and_wait();
+  return item;
+}
+Value skewed(const Value &item,const Value &){
+  if(item.scalar==0){
+    const auto limit=std::chrono::steady_clock::now()+std::chrono::seconds(3);
+    while(!stolen.load()){
+      require(std::chrono::steady_clock::now()<limit,"idle worker did not steal a pending item");
+      std::this_thread::yield();
+    }
+  }else if(item.scalar==1)stolen=true;
+  return item;
+}
 Value identity(const Value &item,const Value &environment){++calls;recordThread();return Value(item.scalar+environment.scalar);}
 const char *zero="0000000000000000000000000000000000000000000000000000000000000000";
 const char *one="1111111111111111111111111111111111111111111111111111111111111111";
@@ -173,6 +191,112 @@ extern "C" void nex_profile_free(const void *pointer){
 }
 int main(){
   unsigned cases=0;
+  {
+    nexrt::ByteWorkspace workspace;
+    auto first=workspace.acquire(32);
+    auto *base=first.get();
+    std::fill_n(base,32,uint8_t(17));
+    auto data=nexrt::ByteWorkspace::publish(std::move(first),32);
+    auto slice=data.slice(4,8);
+    data={};
+    auto second=workspace.acquire(32);
+    require(second.get()!=base && slice.at(0)==17,"live byte slice was reused");
+    slice={};
+    auto third=workspace.acquire(32);
+    require(third.get()==base,"released block was not reused");
+    auto fourth=workspace.acquire(32);
+    require(fourth.get()!=base && fourth!=second,"simultaneous outputs overlapped");
+  }
+  {
+    nexrt::RequestScope scope(130,5000);
+    unsigned probes=0;
+    scope.setCancellation([&]{++probes;return false;});
+    require(scope.loopLimit(0,200,1)==64,"first virtual poll block");
+    require(scope.loopLimit(64,200,1)==128,"second virtual poll block");
+    require(scope.loopLimit(128,200,1)==130,"must not pass the step limit");
+    require(probes==3,"missed an operator cancellation probe");
+    expect("E_LIMIT",[&]{scope.loopLimit(130,200,1);});
+  }
+  {
+    nexrt::RequestScope scope(256,5000);
+    bool closed=false;
+    scope.setCancellation([&]{return closed;});
+    scope.setLoopCancellation([]{return false;});
+    require(scope.loopLimit(0,100,1)==64,"numeric poll block");
+    closed=true;
+    expect("E_CANCELLED",[&]{scope.poll();});
+  }
+  {
+    using Loop=nexrt::RequestScope::Loop;
+    nexrt::RequestScope scope(4817,5000);
+    int calls=0;
+    scope.setLoopCancellation([&]{++calls;return false;});
+    scope.poll();
+    require(scope.loopLimit(0,10000,1,Loop::Scalar)==512,"scalar reservation size");
+    require(scope.loopLimit(0,10000,1,Loop::Reduction)==4096,"reduction reservation size");
+    require(scope.loopLimit(0,10000,1,Loop::Reduction)==208,"last partial reservation");
+    require(calls==3,"missed a cancellation check at a block boundary");
+    expect("E_LIMIT",[&]{scope.loopLimit(0,1,1,Loop::Scalar);});
+  }
+  {
+    using Loop=nexrt::RequestScope::Loop;
+    nexrt::RequestScope scope(10000,5000);
+    int checks=0;
+    scope.setLoopCancellation([&]{return ++checks==2;});
+    require(scope.loopLimit(0,8192,1,Loop::Reduction)==4096,"first reduction block");
+    expect("E_CANCELLED",[&]{scope.loopLimit(4096,8192,1,Loop::Reduction);});
+  }
+  {
+    nexrt::RequestScope scope(4097,5000);
+    unsigned polls=0;
+    scope.setLoopCancellation([&]{++polls;return false;});
+    scope.chargeReduction(4096,11);
+    require(polls==1,"summary needed one atomic reservation");
+    expect("E_LIMIT",[&]{scope.poll(13);});
+  }
+  {
+    nexrt::RequestScope scope(4096,5000);
+    scope.setLoopCancellation([]{return false;});
+    expect("E_LIMIT",[&]{scope.chargeReduction(4096,11);});
+  }
+  {
+    nexrt::RequestScope scope(20000,5000);
+    unsigned polls=0;
+    scope.setLoopCancellation([&]{return ++polls==2;});
+    expect("E_CANCELLED",[&]{scope.chargeReduction(9000,9);});
+  }
+  {
+    nexrt::RequestScope scope(130,5000);
+    unsigned polls=0;
+    scope.setCancellation([&]{++polls;return false;});
+    scope.chargeReduction(129,9);
+    require(polls==3,"host lost a 64-step cancellation poll");
+    expect("E_LIMIT",[&]{scope.computationStep(9);});
+  }
+  {
+    nexrt::RequestScope scope(4,5000);
+    require(scope.loopLimit(INT64_MAX-3,INT64_MAX,1)==INT64_MAX,"step limit wrapped");
+    require(scope.loopLimit(0,0,1)==0,"false condition must still cost one step");
+    expect("E_LIMIT",[&]{scope.loopLimit(0,1,1);});
+  }
+  {
+    nexrt::RequestScope scope(200,5000);
+    unsigned probes=0;
+    scope.setCancellation([&]{return ++probes==2;});
+    require(scope.loopLimit(INT64_MIN,INT64_MAX,1)==INT64_MIN+64,"signed range overflow");
+    expect("E_CANCELLED",[&]{scope.loopLimit(INT64_MIN+64,INT64_MAX,1);});
+  }
+  {
+    std::barrier barrier(4);rendezvous=&barrier;
+    for(int generation=1;generation<=4;++generation){
+      nexrt::RequestScope scope;
+      const auto result=nexrt::parallelValues(integers(4),Value(generation),4,markWorkers);
+      require(result.object->values[3].scalar==3,"reused group lost input order");
+    }
+    nexrt::RequestScope scope;
+    const auto result=nexrt::parallelValues(integers(8),Value(),2,skewed);
+    require(stolen&&result.object->values[1].scalar==1,"stealing changed result order");
+  }clean();++cases;
   {
     nexrt::RequestScope scope;auto input=integers(16);
     auto capture=nexrt::makeValueOwner<Data>(Data::Closure);capture->values.emplace_back(nexrt::string("Я🧠:"));

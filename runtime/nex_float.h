@@ -61,6 +61,21 @@ inline double floatArithmetic(double left,double right,char operation) {
   }
   return finiteFloat(result);
 }
+// Checked language-level scalar widths. Call boundaries still transport
+// sign/zero-extended integers and exact binary32 values in binary64 slots.
+inline int64_t checkedSmall(int64_t value,bool byte){
+  if(byte?(value<0||value>255):(value<INT32_MIN||value>INT32_MAX))
+    throw DataError("E_OVERFLOW",byte?"u8 arithmetic overflow":"i32 arithmetic overflow");
+  return value;
+}
+inline double checkedSingle(double value){
+  FloatEnvironment environment;
+  if(!(std::abs(value)<0x1.ffffffp+127))throw DataError("E_FLOAT_RANGE","non-finite f32 result");
+  if(std::abs(value)>std::numeric_limits<float>::max())
+    return std::copysign(double(std::numeric_limits<float>::max()),value);
+  volatile float rounded=static_cast<float>(value);
+  return rounded==0.0f?0.0:double(rounded);
+}
 inline double integerToFloat(int64_t value){
   FloatEnvironment environment;volatile double result=static_cast<double>(value);return finiteFloat(result);
 }

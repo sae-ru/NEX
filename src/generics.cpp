@@ -113,6 +113,7 @@ bool satisfiesConstraint(const Program &program,const Type &type,const std::stri
   if(constraint=="wire"){
     if(containsNonTaskResource(program,type)||containsTaskAuthority(program,type)||containsManagedReference(program,type))return false;
     std::set<std::string> seen;std::function<bool(const Type&)> visit=[&](const Type &value){
+      if(value.fixed()||value.narrow())return false;
       if(value==Type::I64||value==Type::F64||value==Type::Bool||value==Type::Str||value==Type::Bytes)return true;
       if(value.kind==Type::Projection)return satisfiesConstraint(program,value,"wire");
       if(value.kind==Type::Parameter){auto found=program.parameterBounds.find(value.name);return found!=program.parameterBounds.end()&&(found->second.contains("wire")||found->second.contains("integer")||found->second.contains("number")||found->second.contains("ordered"));}
@@ -122,7 +123,7 @@ bool satisfiesConstraint(const Program &program,const Type &type,const std::stri
     };return visit(type);
   }
   if(type.kind==Type::Parameter){auto found=program.parameterBounds.find(type.name);return found!=program.parameterBounds.end()&&(found->second.contains(constraint)||((constraint=="add"||constraint=="ordered")&&(found->second.contains("integer")||found->second.contains("number")))||(constraint=="number"&&found->second.contains("integer")));}
-  if(constraint=="add")return type==Type::I64||type==Type::F64||type==Type::Str||type==Type::Bytes||type.kind==Type::List;
+  if(constraint=="add")return type==Type::I64||type==Type::F64||type==Type::Str||type==Type::Bytes||(type.kind==Type::List&&!type.fixed());
   if(constraint=="ordered"||constraint=="number")return type==Type::I64||type==Type::F64;
   if(constraint=="integer")return type==Type::I64;
   return false;

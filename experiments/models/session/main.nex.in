@@ -1,0 +1,55 @@
+module inference;
+import "std/model.nex" as m;
+import "std/compute.nex" as c;
+
+server extern fn model_run(data: list<bytes>) -> result<list<bytes>> !{ffi} =
+  foreign("model", "model_run", "@PIN@");
+
+pub fn definition() -> m::Model {
+  return @MODEL@;
+}
+
+pub fn device() -> m::Device {
+  return m::Device(c::Kind::@KIND@(), "@BACKEND@-@DEVICE@", "@BACKEND@", "1",
+    "@PROVENANCE@", [definition()]);
+}
+
+// Ordered dense ports. The native adapter checks counts, lengths and finite
+// f32 input/output. Use infer for names, shapes and placement validation.
+pub server fn infer_bytes(values: list<bytes>) -> result<list<bytes>> !{ffi} {
+  return model_run(values);
+}
+
+server fn invoke(request: m::Request, selected: m::Device) -> result<m::Response> !{ffi} {
+  let job = m::validate_request(request)?;
+  if job.model != definition() || selected != device() {
+    return err("E_MODEL_BINDING", "model or device differs from pinned session");
+  }
+  var data: list<bytes> = [];
+  for item in job.inputs {
+    data = push(data, item.data);
+  }
+  let outputs = infer_bytes(data)?;
+  if len(outputs) != len(job.model.outputs) {
+    return err("E_MODEL_RESPONSE", "unexpected output count");
+  }
+  var tensors: list<m::Tensor> = [];
+  var i = 0;
+  for port in job.model.outputs {
+    let value = m::tensor(port.name, port.dtype, port.shape, outputs[i])?;
+    tensors = push(tensors, value);
+    i = i + 1;
+  }
+  return ok(m::Response(1, job.id, job.model.sha256, job.model.precision,
+                        tensors, selected, false, ""));
+}
+
+pub server fn infer(inputs: list<m::Tensor>) -> result<m::Response> !{ffi} {
+  let selected = device();
+  let ctx = m::context([selected], invoke)?;
+  let job = m::request("inference", definition(), inputs,
+                       c::Selection(selected.kind, selected.id), c::Fallback::Deny());
+  return m::execute(ctx, job);
+}
+
+@EXAMPLE@

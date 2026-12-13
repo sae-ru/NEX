@@ -10,6 +10,7 @@ llvm::json::Value foreignSignature(const Program &p,const Function &fn){
   if(fn.test||fn.closure||!fn.typeParameters.empty())throw Error("E_FFI_SIGNATURE","select a concrete named function signature",fn.span);
   llvm::json::Array types;std::map<std::string,int64_t> indices;size_t members=0;
   std::function<int64_t(const Type&)> add=[&](const Type &t)->int64_t{
+    if(t.fixed()||t.narrow())throw Error("E_FFI_SIGNATURE","use a packed byte buffer or widen fixed values at a foreign boundary",fn.span);
     if(containsParameter(t))throw Error("E_FFI_SIGNATURE","foreign signatures require concrete types",fn.span);
     auto key=typeName(t);if(auto i=indices.find(key);i!=indices.end())return i->second;
     if(types.size()>=4096)throw Error("E_FFI_SIGNATURE","foreign signature exceeds its type limit",fn.span);

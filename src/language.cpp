@@ -47,6 +47,8 @@ static void collectEffectParameters(const Type &type,std::set<std::string> &resu
 }
 std::string floatLiteral(int64_t bits){return nexrt::formatFloat(nexrt::floatValue(bits));}
 std::string typeName(Type t) {
+  if(t.narrow())return t.name;
+  if(t.fixed())return "Array<"+typeName(*t.element)+","+t.name+">";
   switch (t.kind) { case Type::I64: return "i64"; case Type::Bool: return "bool";
     case Type::F64:return "f64";case Type::Bytes:return "bytes";case Type::File:return "file";
     case Type::Unit: return "unit";case Type::Str:return "str";
@@ -73,9 +75,13 @@ bool supportsEffect(const Program &p,const std::string &effect){
 const std::set<std::string> &builtinNames(bool tasks,bool resources){
   static const std::set<std::string> names=[] {
     std::set<std::string> result={"as_f64","as_i64","print","assert","len","str","push","set","slice","contains","ok","err","is_ok","unwrap","error_code","error_message","encode_json","decode_json","read_env","store_get","store_put","store_remove","store_keys","file_read_text","file_write_text","bytes","utf8_bytes","decode_utf8","encode_base64","decode_base64","file_read_bytes","file_write_bytes","file"};
-    result.insert("parallel_map");result.insert({"list","$list_start","$list_append","$list_finish","$text_join","$bytes_finish","$read_utc_millis","$read_monotonic_nanos","$scan_files","$http_public_query","$os_random_bytes","$run_process"});result.insert(streamFileBuiltins().begin(),streamFileBuiltins().end());
+    result.insert({"$cast_i32","$cast_u8","$cast_f32","$cast_i64","$cast_f64"});
+    result.insert("parallel_map");result.insert({"list","$list_start","$list_append","$list_finish","$text_join","$bytes_finish","$read_utc_millis","$read_monotonic_nanos","$scan_files","$map_readonly","$http_public_query","$os_random_bytes","$run_process"});result.insert(streamFileBuiltins().begin(),streamFileBuiltins().end());
+    for(const auto &builtin:nexrt::dense::signatures)result.insert("$"+std::string(builtin.name));
     for(const auto &builtin:icuIntrinsics)result.insert("$"+std::string(builtin.name));
     for(const auto &builtin:dataIntrinsics)result.insert("$"+std::string(builtin.name));
+    for(auto name:collectionOps)result.insert("$"+std::string(name));
+    for(const auto &builtin:nexrt::storage::signatures)result.insert("$"+std::string(builtin.name));
     for(const auto &builtin:bufferIntrinsics)result.insert("$"+std::string(builtin.name));
     for(const auto &builtin:sqlAsyncIntrinsics)result.insert("$"+std::string(builtin.name));
     for(const auto &builtin:sqlIntrinsics)result.insert("$"+std::string(builtin.name));
@@ -495,6 +501,20 @@ class Parser {
     }
     if (t.text=="i64") return Type::I64; if (t.text=="bool") return Type::Bool; if(t.text=="unit")return Type::Unit;if(t.text=="str")return Type::Str;
     if(t.text=="f64")return Type::F64;
+    if(extendedSyntax()&&peek().text!="::"&&(t.text=="u8"||t.text=="i32"||t.text=="f32")){
+      if(captureDetails)editorName("builtin_type",t.text,t.span);
+      return Type::scalar(t.text);
+    }
+    if(extendedSyntax()&&t.text=="Array"&&peek().text=="<"){
+      if(captureDetails)editorName("builtin_type",t.text,t.span);
+      expect("<");auto item=type();expect(",");
+      auto token=take();int64_t n=0;
+      auto end=token.text.data()+token.text.size();
+      auto parsed=std::from_chars(token.text.data(),end,n);
+      if(token.kind!=Token::Num||parsed.ec!=std::errc()||parsed.ptr!=end||n<0)
+        throw Error("E_TYPE","Array length must be a nonnegative i64 literal",token.span);
+      typeEnd();return Type::array(std::move(item),n);
+    }
     if(t.text=="bytes"&&peek().text!="::")return Type::Bytes;
     if(t.text=="file"&&peek().text!="::")return Type::File;
     if(sourceCells&&t.text=="cell"&&peek().text!="::"){
@@ -964,6 +984,7 @@ class Checker {
     if(!bound.empty())formal=substituteType(formal,bound);
     if(formal.kind==Type::Projection){auto resolved=resolveType(p,substituteType(formal,bound),span);if(resolved==actual)return;if(resolved.kind==Type::Projection)throw Error("E_GENERIC_INFER","associated projections do not infer their Self type",span);unify(resolved,actual,bound,span);return;}
     if(formal.kind==Type::Parameter&&!formal.arguments.empty()){
+      if(actual.fixed())throw Error("E_GENERIC_INFER","a fixed array does not have the variable-length list constructor",span);
       auto shape=constructorPattern(p,actual);Type head;std::vector<Type> args;
       if(shape.kind==Type::List||shape.kind==Type::Result||shape.kind==Type::Task||shape.kind==Type::Channel||shape.kind==Type::Cell){head=Type::constructor(shape.kind==Type::List?"list":shape.kind==Type::Result?"result":shape.kind==Type::Task?"task":shape.kind==Type::Channel?"channel":"$cell",1);args={*shape.element};}
       else if(shape.kind==Type::Record&&!shape.arguments.empty()){head=Type::constructor(shape.name,shape.arguments.size());args=shape.arguments;}
@@ -987,6 +1008,7 @@ class Checker {
       const auto &instance=p.structure(actual.name);if(instance.templateName!=formal.name||instance.typeArguments.size()!=formal.arguments.size())throw Error("E_TYPE","generic nominal types differ: formal="+typeName(formal)+" actual="+typeName(actual)+" template="+instance.templateName,span);
       for(size_t i=0;i<formal.arguments.size();++i)unify(formal.arguments[i],instance.typeArguments[i],bound,span);return;
     }
+    if(formal.kind==Type::List&&formal.name!=actual.name)throw Error("E_TYPE","array extents must match",span);
     if(formal.kind!=actual.kind)throw Error("E_TYPE","expected "+typeName(formal)+", found "+typeName(actual),span);
     if(formal.kind==Type::Function){
       if(formal.arguments.size()!=actual.arguments.size()||formal.realm!=actual.realm)throw Error("E_TYPE","callable signatures differ",span);
@@ -1465,15 +1487,31 @@ class Checker {
       callableRealm(type,e->span);for(const auto &effect:type.effects)if(!allowsEffect(effect))throw Error("E_EFFECT","indirect call requires declared effect "+effect,e->span);taskFileCall(type.effects,e->span);e->type=*type.element;break;
     }
     case Expr::Match:matching(e,expected,false);break;
-    case Expr::Integer:e->type=(expected.kind==Type::Parameter||expected.kind==Type::Projection)&&satisfiesConstraint(p,expected,"integer")?expected:Type(Type::I64);break;
-    case Expr::Floating:e->type=Type::F64;break;
+    case Expr::Integer:
+      if(expected.narrow()&&expected.kind==Type::I64){
+        if((expected.name=="u8"&&(e->number<0||e->number>255))||
+           (expected.name=="i32"&&(e->number<INT32_MIN||e->number>INT32_MAX)))
+          throw Error("E_RANGE","literal is outside "+expected.name,e->span);
+        e->type=expected;break;
+      }
+      e->type=(expected.kind==Type::Parameter||expected.kind==Type::Projection)&&satisfiesConstraint(p,expected,"integer")?expected:Type(Type::I64);break;
+    case Expr::Floating:
+      if(expected.narrow()&&expected.kind==Type::F64){
+        if(!(std::abs(nexrt::floatValue(e->number))<0x1.ffffffp+127))
+          throw Error("E_RANGE","literal is outside f32",e->span);
+        e->type=expected;
+      }else e->type=Type::F64;
+      break;
     case Expr::Boolean:e->type=Type::Bool;break;
     case Expr::String:e->type=Type::Str;break;
     case Expr::List: {
       Type element=expected.kind==Type::List?*expected.element:Type();
       for(auto a:e->args){auto actual=expr(a,element);if(element==Type::Unknown)element=actual;else same(actual,element,a->span);}
       if(element==Type::Unknown)throw Error("E_INFER","empty list requires a list element type from context",e->span);
-      validType(element,e->span);e->type=Type::list(element);break;
+      validType(element,e->span);
+      if(expected.fixed() && expected.extent()!=int64_t(e->args.size()))
+        throw Error("E_SHAPE","expected "+expected.name+" array elements, found "+std::to_string(e->args.size()),e->span);
+      e->type=expected.fixed()?expected:Type::list(element);break;
     }
     case Expr::Field: {
       auto base=expr(e->args[0]);if(base.kind!=Type::Record)throw Error("E_TYPE","field selection requires a structure",e->span);
@@ -1504,6 +1542,13 @@ class Checker {
       e->type=*operand.element;break;
     }
     case Expr::Unary: {
+      if(expected.narrow()&&expected.name=="u8"&&e->text=="-"&&
+         e->args[0]->kind==Expr::Integer&&e->args[0]->number>0)
+        throw Error("E_RANGE","literal is outside u8",e->span);
+      if(expected.narrow()&&expected.name=="i32"&&e->text=="-"&&
+         e->args[0]->kind==Expr::Integer&&e->args[0]->number==2147483648LL){
+        e->kind=Expr::Integer;e->number=INT32_MIN;e->args.clear();e->text.clear();e->type=expected;break;
+      }
       auto operand=expr(e->args[0],e->text=="!"?Type(Type::Bool):satisfiesConstraint(p,expected,"number")?expected:Type());
       if(e->text=="!")same(operand,Type::Bool,e->span);else if(!satisfiesConstraint(p,operand,"number"))throw Error("E_TYPE","unary - requires number constraint, i64 or f64",e->span);
       e->type=operand;break;
@@ -1517,6 +1562,9 @@ class Checker {
       Type a,b;bool rightTyped=false;
       try{a=expr(e->args[0],hint);}catch(const Error &error){if(op=="&&"||op=="||"||(error.code!="E_INFER"&&error.code!="E_GENERIC_INFER"))throw;b=expr(e->args[1]);rightTyped=true;a=expr(e->args[0],b);}
       if(!rightTyped)b=expr(e->args[1],a);
+      if(b.narrow()&&a.kind==b.kind&&!a.narrow()&&
+         (e->args[0]->kind==Expr::Integer||e->args[0]->kind==Expr::Floating))
+        a=expr(e->args[0],b);
       if(a==Type::I64&&(b.kind==Type::Parameter||b.kind==Type::Projection)&&satisfiesConstraint(p,b,"integer"))a=expr(e->args[0],b);
       same(b,a,e->span);
       if(op=="&&"||op=="||"){same(a,Type::Bool,e->span);e->type=Type::Bool;}
@@ -1536,6 +1584,17 @@ class Checker {
       }
       if(!e->typeArguments.empty()&&builtinNames(p.taskPrototype,supportsExternalResources(p)).contains(e->text)&&!(p.taskPrototype&&e->text=="channel_new"))throw Error("E_GENERIC_ARITY","this builtin does not accept explicit type arguments",e->span);
       auto arity=[&](size_t count){if(e->args.size()!=count)throw Error("E_ARITY",e->text+" expects "+std::to_string(count)+" arguments",e->span);};
+      if(supportsManagedReferences(p)){
+        const auto target=e->text.starts_with("$cast_")?e->text.substr(6):e->text;
+        if(target=="i32"||target=="u8"||target=="f32"||target=="i64"||target=="f64"){
+          arity(1);
+          if(!e->typeArguments.empty()||!e->effectArguments.empty())throw Error("E_GENERIC_ARITY","scalar conversion takes no type arguments",e->span);
+          auto type=Type::scalar(target);
+          auto input=expr(e->args[0]);
+          if(input.kind!=type.kind)throw Error("E_TYPE","conversion between integer and float requires as_f64 or as_i64",e->span);
+          e->text="$cast_"+target;e->type=type;break;
+        }
+      }
       if(f->unit=="@std/time.nex" && f->owner=="std::time" &&
           (e->text=="read_utc_millis" || e->text=="read_monotonic_nanos" ||
            e->text=="$read_utc_millis" || e->text=="$read_monotonic_nanos")){
@@ -1560,6 +1619,42 @@ class Checker {
           same(expr(e->args[i],expected),expected,e->args[i]->span);
         }
         e->type=Type::result(random?Type(Type::Bytes):Type::list(Type::Bytes));
+        if(!e->text.starts_with('$'))e->text="$"+e->text;
+        break;
+      }
+      const auto collection=collectionIntrinsicIndex(e->text);
+      if(collection>=0&&f->unit=="@std/mutable.nex"&&f->owner=="std::mutable"){
+        const bool key=collection==5||collection==6||(collection>=9&&collection<=11);
+        const bool value=collection==1||collection==2||collection==6||collection==10;
+        arity(1+key+value);
+        if(!supportsManagedReferences(p)||!allowsEffect("state"))throw Error("E_EFFECT","mutable containers require state",e->span);
+        if(!e->typeArguments.empty()||!e->effectArguments.empty())throw Error("E_GENERIC_ARITY","collection operation takes no type arguments",e->span);
+        auto receiver=expr(e->args[0]);
+        if(receiver.kind!=Type::Cell||receiver.element->kind!=Type::List||receiver.element->fixed())
+          throw Error("E_TYPE","collection operation requires a typed cell",e->span);
+        const Type item=*receiver.element->element;
+        if(key)same(expr(e->args[1],Type::I64),Type::I64,e->span);
+        if(value)same(expr(e->args.back(),item),item,e->span);
+        Type out=Type::Bool;
+        if(collection==0)out=Type::I64;
+        if(collection==3||collection==4||collection==5||collection==9)out=item;
+        if(collection==7||collection==12)out=Type::list(item);
+        e->type=Type::result(out);
+        if(!e->text.starts_with('$'))e->text="$"+e->text;
+        break;
+      }
+      const auto storage=storageIntrinsicIndex(e->text);
+      if(storage>=0 && f->unit=="@std/storage.nex" && f->owner=="std::storage"){
+        const auto &op=nexrt::storage::signatures[storage];
+        arity(1+op.operands.size());
+        if(!e->typeArguments.empty()||!e->effectArguments.empty())throw Error("E_GENERIC_ARITY","storage takes no generic arguments",e->span);
+        if(!supportsManagedReferences(p))throw Error("E_LANGUAGE_VERSION","owned storage requires language 0.30",e->span);
+        if(!allowsEffect("state"))throw Error("E_EFFECT","storage requires declared effect state",e->span);
+        for(size_t i=0;i<e->args.size();++i){
+          auto type=i?denseType(op.operands[i-1]):Type::cell(Type::I64);
+          same(expr(e->args[i],type),type,e->args[i]->span);
+        }
+        e->type=Type::result(denseType(op.result));
         if(!e->text.starts_with('$'))e->text="$"+e->text;
         break;
       }
@@ -1604,6 +1699,20 @@ class Checker {
         same(expr(e->args[0],statement),statement,e->args[0]->span);
         same(expr(e->args[1],input),input,e->args[1]->span);
         e->type=Type::result(migration?Type(Type::Bool):query?Type::list(Type::list(Type::record("std::sql::Column"))):Type(Type::I64));
+        if(!e->text.starts_with('$'))e->text="$"+e->text;
+        break;
+      }
+      const auto dense=denseIntrinsicIndex(e->text);
+      if(dense>=0 && f->unit=="@std/dense.nex" && f->owner=="std::dense"){
+        const auto &op=nexrt::dense::signatures[dense];
+        arity(op.operands.size());
+        if(!e->typeArguments.empty() || !e->effectArguments.empty())
+          throw Error("E_GENERIC_ARITY","dense operation takes no generic arguments",e->span);
+        for(size_t i=0;i<e->args.size();++i){
+          auto input=denseType(op.operands[i]);
+          same(expr(e->args[i],input),input,e->args[i]->span);
+        }
+        e->type=Type::result(denseType(op.result));
         if(!e->text.starts_with('$'))e->text="$"+e->text;
         break;
       }
@@ -1672,15 +1781,17 @@ class Checker {
         e->type=Type::result(Type::list(Type::record("std::http_files::PublicObject")));
         break;
       }
-      if(f->unit=="@std/fs.nex" && f->owner=="std::fs" && (e->text=="scan_files"||e->text=="$scan_files")){
+      const bool mapping=f->unit=="@std/mapped.nex"&&f->owner=="std::mapped"&&
+                         (e->text=="map_readonly"||e->text=="$map_readonly");
+      if(mapping || (f->unit=="@std/fs.nex" && f->owner=="std::fs" && (e->text=="scan_files"||e->text=="$scan_files"))){
         arity(3);
         if(!e->typeArguments.empty()||!e->effectArguments.empty())throw Error("E_GENERIC_ARITY","filesystem scan takes no generic arguments",e->span);
         if(f->realm!="server")throw Error("E_REALM","filesystem scan requires a server function",e->span);
         if(!allowsEffect("fs"))throw Error("E_EFFECT","filesystem scan requires declared effect fs",e->span);
         same(expr(e->args[0],Type::Str),Type::Str,e->args[0]->span);
         for(size_t i=1;i<3;++i)same(expr(e->args[i],Type::I64),Type::I64,e->args[i]->span);
-        e->text="$scan_files";
-        e->type=Type::result(Type::list(Type::Str));
+        e->text=mapping?"$map_readonly":"$scan_files";
+        e->type=Type::result(mapping?Type(Type::Bytes):Type::list(Type::Str));
         break;
       }
       if(supportsManagedReferences(p)&&managedReferenceBuiltins().contains(e->text)){
@@ -1709,7 +1820,16 @@ class Checker {
         if(!f->effects.contains("ffi"))throw Error("E_EFFECT",e->text+" requires declared effect ffi",e->span);
         e->type=Type::Bool;break;
       }
-      if(e->text=="list"){e->type=listConstructor(e,expected);break;}
+      if(e->text=="list"){
+        if(expected.fixed()&&(e->args.size()!=2||e->args[0]->kind!=Expr::Integer||e->args[0]->number!=expected.extent()))
+          throw Error("E_SHAPE","fixed array generator requires the declared literal length",e->span);
+        auto generated=listConstructor(e,expected);
+        if(expected.fixed()){
+          same(*generated.element,*expected.element,e->span);
+          e->type=expected;
+        }else e->type=generated;
+        break;
+      }
       if(e->text=="str"&&(e->args.size()==2||e->args.size()==3||e->args.size()==4)){e->type=textConstructor(e,expected);break;}
       if(e->text=="bytes"&&(e->args.size()==2||e->args.size()==3||e->args.size()==4)){e->type=bytesConstructor(e,expected);break;}
       if(e->text=="$list_start"||e->text=="$list_append"||e->text=="$list_finish"){
@@ -1849,6 +1969,7 @@ class Checker {
         Type list,itemType;bool listTyped=false;
         try{list=expr(e->args[0],expected.kind==Type::List||expected==Type::Bytes?expected:Type());listTyped=true;}catch(const Error &error){if(error.code!="E_INFER"&&error.code!="E_GENERIC_INFER")throw;}
         if(listTyped&&list==Type::Bytes){same(expr(item,Type::I64),Type::I64,e->span);if(e->text=="set")same(expr(e->args[1],Type::I64),Type::I64,e->span);e->type=list;break;}
+        if(listTyped&&list.fixed()&&e->text=="push")throw Error("E_SHAPE","cannot grow a fixed array",e->span);
         if(listTyped&&list.kind!=Type::List)throw Error("E_TYPE",e->text+" requires a list",e->span);
         itemType=expr(item,listTyped?*list.element:expected.kind==Type::List?*expected.element:Type());
         if(!listTyped)list=expr(e->args[0],Type::list(itemType));
@@ -2580,10 +2701,10 @@ llvm::json::Value describe() {
       {"index_command","nex describe --kind index --json"},{"field_command","nex describe --field PATH --json"},
       {"full_command","nex describe --json"},{"guide","docs/discovery.md"},{"bootstrap_prompt","llm/BOOTSTRAP.md"},
       {"field_bytes",256},{"path_components",8},{"graph_store_opened",false},{"source_read",false}}},
-    {"model",llvm::json::Object{{"status","development_checked_model_library"},{"source_support",true},{"contract_version",int64_t(1)},{"language",languageVersion},{"language_migration_required",false},{"guide","docs/models.md"},{"import","std/model.nex"},{"tensor_dtypes",llvm::json::Array{"f32","u8","i8","i32"}},{"immutable_row_major_bytes",true},{"f32_encoding","finite IEEE754 binary32 little-endian bytes"},{"implicit_f64_narrowing",false},{"maximum_rank",int64_t(4)},{"maximum_elements_per_port",int64_t(262144)},{"maximum_ports_per_direction",int64_t(16)},{"maximum_combined_io_bytes",int64_t(786432)},{"precision_policies",llvm::json::Array{"match-cpu","vendor"}},{"exact_integer_f32_helper_range",llvm::json::Array{int64_t(-16777216),int64_t(16777216)}},{"tensor_native",true},{"tensor_reference",true},{"tensor_typescript",true},{"provider_context",true},{"provider_realm","server"},{"provider_effects",llvm::json::Array{"ffi"}},{"context_wire",false},{"context_host_grant",false},{"explicit_cpu_fallback",true},{"builtin_cpu_inference",false},{"builtin_gpu_inference",false},{"builtin_npu_inference",false},{"owned_model_handles",false},{"source_task_bridge",false},{"provider_preparation",llvm::json::Object{{"tool","tools/models/prepare.py"},{"status","experimental_pinned_ONNX_child"},{"native_targets",llvm::json::Array{"linux-arm64"}},{"runtime_C_API",int64_t(20)},{"maximum_model_bytes",int64_t(33554432)},{"device_initialized_during_preparation",false},{"candidate_NPU_provider","ZhouyiExecutionProvider"},{"runtime_digest_is_immutable_pin",false},{"driver_and_operator_dependencies_bundled",false}}},{"pending",llvm::json::Array{"matching full regression and installed SDK acceptance","matching compiler/provider platform delivery","other model formats and dynamic/scalar shapes","owned model/device resources and persistent/async worker lifetime"}}}},
+    {"model",llvm::json::Object{{"status","development_checked_model_library"},{"source_support",true},{"contract_version",int64_t(1)},{"language",languageVersion},{"language_migration_required",false},{"guide","docs/models.md"},{"import","std/model.nex"},{"tensor_dtypes",llvm::json::Array{"f32","u8","i8","i32"}},{"immutable_row_major_bytes",true},{"f32_encoding","finite IEEE754 binary32 little-endian bytes"},{"implicit_f64_narrowing",false},{"maximum_rank",int64_t(4)},{"maximum_elements_per_port",int64_t(262144)},{"maximum_ports_per_direction",int64_t(16)},{"maximum_combined_io_bytes",int64_t(786432)},{"precision_policies",llvm::json::Array{"match-cpu","vendor"}},{"exact_integer_f32_helper_range",llvm::json::Array{int64_t(-16777216),int64_t(16777216)}},{"tensor_native",true},{"tensor_reference",true},{"tensor_typescript",true},{"provider_context",true},{"provider_realm","server"},{"provider_effects",llvm::json::Array{"ffi"}},{"context_wire",false},{"context_host_grant",false},{"explicit_cpu_fallback",true},{"builtin_cpu_inference",false},{"builtin_gpu_inference",false},{"builtin_npu_inference",false},{"owned_model_handles",false},{"source_task_bridge",false},{"session_provider",llvm::json::Object{{"status","development"},{"tool","tools/models/prepare_session.py"},{"benchmark","tools/models/bench_session.py"},{"ordered_frames",llvm::json::Object{{"option","--batch"},{"function","infer_batch_bytes"},{"max_frames",int64_t(16)},{"max_total_bytes",int64_t(786432)},{"single_input_output",true}}},{"formats",llvm::json::Array{"onnx","rknn","torchscript","aotinductor"}},{"backends",llvm::json::Array{"onnx-cpu","onnx-cuda","onnx-zhouyi","rknn","torch-cpu","torch-cuda"}},{"lifetime","one serialized session per loaded native module"},{"precision","vendor"},{"implicit_cpu_fallback",false},{"device_buffers",false},{"boundary","typed FFI host bytes"},{"static_shapes",true},{"trusted_in_process",true}}},{"provider_preparation",llvm::json::Object{{"tool","tools/models/prepare.py"},{"status","experimental_pinned_ONNX_child"},{"native_targets",llvm::json::Array{"linux-arm64"}},{"runtime_C_API",int64_t(20)},{"maximum_model_bytes",int64_t(33554432)},{"device_initialized_during_preparation",false},{"candidate_NPU_provider","ZhouyiExecutionProvider"},{"runtime_digest_is_immutable_pin",false},{"driver_and_operator_dependencies_bundled",false}}},{"pending",llvm::json::Array{"matching full regression and installed SDK acceptance","matching compiler/provider platform delivery","dynamic/scalar shapes and device-resident model I/O","owned model/device resources and persistent/async worker lifetime"}}}},
     {"device",llvm::json::Object{{"status","development_owned_device_library"},{"guide","docs/device.md"},{"import","std/device.nex"},{"contract_version",int64_t(1)},{"source_support",true},{"language",languageVersion},{"language_migration_required",false},{"provider_realm","server"},{"provider_effects",llvm::json::Array{"task","ffi"}},{"opaque_session",true},{"opaque_buffer",true},{"immutable_tensor_metadata",true},{"hidden_physical_parent_retention",true},{"source_task_bridge",true},{"context_wire",false},{"explicit_cpu_fallback",true},{"builtin_gpu",false},{"builtin_npu",false},{"experimental_opencl_provider",true},{"experimental_metal_provider",true},{"metal_provider",llvm::json::Object{{"status","experimental_operator_preparation"},{"preparation","tools/owned-metal/prepare.py"},{"verification","tools/owned-metal/verify.py"},{"fault_verification","tools/owned-metal/faults.py"},{"log_verification","tools/owned-metal/logs.py"},{"native_build_hosts",llvm::json::Array{"macOS"}},{"source_check_cross_platform",true},{"operations",llvm::json::Array{"add_u8","affine_u8"}},{"physical_identity","MTLDevice.registryID"},{"successful_command_status","MTLCommandBufferStatusCompleted"},{"completed_handlers_required",int64_t(1)},{"external_system_framework","Metal"},{"driver_bundled",false},{"installed_hardware_acceptance",false}}},{"provider_preparation","tools/owned-opencl/prepare.py"},{"provider_delivery","experimental_operator_preparation"},{"opencl_success_reply_validation","serialized_decode_and_physical_drain_on_fault"},{"opencl_unique_allocation_ids",true},{"fault_verification","tools/owned-opencl/faults.py"},{"log_verification","tools/owned-opencl/logs.py"},{"opencl_diagnostics",llvm::json::Object{{"transport","drained_pipe"},{"capture","bounded_first_and_last"},{"maximum_saved_bytes",int64_t(65536)},{"process_file_size_limit",false}}},{"opencl_operations",llvm::json::Array{"add_u8","affine_u8"}},{"maximum_rank",int64_t(4)},{"maximum_elements",int64_t(262144)},{"maximum_tensor_bytes",int64_t(1048576)},{"opencl_maximum_upload_bytes",int64_t(1044480)},{"pending",llvm::json::Array{"matching full regression, installed SDK and platform acceptance","owned NPU/model adapters","device-loss recovery/reset","float tensors, additional operations and general kernels","concurrent queues and explicit fence values"}}}},
     {"compute",llvm::json::Object{{"status","development_checked_library_contract"},{"guide","docs/compute.md"},{"import","std/compute.nex"},{"contract_version",int64_t(1)},{"source_support",true},{"language",languageVersion},{"language_migration_required",false},{"tensor_dtypes",llvm::json::Array{"u8","i8","i32"}},{"operations",llvm::json::Array{"add_u8","affine_u8","matmul_i8_i32"}},{"immutable_row_major_bytes",true},{"maximum_rank",int64_t(4)},{"maximum_elements",int64_t(262144)},{"maximum_bytes",int64_t(1048576)},{"cpu_maximum_multiply_accumulates",int64_t(1048576)},{"cpu_backend","checked NEX source"},{"cpu_reference",true},{"cpu_native",true},{"cpu_typescript",true},{"provider_context",true},{"provider_realm","server"},{"provider_effects",llvm::json::Array{"ffi"}},{"context_wire",false},{"explicit_cpu_fallback",true},{"builtin_gpu",false},{"builtin_npu",false},{"source_task_bridge",false},{"owned_device_buffers",false},{"pending",llvm::json::Array{"matching full regression and installed SDK acceptance","real common-API OpenCL/RKNN/Zhouyi providers and device tests","float tensors and additional operations","general kernels/models","owned resources and persistent/async worker lifetime"}}}},
-    {"source_concurrency",llvm::json::Object{{"status","development_ordered_cpu_mapping"},{"guide","docs/concurrency-design.md"},{"language",languageVersion},{"operation","parallel_map"},{"source_operations",true},{"internal_runtime_prototype",true},{"emitted_runtime_enabled",true},{"runtime_inclusion","reachable program or linked provider requirement"},{"stable_host_abi",false},{"development_compile_definition","NEX_STRUCTURED_WORKERS"},{"callback_effects",llvm::json::Array{}},{"callback_realm","shared or current caller realm"},{"native_platforms",llvm::json::Array{"macOS 64-bit","Linux 64-bit"}},{"native_execution","bounded joined CPU threads"},{"reference_execution","sequential semantic oracle"},{"typescript_execution","sequential synchronous evaluation"},{"browser_workers",false},{"maximum_workers",int64_t(16)},{"maximum_items",int64_t(65536)},{"maximum_value_graph_nodes",int64_t(262144)},{"callback_call_depth",int64_t(256)},{"standalone_group_steps",int64_t(1000000)},{"standalone_group_timeout_ms",int64_t(5000)},{"hosted_budget","inherit existing request control"},{"capture_guard","reject hidden file graphs before callbacks start"},{"source_async_await",false},{"pending",llvm::json::Array{"full_current_regression","installed_sdk","platform_editor_debug_profile_validation","integration of parallel_map/source tasks with the separate typed browser-worker adapter","task IO beyond whole-file reads/writes and task host adapters","other_cpu_targets","gpu","npu"}}}},
+    {"source_concurrency",llvm::json::Object{{"status","development_ordered_cpu_mapping"},{"guide","docs/concurrency-design.md"},{"language",languageVersion},{"operation","parallel_map"},{"source_operations",true},{"internal_runtime_prototype",true},{"emitted_runtime_enabled",true},{"runtime_inclusion","reachable program or linked provider requirement"},{"stable_host_abi",false},{"development_compile_definition","NEX_STRUCTURED_WORKERS"},{"callback_effects",llvm::json::Array{}},{"callback_realm","shared or current caller realm"},{"native_platforms",llvm::json::Array{"macOS 64-bit","Linux 64-bit"}},{"native_execution","bounded per-coordinator CPU pool, work stealing, ordered group completion"},{"reference_execution","sequential semantic oracle"},{"typescript_execution","sequential synchronous evaluation"},{"browser_workers",false},{"maximum_workers",int64_t(16)},{"maximum_items",int64_t(65536)},{"maximum_value_graph_nodes",int64_t(262144)},{"callback_call_depth",int64_t(256)},{"standalone_group_steps",int64_t(1000000)},{"standalone_group_timeout_ms",int64_t(5000)},{"hosted_budget","inherit existing request control"},{"capture_guard","reject hidden file graphs before callbacks start"},{"source_async_await",false},{"pending",llvm::json::Array{"full_current_regression","installed_sdk","platform_editor_debug_profile_validation","integration of parallel_map/source tasks with the separate typed browser-worker adapter","task IO beyond whole-file reads/writes and task host adapters","other_cpu_targets","gpu","npu"}}}},
     {"task_file_streams_prototype",llvm::json::Object{{"atomic_mixed_resource_transfer",true},{"execution_ABI",6},{"explicit_physical_grants",true},{"file_cleanup",llvm::json::Object{{"legacy_host_default_inline_unchanged",true},{"logical_close","immediate shared revocation"},{"owning_executor",true},{"physical_release","queued after final admitted lease"},{"quota_and_region_fence_until_settled",true},{"reserved_before_open",true},{"source_open_requires_executor",true}}},{"guide","docs/task-file-streams.md"},{"image_requirements",llvm::json::Object{{"declarations_grant_OS_authority",false},{"owner_operations",llvm::json::Array{"file_seek","file_size","file_close","file_is_open"}},{"read_operations",llvm::json::Array{"file_read_text","file_read_bytes","file_open_read","file_read"}},{"retained_file_values_require_stream_image",true},{"scope","reachable checked native task instructions and retained file values"},{"standalone_metadata",llvm::json::Array{"task_file_reads","task_file_writes","task_file_streams"}},{"stream_image_flag_for_all_stream_operations",true},{"write_operations",llvm::json::Array{"file_write_text","file_write_bytes","file_open_write","file_open_append","file_write","file_flush"}}}},{"independent_AST_source_lowering",true},{"language",languageVersion},{"logical_file_owners",true},{"native_source_lowering",true},{"operations",llvm::json::Array{"file_open_read","file_open_write","file_open_append","file_read","file_write","file_seek","file_size","file_flush","file_close","file_is_open"}},{"pending",llvm::json::Array{"matching full regression, fresh sanitizers, installed SDK and platform acceptance","streaming network/DB and task HTTP provider/debug/profile delivery"}},{"physical_IO_observation",llvm::json::Object{{"POSIX_streams",true},{"arbitrary_syscall_interruption",false},{"before_and_after_actual_calls",true},{"callbacks_outside_cursor_mutex",true},{"event_fields",llvm::json::Array{"operation","phase","argument","result","error"}},{"exceptional_exit_completion",true},{"explicit_revocable_host_domain",true},{"guide","docs/task-stream-inflight.md"},{"independent_AST_source",true},{"matching_platform_acceptance",false},{"native_source",true},{"observer_grants_authority",false},{"physical_quota_until_retirement",true},{"post_IO_rollback",false},{"private_host_only",true},{"public_enabled",false},{"source_task_cancel_inflight",true},{"source_values_or_descriptors_in_events",false},{"stable_host_ABI",false},{"strict_one_shot_admission",true}}},{"private_source_support",true},{"project_integration",llvm::json::Object{{"capture_rechecks_checked_source",true},{"effectful_watch",false},{"file_identity_watch",true},{"file_watch_reconstructs_IO_authority",false},{"guide","docs/task-stream-project.md"},{"native_packages",true},{"native_provider_logical_debugger",true},{"native_task_profiles",true},{"plan_schema_file","llm/project-source-error-task-linkage.schema.json"},{"plan_schemas",llvm::json::Array{"nex.project-static-task-linkage/4","nex.project-task-linkage/11","nex.project-task-linkage/12","nex.project-task-linkage/13"}},{"project_plan",true},{"public_enabled",true},{"separate_read_write_stream_requirements",true},{"source_deleted_replay",true},{"source_selection","explicit compiler-owned SourceLanguage; never inferred from nex.json or capture JSON"},{"status","public025_source_project_integration_candidate"},{"ordinary_project_CLI_025_build",true}}},{"public_enabled",true},{"public_history_migration_complete",false},{"public_language",languageVersion},{"retained_execution_ABIs",llvm::json::Array{3,4,5}},{"retained_provider_masks",llvm::json::Array{31,799,3871}},{"source_providers",llvm::json::Object{{"CLI_plan_capture_package_debug_profile_delivery",true},{"C_FFI_file_transport",false},{"guide","docs/task-stream-providers.md"},{"private_enabled",true},{"profile_debug_metadata",true},{"public_enabled",true},{"requirements_mask",7967},{"root_application_schema","nex.native-task-application/4"},{"schema_file","llm/native-source-error-task-provider.schema.json"},{"schemas",llvm::json::Array{"nex.native-task-provider/11","nex.native-task-provider/12","nex.native-task-provider/13"}},{"shared_fixed",true},{"static",true},{"typed_file_exports",true},{"wire_file_transport",false},{"matching025_package_acceptance_pending",true}}},{"source_support",true},{"source_values_on_IO_workers",false},{"status","public025_source_file_streams_integration_candidate"},{"explicit024_migration_verified",true}}},
     {"task_file_streams",llvm::json::Object{{"atomic_mixed_resource_transfer",true},{"execution_ABI",6},{"explicit_physical_grants",true},{"file_cleanup",llvm::json::Object{{"legacy_host_default_inline_unchanged",true},{"logical_close","immediate shared revocation"},{"owning_executor",true},{"physical_release","queued after final admitted lease"},{"quota_and_region_fence_until_settled",true},{"reserved_before_open",true},{"source_open_requires_executor",true}}},{"guide","docs/task-file-streams.md"},{"image_requirements",llvm::json::Object{{"declarations_grant_OS_authority",false},{"owner_operations",llvm::json::Array{"file_seek","file_size","file_close","file_is_open"}},{"read_operations",llvm::json::Array{"file_read_text","file_read_bytes","file_open_read","file_read"}},{"retained_file_values_require_stream_image",true},{"scope","reachable checked native task instructions and retained file values"},{"standalone_metadata",llvm::json::Array{"task_file_reads","task_file_writes","task_file_streams"}},{"stream_image_flag_for_all_stream_operations",true},{"write_operations",llvm::json::Array{"file_write_text","file_write_bytes","file_open_write","file_open_append","file_write","file_flush"}}}},{"independent_AST_source_lowering",true},{"language",languageVersion},{"logical_file_owners",true},{"native_source_lowering",true},{"operations",llvm::json::Array{"file_open_read","file_open_write","file_open_append","file_read","file_write","file_seek","file_size","file_flush","file_close","file_is_open"}},{"pending",llvm::json::Array{"matching full regression, fresh sanitizers, installed SDK and platform acceptance","streaming network/DB and task HTTP provider/debug/profile delivery"}},{"physical_IO_observation",llvm::json::Object{{"POSIX_streams",true},{"arbitrary_syscall_interruption",false},{"before_and_after_actual_calls",true},{"callbacks_outside_cursor_mutex",true},{"event_fields",llvm::json::Array{"operation","phase","argument","result","error"}},{"exceptional_exit_completion",true},{"explicit_revocable_host_domain",true},{"guide","docs/task-stream-inflight.md"},{"independent_AST_source",true},{"matching_platform_acceptance",false},{"native_source",true},{"observer_grants_authority",false},{"physical_quota_until_retirement",true},{"post_IO_rollback",false},{"private_host_only",true},{"public_enabled",false},{"source_task_cancel_inflight",true},{"source_values_or_descriptors_in_events",false},{"stable_host_ABI",false},{"strict_one_shot_admission",true}}},{"private_source_support",true},{"project_integration",llvm::json::Object{{"capture_rechecks_checked_source",true},{"effectful_watch",false},{"file_identity_watch",true},{"file_watch_reconstructs_IO_authority",false},{"guide","docs/task-stream-project.md"},{"native_packages",true},{"native_provider_logical_debugger",true},{"native_task_profiles",true},{"plan_schema_file","llm/project-source-error-task-linkage.schema.json"},{"plan_schemas",llvm::json::Array{"nex.project-static-task-linkage/4","nex.project-task-linkage/11","nex.project-task-linkage/12","nex.project-task-linkage/13"}},{"project_plan",true},{"public_enabled",true},{"separate_read_write_stream_requirements",true},{"source_deleted_replay",true},{"source_selection","explicit compiler-owned SourceLanguage; never inferred from nex.json or capture JSON"},{"status","public025_source_project_integration_candidate"},{"ordinary_project_CLI_025_build",true}}},{"public_enabled",true},{"public_history_migration_complete",false},{"public_language",languageVersion},{"retained_execution_ABIs",llvm::json::Array{3,4,5}},{"retained_provider_masks",llvm::json::Array{31,799,3871}},{"source_providers",llvm::json::Object{{"CLI_plan_capture_package_debug_profile_delivery",true},{"C_FFI_file_transport",false},{"guide","docs/task-stream-providers.md"},{"private_enabled",true},{"profile_debug_metadata",true},{"public_enabled",true},{"requirements_mask",7967},{"root_application_schema","nex.native-task-application/4"},{"schema_file","llm/native-source-error-task-provider.schema.json"},{"schemas",llvm::json::Array{"nex.native-task-provider/11","nex.native-task-provider/12","nex.native-task-provider/13"}},{"shared_fixed",true},{"static",true},{"typed_file_exports",true},{"wire_file_transport",false},{"matching025_package_acceptance_pending",true}}},{"source_support",true},{"source_values_on_IO_workers",false},{"status","public025_source_file_streams_integration_candidate"},{"explicit024_migration_verified",true}}},
     {"task_file_streams_host",llvm::json::Object{{"actions",llvm::json::Array{"open_read","open_write","open_append","read","write","seek","size","flush"}},{"cross_task_ordering_guaranteed",false},{"explicit_captured_grants",true},{"guide","docs/task-file-stream-host.md"},{"header","runtime/nex_task_file_stream.h"},{"io_workers",2},{"language",languageVersion},{"maximum_chunk_bytes",1048576},{"maximum_pending",64},{"pending",llvm::json::Array{"matching current installed SDK and native platform acceptance","streaming network/DB and task HTTP provider/debug/profile delivery"}},{"physical_drain",true},{"platforms",llvm::json::Array{"macOS","Linux"}},{"post_IO_rollback",false},{"public_enabled",true},{"raw_file_id_transport",false},{"reserved_transport_bytes",8388608},{"retained_history_changed",false},{"shared_cursor_serialization",true},{"snapshot_write_inputs",true},{"source_semantics_changed",false},{"source_support",true},{"stable_host_abi",false},{"status","experimental_trusted_host_streams"},{"total_process_RAM_bound",false},{"typed_one_shot_open",true},{"worker_ambient_authority",false}}},
@@ -2617,7 +2738,7 @@ llvm::json::Value describe() {
       {"native_owner_depth",4096},{"watch_top_level",false},{"pure_watch_helpers",true},{"scalar_verification",false},
       {"checked_traps_caught",false},{"source_try_catch_throw",true},{"explicit_016_migration",true},
       {"integration_pending",llvm::json::Array{"complete_source_and_sdk_regression","platform_execution","installed_editor","migration_and_preservation_gates"}}}},
-    {"types",llvm::json::Array{"i64","f64","bool","unit","str","bytes","file","list<T>","result<T>","nominal structures","nominal enums","user generic types","function values","task_scope","task<T>","channel<T>","cell<T>"}},
+    {"types",llvm::json::Array{"i64","f64","i32","u8","f32","bool","unit","str","bytes","file","list<T>","Array<T,N>","result<T>","nominal structures","nominal enums","user generic types","function values","task_scope","task<T>","channel<T>","cell<T>"}},
     {"effects",llvm::json::Array(effectNames)},
     {"source_syntax",llvm::json::Object{
       {"language",languageVersion},{"guide","docs/language.md"},{"grammar","docs/grammar.ebnf"},
@@ -2679,7 +2800,7 @@ llvm::json::Value describe() {
     {"binary_limits",llvm::json::Object{{"octet_min",0},{"octet_max",255},{"standalone_json_raw_bytes",786429},{"partial_watch_slice_octets",255}}},
     {"binary_guide","docs/bytes.md"},
     {"binary_integration_pending",llvm::json::Array{"full_source_regression_and_migration_validation","full_platform_and_installed_sdk_validation"}},
-    {"numeric_features",llvm::json::Array{"finite_binary64","decimal_exponent_literals","checked_f64","explicit_numeric_conversions","numeric_wire_numbers","generic_number_bound"}},
+    {"numeric_features",llvm::json::Array{"finite_binary64","decimal_exponent_literals","checked_f64","explicit_numeric_conversions","numeric_wire_numbers","generic_number_bound","checked_i32","checked_u8","finite_binary32","fixed_array_literals"}},
     {"numeric_limits",llvm::json::Object{{"literal_bytes",4096}}},
     {"numeric_integration_pending",llvm::json::Array{"full_platform_and_installed_sdk_validation"}},
     {"match_guide","docs/matching.md"},

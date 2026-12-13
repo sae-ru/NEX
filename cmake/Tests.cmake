@@ -265,6 +265,9 @@ add_test(NAME cuda_lists COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE
 set_tests_properties(cuda_lists PROPERTIES TIMEOUT 300)
 add_test(NAME cuda_values COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/cuda_values.py $<TARGET_FILE:nex>)
 set_tests_properties(cuda_values PROPERTIES TIMEOUT 300)
+add_test(NAME model_sessions COMMAND ${Python3_EXECUTABLE} -B
+  ${CMAKE_CURRENT_SOURCE_DIR}/tests/model_sessions.py $<TARGET_FILE:nex>)
+set_tests_properties(model_sessions PROPERTIES TIMEOUT 180)
 add_test(NAME model_contract COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/model.py --compiler $<TARGET_FILE:nex> --resources ${CMAKE_CURRENT_SOURCE_DIR})
 set_tests_properties(model_contract PROPERTIES TIMEOUT 1200)
 add_test(NAME discovery COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/discovery.py $<TARGET_FILE:nex>)
@@ -770,6 +773,19 @@ add_test(NAME files COMMAND ${Python3_EXECUTABLE}
 add_executable(nex_float_runtime_probe tests/float_runtime.cpp runtime/runtime.cpp runtime/nex_json.cpp)
 target_include_directories(nex_float_runtime_probe PRIVATE runtime)
 target_link_libraries(nex_float_runtime_probe PRIVATE Threads::Threads)
+add_test(NAME numeric_release COMMAND ${Python3_EXECUTABLE} -B
+  ${CMAKE_CURRENT_SOURCE_DIR}/tests/numeric_release.py $<TARGET_FILE:nex>)
+set_tests_properties(numeric_release PROPERTIES TIMEOUT 600)
+if(UNIX)
+  # Collect paired data even on shared CI hosts. A wrong checksum is fatal,
+  # but thresholds on wall time belong on dedicated performance machines.
+  add_test(NAME mixed_numeric_release COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/tools/bench_mixed_cpp.py --sdk ${CMAKE_CURRENT_SOURCE_DIR}
+    --nex $<TARGET_FILE:nex> --cxx ${CMAKE_CXX_COMPILER} --trials 3
+    --output ${CMAKE_CURRENT_BINARY_DIR}/mixed-numeric-release.json
+    --cases nums effect cell deque both stream task ffi http storage affine-f32)
+  set_tests_properties(mixed_numeric_release PROPERTIES TIMEOUT 1200 RUN_SERIAL TRUE)
+endif()
 add_test(NAME float_runtime_native COMMAND nex_float_runtime_probe --self-test)
 add_executable(nex_ieee_numeric_probe tests/ieee_numeric.cpp)
 target_include_directories(nex_ieee_numeric_probe PRIVATE runtime)
@@ -1820,6 +1836,12 @@ set_tests_properties(source_syntax PROPERTIES TIMEOUT 600)
 add_test(NAME api_find COMMAND ${Python3_EXECUTABLE} -B
   ${CMAKE_CURRENT_SOURCE_DIR}/tests/api_find.py $<TARGET_FILE:nex>)
 set_tests_properties(api_find PROPERTIES TIMEOUT 180)
+add_test(NAME native_packages COMMAND ${Python3_EXECUTABLE} -B
+  ${CMAKE_CURRENT_SOURCE_DIR}/tests/native_packages.py $<TARGET_FILE:nex>)
+set_tests_properties(native_packages PROPERTIES TIMEOUT 800)
+add_test(NAME package_registry_https COMMAND ${Python3_EXECUTABLE} -B
+  ${CMAKE_CURRENT_SOURCE_DIR}/tests/registry_search.py $<TARGET_FILE:nex>)
+set_tests_properties(package_registry_https PROPERTIES TIMEOUT 120)
 
 
 

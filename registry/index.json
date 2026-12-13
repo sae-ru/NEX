@@ -1,0 +1,114 @@
+{
+  "releases": [
+    {
+      "keywords": [
+        "PyAV",
+        "libsodium",
+        "protobuf",
+        "paho",
+        "PySide6",
+        "spreadsheet"
+      ],
+      "name": "nex_adapters",
+      "platform": null,
+      "sha256": "91e976bd7ff4f27c3ca731a8d4f0d7e19b87821b2d5d9ccd06709c87fb0ce3ad",
+      "symbols": [
+        "docx_text",
+        "duckdb_rows",
+        "ffmpeg_streams",
+        "grpc_unary",
+        "kafka_publish",
+        "mqtt_publish",
+        "mysql_rows",
+        "opencv_gray_png",
+        "pdfium_pages",
+        "qt_text_png",
+        "sodium_blake2b",
+        "xlsx_rows"
+      ],
+      "version": "0.1.0"
+    },
+    {
+      "keywords": [],
+      "name": "nex_jetstream",
+      "platform": null,
+      "sha256": "4d3262b062691897ec34a29ce52b43164389a508ef48a548a701f948b39cdb6b",
+      "symbols": [
+        "ack",
+        "body",
+        "close",
+        "publish",
+        "pull"
+      ],
+      "version": "0.1.0"
+    },
+    {
+      "keywords": [
+        "Python",
+        "PyPI",
+        "Node.js",
+        "npm",
+        "subprocess",
+        "внешний процесс"
+      ],
+      "name": "nex_json_tool",
+      "platform": null,
+      "sha256": "16e13f2cc12676de53854cbc3bf51060d76e14d271e7d9667b18c6ef4251e735",
+      "symbols": [
+        "call_json"
+      ],
+      "version": "0.1.0"
+    },
+    {
+      "keywords": [],
+      "name": "nex_s3",
+      "platform": null,
+      "sha256": "f20bf99a67dd7550bf27b7e86c4f6f957a9e593c54dcf9b2d50dd953042162db",
+      "symbols": [
+        "get",
+        "get_range",
+        "put"
+      ],
+      "version": "0.1.0"
+    },
+    {
+      "keywords": [],
+      "name": "nex_valkey",
+      "platform": null,
+      "sha256": "78a68cb57c4eb25fc472cffc0eb3108f49f64af7d44e049d88d2214c5ba9392d",
+      "symbols": [
+        "get",
+        "put",
+        "remove"
+      ],
+      "version": "0.1.0"
+    },
+    {
+      "keywords": [],
+      "name": "workboard_jobs",
+      "platform": null,
+      "sha256": "b40a3585c6272033854dfa814d1b77918ae241fd102dff9772d1a90ecd03ca86",
+      "symbols": [
+        "claim",
+        "enqueue",
+        "finish",
+        "list_recent",
+        "migrate"
+      ],
+      "version": "0.1.0"
+    },
+    {
+      "keywords": [],
+      "name": "workboard_pg",
+      "platform": null,
+      "sha256": "adec905260cf6c398a1371d3d2d4bba5837f5eb490ac5b9555f5e5070c7b67a0",
+      "symbols": [
+        "load",
+        "migrate",
+        "save"
+      ],
+      "version": "0.1.0"
+    }
+  ],
+  "schema": "nex.registry-index/1"
+}

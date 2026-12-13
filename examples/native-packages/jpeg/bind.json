@@ -1,0 +1,64 @@
+{
+  "schema": "nex.bindgen/1",
+  "name": "nex_jpeg",
+  "version": "1.0.0",
+  "language": "c++",
+  "header": "adapter.hpp",
+  "libraries": [
+    "turbojpeg"
+  ],
+  "notice": "NOTICE",
+  "keywords": [
+    "jpeg",
+    "jpg",
+    "image",
+    "изображение"
+  ],
+  "functions": {
+    "encode_rgb": {
+      "symbol": "nexkit::encode_rgb",
+      "bytes": [
+        0
+      ],
+      "returns": "bytes",
+      "description": "Encode packed RGB8 pixels as JPEG. Supply width, height and quality 1 to 100.",
+      "example": {
+        "expression": {
+          "call": "decode_rgb",
+          "args": [
+            {
+              "call": "encode_rgb",
+              "args": [
+                "aaa",
+                1,
+                1,
+                100
+              ]
+            }
+          ]
+        },
+        "equals": "aaa"
+      }
+    },
+    "decode_rgb": {
+      "symbol": "nexkit::decode_rgb",
+      "bytes": [
+        0
+      ],
+      "returns": "bytes",
+      "description": "Decode a JPEG image to packed RGB8 pixels.",
+      "example": [
+        {
+          "call": "encode_rgb",
+          "args": [
+            "aaa",
+            1,
+            1,
+            100
+          ]
+        },
+        "aaa"
+      ]
+    }
+  }
+}

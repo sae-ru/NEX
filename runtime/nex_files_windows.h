@@ -28,6 +28,7 @@ public:
     if(this!=&other){if(value&&value!=INVALID_HANDLE_VALUE)CloseHandle(value);value=other.value;other.value=INVALID_HANDLE_VALUE;}return *this;
   }
   HANDLE get()const{return value;}
+  HANDLE release()noexcept{return std::exchange(value,INVALID_HANDLE_VALUE); }
 };
 [[noreturn]] void ioError(DWORD code){
   if(code==ERROR_FILE_NOT_FOUND||code==ERROR_PATH_NOT_FOUND)throw DataError("NOT_FOUND","file or parent directory does not exist");
@@ -81,14 +82,18 @@ struct PrivateSecurity : host_windows::PrivateSecurity {
   PrivateSecurity():host_windows::PrivateSecurity(FILE_ALL_ACCESS,0){}
 };
 
-Descriptor openRelative(HANDLE root,const std::string &name,ACCESS_MASK access,ULONG disposition,ULONG options,PSECURITY_DESCRIPTOR security=nullptr){
-  auto text=platform::wide(name);if(text.size()>32767)throw DataError("VALIDATION","file component exceeds platform limit");
+Descriptor openWideRelative(HANDLE root,std::wstring &text,ACCESS_MASK access,ULONG disposition,ULONG options,PSECURITY_DESCRIPTOR security,ULONG sharing){
+  if(text.size()>32767)throw DataError("VALIDATION","file component exceeds platform limit");
   UNICODE_STRING string{};string.Buffer=text.data();string.Length=USHORT(text.size()*sizeof(wchar_t));string.MaximumLength=string.Length;
   OBJECT_ATTRIBUTES attributes{};attributes.Length=sizeof(attributes);attributes.RootDirectory=root;attributes.ObjectName=&string;attributes.Attributes=OBJ_CASE_INSENSITIVE;attributes.SecurityDescriptor=security;
   IO_STATUS_BLOCK io{};HANDLE file=INVALID_HANDLE_VALUE;
   status(NtCreateFile(&file,access|FILE_READ_ATTRIBUTES|SYNCHRONIZE,&attributes,&io,nullptr,FILE_ATTRIBUTE_NORMAL,
-    FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,disposition,options|FILE_OPEN_REPARSE_POINT|FILE_SYNCHRONOUS_IO_NONALERT,nullptr,0));
+    sharing,disposition,options|FILE_OPEN_REPARSE_POINT|FILE_SYNCHRONOUS_IO_NONALERT,nullptr,0));
   return Descriptor(file);
+}
+Descriptor openRelative(HANDLE root,const std::string &name,ACCESS_MASK access,ULONG disposition,ULONG options,PSECURITY_DESCRIPTOR security=nullptr,ULONG sharing=FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE){
+  auto text=platform::wide(name);
+  return openWideRelative(root,text,access,disposition,options,security,sharing);
 }
 Descriptor parent(HANDLE root,const std::vector<std::string> &parts,const TextFiles::Poll &poll){
   HANDLE value=nullptr;if(!DuplicateHandle(GetCurrentProcess(),root,GetCurrentProcess(),&value,0,FALSE,DUPLICATE_SAME_ACCESS))ioError(GetLastError());
@@ -426,6 +431,71 @@ Value TextFiles::write(const std::string &relative,const std::string &text,const
     return success(Value(1,true));
   }catch(const DataError &error){return failure(error.code,error.message);}
 }
+Value TextFiles::mapReadOnly(const std::string &relative,int64_t offset,int64_t count,const Poll &poll) const {
+  try{return success(Value(bytes(ByteBuffer::publish(mappedWindow(relative,offset,count,poll)))));}
+  catch(const DataError &e){return failure(e.code,e.message);}
+}
+MappedWindow TextFiles::mappedWindow(std::string path,int64_t offset,int64_t count,Poll callback,MappedWindow *) const {
+    auto retained=impl;
+    if(offset<0||count<0)throw DataError("E_BOUNDS","negative mapped range");
+    if(uint64_t(count)>byteLimit)throw DataError("LIMIT","mapping exceeds the window limit");
+    check(callback);
+    // Cache only validation of a single name, never a descriptor or a
+    // lookup result. Each mapping reopens the leaf and checks its type.
+    struct Leaf { std::string name; std::wstring wide; };
+    thread_local Leaf lastLeaf;
+    std::vector<std::string> parts;
+    if(path.empty() || path!=lastLeaf.name){
+      parts=components(path);
+      if(parts.size()==1)lastLeaf=Leaf{path,platform::wide(path)};
+    }
+    // retained already pins the root for a single component.
+    Descriptor directory;
+    HANDLE baseDir=retained->root.get();
+    if(parts.size()>1){
+      directory=parent(baseDir,parts,callback);
+      baseDir=directory.get();
+    }
+    auto file=parts.size()>1
+        ?openRelative(baseDir,parts.back(),FILE_READ_DATA,FILE_OPEN,FILE_NON_DIRECTORY_FILE,nullptr,FILE_SHARE_READ)
+        :openWideRelative(baseDir,lastLeaf.wide,FILE_READ_DATA,FILE_OPEN,FILE_NON_DIRECTORY_FILE,nullptr,FILE_SHARE_READ);
+    // Query attributes and extent together on the newly opened handle.
+    // Never cache the file, its identity or its size across calls.
+    if(GetFileType(file.get())!=FILE_TYPE_DISK)
+      throw DataError("VALIDATION","only regular disk files and directories are supported");
+    FILE_NETWORK_OPEN_INFORMATION info{};
+    IO_STATUS_BLOCK io{};
+    LARGE_INTEGER size{};
+    if(NtQueryInformationFile(file.get(),&io,&info,sizeof(info),FileNetworkOpenInformation)>=0 &&
+       io.Information==sizeof(info)){
+      if(info.FileAttributes&(FILE_ATTRIBUTE_REPARSE_POINT|FILE_ATTRIBUTE_DIRECTORY))
+        throw DataError("VALIDATION","file path is not the required regular file or contains a reparse point");
+      size=info.EndOfFile;
+    }else{
+      kind(file.get(),false);
+      if(!GetFileSizeEx(file.get(),&size))ioError(GetLastError());
+    }
+    if(offset>size.QuadPart||count>size.QuadPart-offset)throw DataError("E_BOUNDS","mapped range exceeds file");
+    if(!count)return {};
+    static const DWORD granularity=[]{
+      SYSTEM_INFO info{};GetSystemInfo(&info);return info.dwAllocationGranularity;
+    }();
+    size_t delta=size_t(offset%granularity);
+    uint64_t aligned=uint64_t(offset)-delta;
+    auto section=CreateFileMappingW(file.get(),nullptr,PAGE_READONLY,0,0,nullptr);
+    if(!section)ioError(GetLastError());
+    auto base=MapViewOfFile(section,FILE_MAP_READ,DWORD(aligned>>32),DWORD(aligned),delta+size_t(count));
+    auto error=GetLastError();CloseHandle(section);
+    if(!base)ioError(error);
+    // Pin the read-only share reservation until the last slice is released.
+    MappedWindow mapped{{static_cast<const uint8_t*>(base),MappedWindow::Release{
+      reinterpret_cast<size_t>(file.release()),[](const uint8_t *p,size_t handle)noexcept{
+        UnmapViewOfFile(p);
+        CloseHandle(reinterpret_cast<HANDLE>(handle));
+      }}},delta,size_t(count)};
+    check(callback);
+    return mapped;
+}
 Value TextFiles::readBytes(const std::string &relative,const Poll &poll) const {
   auto retained=impl;auto path=relative;auto callback=poll;
   try{return success(Value(bytes(ByteBuffer::owned(retained->read<std::vector<uint8_t>>(path,callback)))));}
@@ -656,6 +726,14 @@ Value fileReadText(const std::string &relative,bool environmentAllowed,const Tex
 Value fileWriteText(const std::string &relative,const std::string &text,bool environmentAllowed,const TextFiles::Poll &poll){
   try{return access(environmentAllowed).capability().write(relative,text,poll);}
   catch(const DataError &error){return failure(error.code,error.message);}
+}
+MappedWindow fileMappedWindow(std::string path,int64_t offset,int64_t count,MappedWindow *){
+  try{return access(true).capability().mappedWindow(std::move(path),offset,count);}
+  catch(const DataError &e){throw DataError("E_RESULT",e.code+": "+e.message);}
+}
+Value fileMapReadOnly(const std::string &relative,int64_t offset,int64_t count,bool environmentAllowed,const TextFiles::Poll &poll){
+  try{return access(environmentAllowed).capability().mapReadOnly(relative,offset,count,poll);}
+  catch(const DataError &e){return failure(e.code,e.message);}
 }
 Value fileReadBytes(const std::string &relative,bool environmentAllowed,const TextFiles::Poll &poll){
   try{return access(environmentAllowed).capability().readBytes(relative,poll);}

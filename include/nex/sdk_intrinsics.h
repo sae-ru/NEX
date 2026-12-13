@@ -1,5 +1,7 @@
 #pragma once
 #include "nex/language.h"
+#include "nex_dense_ops.h"
+#include "nex_storage_ops.h"
 #include <array>
 #include <cstdint>
 #include <cstddef>
@@ -21,6 +23,44 @@ inline int64_t sdkIntrinsicIndex(std::string_view name,const auto &list) {
   for(size_t i=0;i<list.size();++i)
     if(list[i].name==name)return static_cast<int64_t>(i);
   return -1;
+}
+inline int64_t denseIntrinsicIndex(std::string_view name){
+  return sdkIntrinsicIndex(name,nexrt::dense::signatures);
+}
+inline constexpr std::array collectionOps{
+  std::string_view{"mutable_len"},
+  std::string_view{"mutable_append"},
+  std::string_view{"mutable_prepend"},
+  std::string_view{"mutable_shift"},
+  std::string_view{"mutable_pop"},
+  std::string_view{"mutable_at"},
+  std::string_view{"mutable_put"},
+  std::string_view{"mutable_snapshot"},
+  std::string_view{"mutable_clear"},
+  std::string_view{"mutable_lookup"},
+  std::string_view{"mutable_upsert"},
+  std::string_view{"mutable_erase"},
+  std::string_view{"mutable_buckets"}
+};
+inline int64_t collectionIntrinsicIndex(std::string_view name){
+  if(name.starts_with('$'))name.remove_prefix(1);
+  for(size_t i=0;i<collectionOps.size();++i)if(name==collectionOps[i])return int64_t(i);
+  return -1;
+}
+inline int64_t storageIntrinsicIndex(std::string_view name){
+  return sdkIntrinsicIndex(name,nexrt::storage::signatures);
+}
+inline Type denseType(char kind){
+  switch(kind){
+    case 'i':return Type::I64;
+    case 'f':return Type::F64;
+    case 'b':return Type::Bytes;
+    case 'l':return Type::list(Type::I64);
+    case 'v':return Type::list(Type::F64);
+    case 't':return Type::list(Type::Str);
+    case '?':return Type::Bool;
+    default:throw Error("E_INTERNAL","invalid dense signature");
+  }
 }
 inline int64_t icuIntrinsicIndex(std::string_view name){return sdkIntrinsicIndex(name,icuIntrinsics);}
 inline constexpr std::array dataIntrinsics{

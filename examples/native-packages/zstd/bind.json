@@ -1,0 +1,60 @@
+{
+  "schema": "nex.bindgen/1",
+  "name": "nex_zstd",
+  "version": "1.0.0",
+  "language": "c++",
+  "header": "adapter.hpp",
+  "libraries": [
+    "zstd"
+  ],
+  "notice": "NOTICE",
+  "keywords": [
+    "zstd",
+    "zstandard",
+    "compression",
+    "сжатие"
+  ],
+  "functions": {
+    "compress": {
+      "symbol": "nexkit::compress",
+      "bytes": [
+        0
+      ],
+      "returns": "bytes",
+      "description": "Compress bytes into one Zstandard frame, levels 1 to 9.",
+      "example": {
+        "expression": {
+          "call": "decompress",
+          "args": [
+            {
+              "call": "compress",
+              "args": [
+                "zip",
+                3
+              ]
+            }
+          ]
+        },
+        "equals": "zip"
+      }
+    },
+    "decompress": {
+      "symbol": "nexkit::decompress",
+      "bytes": [
+        0
+      ],
+      "returns": "bytes",
+      "description": "Decompress a single Zstandard frame with a declared size.",
+      "example": [
+        {
+          "call": "compress",
+          "args": [
+            "zip",
+            3
+          ]
+        },
+        "zip"
+      ]
+    }
+  }
+}

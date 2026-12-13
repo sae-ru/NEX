@@ -1,0 +1,21 @@
+module containers;
+import "std/storage.nex" as storage;
+import "std/dense.nex" as dense;
+
+fn coordinates() -> result<dense::F32> !{state} {
+  let rows = storage::rows4_f32(4)?;
+  discard: storage::emplace4(rows, 1.0, 2.0, 3.0, 4.0)?;
+  discard: storage::emplace4(rows, 5.0, 6.0, 7.0, 8.0)?;
+  return storage::freeze_rows4(rows);
+}
+
+test fn two_rows() -> unit !{state} {
+  let all = unwrap(coordinates());
+  let last = unwrap(dense::slice_f32(all, 4, 4));
+  assert(unwrap(dense::affine_sum_f32(last, 2.0, 1.0)) == 56.0);
+}
+
+fn main() -> unit !{io,state} {
+  let all = unwrap(coordinates());
+  print(unwrap(dense::affine_sum_f32(all, 1.0, 0.0)));
+}

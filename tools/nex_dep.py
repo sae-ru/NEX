@@ -1,4 +1,4 @@
-"""Install and verify exact, content-addressed NEX source packages."""
+"""Install and verify exact, content-addressed NEX source and native packages."""
 import argparse
 import base64
 import binascii
@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import platform
 import re
 import stat
 import sys
@@ -80,7 +81,55 @@ def checked_metadata(meta, name, version):
     return metadata(meta)
 
 
+def host_platform():
+    system = {"Darwin": "macos", "Linux": "linux", "Windows": "windows"}.get(platform.system())
+    arch = platform.machine().lower()
+    arch = {"aarch64": "arm64", "amd64": "x86_64"}.get(arch, arch)
+    require(system and arch in ("arm64", "x86_64"), "unsupported native package platform")
+    return f"{system}-{arch}"
+
+
+def native_bundle(meta, files):
+    """Validate offline, even when publishing for a different target. Never load a module."""
+    native = meta["native"]
+    require(isinstance(native, dict) and set(native) == {"schema", "platform", "manifest_sha256"}
+            and native["schema"] == "nex.native-package/1" and isinstance(native["platform"], str)
+            and re.fullmatch(r"(macos|linux|windows)-(arm64|x86_64)", native["platform"]),
+            "invalid native package target")
+    raw = files.get("bundle/manifest.json", b"")
+    require(raw and len(raw) <= MAX_MANIFEST and hashlib.sha256(raw).hexdigest() == native["manifest_sha256"],
+            "native manifest digest differs")
+    bundle = document(raw)
+    require(set(bundle) == {"schema", "platform", "entry", "exports", "files", "notices"}
+            and bundle["schema"] == "nex.foreign-bundle/1" and bundle["platform"] == native["platform"],
+            "invalid native bundle or platform")
+    exports = bundle["exports"]
+    require(isinstance(exports, dict) and 1 <= len(exports) <= 1024
+            and all(NAME.fullmatch(name) and isinstance(pin, str) and DIGEST.fullmatch(pin)
+                    for name, pin in exports.items()), "invalid native exports")
+    inventory = bundle["files"]
+    require(isinstance(inventory, list) and 1 <= len(inventory) <= 128, "invalid native file list")
+    members = set()
+    for item in inventory:
+        require(isinstance(item, dict) and set(item) == {"path", "sha256"} and isinstance(item["path"], str),
+                "invalid native file record")
+        path = item["path"]
+        data = files.get("bundle/" + path)
+        require(path not in members and path != "manifest.json" and data is not None
+                and hashlib.sha256(data).hexdigest() == item["sha256"], f"invalid native member: {path}")
+        members.add(path)
+    notices = bundle["notices"]
+    require(isinstance(bundle["entry"], str) and bundle["entry"] in members
+            and isinstance(notices, list) and notices and all(isinstance(p, str) and p in members for p in notices)
+            and len(set(notices)) == len(notices) and bundle["entry"] not in notices, "invalid native entry or notices")
+    require({p[7:] for p in files if p.startswith("bundle/")} == members | {"manifest.json"},
+            "unexpected native bundle member")
+    return bundle
+
+
 def content_package(meta, dependencies, files):
+    if "native" in meta:
+        native_bundle(meta, files)
     require(any(key.endswith(".nex") for key in files), "package contains no .nex sources")
     canonical = json.dumps(meta, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf8")
     files["nex-package.json"] = canonical + b"\n"
@@ -162,13 +211,29 @@ class RegistryRedirect(HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def https_package(registry, name, version):
-    url = f"{registry.rstrip('/')}/{quote(name, safe='')}/{quote(version, safe='')}.json"
+def registry_root(value):
+    if not value:
+        return None
+    if "://" not in value and not value.startswith("https:"):
+        return Path(value).resolve()
+    parsed = urlsplit(value)
+    require(parsed.scheme == "https" and parsed.hostname and parsed.username is None and parsed.password is None
+            and not parsed.query and not parsed.fragment and not any(ord(c) <= 32 for c in value),
+            "registry URL must be HTTPS without credentials, query or fragment")
+    return value.rstrip("/")
+
+
+def registry_fetch(url, limit):
     request = Request(url, headers={"Accept": "application/json"})
     with build_opener(RegistryRedirect()).open(request, timeout=15) as response:
-        data = response.read(MAX_TRANSFER + 1)
-    require(len(data) <= MAX_TRANSFER, "registry response exceeds byte budget")
-    return transport_package(data, name, version)
+        data = response.read(limit + 1)
+    require(len(data) <= limit, "registry response exceeds byte budget")
+    return data
+
+
+def https_package(registry, name, version):
+    url = f"{registry.rstrip('/')}/{quote(name, safe='')}/{quote(version, safe='')}.json"
+    return transport_package(registry_fetch(url, MAX_TRANSFER), name, version)
 
 
 def registry_package(registry, name, version):
@@ -224,16 +289,87 @@ def edit_project(project):
         os.close(descriptor)
 
 
+def native_sample(name, function, sample):
+    """Render literal inputs only. Never execute package code during discovery."""
+    def literal(value, depth=0):
+        require(depth <= 2, "native sample expression is too deeply nested")
+        if isinstance(value, dict) and set(value) == {"text"}:
+            text = value["text"]
+            require(isinstance(text, str) and len(text) <= 256 and all(c.isprintable() for c in text),
+                    "invalid text sample")
+            return json.dumps(text, ensure_ascii=False)
+        if isinstance(value, dict) and set(value) == {"bytes"}:
+            octets = value["bytes"]
+            require(isinstance(octets, list) and 1 <= len(octets) <= 64 and
+                    all(type(b) is int and 0 <= b <= 255 for b in octets), "invalid byte sample")
+            return "unwrap(bytes(" + json.dumps(octets) + "))"
+        if isinstance(value, dict) and set(value) == {"call", "args"}:
+            fn, inputs = value["call"], value["args"]
+            require(isinstance(fn, str) and NAME.fullmatch(fn) and isinstance(inputs, list)
+                    and len(inputs) <= 32, "invalid native example call")
+            return "library::" + fn + "(" + ", ".join(literal(arg, depth + 1) for arg in inputs) + ")"
+        if isinstance(value, str):
+            require(len(value) <= 256 and all(c.isprintable() for c in value), "invalid UTF-8 byte sample")
+            return "utf8_bytes(" + json.dumps(value, ensure_ascii=False) + ")"
+        require(type(value) in (int, bool, float), "expected a scalar sample")
+        return json.dumps(value, allow_nan=False)
+    require(NAME.fullmatch(function), "invalid sample function")
+    if isinstance(sample, list):
+        require(1 <= len(sample) <= 33, "expected arguments followed by a result")
+        expression = literal({"call": function, "args": sample[:-1]})
+        expected = literal(sample[-1])
+    else:
+        require(isinstance(sample, dict) and set(sample) == {"expression", "equals"}, "invalid sample")
+        expression = literal(sample["expression"])
+        expected = literal(sample["equals"])
+        require(f"library::{function}(" in expression, "sample must call the documented function")
+    require(len(expression) + len(expected) <= 2048, "sample exceeds size limit")
+    return (f'module demo;\nimport "{name}/bindings.nex" as library;\n\n'
+            'server test fn example() -> unit !{ffi} {\n'
+            f'  assert({expression} == {expected});\n'
+            '}\n')
+
+
+def native_grant(name, digest, metadata, exports):
+    return {"directory": f"../vendor/{name}-{digest}/bundle",
+            "manifest_sha256": metadata["native"]["manifest_sha256"], "exports": sorted(exports)}
+
+
+def host_catalogue(grants):
+    host = {"schema": "nex.foreign-host/1", "module_limit": len(grants), "libraries": grants}
+    raw = (json.dumps(host, sort_keys=True, indent=2) + "\n").encode("utf8")
+    return ".nex/foreign-" + hashlib.sha256(raw).hexdigest() + ".json", raw
+
+
+def grant_host(project, spec, resolved):
+    """Materialize only the requested grants, in a fresh content-addressed file."""
+    names = spec.split(",")
+    require(names and len(set(names)) == len(names) and all(NAME.fullmatch(n) for n in names),
+            "host requires distinct package names separated by commas")
+    grants = {}
+    for name in names:
+        require(name in resolved, f"package is not installed: {name}")
+        _, digest, _, files = resolved[name]
+        meta = document(files["nex-package.json"])
+        require("native" in meta, f"package is not native: {name}")
+        grants[name] = native_grant(name, digest, meta, document(files["bundle/manifest.json"])["exports"])
+    filename, raw = host_catalogue(grants)
+    target = project / filename
+    if target.exists():
+        require(read_regular(target, len(raw)) == raw, "existing foreign host catalogue changed")
+    else:
+        with target.open("xb") as handle:
+            handle.write(raw)
+    return {"file": target.relative_to(project).as_posix(), "libraries": grants}
+
+
 def apply(options):
     project = options.directory.resolve()
     manifest = project / "nex.json"
-    registry = options.registry
-    if registry and ("://" in registry or registry.startswith("https:")):
-        parsed = urlsplit(registry)
-        require(parsed.scheme == "https" and parsed.hostname and not parsed.username and not parsed.password
-                and not parsed.query and not parsed.fragment, "registry URL must be HTTPS without credentials, query or fragment")
-    elif registry:
-        registry = Path(registry).resolve()
+    registry = registry_root(options.registry)
+    if options.sha256 is not None:
+        require(options.operation == "add" and DIGEST.fullmatch(options.sha256),
+                "--sha256 requires dep add and a lowercase SHA-256")
     with edit_project(project):
         before = read_regular(manifest, 1048576)
         state = document(before)
@@ -271,11 +407,16 @@ def apply(options):
             if target is not None and target.exists():
                 release = package(target, name, version)
             else:
-                require(options.operation != "verify", f"vendored source missing for {name}@{version}")
+                require(options.operation in ("add", "restore"), f"vendored source missing for {name}@{version}")
                 release = registry_package(registry, name, version)
             actual, dependencies, files = release
             if prior is not None:
                 require(actual == digest, f"content digest changed for {name}@{version}")
+            meta = document(files["nex-package.json"])
+            if "native" in meta:
+                platform_id = meta["native"]["platform"]
+                require(platform_id == host_platform(),
+                        f"{name}@{version} targets {platform_id}, host is {host_platform()}")
             remaining -= sum(map(len, files.values()))
             require(remaining >= 0, "dependency source set exceeds 128 MiB")
             visiting.add(name)
@@ -291,6 +432,10 @@ def apply(options):
             name, separator, version = options.spec.partition("@")
             require(separator, "add requires NAME@VERSION")
             resolve(name, version)
+            if options.sha256 is not None:
+                require(resolved[name][1] == options.sha256, f"requested SHA-256 differs for {name}@{version}")
+        if options.operation == "host":
+            return pinned, grant_host(project, options.spec, resolved)
         for name, (version, digest, target, files) in resolved.items():
             if options.operation != "verify":
                 publish(target, files, name, version, digest)
@@ -312,20 +457,22 @@ def apply(options):
             finally:
                 if temporary is not None:
                     temporary.unlink(missing_ok=True)
-        return pinned
+        return pinned, None
 
 
 def main():
     parser = argparse.ArgumentParser(prog="nex dep")
-    parser.add_argument("--kind", dest="operation", choices=("add", "restore", "verify"), required=True)
+    parser.add_argument("--kind", dest="operation", choices=("add", "restore", "verify", "host"), required=True)
     parser.add_argument("--registry")
+    parser.add_argument("--sha256")
     parser.add_argument("--directory", type=Path, default=Path("."))
     parser.add_argument("--json", action="store_true")
     parser.add_argument("spec", nargs="?", default="")
     options = parser.parse_args()
     try:
-        require(bool(options.spec) == (options.operation == "add"), "only add takes NAME@VERSION")
-        pinned = apply(options)
+        require(bool(options.spec) == (options.operation in ("add", "host")), "add takes NAME@VERSION, host takes NAME[,NAME...]")
+        require(not (options.operation == "host" and options.registry), "host uses only installed packages")
+        pinned, host = apply(options)
     except (OSError, ValueError, RecursionError) as error:
         if options.json:
             print(json.dumps({"ok": False, "error": {"code": "E_PACKAGE_DEPENDENCY", "message": str(error)}}))
@@ -333,7 +480,12 @@ def main():
             print(f"E_PACKAGE_DEPENDENCY: {error}", file=sys.stderr)
         return 1
     if options.json:
-        print(json.dumps({"schema": "nex.dependencies/1", "ok": True, "packages": pinned}, sort_keys=True))
+        report = {"schema": "nex.dependencies/1", "ok": True, "packages": pinned}
+        if host:
+            report["host"] = host
+        print(json.dumps(report, sort_keys=True))
+    elif host:
+        print(host["file"])
     else:
         for name, record in sorted(pinned.items()):
             print(f"{name}@{record['version']} {record['sha256']}")

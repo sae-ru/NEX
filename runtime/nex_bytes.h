@@ -12,16 +12,32 @@
 #include <vector>
 
 namespace nexrt {
+// A local mapped window has exactly one owner until it needs to escape.
+// Only a published byte value or a slice needs a shared control block.
+struct MappedWindow {
+  struct Release {
+    size_t length; // mapped length on POSIX, pinned file handle on Windows
+    void (*unmap)(const uint8_t *,size_t)noexcept;
+    void operator()(const uint8_t *p)const noexcept{unmap(p,length);}
+  };
+  std::unique_ptr<const uint8_t,Release> base{nullptr,Release{}};
+  size_t offset=0,count=0;
+#ifdef __linux__
+  uint64_t device=0,inode=0,fileOffset=0;
+#endif
+  const uint8_t *address()const noexcept{return count?base.get()+offset:nullptr;}
+};
 // Internal binary-value primitive. Host imports/exports copy; slices retain
 // immutable storage. A view borrows from this value and cannot outlive it.
 class ByteBuffer {
   friend struct ByteData;
+  friend class ByteWorkspace;
   friend class TextFiles;
   friend class FileResource;
   using Storage = std::vector<uint8_t>;
-  std::shared_ptr<const Storage> storage;
+  std::shared_ptr<const uint8_t> storage;
   size_t offset=0, count=0;
-  ByteBuffer(std::shared_ptr<const Storage> storage,size_t offset,size_t count)
+  ByteBuffer(std::shared_ptr<const uint8_t> storage,size_t offset,size_t count)
       :storage(std::move(storage)),offset(offset),count(count){}
   static void sizeAllowed(size_t size){
     if(size>uint64_t(std::numeric_limits<int64_t>::max())||size>Storage().max_size())
@@ -30,7 +46,8 @@ class ByteBuffer {
   static ByteBuffer owned(Storage value){
     if(value.empty())return {};
     auto size=value.size();sizeAllowed(size);
-    return ByteBuffer(std::make_shared<const Storage>(std::move(value)),0,size);
+    auto owner=std::make_shared<const Storage>(std::move(value));
+    return ByteBuffer(std::shared_ptr<const uint8_t>(owner,owner->data()),0,size);
   }
   static uint8_t byte(int64_t value){
     if(value<0||value>255)throw DataError("E_RANGE","byte value must be between 0 and 255");
@@ -50,6 +67,10 @@ public:
     if(this!=&other){storage=std::move(other.storage);offset=other.offset;count=other.count;other.offset=other.count=0;}
     return *this;
   }
+  static ByteBuffer publish(MappedWindow window){
+    if(!window.count)return {};
+    return ByteBuffer(std::shared_ptr<const uint8_t>(std::move(window.base)),window.offset,window.count);
+  }
   static ByteBuffer take(std::vector<uint8_t> values){return owned(std::move(values));}
   static ByteBuffer copy(std::span<const uint8_t> values){
     sizeAllowed(values.size());if(values.empty())return {};
@@ -63,13 +84,13 @@ public:
   int64_t length() const {return int64_t(count);}
   std::span<const uint8_t> view() const {
     if(!count)return {};
-    return {storage->data()+offset,count};
+    return {storage.get()+offset,count};
   }
   Storage toVector() const {
     if(!count)return {};
     auto bytes=view();return {bytes.begin(),bytes.end()};
   }
-  int64_t at(int64_t position) const {auto selected=index(position);return (*storage)[offset+selected];}
+  int64_t at(int64_t position) const {auto selected=index(position);return storage.get()[offset+selected];}
   ByteBuffer slice(int64_t start,int64_t length) const {
     if(start<0||length<0||uint64_t(start)>count||uint64_t(length)>count-uint64_t(start))
       throw DataError("E_BOUNDS","slice is outside byte buffer bounds");
@@ -78,7 +99,7 @@ public:
   }
   ByteBuffer set(int64_t position,int64_t value) const {
     auto selected=index(position);auto replacement=byte(value);
-    if((*storage)[offset+selected]==replacement)return *this;
+    if(storage.get()[offset+selected]==replacement)return *this;
     auto result=toVector();result[selected]=replacement;return owned(std::move(result));
   }
   ByteBuffer append(int64_t value) const {

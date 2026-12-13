@@ -18,7 +18,12 @@ Provider instructions are installed at `tools/owned-metal/README.md`;
 checkout instructions are in `experiments/owned-metal/README.md`.
 Source-only preparation and all27 scenario checks require no Apple SDK or GPU.
 
-A separate checkout prototype at `experiments/owned-metal-matmul` adds exact
+Development SDK 2.0 installs the exact signed matrix provider under
+`share/nex/tools/owned-metal-matmul`. It selects 16×16 threadgroups when
+the dot product fits signed I32 by construction. The wide accumulator
+remains available for long, thin matrices. See [benchmarks and limits](nex-2.0.md).
+
+The earlier prototype at `experiments/owned-metal-matmul` adds exact
 I8×I8→I32 Matmul and a private parent-retaining read cursor. Its
 [hardware evidence](evidence/macos-owned-metal-matmul-0.163.0-2026-11-09.json)
 covers 57 native/reference pairs, including both I32 endpoints, overflow,

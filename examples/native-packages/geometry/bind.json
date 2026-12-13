@@ -1,0 +1,11 @@
+{
+  "schema": "nex.bindgen/1",
+  "name": "geometry",
+  "version": "1.0.0",
+  "language": "c++",
+  "header": "geometry.hpp",
+  "notice": "NOTICE",
+  "functions": {
+    "distance": {"symbol": "geometry::distance", "example": [0.0, 0.0, 3.0, 4.0, 5.0], "description": "Distance between two points in a plane."}
+  }
+}

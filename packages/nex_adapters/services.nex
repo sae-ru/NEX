@@ -1,0 +1,62 @@
+module nex_adapters::services;
+import "nex_json_tool/tool.nex" as tool;
+
+/// OpenCV grayscale conversion of a PNG or JPEG file to PNG.
+pub server fn opencv_gray_png(name: str) -> result<bytes> !{io} {
+  return tool::call_json<str, bytes>("NEX_OPENCV", name, 15000, 2097152);
+}
+
+/// Inspect audio and video stream codecs via FFmpeg and PyAV.
+pub server fn ffmpeg_streams(name: str) -> result<list<str>> !{io} {
+  return tool::call_json<str, list<str>>("NEX_AV", name, 15000, 2097152);
+}
+
+/// Count pages of a PDF file using PDFium.
+pub server fn pdfium_pages(name: str) -> result<i64> !{io} {
+  return tool::call_json<str, i64>("NEX_PDFIUM", name, 15000, 2097152);
+}
+
+/// Compute a 32-byte BLAKE2b digest as hex using libsodium.
+pub server fn sodium_blake2b(data: bytes) -> result<str> !{io} {
+  return tool::call_json<bytes, str>("NEX_SODIUM", data, 15000, 2097152);
+}
+
+/// Read a small worksheet as text rows using openpyxl.
+pub server fn xlsx_rows(name: str) -> result<list<list<str>>> !{io} {
+  return tool::call_json<str, list<list<str>>>("NEX_XLSX", name, 15000, 2097152);
+}
+
+/// Read document paragraphs with python-docx.
+pub server fn docx_text(name: str) -> result<list<str>> !{io} {
+  return tool::call_json<str, list<str>>("NEX_DOCX", name, 15000, 2097152);
+}
+
+/// Execute a configured parameterized read with DuckDB.
+pub server fn duckdb_rows(parameters: list<str>) -> result<list<list<str>>> !{io} {
+  return tool::call_json<list<str>, list<list<str>>>("NEX_DUCKDB", parameters, 15000, 2097152);
+}
+
+/// Execute a configured parameterized read with MySQL Connector.
+pub server fn mysql_rows(parameters: list<str>) -> result<list<list<str>>> !{io} {
+  return tool::call_json<list<str>, list<list<str>>>("NEX_MYSQL", parameters, 15000, 2097152);
+}
+
+/// Call a configured gRPC method with serialized Protobuf bytes.
+pub server fn grpc_unary(payload: bytes) -> result<bytes> !{io} {
+  return tool::call_json<bytes, bytes>("NEX_GRPC", payload, 15000, 2097152);
+}
+
+/// Publish a message on the configured MQTT topic with QoS 1.
+pub server fn mqtt_publish(payload: bytes) -> result<bool> !{io} {
+  return tool::call_json<bytes, bool>("NEX_MQTT", payload, 15000, 2097152);
+}
+
+/// Send a message to a configured Kafka topic and wait for delivery.
+pub server fn kafka_publish(payload: bytes) -> result<bool> !{io} {
+  return tool::call_json<bytes, bool>("NEX_KAFKA", payload, 15000, 2097152);
+}
+
+/// Render a text label offscreen with Qt 6.
+pub server fn qt_text_png(text: str) -> result<bytes> !{io} {
+  return tool::call_json<str, bytes>("NEX_QT", text, 15000, 2097152);
+}

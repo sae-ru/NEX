@@ -1,10 +1,12 @@
 #include "nex_cells.h"
+#include "nex_storage.h"
 #include "nex_parallel_value.h"
 #include <algorithm>
 #include <atomic>
 #include <iostream>
 #include <stdexcept>
 #include <thread>
+#include <unordered_map>
 
 using namespace nexrt;
 unsigned testManagedCellResources();
@@ -23,6 +25,136 @@ static Value list(std::vector<Value> values){auto data=Data::make(Data::List);da
 int main(){try{
   const auto baseline=liveObjects.load();unsigned cases=0;
   cases+=testManagedCellResources();
+  {
+    // A packed two-word record still uses one logical node and two edges.
+    CellHeap heap({2,3,4});
+    auto root=heap.create(list({}));
+    auto *rows=heap.localRows(root,2,false,false);
+    int64_t item[]={7,13};
+    auto call=[&](storage::LocalOp op){return localOperation(rows,int64_t(op),0,item,true);};
+    call(storage::LocalOp::pushBack);
+    heap.collect();
+    require(heap.stats().nodes==3 && heap.stats().edges==4,"private payload accounting");
+    rejects("E_CELL_LIMIT",[&]{call(storage::LocalOp::pushBack);});
+    item[0]=item[1]=0;
+    call(storage::LocalOp::popFront);
+    require(item[0]==7 && item[1]==13,"failed insert modified local storage");
+    call(storage::LocalOp::pushFront);
+    root={};
+    heap.collect();
+    require(heap.stats().nodes==0 && heap.stats().edges==0,"private storage leaked quota");
+    ++cases;
+  }
+  {
+    CellHeap heap({8,128,512});
+    auto root=heap.create(list({}));
+    {
+      auto child=heap.create(root);
+      heap.collection(1,root,0,record({child}));
+    }
+    heap.collect();
+    require(heap.stats().cells==2,"collection lost a reachable cell");
+    auto snapshot=heap.collection(7,root,0,{});
+    heap.collection(8,root,0,{});
+    heap.collect();
+    require(heap.stats().cells==2,"snapshot lost its elements");
+    snapshot=Value();
+    heap.collect();
+    require(heap.stats().cells==1,"cleared collection retained a cell");
+    heap.collection(1,root,0,record({root}));
+    root=Value();
+    heap.collect();
+    require(!heap.stats().cells&&!heap.stats().edges,"cycle through collection was not reclaimed");
+    ++cases;
+  }
+  {
+    CellHeap heap({1,2,3});
+    auto root=heap.create(list({}));
+    heap.collection(1,root,0,Value(int64_t(5)));
+    heap.collection(1,root,0,Value(int64_t(6)));
+    rejects("E_CELL_LIMIT",[&]{heap.collection(1,root,0,Value(int64_t(7)));});
+    require(heap.collection(0,root,0,{}).object->values[0].scalar==2,"rejected insert corrupted collection");
+    ++cases;
+  }
+  {
+    using namespace nexrt::storage;
+    // Exercise collisions, growth, dead buckets and re-insertion against
+    // an independent container, including an initial capacity of one.
+    Store table(Kind::Map);
+    std::unordered_map<int64_t,int64_t> expected;
+    size_t charged=0;
+    auto call=[&](Op op,int64_t key=0,int64_t value=0){
+      return table.apply(op,key,value,0,0,charged,[]{}).scalar;
+    };
+    table.reserve(1,charged,[]{},true);
+    uint64_t seed=95;
+    for(int step=0;step<50000;++step){
+      seed=seed*UINT64_C(6364136223846793005)+1;
+      auto key=int64_t((seed>>24)%513)-256;
+      if(step%8191==0){call(Op::reset);expected.clear();}
+      switch(seed>>62){
+        case 0:case 1:{
+          auto inserted=expected.insert_or_assign(key,step).second;
+          require(call(Op::map_set,key,step)==inserted,"map insert status");
+          break;
+        }
+        case 2:
+          require(call(Op::map_erase,key)==int64_t(expected.erase(key)),"map erase status");
+          break;
+        default:
+          require(call(Op::map_has,key)==expected.contains(key),"map lookup");
+      }
+      if(expected.contains(key))require(call(Op::map_get,key)==expected.at(key),"wrong packed value");
+      require(call(Op::length)==int64_t(expected.size()),"wrong packed size");
+      require(charged==table.capacity*64,"wrong packed budget");
+    }
+    rejects("E_BUFFER_LIMIT",[&]{table.reserve(singleLimit/64+1,charged,[]{},true);});
+    for(auto [key,value]:expected)require(call(Op::map_get,key)==value,"reserve changed data");
+    ++cases;
+  }
+  {
+    using namespace nexrt::storage;
+    Store rows(Kind::Row4);
+    size_t used=0;
+    auto collect=[](){};
+    rows.reserve(16,used,collect,true);
+    require(used==256,"incorrect row stride");
+    for(int i=0;i<16;++i){
+      auto position=rows.apply(Op::push4,floatBits(double(i)),floatBits(2.0),
+                               floatBits(3.0),floatBits(4.0),used,collect);
+      require(position.scalar==i,"wrong emplace index");
+    }
+    const auto *before=rows.data.data();
+    auto frozen=rows.apply(Op::freeze,int64_t(Kind::Row4),0,0,0,used,collect);
+    const auto &buffer=byteBuffer(frozen.object);
+    require(buffer.view().data()==before&&buffer.length()==256,"freeze copied row storage");
+    auto range=buffer.slice(16,16);
+    require(range.view().data()==before+16,"slice copied the row");
+    frozen=Value();
+    require(range.at(3)==63,"retained row invalid after original value release");
+    ++cases;
+  }
+  {
+    using namespace nexrt::storage;
+    CellHeap heap;
+    auto owner=heap.create(Value(0));
+    auto call=[&](Op op,int64_t a=0,int64_t b=0){
+      return heap.storageOperation(int64_t(op),owner,a,b,0,0);
+    };
+    require(call(Op::open,int64_t(Kind::Ring),1).object->kind==Data::Success,"open deque");
+    require(call(Op::push_f32).object->text=="E_STORAGE_TYPE","forged vector accepted");
+    require(call(Op::reserve,INT64_MAX).object->text=="E_BUFFER_LIMIT","unchecked reservation");
+    for(int i=0;i<4096;++i){
+      require(call(Op::push_back,i).object->kind==Data::Success,"deque growth");
+      if(i%2==0)require(call(Op::pop_front).object->values[0].scalar==i/2,"deque order after wrap");
+    }
+    heap.collect();
+    for(int i=4095;i>=2048;--i)
+      require(call(Op::pop_back).object->values[0].scalar==i,"deque lost a value");
+    require(call(Op::close).object->kind==Data::Success,"deque close");
+    require(call(Op::front).object->text=="E_BUFFER_CLOSED","stale deque alias");
+    ++cases;
+  }
   {
     for(auto kind:{Data::Cell,Data::File,Data::External,Data::Bytes,Data::TaskScope,Data::Task,Data::Channel}){
       rejects("E_RUNTIME",[&]{(void)nexrt::makeValueOwner<Data>(kind);});

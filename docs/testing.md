@@ -6,6 +6,8 @@ CTest labels select an explicit development scope. The full unfiltered registry
 remains the milestone/release gate. Language/backend changes still need the
 affected observable-semantics and rejected-program checks.
 
+For SDK 2.1 library discovery and bindings run `ctest --test-dir build -R '^(api_find|native_packages|package_registry_https)$' --output-on-failure`. The registry fixture uses a local HTTPS listener. See [platform coverage and external prerequisites](sdk-2.1-checks.md) for the separate package checks.
+
 ## Fast compiler loop
 
 Configure the source build using the [README dependencies](../README.md#build-and-use),
@@ -115,6 +117,37 @@ records 13 core groups in 21.09 s, the candidate's 13 accepted/38 rejected
 scenarios and eight affected groups in 80.87 s. Its cell/source coverage is the
 private reference interpreter; native/TypeScript reference execution and a
 matching complete SDK remain pending.
+
+## Numeric releases
+
+The `numeric_release` group checks numerical results, first failing operations,
+borrowed reads, container aliases, custom hashes and task execution. On UNIX,
+`mixed_numeric_release` runs a serial CTest comparison of freshly built NEX and
+C++20 programs, including private storage, a stateful record stream and
+the full `affine_f32` SDK call. It needs a local HTTP listener on loopback.
+The optional `--jobs` flag on `bench_mixed_cpp.py` only parallelizes builds.
+All compilers finish before the first timed run. Use `--interleave` to
+shuffle the order of cases within each round. It preserves the paired
+implementation order, arithmetic, inputs and checks. The default schedule
+finishes each case before starting the next. The optional `--series 3`
+runs three series on the same binaries. Each series starts with two
+warmup pairs. The report pools all measured pairs into `samples_ns`,
+records the total in `trials` and retains each series' medians in
+`series_medians_ns`. A change of checksum or build fails the run. See
+`mixed-numeric-release.json` in the build directory for raw times, hashes,
+checksums and paired ratios. Shared CI requires correct outputs and records
+three trials per case. Use [30 pairs on a quiet machine](nex-2.0.md#mixed-cpu)
+to assess speed.
+
+For the two mapping cases, `--file-root DIR` selects the same regular file
+`DIR/true` for both implementations. The harness verifies the first 65,566
+bytes independently, records their SHA-256 and checks both scan orders.
+Linux requires a read-only filesystem or a file the OS guarantees cannot
+change. Windows uses a read-only sharing reservation throughout each view.
+Without this option macOS keeps the original system-file fixture. See
+[portable inputs and trial counts](nex-2.0.md#повторение-смешанных-тестов).
+For the Windows FFI case use a matching LLVM-MinGW C++ driver to build
+the DLL, including the exported module entry point.
 
 ## Select a broader scope
 

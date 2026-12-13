@@ -181,6 +181,26 @@ class StandardLibrary(h.ToolchainCase):
         else:self.strict_ts(folder)
         return result
 
+    def test_fixed_width_arrays_and_managed_generic_containers(self):
+        from numeric_release import WIDTHS, USER_COLLECTIONS, WIDTH_ERRORS, SUMS
+        self.source(WIDTHS)
+        self.assertEqual(self.typescript('exercise'), '')
+        self.source(USER_COLLECTIONS)
+        self.assertEqual(self.typescript('use_owned'), '')
+        self.source(SUMS.replace('exercise', 'checked_sum'))
+        self.assertEqual(self.typescript('checked_sum'), '')
+        self.source(WIDTH_ERRORS)
+        for entry, code in [('overflow', 'E_OVERFLOW'), ('underflow', 'E_OVERFLOW'),
+                            ('large', 'E_FLOAT_RANGE'), ('indexing', 'E_BOUNDS')]:
+            self.typescript(entry, failure=code)
+
+    def test_numeric_views_and_owned_storage_both_typescript_runtimes(self):
+        from numeric_release import STORAGE
+        self.source(STORAGE)
+        # Each entry verifies its own computed values with assertions.
+        self.assertEqual(self.typescript('pure_cases'), '')
+        self.assertEqual(self.typescript('owned_cases'), '')
+
     def test_compiled_catalogue_matches_actual_public_sources_and_guide(self):
         cap=self.cli('describe','--field','standard_library')['value']
         self.assertEqual(sdk.resource_pins(h.REPO,cap),{name:hashlib.sha256((h.REPO/name).read_bytes()).hexdigest() for name in sdk.FILES})
@@ -188,9 +208,23 @@ class StandardLibrary(h.ToolchainCase):
         for module in cap['modules'].values():
             names=re.findall(r'\bpub\s+(?:server\s+)?fn\s+(\w+)',(h.REPO/module['resource']).read_text())
             self.assertEqual(set(names),set(module['functions']));total+=len(names)
-        self.assertEqual(total,376);self.assertFalse(cap['source_language_changed'])
+        self.assertEqual(total,495);self.assertFalse(cap['source_language_changed'])
         self.assertEqual(cap['modules']['time_format']['functions'], ['normalize_iso8601_utc'])
         earlier=copy.deepcopy(cap)
+        for key in ('mapped','mutable'):
+            del earlier['modules'][key]
+            with self.assertRaises(RuntimeError):
+                sdk.resource_pins(h.REPO,earlier,toolchain='2.0.0')
+        del earlier['modules']['storage']
+        with self.assertRaises(RuntimeError):
+            sdk.resource_pins(h.REPO,earlier,toolchain='2.0.0')
+        del earlier['modules']['dense']
+        with self.assertRaises(RuntimeError):
+            sdk.resource_pins(h.REPO,earlier,toolchain='2.0.0')
+        del earlier['modules']['nms']
+        with self.assertRaises(RuntimeError):
+            sdk.resource_pins(h.REPO,earlier,toolchain='2.0.0')
+        self.assertNotIn('lib/nms.nex',sdk.resource_pins(h.REPO,earlier,toolchain='1.4.0'))
         del earlier['modules']['time_format']
         with self.assertRaises(RuntimeError):
             sdk.resource_pins(h.REPO,earlier,toolchain='1.4.0')
@@ -235,6 +269,12 @@ class StandardLibrary(h.ToolchainCase):
         with self.assertRaises(RuntimeError):sdk.validate(bad)
         old=copy.deepcopy(report)
         old_proof=old['evidence']['standard_library']
+        for name in sdk.NUMERIC_FILES:
+            del old['resource_hashes'][name]
+            del old_proof['compiled_source_pins'][name]
+        with self.assertRaises(RuntimeError):sdk.validate(old)
+        old_proof['toolchain']=old['version']='1.4.0'
+        sdk.validate(old)
         del old['resource_hashes']['lib/time_format.nex']
         del old_proof['compiled_source_pins']['lib/time_format.nex']
         with self.assertRaises(RuntimeError):sdk.validate(old)
@@ -243,7 +283,7 @@ class StandardLibrary(h.ToolchainCase):
         old=copy.deepcopy(report)
         old_proof=old['evidence']['standard_library']
         old_proof['schema']='nex.standard-library-consumption/2'
-        for name in (*sdk.STREAM_FILES,*sdk.EVERYDAY_FILES,*sdk.APPLICATION_FILES):
+        for name in (*sdk.STREAM_FILES,*sdk.EVERYDAY_FILES,*sdk.APPLICATION_FILES,*sdk.NUMERIC_FILES):
             del old['resource_hashes'][name]
             del old_proof['compiled_source_pins'][name]
         with self.assertRaises(RuntimeError):sdk.validate(old)
@@ -255,7 +295,7 @@ class StandardLibrary(h.ToolchainCase):
         self.strict_ts(self.root/'hash-containers-typescript-tasks')
         self.strict_ts(self.root/'sequence-containers-typescript-main')
         self.strict_ts(self.root/'sequence-containers-typescript-tasks')
-        print(json.dumps({'stdlib_SDK_subworkflow':proof,'strict_typescript':True,'receipt_rejection_controls':22,'complete_SDK_executed':False}))
+        print(json.dumps({'stdlib_SDK_subworkflow':proof,'strict_typescript':True,'receipt_rejection_controls':23,'complete_SDK_executed':False}))
 
     def test_decimal_parse_reference_native_and_typescript(self):
         lines = ['module numbers;', 'import "std/decimal.nex" as decimal;', 'fn main()->unit !{io} {']

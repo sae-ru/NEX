@@ -1,0 +1,33 @@
+{
+  "schema": "nex.bindgen/1",
+  "name": "nex_crypto",
+  "version": "1.0.0",
+  "language": "c++",
+  "header": "adapter.hpp",
+  "libraries": [
+    "crypto"
+  ],
+  "notice": "NOTICE",
+  "keywords": [
+    "openssl",
+    "sha256",
+    "digest",
+    "хеш"
+  ],
+  "functions": {
+    "sha256_hex": {
+      "symbol": "nexkit::sha256_hex",
+      "bytes": [
+        0
+      ],
+      "returns": "str",
+      "description": "Compute the lowercase SHA-256 digest with OpenSSL.",
+      "example": [
+        "abc",
+        {
+          "text": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        }
+      ]
+    }
+  }
+}

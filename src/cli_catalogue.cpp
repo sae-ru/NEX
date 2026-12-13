@@ -167,7 +167,10 @@ const std::vector<CliOption> &cliOptions(){
     add("--task-workers","COUNT","Task executor worker ceiling.");
     add("--patch","FILE","Reviewed, revision-guarded graph patch.");
     add("--symbol","NAME","Select a source symbol for this operation.");
-    add("--registry","PATH_OR_HTTPS_URL","Source package registry directory or HTTPS root.");
+    add("--name","PACKAGE","Generated client package name.");
+    add("--version","SEMVER","Generated client package version.");
+    add("--registry","PATH_OR_HTTPS_URL","Local package directory or HTTPS registry root.");
+    add("--sha256","HASH","Require an exact package SHA-256 on first install.");
     add("--from-trace","FILE","Prepare a task from an incident and its release manifest.");
     add("--input","PATH","Relative name of the input fixture inside each sample directory.");
     add("--output","PATH","Command-specific output destination; see its guide.");
@@ -226,7 +229,9 @@ const std::vector<CliOption> &cliOptions(){
       if(o.name=="--output")o.aliases={"-o"};
       if(o.name=="--strict"){o.restrictedCommands={"check"};o.unique=true;o.restrictionMessage="--strict requires check and may occur only once";}
       if(o.name=="--show-values"){o.restrictedCommands={"test"};o.unique=true;o.restrictionMessage="--show-values requires test --json and may occur only once";}
-      if(o.name=="--registry"){o.restrictedCommands={"dep"};o.unique=true;o.restrictionMessage="--registry requires dep and a directory or HTTPS URL";}
+      if(o.name=="--name"||o.name=="--version"){o.restrictedCommands={"openapi"};o.unique=true;o.restrictionMessage="--name/--version require openapi";}
+      if(o.name=="--sha256"){o.restrictedCommands={"dep"};o.unique=true;o.restrictionMessage="--sha256 requires dep add";}
+      if(o.name=="--registry"){o.restrictedCommands={"dep","find"};o.unique=true;o.restrictionMessage="--registry requires dep or find";}
       if(o.name=="--input"){o.restrictedCommands={"sample","prompt"};o.unique=true;o.restrictionMessage="--input requires sample or prompt and one fixture path";}
       if(o.name=="--check"||o.name=="--write"){o.restrictedCommands={"fmt"};o.unique=true;o.restrictionMessage=o.name+" requires fmt and may occur only once";}
       if(o.name=="--width"){o.restrictedCommands={"fmt"};o.unique=true;o.restrictionMessage="--width requires fmt and may occur only once";}
@@ -263,7 +268,7 @@ const std::vector<CliCommand> &cliCommands(){
     add("init","[DIRECTORY]","Create a new current-language project without overwriting files.","bootstrap","--language-version");
     add("project","[DIRECTORY|nex.build.json]","Plan/build/package/run/test/debug/profile project components.","project","--kind --component --configuration --build-directory --output --workload --foreign --adapter --profile-output --events --timeout --scenario --symbol --directory --notices --dpkg-notices --task-debug");
     add("describe","[--kind full|index | --field PATH]","Discover the selected compiled capability descriptor.","discovery","--kind --field");
-    add("find","TASK [--limit COUNT]","Find task-relevant SDK APIs, package imports and examples.","discovery","--limit --language-version");
+    add("find","TASK [--limit COUNT]","Find task-relevant SDK APIs, package imports and examples.","discovery","--limit --language-version --registry");
     add("analyze","[FILE]","Read-only editor analysis with optional overlays/references.","editor","--overlay --references --details");
     add("fmt","FILE|DIRECTORY [--check|--write] [--width N]","Format current syntax, retaining comments and graph history.","format","--check --write --width");
     add("lsp","","Run the installed language server on standard input/output.","lsp","");
@@ -277,7 +282,9 @@ const std::vector<CliCommand> &cliCommands(){
     add("build","[FILE]","Build a native application/library or a supported adapter target.","build",native+" --output --directory --library");
     add("run","[FILE] [-- PROGRAM_ARGS...]","Compile and run a native program.","build",native+" --foreign");
     add("prompt","[TASK] [--input PATH --output PATH] [-- SDK_SELECTORS...] | --from-trace FILE [--manifest FILE]","Prepare an agent task with project context and its first edit and check. Reads omitted task from stdin for ordinary tasks.","cli","--input --output --from-trace --manifest");
-    add("dep","add NAME@VERSION | restore | verify","Install or verify exact-version source dependencies.","cli","--kind --registry --directory");
+    add("bindgen","CONFIG.json --directory REGISTRY","Build a native package from selected C or C++ functions with Clang.","cli","--directory --output");
+    add("openapi","SPEC.json --name PACKAGE --version SEMVER --directory REGISTRY","Generate a NEX client package from a local OpenAPI description.","api","--directory --name --version");
+    add("dep","add NAME@VERSION | restore | verify | host NAME[,NAME...]","Install, verify or explicitly grant pinned package exports.","cli","--kind --registry --directory --sha256");
     add("sample","[FILE] --input PATH --output PATH","Build once and check file examples from JSON pairs on stdin.","cli","--input --output");
     add("test","[FILE]","Run checked source tests.","language",native+" --foreign --interpreter-only --symbol --repair-context --show-values");
     add("emit","[FILE]","Emit checked MLIR/LLVM/TypeScript/Metal/CUDA source.","gpu",native+" --kind --output --directory --library --input-layout --list-capacity --byte-capacity --text-capacity");
@@ -328,7 +335,7 @@ const std::vector<CliCommand> &cliCommands(){
       if(c.name=="help")for(const auto &entry:v)if(entry.name!="inspect-private-task"&&entry.name!="complete")c.choices["positional"].push_back(entry.name);
       if(c.name=="guide")for(const auto &[name,path]:cliGuides()){(void)path;c.choices["--kind"].push_back(name);}
       if(c.name=="describe")c.choices["--kind"]={"full","index"};
-      if(c.name=="dep"){c.choices["positional"]={"add","restore","verify"};c.choices["--kind"]=c.choices["positional"];}
+      if(c.name=="dep"){c.choices["positional"]={"add","restore","verify","host"};c.choices["--kind"]=c.choices["positional"];}
       if(c.name=="doc")c.choices["--kind"]={"project","stdlib"};
       if(c.name=="explain")c.choices["--kind"]={"index"};
       if(c.name=="completion")c.choices["--kind"]={"bash","zsh","fish","powershell"};

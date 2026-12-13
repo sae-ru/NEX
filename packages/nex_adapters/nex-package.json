@@ -1,0 +1,16 @@
+{
+  "schema": "nex.package/1",
+  "name": "nex_adapters",
+  "version": "0.1.0",
+  "dependencies": {
+    "nex_json_tool": "0.1.0"
+  },
+  "keywords": [
+    "PyAV",
+    "libsodium",
+    "protobuf",
+    "paho",
+    "PySide6",
+    "spreadsheet"
+  ]
+}

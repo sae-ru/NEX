@@ -13,6 +13,7 @@ Generated from checked SDK sources with `nex doc --kind stdlib`. See [NEXDoc](ne
 - [`std::compute`](#stdcompute)
 - [`std::csv`](#stdcsv)
 - [`std::decimal`](#stddecimal)
+- [`std::dense`](#stddense)
 - [`std::deque`](#stddeque)
 - [`std::device`](#stddevice)
 - [`std::dns`](#stddns)
@@ -39,9 +40,12 @@ Generated from checked SDK sources with `nex doc --kind stdlib`. See [NEXDoc](ne
 - [`std::lists`](#stdlists)
 - [`std::log`](#stdlog)
 - [`std::map`](#stdmap)
+- [`std::mapped`](#stdmapped)
 - [`std::math`](#stdmath)
 - [`std::model`](#stdmodel)
+- [`std::mutable`](#stdmutable)
 - [`std::net`](#stdnet)
+- [`std::nms`](#stdnms)
 - [`std::option`](#stdoption)
 - [`std::ordered_map`](#stdordered_map)
 - [`std::ordered_set`](#stdordered_set)
@@ -55,6 +59,7 @@ Generated from checked SDK sources with `nex doc --kind stdlib`. See [NEXDoc](ne
 - [`std::set`](#stdset)
 - [`std::sql`](#stdsql)
 - [`std::stack`](#stdstack)
+- [`std::storage`](#stdstorage)
 - [`std::tcp`](#stdtcp)
 - [`std::text`](#stdtext)
 - [`std::time`](#stdtime)
@@ -1368,6 +1373,696 @@ pub fn parse_i64(value: str) -> result<i64>
 ```
 
 [Source `@std/decimal.nex:4`](../lib/decimal.nex#L4)
+
+## `std::dense`
+
+Fixed-width, little-endian numeric buffers and bulk operations.
+
+Import from `std/dense.nex`.
+
+### `std::dense::Array2`
+
+```nex
+pub struct Array2<T>
+```
+
+A fixed pair of values stored in record fields.
+
+[Source `@std/dense.nex:191`](../lib/dense.nex#L191)
+
+#### `std::dense::Array2::a`
+
+```nex
+a: $std::dense::Array2::T
+```
+
+[Source `@std/dense.nex:192`](../lib/dense.nex#L192)
+
+#### `std::dense::Array2::b`
+
+```nex
+b: $std::dense::Array2::T
+```
+
+[Source `@std/dense.nex:193`](../lib/dense.nex#L193)
+
+### `std::dense::Array3`
+
+```nex
+pub struct Array3<T>
+```
+
+A fixed triple of values stored in record fields.
+
+[Source `@std/dense.nex:197`](../lib/dense.nex#L197)
+
+#### `std::dense::Array3::a`
+
+```nex
+a: $std::dense::Array3::T
+```
+
+[Source `@std/dense.nex:198`](../lib/dense.nex#L198)
+
+#### `std::dense::Array3::b`
+
+```nex
+b: $std::dense::Array3::T
+```
+
+[Source `@std/dense.nex:199`](../lib/dense.nex#L199)
+
+#### `std::dense::Array3::c`
+
+```nex
+c: $std::dense::Array3::T
+```
+
+[Source `@std/dense.nex:200`](../lib/dense.nex#L200)
+
+### `std::dense::Array4`
+
+```nex
+pub struct Array4<T>
+```
+
+A fixed four-element array suitable for nesting inside a record.
+
+[Source `@std/dense.nex:204`](../lib/dense.nex#L204)
+
+#### `std::dense::Array4::a`
+
+```nex
+a: $std::dense::Array4::T
+```
+
+[Source `@std/dense.nex:205`](../lib/dense.nex#L205)
+
+#### `std::dense::Array4::b`
+
+```nex
+b: $std::dense::Array4::T
+```
+
+[Source `@std/dense.nex:206`](../lib/dense.nex#L206)
+
+#### `std::dense::Array4::c`
+
+```nex
+c: $std::dense::Array4::T
+```
+
+[Source `@std/dense.nex:207`](../lib/dense.nex#L207)
+
+#### `std::dense::Array4::d`
+
+```nex
+d: $std::dense::Array4::T
+```
+
+[Source `@std/dense.nex:208`](../lib/dense.nex#L208)
+
+### `std::dense::F32`
+
+```nex
+pub struct F32
+```
+
+Immutable F32 array. Use view_f32 to require an exact element count.
+
+[Source `@std/dense.nex:5`](../lib/dense.nex#L5)
+
+#### `std::dense::F32::data`
+
+```nex
+data: bytes
+```
+
+[Source `@std/dense.nex:6`](../lib/dense.nex#L6)
+
+### `std::dense::I32`
+
+```nex
+pub struct I32
+```
+
+Immutable I32 array. Use view_i32 to require an exact element count.
+
+[Source `@std/dense.nex:10`](../lib/dense.nex#L10)
+
+#### `std::dense::I32::data`
+
+```nex
+data: bytes
+```
+
+[Source `@std/dense.nex:11`](../lib/dense.nex#L11)
+
+### `std::dense::I8`
+
+```nex
+pub struct I8
+```
+
+Immutable I8 array. Use view_i8 to require an exact element count.
+
+[Source `@std/dense.nex:15`](../lib/dense.nex#L15)
+
+#### `std::dense::I8::data`
+
+```nex
+data: bytes
+```
+
+[Source `@std/dense.nex:16`](../lib/dense.nex#L16)
+
+### `std::dense::Span`
+
+```nex
+pub struct Span<T>
+```
+
+Borrow a range of an immutable list while retaining its owner.
+
+[Source `@std/dense.nex:212`](../lib/dense.nex#L212)
+
+#### `std::dense::Span::source`
+
+```nex
+source: list<$std::dense::Span::T>
+```
+
+[Source `@std/dense.nex:213`](../lib/dense.nex#L213)
+
+#### `std::dense::Span::start`
+
+```nex
+start: i64
+```
+
+[Source `@std/dense.nex:214`](../lib/dense.nex#L214)
+
+#### `std::dense::Span::count`
+
+```nex
+count: i64
+```
+
+[Source `@std/dense.nex:215`](../lib/dense.nex#L215)
+
+### `std::dense::TextView`
+
+```nex
+pub struct TextView
+```
+
+A UTF-8 view. Offsets in this API count bytes, never Unicode characters.
+
+[Source `@std/dense.nex:250`](../lib/dense.nex#L250)
+
+#### `std::dense::TextView::data`
+
+```nex
+data: bytes
+```
+
+[Source `@std/dense.nex:251`](../lib/dense.nex#L251)
+
+### `std::dense::U8`
+
+```nex
+pub struct U8
+```
+
+Immutable U8 array. Use view_u8 to require an exact element count.
+
+[Source `@std/dense.nex:20`](../lib/dense.nex#L20)
+
+#### `std::dense::U8::data`
+
+```nex
+data: bytes
+```
+
+[Source `@std/dense.nex:21`](../lib/dense.nex#L21)
+
+### `std::dense::affine_f32`
+
+```nex
+pub fn affine_f32(input: F32, scale: f64, bias: f64) -> result<F32>
+```
+
+Round scale, bias, each product and sum separately to finite binary32.
+
+[Source `@std/dense.nex:135`](../lib/dense.nex#L135)
+
+### `std::dense::affine_sum_f32`
+
+```nex
+pub fn affine_sum_f32(input: F32, scale: f64, bias: f64) -> result<f64>
+```
+
+Accumulate checked F32 transforms directly into an ordered binary64 sum.
+
+[Source `@std/dense.nex:245`](../lib/dense.nex#L245)
+
+### `std::dense::dot_f32`
+
+```nex
+pub fn dot_f32(left: F32, right: F32) -> result<f64>
+```
+
+Multiply binary32 inputs and accumulate in input order in binary64.
+
+**Example**
+
+~~~nex
+let a = unwrap(pack_f32([1.0, 2.0, 3.0]));
+assert(unwrap(dot_f32(a, a)) == 14.0);
+~~~
+
+[Source `@std/dense.nex:130`](../lib/dense.nex#L130)
+
+### `std::dense::f32_at`
+
+```nex
+pub fn f32_at(values: F32, index: i64) -> result<f64>
+```
+
+Read one F32 element at a checked zero-based index.
+
+[Source `@std/dense.nex:51`](../lib/dense.nex#L51)
+
+### `std::dense::histogram_i64`
+
+```nex
+pub fn histogram_i64(values: list<i64>) -> result<list<i64>>
+```
+
+Flat key, count pairs in order of first occurrence.
+
+[Source `@std/dense.nex:186`](../lib/dense.nex#L186)
+
+### `std::dense::i32_at`
+
+```nex
+pub fn i32_at(values: I32, index: i64) -> result<i64>
+```
+
+Read one I32 element at a checked zero-based index.
+
+[Source `@std/dense.nex:74`](../lib/dense.nex#L74)
+
+### `std::dense::i8_at`
+
+```nex
+pub fn i8_at(values: I8, index: i64) -> result<i64>
+```
+
+Read one I8 element at a checked zero-based index.
+
+[Source `@std/dense.nex:97`](../lib/dense.nex#L97)
+
+### `std::dense::matmul_f32`
+
+```nex
+pub fn matmul_f32(a: F32, b: F32, m: i64, k: i64, n: i64) -> result<F32>
+```
+
+Row-major M by K times K by N. Sum in binary64 and round once per result.
+
+[Source `@std/dense.nex:140`](../lib/dense.nex#L140)
+
+### `std::dense::matmul_i8`
+
+```nex
+pub fn matmul_i8(a: I8, b: I8, m: i64, k: i64, n: i64) -> result<I32>
+```
+
+Row-major signed bytes. Return exact checked signed 32-bit results.
+
+[Source `@std/dense.nex:145`](../lib/dense.nex#L145)
+
+### `std::dense::nms_f32`
+
+```nex
+pub fn nms_f32(rows: F32, threshold: f64) -> result<list<i64>>
+```
+
+Select original row indices from [left, top, right, bottom, score] rows.
+Equal scores keep input order. Suppress when IoU is at least threshold.
+
+[Source `@std/dense.nex:156`](../lib/dense.nex#L156)
+
+### `std::dense::nth_f64`
+
+```nex
+pub fn nth_f64(keys: list<f64>, rank: i64) -> result<i64>
+```
+
+Return the index of the zero-based nth key in stable ascending order.
+
+[Source `@std/dense.nex:308`](../lib/dense.nex#L308)
+
+### `std::dense::nth_i64`
+
+```nex
+pub fn nth_i64(keys: list<i64>, rank: i64) -> result<i64>
+```
+
+Return the index of the zero-based nth key in stable ascending order.
+
+[Source `@std/dense.nex:293`](../lib/dense.nex#L293)
+
+### `std::dense::nth_str`
+
+```nex
+pub fn nth_str(keys: list<str>, rank: i64) -> result<i64>
+```
+
+Return the index of the zero-based nth key in stable ascending order.
+
+[Source `@std/dense.nex:323`](../lib/dense.nex#L323)
+
+### `std::dense::order_f64`
+
+```nex
+pub fn order_f64(keys: list<f64>) -> result<list<i64>>
+```
+
+Return indices in ascending order, preserving ties by input index.
+
+[Source `@std/dense.nex:298`](../lib/dense.nex#L298)
+
+### `std::dense::order_i64`
+
+```nex
+pub fn order_i64(keys: list<i64>) -> result<list<i64>>
+```
+
+Return indices in ascending order, preserving ties by input index.
+
+[Source `@std/dense.nex:283`](../lib/dense.nex#L283)
+
+### `std::dense::order_str`
+
+```nex
+pub fn order_str(keys: list<str>) -> result<list<i64>>
+```
+
+Return indices in ascending order, preserving ties by input index.
+
+[Source `@std/dense.nex:313`](../lib/dense.nex#L313)
+
+### `std::dense::pack_f32`
+
+```nex
+pub fn pack_f32(values: list<f64>) -> result<F32>
+```
+
+Convert checked values into packed F32 storage.
+
+[Source `@std/dense.nex:41`](../lib/dense.nex#L41)
+
+### `std::dense::pack_i32`
+
+```nex
+pub fn pack_i32(values: list<i64>) -> result<I32>
+```
+
+Convert checked values into packed I32 storage.
+
+[Source `@std/dense.nex:64`](../lib/dense.nex#L64)
+
+### `std::dense::pack_i8`
+
+```nex
+pub fn pack_i8(values: list<i64>) -> result<I8>
+```
+
+Convert checked values into packed I8 storage.
+
+[Source `@std/dense.nex:87`](../lib/dense.nex#L87)
+
+### `std::dense::pack_u8`
+
+```nex
+pub fn pack_u8(values: list<i64>) -> result<U8>
+```
+
+Convert checked values into packed U8 storage.
+
+[Source `@std/dense.nex:110`](../lib/dense.nex#L110)
+
+### `std::dense::partial_order_f64`
+
+```nex
+pub fn partial_order_f64(keys: list<f64>, k: i64) -> result<list<i64>>
+```
+
+Return the first k indices in ascending order without sorting all keys.
+
+[Source `@std/dense.nex:303`](../lib/dense.nex#L303)
+
+### `std::dense::partial_order_i64`
+
+```nex
+pub fn partial_order_i64(keys: list<i64>, k: i64) -> result<list<i64>>
+```
+
+Return the first k indices in ascending order without sorting all keys.
+
+[Source `@std/dense.nex:288`](../lib/dense.nex#L288)
+
+### `std::dense::partial_order_str`
+
+```nex
+pub fn partial_order_str(keys: list<str>, k: i64) -> result<list<i64>>
+```
+
+Return the first k indices in ascending order without sorting all keys.
+
+[Source `@std/dense.nex:318`](../lib/dense.nex#L318)
+
+### `std::dense::prefix_i64`
+
+```nex
+pub fn prefix_i64(values: list<i64>) -> result<list<i64>>
+```
+
+Return all inclusive prefix sums with signed overflow checks.
+
+[Source `@std/dense.nex:181`](../lib/dense.nex#L181)
+
+### `std::dense::slice_f32`
+
+```nex
+pub fn slice_f32(values: F32, start: i64, count: i64) -> result<F32>
+```
+
+Borrow a contiguous range of elements from immutable storage.
+
+[Source `@std/dense.nex:46`](../lib/dense.nex#L46)
+
+### `std::dense::slice_i32`
+
+```nex
+pub fn slice_i32(values: I32, start: i64, count: i64) -> result<I32>
+```
+
+Borrow a contiguous range of elements from immutable storage.
+
+[Source `@std/dense.nex:69`](../lib/dense.nex#L69)
+
+### `std::dense::slice_i8`
+
+```nex
+pub fn slice_i8(values: I8, start: i64, count: i64) -> result<I8>
+```
+
+Borrow a contiguous range of elements from immutable storage.
+
+[Source `@std/dense.nex:92`](../lib/dense.nex#L92)
+
+### `std::dense::slice_u8`
+
+```nex
+pub fn slice_u8(values: U8, start: i64, count: i64) -> result<U8>
+```
+
+Borrow a contiguous range of elements from immutable storage.
+
+[Source `@std/dense.nex:115`](../lib/dense.nex#L115)
+
+### `std::dense::sorted_i64`
+
+```nex
+pub fn sorted_i64(values: list<i64>) -> result<list<i64>>
+```
+
+Sort integer values in ascending order without modifying the input.
+
+[Source `@std/dense.nex:161`](../lib/dense.nex#L161)
+
+### `std::dense::span`
+
+```nex
+pub fn span<T>(source: list<T>, start: i64, count: i64) -> result<Span<T>>
+```
+
+Construct a checked read-only list view in constant space.
+
+[Source `@std/dense.nex:219`](../lib/dense.nex#L219)
+
+### `std::dense::span_at`
+
+```nex
+pub fn span_at<T>(view: Span<T>, index: i64) -> result<T>
+```
+
+Read an element relative to the view.
+
+[Source `@std/dense.nex:227`](../lib/dense.nex#L227)
+
+### `std::dense::sum_i64`
+
+```nex
+pub fn sum_i64(values: list<i64>) -> result<i64>
+```
+
+Add in input order and report the first signed overflow.
+
+[Source `@std/dense.nex:176`](../lib/dense.nex#L176)
+
+### `std::dense::text_find`
+
+```nex
+pub fn text_find(view: TextView, needle: str, start: i64) -> result<i64>
+```
+
+Find a literal UTF-8 string starting at a byte offset. Missing text gives -1.
+
+[Source `@std/dense.nex:273`](../lib/dense.nex#L273)
+
+### `std::dense::text_slice`
+
+```nex
+pub fn text_slice(view: TextView, start: i64, count: i64) -> result<TextView>
+```
+
+Return a subview on scalar boundaries, including the empty end span.
+
+[Source `@std/dense.nex:260`](../lib/dense.nex#L260)
+
+### `std::dense::text_value`
+
+```nex
+pub fn text_value(view: TextView) -> result<str>
+```
+
+Validate and materialize the selected range as a string.
+
+[Source `@std/dense.nex:278`](../lib/dense.nex#L278)
+
+### `std::dense::text_view`
+
+```nex
+pub fn text_view(value: str) -> TextView
+```
+
+Retain the immutable UTF-8 storage of a string.
+
+[Source `@std/dense.nex:255`](../lib/dense.nex#L255)
+
+### `std::dense::top_k_f32`
+
+```nex
+pub fn top_k_f32(scores: F32, k: i64) -> result<list<i64>>
+```
+
+Return the k greatest indices by score, breaking ties by original position.
+
+[Source `@std/dense.nex:150`](../lib/dense.nex#L150)
+
+### `std::dense::transform_reduce`
+
+```nex
+pub fn transform_reduce<T, U, R>(items: list<T>, initial: R, transform: fn(T) -> U, combine: fn(R, U) -> R) -> R
+```
+
+Apply a transform and fold each result immediately in input order.
+
+[Source `@std/dense.nex:235`](../lib/dense.nex#L235)
+
+### `std::dense::u8_at`
+
+```nex
+pub fn u8_at(values: U8, index: i64) -> result<i64>
+```
+
+Read one U8 element at a checked zero-based index.
+
+[Source `@std/dense.nex:120`](../lib/dense.nex#L120)
+
+### `std::dense::unique_i64`
+
+```nex
+pub fn unique_i64(values: list<i64>) -> result<list<i64>>
+```
+
+Keep the first occurrence of each key in input order.
+
+[Source `@std/dense.nex:166`](../lib/dense.nex#L166)
+
+### `std::dense::view_f32`
+
+```nex
+pub fn view_f32(data: bytes, count: i64) -> result<F32>
+```
+
+Require exactly count F32 elements. Floating values are checked when read.
+
+[Source `@std/dense.nex:33`](../lib/dense.nex#L33)
+
+### `std::dense::view_i32`
+
+```nex
+pub fn view_i32(data: bytes, count: i64) -> result<I32>
+```
+
+Require exactly count I32 elements. Floating values are checked when read.
+
+[Source `@std/dense.nex:56`](../lib/dense.nex#L56)
+
+### `std::dense::view_i8`
+
+```nex
+pub fn view_i8(data: bytes, count: i64) -> result<I8>
+```
+
+Require exactly count I8 elements. Floating values are checked when read.
+
+[Source `@std/dense.nex:79`](../lib/dense.nex#L79)
+
+### `std::dense::view_u8`
+
+```nex
+pub fn view_u8(data: bytes, count: i64) -> result<U8>
+```
+
+Require exactly count U8 elements. Floating values are checked when read.
+
+[Source `@std/dense.nex:102`](../lib/dense.nex#L102)
+
+### `std::dense::window_max_i64`
+
+```nex
+pub fn window_max_i64(values: list<i64>, width: i64) -> result<list<i64>>
+```
+
+Maximum of each complete sliding window in linear time.
+
+[Source `@std/dense.nex:171`](../lib/dense.nex#L171)
 
 ## `std::deque`
 
@@ -5571,6 +6266,24 @@ pub fn values<K, V>(map: Map<K, V>) -> list<V>
 
 [Source `@std/map.nex:62`](../lib/map.nex#L62)
 
+## `std::mapped`
+
+Direct read-only file mappings on the server.
+
+Import from `std/mapped.nex`.
+
+### `std::mapped::region`
+
+```nex
+pub server fn region(path: str, offset: i64, count: i64) -> result<bytes> !{fs}
+```
+
+Map exactly count bytes starting at offset in an immutable regular file.
+The byte view owns the mapping. Offset need not be page-aligned.
+A single window is limited to 1 MiB. There is no snapshot fallback.
+
+[Source `@std/mapped.nex:7`](../lib/mapped.nex#L7)
+
 ## `std::math`
 
 Import from `std/math.nex`.
@@ -6179,6 +6892,242 @@ pub fn width(dtype: DType) -> i64
 
 [Source `@std/model.nex:93`](../lib/model.nex#L93)
 
+## `std::mutable`
+
+Mutable collections for application-defined values in the current owner context.
+
+Import from `std/mutable.nex`.
+
+### `std::mutable::Map`
+
+```nex
+pub struct Map<K, V>
+```
+
+A mutable table with explicit pure hashing and equality.
+
+[Source `@std/mutable.nex:11`](../lib/mutable.nex#L11)
+
+#### `std::mutable::Map::root`
+
+```nex
+root: cell<list<list<std::hash_map::Entry<$std::mutable::Map::K,$std::mutable::Map::V>>>>
+```
+
+[Source `@std/mutable.nex:12`](../lib/mutable.nex#L12)
+
+#### `std::mutable::Map::count`
+
+```nex
+count: cell<i64>
+```
+
+[Source `@std/mutable.nex:13`](../lib/mutable.nex#L13)
+
+#### `std::mutable::Map::hash`
+
+```nex
+hash: fn($std::mutable::Map::K)->i64
+```
+
+[Source `@std/mutable.nex:14`](../lib/mutable.nex#L14)
+
+#### `std::mutable::Map::equal`
+
+```nex
+equal: fn($std::mutable::Map::K,$std::mutable::Map::K)->bool
+```
+
+[Source `@std/mutable.nex:15`](../lib/mutable.nex#L15)
+
+### `std::mutable::Vector`
+
+```nex
+pub struct Vector<T>
+```
+
+A growable indexed sequence and deque. Copies of this handle share writes.
+
+[Source `@std/mutable.nex:6`](../lib/mutable.nex#L6)
+
+#### `std::mutable::Vector::root`
+
+```nex
+root: cell<list<$std::mutable::Vector::T>>
+```
+
+[Source `@std/mutable.nex:7`](../lib/mutable.nex#L7)
+
+### `std::mutable::at`
+
+```nex
+pub fn at<T>(v: Vector<T>, index: i64) -> result<T> !{state}
+```
+
+Read by zero-based position.
+
+[Source `@std/mutable.nex:50`](../lib/mutable.nex#L50)
+
+### `std::mutable::clear`
+
+```nex
+pub fn clear<T>(v: Vector<T>) -> unit !{state}
+```
+
+Release the current root without changing previous snapshots.
+
+[Source `@std/mutable.nex:65`](../lib/mutable.nex#L65)
+
+### `std::mutable::entries`
+
+```nex
+pub fn entries<K, V>(m: Map<K, V>) -> list<dict::Entry<K, V>> !{state}
+```
+
+Snapshot the table in its deterministic traversal order.
+
+[Source `@std/mutable.nex:156`](../lib/mutable.nex#L156)
+
+### `std::mutable::length`
+
+```nex
+pub fn length<T>(v: Vector<T>) -> i64 !{state}
+```
+
+Read the current number of elements.
+
+[Source `@std/mutable.nex:25`](../lib/mutable.nex#L25)
+
+### `std::mutable::map_get`
+
+```nex
+pub fn map_get<K, V>(m: Map<K, V>, key: K) -> result<V> !{state}
+```
+
+Look up one key.
+
+[Source `@std/mutable.nex:116`](../lib/mutable.nex#L116)
+
+### `std::mutable::map_has`
+
+```nex
+pub fn map_has<K, V>(m: Map<K, V>, key: K) -> bool !{state}
+```
+
+Test key membership.
+
+[Source `@std/mutable.nex:127`](../lib/mutable.nex#L127)
+
+### `std::mutable::map_length`
+
+```nex
+pub fn map_length<K, V>(m: Map<K, V>) -> i64 !{state}
+```
+
+Number of distinct keys.
+
+[Source `@std/mutable.nex:76`](../lib/mutable.nex#L76)
+
+### `std::mutable::map_put`
+
+```nex
+pub fn map_put<K, V>(m: Map<K, V>, key: K, value: V) -> unit !{state}
+```
+
+Insert or replace a value using the supplied key policy.
+
+[Source `@std/mutable.nex:101`](../lib/mutable.nex#L101)
+
+### `std::mutable::map_remove`
+
+```nex
+pub fn map_remove<K, V>(m: Map<K, V>, key: K) -> unit !{state}
+```
+
+Remove a key if present.
+
+[Source `@std/mutable.nex:132`](../lib/mutable.nex#L132)
+
+### `std::mutable::pop_back`
+
+```nex
+pub fn pop_back<T>(v: Vector<T>) -> result<T> !{state}
+```
+
+Remove the last element or return E_EMPTY.
+
+[Source `@std/mutable.nex:45`](../lib/mutable.nex#L45)
+
+### `std::mutable::pop_front`
+
+```nex
+pub fn pop_front<T>(v: Vector<T>) -> result<T> !{state}
+```
+
+Remove the first element or return E_EMPTY.
+
+[Source `@std/mutable.nex:40`](../lib/mutable.nex#L40)
+
+### `std::mutable::push_back`
+
+```nex
+pub fn push_back<T>(v: Vector<T>, item: T) -> unit !{state}
+```
+
+Append one value.
+
+[Source `@std/mutable.nex:30`](../lib/mutable.nex#L30)
+
+### `std::mutable::push_front`
+
+```nex
+pub fn push_front<T>(v: Vector<T>, item: T) -> unit !{state}
+```
+
+Prepend one value.
+
+[Source `@std/mutable.nex:35`](../lib/mutable.nex#L35)
+
+### `std::mutable::put`
+
+```nex
+pub fn put<T>(v: Vector<T>, index: i64, value: T) -> result<bool> !{state}
+```
+
+Replace one element. A failed operation leaves the old sequence intact.
+
+[Source `@std/mutable.nex:55`](../lib/mutable.nex#L55)
+
+### `std::mutable::snapshot`
+
+```nex
+pub fn snapshot<T>(v: Vector<T>) -> list<T> !{state}
+```
+
+Take an immutable list snapshot in logical order.
+
+[Source `@std/mutable.nex:60`](../lib/mutable.nex#L60)
+
+### `std::mutable::table`
+
+```nex
+pub fn table<K, V>(hash: fn(K) -> i64, equal: fn(K, K) -> bool) -> Map<K, V> !{state}
+```
+
+Keys considered equal must produce the same hash.
+
+[Source `@std/mutable.nex:70`](../lib/mutable.nex#L70)
+
+### `std::mutable::vector`
+
+```nex
+pub fn vector<T>() -> Vector<T> !{state}
+```
+
+Start with an empty sequence.
+
+[Source `@std/mutable.nex:19`](../lib/mutable.nex#L19)
+
 ## `std::net`
 
 Import from `std/net.nex`.
@@ -6350,6 +7299,65 @@ pub fn typed_request(id: str, method: str, path: str, body: str, token: str, act
 ```
 
 [Source `@std/net.nex:28`](../lib/net.nex#L28)
+
+## `std::nms`
+
+Greedy non-maximum suppression for scored, axis-aligned rectangles.
+
+Import from `std/nms.nex`.
+
+### `std::nms::Candidate`
+
+```nex
+pub struct Candidate
+```
+
+bbox holds left, top, right and bottom in that order. IDs need not be consecutive.
+
+[Source `@std/nms.nex:8`](../lib/nms.nex#L8)
+
+#### `std::nms::Candidate::id`
+
+```nex
+id: i64
+```
+
+[Source `@std/nms.nex:9`](../lib/nms.nex#L9)
+
+#### `std::nms::Candidate::score`
+
+```nex
+score: f64
+```
+
+[Source `@std/nms.nex:10`](../lib/nms.nex#L10)
+
+#### `std::nms::Candidate::bbox`
+
+```nex
+bbox: list<f64>
+```
+
+[Source `@std/nms.nex:11`](../lib/nms.nex#L11)
+
+### `std::nms::select`
+
+```nex
+pub fn select(items: list<Candidate>, threshold: f64) -> list<i64>
+```
+
+Return IDs in descending score order. Equal scores preserve input order.
+Suppress when IoU >= threshold. Round coordinates and side lengths to binary32.
+
+**Example**
+
+~~~nex
+let a = Candidate(7, 0.9, [0.0, 0.0, 3.0, 1.0]);
+let b = Candidate(9, 0.8, [1.0, 0.0, 4.0, 1.0]);
+assert(select([b, a], 0.5) == [7]);
+~~~
+
+[Source `@std/nms.nex:74`](../lib/nms.nex#L74)
 
 ## `std::option`
 
@@ -8130,6 +9138,676 @@ pub fn size<T>(stack: Stack<T>) -> i64
 ```
 
 [Source `@std/stack.nex:43`](../lib/stack.nex#L43)
+
+## `std::storage`
+
+Growable packed vectors and reusable containers with one execution owner.
+
+Import from `std/storage.nex`.
+
+### `std::storage::Arena`
+
+```nex
+pub struct Arena
+```
+
+Reusable offset-based scratch storage.
+
+[Source `@std/storage.nex:29`](../lib/storage.nex#L29)
+
+#### `std::storage::Arena::owner`
+
+```nex
+owner: cell<i64>
+```
+
+[Source `@std/storage.nex:30`](../lib/storage.nex#L30)
+
+### `std::storage::Deque`
+
+```nex
+pub struct Deque
+```
+
+Double-ended integer queue.
+
+[Source `@std/storage.nex:24`](../lib/storage.nex#L24)
+
+#### `std::storage::Deque::owner`
+
+```nex
+owner: cell<i64>
+```
+
+[Source `@std/storage.nex:25`](../lib/storage.nex#L25)
+
+### `std::storage::IntMap`
+
+```nex
+pub struct IntMap
+```
+
+Mutable signed key and value table.
+
+[Source `@std/storage.nex:19`](../lib/storage.nex#L19)
+
+#### `std::storage::IntMap::owner`
+
+```nex
+owner: cell<i64>
+```
+
+[Source `@std/storage.nex:20`](../lib/storage.nex#L20)
+
+### `std::storage::Row4`
+
+```nex
+pub struct Row4
+```
+
+Four binary32 components stored in a single row.
+
+[Source `@std/storage.nex:11`](../lib/storage.nex#L11)
+
+#### `std::storage::Row4::x`
+
+```nex
+x: f64
+```
+
+[Source `@std/storage.nex:12`](../lib/storage.nex#L12)
+
+#### `std::storage::Row4::y`
+
+```nex
+y: f64
+```
+
+[Source `@std/storage.nex:13`](../lib/storage.nex#L13)
+
+#### `std::storage::Row4::z`
+
+```nex
+z: f64
+```
+
+[Source `@std/storage.nex:14`](../lib/storage.nex#L14)
+
+#### `std::storage::Row4::w`
+
+```nex
+w: f64
+```
+
+[Source `@std/storage.nex:15`](../lib/storage.nex#L15)
+
+### `std::storage::Vector`
+
+```nex
+pub struct Vector<T>
+```
+
+Storage is owned by the invocation. Copies share one cell and lifetime.
+
+[Source `@std/storage.nex:6`](../lib/storage.nex#L6)
+
+#### `std::storage::Vector::owner`
+
+```nex
+owner: cell<i64>
+```
+
+[Source `@std/storage.nex:7`](../lib/storage.nex#L7)
+
+### `std::storage::arena`
+
+```nex
+pub fn arena(capacity: i64) -> result<Arena> !{state}
+```
+
+Create empty Arena storage with a starting capacity.
+
+[Source `@std/storage.nex:275`](../lib/storage.nex#L275)
+
+### `std::storage::arena_alloc`
+
+```nex
+pub fn arena_alloc(v: Arena, size: i64, alignment: i64) -> result<i64> !{state}
+```
+
+Reserve zeroed bytes with an aligned offset. Alignment must be a power of two through 4096.
+
+[Source `@std/storage.nex:295`](../lib/storage.nex#L295)
+
+### `std::storage::arena_close`
+
+```nex
+pub fn arena_close(v: Arena) -> result<bool> !{state}
+```
+
+Release storage and close aliases.
+
+[Source `@std/storage.nex:290`](../lib/storage.nex#L290)
+
+### `std::storage::arena_freeze`
+
+```nex
+pub fn arena_freeze(v: Arena) -> result<bytes> !{state}
+```
+
+Publish all allocated bytes including zero padding and invalidate offsets.
+
+[Source `@std/storage.nex:310`](../lib/storage.nex#L310)
+
+### `std::storage::arena_get`
+
+```nex
+pub fn arena_get(v: Arena, index: i64) -> result<i64> !{state}
+```
+
+Read an allocated byte.
+
+[Source `@std/storage.nex:300`](../lib/storage.nex#L300)
+
+### `std::storage::arena_length`
+
+```nex
+pub fn arena_length(v: Arena) -> result<i64> !{state}
+```
+
+Count live entries or bytes.
+
+[Source `@std/storage.nex:280`](../lib/storage.nex#L280)
+
+### `std::storage::arena_put`
+
+```nex
+pub fn arena_put(v: Arena, index: i64, value: i64) -> result<bool> !{state}
+```
+
+Set an allocated byte.
+
+[Source `@std/storage.nex:305`](../lib/storage.nex#L305)
+
+### `std::storage::arena_reset`
+
+```nex
+pub fn arena_reset(v: Arena) -> result<bool> !{state}
+```
+
+Clear the contents and keep capacity.
+
+[Source `@std/storage.nex:285`](../lib/storage.nex#L285)
+
+### `std::storage::back`
+
+```nex
+pub fn back(v: Deque) -> result<i64> !{state}
+```
+
+Read the back without removal.
+
+[Source `@std/storage.nex:270`](../lib/storage.nex#L270)
+
+### `std::storage::capacity`
+
+```nex
+pub fn capacity<T>(v: Vector<T>) -> result<i64> !{state}
+```
+
+Number of slots available before growth.
+
+[Source `@std/storage.nex:50`](../lib/storage.nex#L50)
+
+### `std::storage::clear`
+
+```nex
+pub fn clear<T>(v: Vector<T>) -> result<bool> !{state}
+```
+
+Drop initialized elements and keep the allocation.
+
+[Source `@std/storage.nex:55`](../lib/storage.nex#L55)
+
+### `std::storage::close`
+
+```nex
+pub fn close<T>(v: Vector<T>) -> result<bool> !{state}
+```
+
+Release the owner and invalidate aliases.
+
+[Source `@std/storage.nex:60`](../lib/storage.nex#L60)
+
+### `std::storage::component`
+
+```nex
+pub fn component(v: Vector<Row4>, row: i64, column: i64) -> result<f64> !{state}
+```
+
+Read one component without materializing the row.
+
+[Source `@std/storage.nex:175`](../lib/storage.nex#L175)
+
+### `std::storage::deque`
+
+```nex
+pub fn deque(capacity: i64) -> result<Deque> !{state}
+```
+
+Create empty Deque storage with a starting capacity.
+
+[Source `@std/storage.nex:225`](../lib/storage.nex#L225)
+
+### `std::storage::deque_close`
+
+```nex
+pub fn deque_close(v: Deque) -> result<bool> !{state}
+```
+
+Release storage and close aliases.
+
+[Source `@std/storage.nex:240`](../lib/storage.nex#L240)
+
+### `std::storage::deque_length`
+
+```nex
+pub fn deque_length(v: Deque) -> result<i64> !{state}
+```
+
+Count live entries or bytes.
+
+[Source `@std/storage.nex:230`](../lib/storage.nex#L230)
+
+### `std::storage::deque_reset`
+
+```nex
+pub fn deque_reset(v: Deque) -> result<bool> !{state}
+```
+
+Clear the contents and keep capacity.
+
+[Source `@std/storage.nex:235`](../lib/storage.nex#L235)
+
+### `std::storage::emplace4`
+
+```nex
+pub fn emplace4(v: Vector<Row4>, x: f64, y: f64, z: f64, w: f64) -> result<i64> !{state}
+```
+
+Validate and construct a 16-byte row directly at the end of a vector.
+
+[Source `@std/storage.nex:170`](../lib/storage.nex#L170)
+
+### `std::storage::freeze_f32`
+
+```nex
+pub fn freeze_f32(v: Vector<d::F32>) -> result<d::F32> !{state}
+```
+
+Move the F32 buffer into immutable storage and close all aliases.
+
+[Source `@std/storage.nex:85`](../lib/storage.nex#L85)
+
+### `std::storage::freeze_i32`
+
+```nex
+pub fn freeze_i32(v: Vector<d::I32>) -> result<d::I32> !{state}
+```
+
+Move the I32 buffer into immutable storage and close all aliases.
+
+[Source `@std/storage.nex:110`](../lib/storage.nex#L110)
+
+### `std::storage::freeze_i8`
+
+```nex
+pub fn freeze_i8(v: Vector<d::I8>) -> result<d::I8> !{state}
+```
+
+Move the I8 buffer into immutable storage and close all aliases.
+
+[Source `@std/storage.nex:160`](../lib/storage.nex#L160)
+
+### `std::storage::freeze_rows4`
+
+```nex
+pub fn freeze_rows4(v: Vector<Row4>) -> result<d::F32> !{state}
+```
+
+Transfer the rows as a contiguous row-major F32 array.
+
+[Source `@std/storage.nex:180`](../lib/storage.nex#L180)
+
+### `std::storage::freeze_u8`
+
+```nex
+pub fn freeze_u8(v: Vector<d::U8>) -> result<d::U8> !{state}
+```
+
+Move the U8 buffer into immutable storage and close all aliases.
+
+[Source `@std/storage.nex:135`](../lib/storage.nex#L135)
+
+### `std::storage::front`
+
+```nex
+pub fn front(v: Deque) -> result<i64> !{state}
+```
+
+Read the front without removal.
+
+[Source `@std/storage.nex:255`](../lib/storage.nex#L255)
+
+### `std::storage::get_f32`
+
+```nex
+pub fn get_f32(v: Vector<d::F32>, index: i64) -> result<f64> !{state}
+```
+
+Read a checked F32 element.
+
+[Source `@std/storage.nex:75`](../lib/storage.nex#L75)
+
+### `std::storage::get_i32`
+
+```nex
+pub fn get_i32(v: Vector<d::I32>, index: i64) -> result<i64> !{state}
+```
+
+Read a checked I32 element.
+
+[Source `@std/storage.nex:100`](../lib/storage.nex#L100)
+
+### `std::storage::get_i8`
+
+```nex
+pub fn get_i8(v: Vector<d::I8>, index: i64) -> result<i64> !{state}
+```
+
+Read a checked I8 element.
+
+[Source `@std/storage.nex:150`](../lib/storage.nex#L150)
+
+### `std::storage::get_u8`
+
+```nex
+pub fn get_u8(v: Vector<d::U8>, index: i64) -> result<i64> !{state}
+```
+
+Read a checked U8 element.
+
+[Source `@std/storage.nex:125`](../lib/storage.nex#L125)
+
+### `std::storage::int_map`
+
+```nex
+pub fn int_map(capacity: i64) -> result<IntMap> !{state}
+```
+
+Create empty IntMap storage with a starting capacity.
+
+[Source `@std/storage.nex:185`](../lib/storage.nex#L185)
+
+### `std::storage::length`
+
+```nex
+pub fn length<T>(v: Vector<T>) -> result<i64> !{state}
+```
+
+Number of initialized elements.
+
+[Source `@std/storage.nex:45`](../lib/storage.nex#L45)
+
+### `std::storage::map_close`
+
+```nex
+pub fn map_close(v: IntMap) -> result<bool> !{state}
+```
+
+Release storage and close aliases.
+
+[Source `@std/storage.nex:200`](../lib/storage.nex#L200)
+
+### `std::storage::map_erase`
+
+```nex
+pub fn map_erase(v: IntMap, key: i64) -> result<bool> !{state}
+```
+
+Remove a key and report whether it existed.
+
+[Source `@std/storage.nex:215`](../lib/storage.nex#L215)
+
+### `std::storage::map_get`
+
+```nex
+pub fn map_get(v: IntMap, key: i64) -> result<i64> !{state}
+```
+
+Read a value or report E_NOT_FOUND.
+
+[Source `@std/storage.nex:210`](../lib/storage.nex#L210)
+
+### `std::storage::map_has`
+
+```nex
+pub fn map_has(v: IntMap, key: i64) -> result<bool> !{state}
+```
+
+Test key membership.
+
+[Source `@std/storage.nex:220`](../lib/storage.nex#L220)
+
+### `std::storage::map_length`
+
+```nex
+pub fn map_length(v: IntMap) -> result<i64> !{state}
+```
+
+Count live entries or bytes.
+
+[Source `@std/storage.nex:190`](../lib/storage.nex#L190)
+
+### `std::storage::map_reset`
+
+```nex
+pub fn map_reset(v: IntMap) -> result<bool> !{state}
+```
+
+Clear the contents and keep capacity.
+
+[Source `@std/storage.nex:195`](../lib/storage.nex#L195)
+
+### `std::storage::map_set`
+
+```nex
+pub fn map_set(v: IntMap, key: i64, value: i64) -> result<bool> !{state}
+```
+
+Return true on insertion and false on replacement.
+
+[Source `@std/storage.nex:205`](../lib/storage.nex#L205)
+
+### `std::storage::pop_back`
+
+```nex
+pub fn pop_back(v: Deque) -> result<i64> !{state}
+```
+
+Remove from the back or report E_EMPTY.
+
+[Source `@std/storage.nex:265`](../lib/storage.nex#L265)
+
+### `std::storage::pop_front`
+
+```nex
+pub fn pop_front(v: Deque) -> result<i64> !{state}
+```
+
+Remove from the front or report E_EMPTY.
+
+[Source `@std/storage.nex:250`](../lib/storage.nex#L250)
+
+### `std::storage::push_back`
+
+```nex
+pub fn push_back(v: Deque, value: i64) -> result<bool> !{state}
+```
+
+Insert at the back.
+
+[Source `@std/storage.nex:260`](../lib/storage.nex#L260)
+
+### `std::storage::push_f32`
+
+```nex
+pub fn push_f32(v: Vector<d::F32>, value: f64) -> result<i64> !{state}
+```
+
+Append a checked F32 value and return its position.
+
+[Source `@std/storage.nex:70`](../lib/storage.nex#L70)
+
+### `std::storage::push_front`
+
+```nex
+pub fn push_front(v: Deque, value: i64) -> result<bool> !{state}
+```
+
+Insert at the front.
+
+[Source `@std/storage.nex:245`](../lib/storage.nex#L245)
+
+### `std::storage::push_i32`
+
+```nex
+pub fn push_i32(v: Vector<d::I32>, value: i64) -> result<i64> !{state}
+```
+
+Append a checked I32 value and return its position.
+
+[Source `@std/storage.nex:95`](../lib/storage.nex#L95)
+
+### `std::storage::push_i8`
+
+```nex
+pub fn push_i8(v: Vector<d::I8>, value: i64) -> result<i64> !{state}
+```
+
+Append a checked I8 value and return its position.
+
+[Source `@std/storage.nex:145`](../lib/storage.nex#L145)
+
+### `std::storage::push_u8`
+
+```nex
+pub fn push_u8(v: Vector<d::U8>, value: i64) -> result<i64> !{state}
+```
+
+Append a checked U8 value and return its position.
+
+[Source `@std/storage.nex:120`](../lib/storage.nex#L120)
+
+### `std::storage::put_f32`
+
+```nex
+pub fn put_f32(v: Vector<d::F32>, index: i64, value: f64) -> result<bool> !{state}
+```
+
+Update one F32 element without rebuilding the vector.
+
+[Source `@std/storage.nex:80`](../lib/storage.nex#L80)
+
+### `std::storage::put_i32`
+
+```nex
+pub fn put_i32(v: Vector<d::I32>, index: i64, value: i64) -> result<bool> !{state}
+```
+
+Update one I32 element without rebuilding the vector.
+
+[Source `@std/storage.nex:105`](../lib/storage.nex#L105)
+
+### `std::storage::put_i8`
+
+```nex
+pub fn put_i8(v: Vector<d::I8>, index: i64, value: i64) -> result<bool> !{state}
+```
+
+Update one I8 element without rebuilding the vector.
+
+[Source `@std/storage.nex:155`](../lib/storage.nex#L155)
+
+### `std::storage::put_u8`
+
+```nex
+pub fn put_u8(v: Vector<d::U8>, index: i64, value: i64) -> result<bool> !{state}
+```
+
+Update one U8 element without rebuilding the vector.
+
+[Source `@std/storage.nex:130`](../lib/storage.nex#L130)
+
+### `std::storage::reserve`
+
+```nex
+pub fn reserve<T>(v: Vector<T>, capacity: i64) -> result<bool> !{state}
+```
+
+Reserve at least this many elements without changing length.
+
+[Source `@std/storage.nex:40`](../lib/storage.nex#L40)
+
+### `std::storage::rows4_f32`
+
+```nex
+pub fn rows4_f32(capacity: i64) -> result<Vector<Row4>> !{state}
+```
+
+Reserve rows of four binary32 components each.
+
+[Source `@std/storage.nex:165`](../lib/storage.nex#L165)
+
+### `std::storage::vector_f32`
+
+```nex
+pub fn vector_f32(capacity: i64) -> result<Vector<d::F32>> !{state}
+```
+
+Allocate an empty F32 vector with the requested initial capacity.
+
+[Source `@std/storage.nex:65`](../lib/storage.nex#L65)
+
+### `std::storage::vector_i32`
+
+```nex
+pub fn vector_i32(capacity: i64) -> result<Vector<d::I32>> !{state}
+```
+
+Allocate an empty I32 vector with the requested initial capacity.
+
+[Source `@std/storage.nex:90`](../lib/storage.nex#L90)
+
+### `std::storage::vector_i8`
+
+```nex
+pub fn vector_i8(capacity: i64) -> result<Vector<d::I8>> !{state}
+```
+
+Allocate an empty I8 vector with the requested initial capacity.
+
+[Source `@std/storage.nex:140`](../lib/storage.nex#L140)
+
+### `std::storage::vector_u8`
+
+```nex
+pub fn vector_u8(capacity: i64) -> result<Vector<d::U8>> !{state}
+```
+
+Allocate an empty U8 vector with the requested initial capacity.
+
+[Source `@std/storage.nex:115`](../lib/storage.nex#L115)
 
 ## `std::tcp`
 

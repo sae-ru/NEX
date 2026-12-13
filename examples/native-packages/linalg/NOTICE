@@ -1,0 +1,2 @@
+NEX linear algebra adapter, distributed under the SDK's MIT license.
+Uses Eigen and an operator-provided OpenBLAS library. Include their distribution notices when shipping binaries.

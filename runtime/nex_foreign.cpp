@@ -50,6 +50,7 @@ uint64_t integer(const J &value,const char *code){if(!value.is_number_integer()|
 J parse(const std::string &text,const char *code){try{validateJSONText(text);return J::parse(text);}catch(const DataError&){invalid(code,"invalid or excessive foreign JSON");}catch(const J::exception&){invalid(code,"invalid foreign JSON");}}
 struct Binding {
   std::string library,name,pin;ForeignSignature signature;
+  ForeignFunction standalone; // owner thread only, never a request binding
   Binding(std::string library,std::string name,std::string pin,ForeignSignature signature)
       :library(std::move(library)),name(std::move(name)),pin(std::move(pin)),signature(std::move(signature)){}
 };
@@ -67,7 +68,7 @@ struct State {
   ResourceDomain resources;
   ResourceDomain transports{2};
   std::mutex metadataMutex;
-  uint64_t metadata=0;std::map<std::string,std::shared_ptr<Binding>> bindings;
+  uint64_t metadata=0;std::map<std::string,std::shared_ptr<Binding>,std::less<>> bindings;
   State(std::shared_ptr<ForeignLibraries> libraries,ForeignScopeLimits limits):libraries(std::move(libraries)),limits(limits),modules(this->libraries->moduleLimit()),resources(this->libraries->resourceLimit()){}
   void check()const{if(!active.load())invalid("E_FFI_SCOPE","foreign scope has ended");if(thread!=std::this_thread::get_id())invalid("E_FFI_THREAD","foreign context belongs to another thread");}
 };
@@ -76,13 +77,13 @@ std::shared_ptr<State> current(){
   while(!contexts.empty()){auto state=contexts.back().lock();if(state&&state->active.load()){state->check();return state;}contexts.pop_back();}
   invalid("E_FFI_GRANT","foreign calls require an explicit host scope");
 }
-std::shared_ptr<Binding> resolve(const std::shared_ptr<State> &state,const std::string &text){
+std::shared_ptr<Binding> resolve(const std::shared_ptr<State> &state,std::string_view text){
   if(text.size()>1048576)invalid("E_FFI_LIMIT","foreign binding exceeds 1 MiB");
   std::lock_guard lock(state->metadataMutex);
   if(auto found=state->bindings.find(text);found!=state->bindings.end())return found->second;
   if(state->bindings.size()>=state->limits.bindings||text.size()>state->limits.metadataBytes-state->metadata)
     invalid("E_FFI_LIMIT","foreign binding cache budget exceeded");
-  auto selected=binding(text);state->bindings.emplace(text,selected);state->metadata+=text.size();return selected;
+  auto selected=binding(std::string(text));state->bindings.emplace(text,selected);state->metadata+=text.size();return selected;
 }
 }
 std::shared_ptr<ForeignLibraries> loadForeignLibraries(const std::string &configuration){
@@ -179,15 +180,35 @@ ForeignFunction CapturedForeignScope::bind(const std::string &text,std::function
   auto selected=resolve(impl->state,text);
   return impl->state->libraries->bindWithResourceScope(selected->library,selected->name,selected->signature,selected->pin,impl->access,std::move(checked));
 }
-Value invokeScopedForeign(const std::string &description,std::span<const Value> arguments,std::function<void()> poll){
+Value invokeScopedForeign(std::string_view description,std::span<const Value> arguments,std::function<void()> poll){
   auto state=current();if(description.size()>1048576)invalid("E_FFI_LIMIT","foreign binding exceeds 1 MiB");
-  if(arguments.size()>4096)invalid("E_FFI_LIMIT","foreign argument pack exceeds 4096 values");auto text=description;
+  if(arguments.size()>4096)invalid("E_FFI_LIMIT","foreign argument pack exceeds 4096 values");
   // Inputs and callback storage must survive a poll destroying caller wrappers.
-  std::vector<Value> retained(arguments.begin(),arguments.end());
+  Value single;
+  std::vector<Value> many;
+  if(arguments.size()==1){
+    single=arguments[0];
+    arguments={&single,1};
+  }else if(!arguments.empty()){
+    many.assign(arguments.begin(),arguments.end());
+    arguments=many;
+  }
+  auto selected=resolve(state,description);
+  // A standalone scope fixes its grants and pin. A call still acquires a
+  // live lease each time. Request-bound resources and callback hosts must
+  // bind in their own domain and preserve the full polling sequence.
+  if(!poll && !resource_detail::requestBinder && !selected->signature.hasResources()){
+    auto function=selected->standalone;
+    if(!function.isOpen()){
+      function=state->libraries->bind(selected->library,selected->name,selected->signature,
+                                      selected->pin,[state]{state->check();});
+      selected->standalone=function;
+    }
+    return function.invoke(arguments,[state]{state->check();},state->limits.call);
+  }
   auto checked=[state,poll=std::move(poll)]{state->check();if(poll)poll();state->check();};
-  auto selected=resolve(state,text);
   auto function=state->libraries->bind(selected->library,selected->name,selected->signature,selected->pin,checked);
-  return function.invokeWithResourceScope(retained,state->resources.access(),checked,state->limits.call);
+  return function.invokeWithResourceScope(arguments,state->resources.access(),checked,state->limits.call);
 }
 void resetForeignScopes()noexcept{
   while(!contexts.empty()){auto state=contexts.back().lock();contexts.pop_back();if(state){state->active=false;state->resources.revoke();state->modules.revoke();state->libraries->revoke();}}

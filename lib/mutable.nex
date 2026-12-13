@@ -1,0 +1,164 @@
+/// Mutable collections for application-defined values in the current owner context.
+module std::mutable;
+import "./hash_map.nex" as dict;
+
+/// A growable indexed sequence and deque. Copies of this handle share writes.
+pub struct Vector<T> {
+  root: cell<list<T>>;
+}
+
+/// A mutable table with explicit pure hashing and equality.
+pub struct Map<K, V> {
+  root: cell<list<list<dict::Entry<K, V>>>>;
+  count: cell<i64>;
+  hash: fn(K) -> i64;
+  equal: fn(K, K) -> bool;
+}
+
+/// Start with an empty sequence.
+pub fn vector<T>() -> Vector<T> !{state} {
+  let empty: list<T> = [];
+  return Vector<T>(cell_new(empty));
+}
+
+/// Read the current number of elements.
+pub fn length<T>(v: Vector<T>) -> i64 !{state} {
+  return unwrap(mutable_len(v.root));
+}
+
+/// Append one value.
+pub fn push_back<T>(v: Vector<T>, item: T) -> unit !{state} {
+  assert(unwrap(mutable_append(v.root, item)));
+}
+
+/// Prepend one value.
+pub fn push_front<T>(v: Vector<T>, item: T) -> unit !{state} {
+  assert(unwrap(mutable_prepend(v.root, item)));
+}
+
+/// Remove the first element or return E_EMPTY.
+pub fn pop_front<T>(v: Vector<T>) -> result<T> !{state} {
+  return mutable_shift(v.root);
+}
+
+/// Remove the last element or return E_EMPTY.
+pub fn pop_back<T>(v: Vector<T>) -> result<T> !{state} {
+  return mutable_pop(v.root);
+}
+
+/// Read by zero-based position.
+pub fn at<T>(v: Vector<T>, index: i64) -> result<T> !{state} {
+  return mutable_at(v.root, index);
+}
+
+/// Replace one element. A failed operation leaves the old sequence intact.
+pub fn put<T>(v: Vector<T>, index: i64, value: T) -> result<bool> !{state} {
+  return mutable_put(v.root, index, value);
+}
+
+/// Take an immutable list snapshot in logical order.
+pub fn snapshot<T>(v: Vector<T>) -> list<T> !{state} {
+  return unwrap(mutable_snapshot(v.root));
+}
+
+/// Release the current root without changing previous snapshots.
+pub fn clear<T>(v: Vector<T>) -> unit !{state} {
+  assert(unwrap(mutable_clear(v.root)));
+}
+
+/// Keys considered equal must produce the same hash.
+pub fn table<K, V>(hash: fn(K) -> i64, equal: fn(K, K) -> bool) -> Map<K, V> !{state} {
+  let empty: list<list<dict::Entry<K, V>>> = [];
+  return Map<K, V>(cell_new(empty), cell_new(0), hash, equal);
+}
+
+/// Number of distinct keys.
+pub fn map_length<K, V>(m: Map<K, V>) -> i64 !{state} {
+  return cell_read(m.count);
+}
+
+fn bucket<K, V>(m: Map<K, V>, code: i64) -> list<dict::Entry<K, V>> !{state} {
+  let found = mutable_lookup(m.root, code);
+  if is_ok(found) {
+    return unwrap(found);
+  }
+  assert(error_code(found) == "E_NOT_FOUND");
+  return [];
+}
+
+fn find_key<K, V>(items: list<dict::Entry<K, V>>, key: K, equal: fn(K, K) -> bool) -> i64 {
+  var i = 0;
+  while i < len(items) {
+    if equal(items[i].key, key) {
+      return i;
+    }
+    i = i + 1;
+  }
+  return -1;
+}
+
+/// Insert or replace a value using the supplied key policy.
+pub fn map_put<K, V>(m: Map<K, V>, key: K, value: V) -> unit !{state} {
+  let hash = m.hash;
+  let code = hash(key);
+  let items = bucket(m, code);
+  let index = find_key(items, key, m.equal);
+  let entry = dict::Entry<K, V>(key, value);
+  if index < 0 {
+    assert(unwrap(mutable_upsert(m.root, code, push(items, entry))));
+    cell_write(m.count, cell_read(m.count) + 1);
+  } else {
+    assert(unwrap(mutable_upsert(m.root, code, set(items, index, entry))));
+  }
+}
+
+/// Look up one key.
+pub fn map_get<K, V>(m: Map<K, V>, key: K) -> result<V> !{state} {
+  let hash = m.hash;
+  let items = bucket(m, hash(key));
+  let index = find_key(items, key, m.equal);
+  if index < 0 {
+    return err<V>("E_NOT_FOUND", "hash map key not found");
+  }
+  return ok(items[index].value);
+}
+
+/// Test key membership.
+pub fn map_has<K, V>(m: Map<K, V>, key: K) -> bool !{state} {
+  return is_ok(map_get(m, key));
+}
+
+/// Remove a key if present.
+pub fn map_remove<K, V>(m: Map<K, V>, key: K) -> unit !{state} {
+  let hash = m.hash;
+  let code = hash(key);
+  let items = bucket(m, code);
+  let index = find_key(items, key, m.equal);
+  if index >= 0 {
+    if len(items) == 1 {
+      assert(unwrap(mutable_erase(m.root, code)));
+    } else {
+      var keep: list<dict::Entry<K, V>> = [];
+      var i = 0;
+      while i < len(items) {
+        if i != index {
+          keep = push(keep, items[i]);
+        }
+        i = i + 1;
+      }
+      assert(unwrap(mutable_upsert(m.root, code, keep)));
+    }
+    cell_write(m.count, cell_read(m.count) - 1);
+  }
+}
+
+/// Snapshot the table in its deterministic traversal order.
+pub fn entries<K, V>(m: Map<K, V>) -> list<dict::Entry<K, V>> !{state} {
+  var result_items: list<dict::Entry<K, V>> = [];
+  for items in unwrap(mutable_buckets(m.root)) {
+    for entry in items {
+      result_items = push(result_items, entry);
+    }
+  }
+  return result_items;
+}

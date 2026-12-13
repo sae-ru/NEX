@@ -87,7 +87,7 @@ Options options(int argc,char **argv) {
         o.flags.insert(a);
       }else{
         if(i+1==argc)throw Error("E_OPTION",definition->restrictionMessage.empty()?"missing value for "+a:definition->restrictionMessage);
-        if(o.values.contains(a)&&(definition->unique||a.starts_with("--task-")||o.command=="cost"||o.command=="explain"||o.command=="dep"||o.command=="sample"||o.command=="prompt"))
+        if(o.values.contains(a)&&(definition->unique||a.starts_with("--task-")||o.command=="cost"||o.command=="explain"||o.command=="dep"||o.command=="bindgen"||o.command=="openapi"||o.command=="sample"||o.command=="prompt"))
           throw Error("E_OPTION",definition->restrictionMessage.empty()?"duplicate option "+a:definition->restrictionMessage);
         o.values[a]=argv[++i];
       }
@@ -447,6 +447,10 @@ int run(const Options &o) {
       "--nex",o.compiler,"--language",language,"--catalogue",resourceFile("llm/api-recipes.json"),
       "--limit="+o.get("--limit","2"),"--task="+o.positional.front()};
     if(project)args.insert(args.end(),{"--project",root.string()});
+    if(o.values.contains("--registry")){
+      if(o.get("--registry").empty())throw Error("E_OPTION","find requires a registry directory or HTTPS root");
+      args.push_back("--registry="+o.get("--registry"));
+    }
     if(o.has("--json"))args.push_back("--json");
     return execute(args);
   }
@@ -475,23 +479,41 @@ int run(const Options &o) {
     args.insert(args.end(),o.extra.begin(),o.extra.end());
     return execute(args);
   }
+  if(o.command=="bindgen"||o.command=="openapi"){
+    const bool bindings=o.command=="bindgen";
+    if(o.positional.size()!=1||!o.extra.empty()||o.get("--directory").empty()||
+       (!bindings&&(o.get("--name").empty()||o.get("--version").empty()))||
+       std::any_of(o.flags.begin(),o.flags.end(),[](const auto &flag){return flag!="--json";})||
+       std::any_of(o.values.begin(),o.values.end(),[&](const auto &item){
+         return item.second.empty()||(item.first!="--directory"&&
+           (bindings?item.first!="--output":(item.first!="--name"&&item.first!="--version")));
+       }))
+      throw Error("E_OPTION",bindings?"bindgen requires CONFIG.json --directory REGISTRY":
+                  "openapi requires SPEC.json --name NAME --version VERSION --directory REGISTRY");
+    std::vector<std::string> args{pythonProgram(),"-I","-B","-X","utf8",
+      resourceFile(bindings?"tools/nex_bindgen.py":"tools/nex_openapi.py"),"--nex",o.compiler};
+    for(const auto &[key,value]:o.values)args.push_back(key+"="+value);
+    if(o.has("--json"))args.push_back("--json");
+    args.insert(args.end(),{"--",o.positional.front()});
+    return execute(args);
+  }
   if(o.command=="dep"){
     auto mode=o.get("--kind");
     size_t firstArgument=0;
     if(mode.empty()&&!o.positional.empty()){mode=o.positional[0];firstArgument=1;}
-    if((mode!="add"&&mode!="restore"&&mode!="verify")||
-       o.positional.size()!=firstArgument+(mode=="add"?1:0)||!o.extra.empty()||
+    if((mode!="add"&&mode!="restore"&&mode!="verify"&&mode!="host")||
+       o.positional.size()!=firstArgument+((mode=="add"||mode=="host")?1:0)||!o.extra.empty()||
        std::any_of(o.flags.begin(),o.flags.end(),[](const auto &flag){return flag!="--json";})||
        std::any_of(o.values.begin(),o.values.end(),[](const auto &item){
-         return item.second.empty()||(item.first!="--kind"&&item.first!="--registry"&&item.first!="--directory");
+         return item.second.empty()||(item.first!="--kind"&&item.first!="--registry"&&item.first!="--directory"&&item.first!="--sha256");
        }))
-      throw Error("E_OPTION","dep requires add NAME@VERSION, restore or verify");
+      throw Error("E_OPTION","dep requires add NAME@VERSION, restore, verify or host NAME[,NAME...]");
     validateProjectMetadata(fs::absolute(o.get("--directory",".")).string());
     std::vector<std::string> args{pythonProgram(),"-I","-B","-X","utf8",resourceFile("tools/nex_dep.py"),"--kind",mode};
     if(o.has("--json"))args.push_back("--json");
-    for(const auto &name:{"--directory","--registry"})
+    for(const auto &name:{"--directory","--registry","--sha256"})
       if(o.values.contains(name)){args.push_back(name);args.push_back(o.get(name));}
-    if(mode=="add"){args.push_back("--");args.push_back(o.positional[firstArgument]);}
+    if(mode=="add"||mode=="host"){args.push_back("--");args.push_back(o.positional[firstArgument]);}
     return execute(args);
   }
   if(o.command=="sample"){

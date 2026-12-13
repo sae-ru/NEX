@@ -1,0 +1,22 @@
+module catalog_test;
+import "catalog/client.nex" as books;
+import "std/http_client.nex" as http;
+
+server fn respond(req: http::Request) -> result<http::Response> !{task, ffi} {
+  assert(req.timeout_ms == 1500 && req.authority == "books");
+  if req.method == "GET" {
+    assert(req.url == "https://example.test/books/A%2FB?edition=2");
+    return ok(http::Response(200, [], utf8_bytes("{\"title\":\"NEX\"}"), "2", req.url));
+  }
+  assert(req.method == "POST" && req.url == "https://example.test/books");
+  assert(req.headers[0].name == "Content-Type");
+  assert(unwrap(decode_utf8(req.body)) == "{\"title\":\"NEX\"}");
+  return ok(http::Response(201, [], utf8_bytes("true"), "2", req.url));
+}
+
+server test fn roundtrip() -> unit !{task, ffi} {
+  let ctx: http::Client = http::client_context(respond);
+  let book: books::Book = unwrap(books::get_book(ctx, "books", "https://example.test", "A/B", 2, 1500));
+  assert(book.title == "NEX");
+  assert(unwrap(books::create_book(ctx, "books", "https://example.test", book, 1500)));
+}

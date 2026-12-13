@@ -20,7 +20,7 @@ class GPU {
  struct Buffer { id<MTLBuffer> memory; uint32_t dtype; uint64_t bytes; };
  id<MTLDevice> device=nil;
  id<MTLCommandQueue> queue=nil;
- id<MTLComputePipelineState> pipeline=nil,matmulPipeline=nil;
+ id<MTLComputePipelineState> pipeline=nil,matmulPipeline=nil,tilePipeline=nil;
  id<MTLBuffer> flags=nil;
  id<MTLCommandBuffer> active=nil;
  std::map<uint64_t,Buffer> buffers;
@@ -79,6 +79,29 @@ kernel void exact_matmul(device const uchar*a[[buffer(0)]],device const uchar*b[
  uint offset=4*i;out[offset]=uchar(lo);out[offset+1]=uchar(lo>>8);out[offset+2]=uchar(lo>>16);out[offset+3]=uchar(lo>>24);
  flags[i]=uchar(!fits);
 }
+// A 16 by 16 group loads 512 signed bytes per tile, then reuses them
+// across 4096 products. Tail threads still take part in both barriers.
+// The host selects this kernel only when k * 128 * 128 fits signed i32.
+kernel void tiled_matmul(device const char *a [[buffer(0)]], device const char *b [[buffer(1)]],
+ device int *out [[buffer(2)]], device uchar *flags [[buffer(3)]], constant uint4 &p [[buffer(4)]],
+ uint2 localID [[thread_position_in_threadgroup]], uint2 cell [[thread_position_in_grid]]) {
+ threadgroup char left[16][16];
+ threadgroup char right[16][16];
+ uint row=cell.y, col=cell.x, x=localID.x, y=localID.y;
+ int sum=0;
+ for(uint start=0;start<p.y;start+=16){
+  left[y][x]=(row<p.x && start+x<p.y)?a[row*p.y+start+x]:0;
+  right[y][x]=(start+y<p.y && col<p.z)?b[(start+y)*p.z+col]:0;
+  threadgroup_barrier(mem_flags::mem_threadgroup);
+  for(uint j=0;j<16;++j) sum+=int(left[y][j])*int(right[j][x]);
+  threadgroup_barrier(mem_flags::mem_threadgroup);
+ }
+ if(row<p.x && col<p.z){
+  uint index=row*p.z+col;
+  out[index]=sum;
+  flags[index]=0;
+ }
+}
 )MSL"];
   NSError *error=nil;id<MTLLibrary> library=[device newLibraryWithSource:source options:nil error:&error];
   if(!library)metalError(error,"Metal source compilation failed");
@@ -89,6 +112,10 @@ kernel void exact_matmul(device const uchar*a[[buffer(0)]],device const uchar*b[
   function=[library newFunctionWithName:@"exact_matmul"];require(function!=nil,"Metal matmul lookup failed");
   matmulPipeline=[device newComputePipelineStateWithFunction:function error:&error];
   if(!matmulPipeline)metalError(error,"Metal matmul pipeline creation failed");
+  function=[library newFunctionWithName:@"tiled_matmul"];
+  require(function!=nil,"Metal tiled matmul lookup failed");
+  tilePipeline=[device newComputePipelineStateWithFunction:function error:&error];
+  if(!tilePipeline)metalError(error,"Metal tiled matmul pipeline creation failed");
   flags=[device newBufferWithLength:maximumElements options:MTLResourceStorageModeShared];
   require(flags&&flags.storageMode==MTLStorageModeShared,"Metal session scratch allocation failed");
   std::fprintf(stderr,"NEXGPU_OPEN %u %llu\n",selected,static_cast<unsigned long long>(device.registryID));
@@ -105,7 +132,9 @@ kernel void exact_matmul(device const uchar*a[[buffer(0)]],device const uchar*b[
  Data runKernel(Buffer a,Buffer b,bool matrix,uint32_t scale,uint32_t m,uint32_t k,uint32_t n,
                 const std::function<void(uint32_t,bool)> &admitted){
   const uint64_t elements=matrix?uint64_t(m)*n:a.bytes,outputBytes=elements*(matrix?4:1);
-  id<MTLComputePipelineState> chosen=matrix?matmulPipeline:pipeline;
+  const bool tiled=matrix && m>=16 && n>=16 && k>=16 && k<=131071 &&
+                   tilePipeline.maxTotalThreadsPerThreadgroup>=256;
+  id<MTLComputePipelineState> chosen=tiled?tilePipeline:matrix?matmulPipeline:pipeline;
   capacity();id<MTLBuffer> output=[device newBufferWithLength:outputBytes options:MTLResourceStorageModeShared];
   require(output&&output.storageMode==MTLStorageModeShared,"Metal output allocation failed");
   id<MTLSharedEvent> gate=nil;std::thread gateThread;bool committed=false;
@@ -128,7 +157,10 @@ kernel void exact_matmul(device const uchar*a[[buffer(0)]],device const uchar*b[
    if(matrix){uint32_t parameters[]={m,k,n,uint32_t(elements)};[encoder setBytes:parameters length:sizeof(parameters) atIndex:4];}
    else{uint32_t parameters[]={scale,uint32_t(elements)};[encoder setBytes:parameters length:sizeof(parameters) atIndex:4];}
    auto threads=std::min(chosen.threadExecutionWidth,chosen.maxTotalThreadsPerThreadgroup);require(threads>0,"Metal returned no legal threadgroup size");
-   [encoder dispatchThreadgroups:MTLSizeMake((elements+threads-1)/threads,1,1) threadsPerThreadgroup:MTLSizeMake(threads,1,1)];
+   if(tiled)
+    [encoder dispatchThreadgroups:MTLSizeMake((n+15)/16,(m+15)/16,1) threadsPerThreadgroup:MTLSizeMake(16,16,1)];
+   else
+    [encoder dispatchThreadgroups:MTLSizeMake((elements+threads-1)/threads,1,1) threadsPerThreadgroup:MTLSizeMake(threads,1,1)];
    [encoder endEncoding];encoder=nil;
    auto completed=std::make_shared<std::atomic<unsigned>>(0);
    [active addCompletedHandler:^(id<MTLCommandBuffer>){completed->fetch_add(1);}];

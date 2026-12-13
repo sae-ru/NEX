@@ -2,6 +2,7 @@
 #include "nex_ffi_types.h"
 #include "nex_ffi_resources.h"
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cstring>
 #include <exception>
@@ -37,19 +38,64 @@ uint32_t kind(const Value &v){
   case Data::Failure:return NEX_FFI_FAILURE;case Data::Closure:return NEX_FFI_FUNCTION;
   case Data::File:return NEX_FFI_FILE;
   case Data::External:return NEX_FFI_EXTERNAL_RESOURCE;
-  case Data::TaskScope:case Data::Task:case Data::Channel:fail(NEX_FFI_TYPE);
+  case Data::TaskScope:case Data::Task:case Data::Channel:case Data::Cell:fail(NEX_FFI_TYPE);
   }
   fail(NEX_FFI_TYPE);
 }
 struct Entry { Value value;unsigned depth=0; };
+// Most synchronous calls create only a handful of references. Keep those
+// entries stable in the call itself. Large and highly dynamic calls retain
+// logarithmic lookup and the same combined reference budget.
+class CallRefs {
+  struct Slot { nex_ffi_ref key=0; Entry value; };
+  std::array<Slot,8> local;
+  size_t count=0;
+  std::map<nex_ffi_ref,Entry> extra;
+public:
+  size_t size()const noexcept{return count+extra.size();}
+  const Entry &get(nex_ffi_ref id)const{
+    require(id!=0,NEX_FFI_REF);
+    for(const auto &slot:local)if(slot.key==id)return slot.value;
+    auto i=extra.find(id);
+    require(i!=extra.end(),NEX_FFI_REF);
+    return i->second;
+  }
+  void emplace(nex_ffi_ref id,Entry value){
+    if(count<local.size()){
+      for(auto &slot:local)if(!slot.key){
+        slot.value=std::move(value);
+        slot.key=id;
+        ++count;
+        return;
+      }
+    }
+    extra.emplace(id,std::move(value));
+  }
+  void release(nex_ffi_ref id){
+    require(id!=0,NEX_FFI_REF);
+    for(auto &slot:local)if(slot.key==id){
+      auto retiring=std::move(slot.value);
+      slot.key=0;
+      --count;
+      return;
+    }
+    require(extra.erase(id)==1,NEX_FFI_REF);
+  }
+  void clear()noexcept{
+    for(auto &slot:local)slot=Slot{};
+    count=0;
+    extra.clear();
+  }
+};
 struct State {
   const std::thread::id owner=std::this_thread::get_id();
   ForeignCallLimits limits;
-  std::map<nex_ffi_ref,Entry> refs;
+  CallRefs refs;
   std::shared_ptr<TypedContext> types;
   std::shared_ptr<ResourceContext> resources;
   std::vector<ExternalResourceBorrow> borrows;
   std::map<const Data*,Value> borrowedBytes;
+  Value singleArgument;
   std::vector<Value> arguments;
   std::map<nex_ffi_type,size_t> typeRefs;
   std::map<size_t,nex_ffi_type> typeTokens;
@@ -60,7 +106,7 @@ struct State {
   unsigned creating=0;
   explicit State(ForeignCallLimits limits,std::function<void()> poll):limits(limits),poll(std::move(poll)){}
   void charge(uint64_t count){require(count<=limits.copiedBytes-copiedBytes,NEX_FFI_LIMIT);copiedBytes+=count;}
-  const Entry &entry(nex_ffi_ref ref) const {auto i=refs.find(ref);require(i!=refs.end(),NEX_FFI_REF);return i->second;}
+  const Entry &entry(nex_ffi_ref ref) const {return refs.get(ref);}
   Value read(nex_ffi_ref ref) const {return entry(ref).value;}
   TypedContext &typed(){require(bool(types),NEX_FFI_TYPE);return *types;}
   nex_ffi_type typeToken(size_t index){
@@ -77,32 +123,48 @@ struct State {
     require(!polling,NEX_FFI_REENTRANT);
     if(!poll)return;
     polling=true;
-    try{auto callback=poll;callback();polling=false;}
+    try{poll();polling=false;}
     catch(...){polling=false;hostTrap=std::current_exception();throw;}
   }
 };
 struct Registry { std::mutex mutex;std::map<nex_ffi_call,std::shared_ptr<State>> calls; };
 Registry &registry(){static Registry value;return value;}
+// Synchronous callbacks normally use the innermost call on this thread.
+// Nested calls restore their predecessor. Foreign threads and other IDs
+// still use the registry, including its lifetime and thread diagnostics.
+struct ActiveCall { nex_ffi_call id; State *state; };
+thread_local ActiveCall activeCall{};
 struct Registration {
+  ActiveCall previous=activeCall;
   nex_ffi_call id;
   Registration(const std::shared_ptr<State> &state):id(token()){
     auto &r=registry();std::lock_guard lock(r.mutex);r.calls.emplace(id,state);
+    activeCall={id,state.get()};
   }
   ~Registration(){
+    activeCall=previous;
     // A concurrent wrong-thread API lookup may still retain State. Never destroy
     // its managed values or a callback target while holding the registry mutex.
     std::shared_ptr<State> retained;auto &r=registry();
     {std::lock_guard lock(r.mutex);auto i=r.calls.find(id);if(i!=r.calls.end()){retained=std::move(i->second);r.calls.erase(i);}}
     // Lookups on other threads can retain State, but never read these owner-only
     // fields. Release payloads and callback targets on the invoking thread.
-    if(retained){retained->refs.clear();retained->arguments.clear();retained->borrows.clear();retained->borrowedBytes.clear();retained->resources.reset();retained->types.reset();retained->poll={};retained->hostTrap={};}
+    if(retained){retained->refs.clear();retained->singleArgument={};retained->arguments.clear();retained->borrows.clear();retained->borrowedBytes.clear();retained->resources.reset();retained->types.reset();retained->poll={};retained->hostTrap={};}
   }
 };
 template<class F> nex_ffi_status guarded(nex_ffi_call call,F body) noexcept {
-  std::shared_ptr<State> state;
+  State *state=activeCall.id==call?activeCall.state:nullptr;
+  std::shared_ptr<State> retained;
   try{
-    auto &r=registry();{std::lock_guard lock(r.mutex);auto i=r.calls.find(call);if(i==r.calls.end())return NEX_FFI_SCOPE;state=i->second;}
-    if(state->owner!=std::this_thread::get_id())return NEX_FFI_THREAD;
+    if(!state){
+      auto &r=registry();
+      std::lock_guard lock(r.mutex);
+      auto i=r.calls.find(call);
+      if(i==r.calls.end())return NEX_FFI_SCOPE;
+      retained=i->second;
+      if(retained->owner!=std::this_thread::get_id())return NEX_FFI_THREAD;
+      state=retained.get();
+    }
     if(state->hostTrap)return NEX_FFI_HOST_TRAP;
     if(state->operations==state->limits.operations)return NEX_FFI_LIMIT;
     ++state->operations;body(*state);return NEX_FFI_OK;
@@ -199,7 +261,7 @@ nex_ffi_status makeFailure(nex_ffi_call c,const uint8_t *code,uint64_t cn,const 
   output(o);auto a=importText(s,code,cn),b=importText(s,message,mn);s.charge(sizeof(Value));*o=s.add(failure(std::move(a),std::move(b)),1);
 });}
 nex_ffi_status retain(nex_ffi_call c,nex_ffi_ref r,nex_ffi_ref *o) noexcept {return guarded(c,[&](State &s){output(o);auto e=s.entry(r);*o=s.add(e.value,e.depth);});}
-nex_ffi_status release(nex_ffi_call c,nex_ffi_ref r) noexcept {return guarded(c,[&](State &s){auto i=s.refs.find(r);require(i!=s.refs.end(),NEX_FFI_REF);s.refs.erase(i);});}
+nex_ffi_status release(nex_ffi_call c,nex_ffi_ref r) noexcept {return guarded(c,[&](State &s){s.refs.release(r);});}
 nex_ffi_status poll(nex_ffi_call c) noexcept {return guarded(c,[](State &s){s.hostPoll();});}
 nex_ffi_status raiseTrap(nex_ffi_call c,const uint8_t *code,uint64_t codeSize,const uint8_t *message,uint64_t messageSize) noexcept {
   return guarded(c,[&](State &s){
@@ -280,13 +342,27 @@ Value invoke(nex_ffi_callback_v1 callback,std::span<const Value> arguments,void 
   if(arguments.size()>4096||arguments.size()>limits.references)throw DataError("E_FFI_LIMIT","too many foreign arguments");
   using namespace foreign_detail;
   try{
-    auto state=std::make_shared<State>(limits,std::move(poll));std::vector<nex_ffi_ref> refs;refs.reserve(arguments.size());
-    for(const auto &value:arguments)refs.push_back(state->add(value));
-    state->types=std::move(types);state->resources=std::move(resources);if(state->types)state->arguments.assign(arguments.begin(),arguments.end());
+    auto state=std::make_shared<State>(limits,std::move(poll));
+    std::array<nex_ffi_ref,8> local;
+    std::vector<nex_ffi_ref> extra;
+    if(arguments.size()>local.size())extra.resize(arguments.size());
+    auto *refs=arguments.empty()?nullptr:(extra.empty()?local.data():extra.data());
+    for(size_t i=0;i<arguments.size();++i)refs[i]=state->add(arguments[i]);
+    state->types=std::move(types);
+    state->resources=std::move(resources);
+    if(state->types){
+      if(arguments.size()==1){
+        state->singleArgument=arguments[0];
+        arguments={&state->singleArgument,1};
+      }else{
+        state->arguments.assign(arguments.begin(),arguments.end());
+        arguments=state->arguments;
+      }
+    }
     Registration registration(state);state->hostPoll();
-    if(state->types)state->types->arguments(state->arguments,[&]{state->hostPoll();});
+    if(state->types)state->types->arguments(arguments,[&]{state->hostPoll();});
     nex_ffi_ref out=0;nex_ffi_status status;
-    try{status=callback(&api,registration.id,refs.data(),refs.size(),&out,user);}
+    try{status=callback(&api,registration.id,refs,arguments.size(),&out,user);}
     catch(...){if(state->hostTrap)std::rethrow_exception(state->hostTrap);throw DataError("E_FFI_EXCEPTION","foreign callback threw across its C boundary");}
     state->hostPoll();
     if(status!=NEX_FFI_OK)throw DataError("E_FFI","foreign callback returned status "+std::to_string(status));

@@ -10,6 +10,10 @@
 
 [What changed in SDK 1.4.0](#what-changed-in-sdk-140) · [Transfer example](examples/source-syntax/README.md) · [Local repair experiment](docs/local-repair-030-2026-12-12.ru.md)
 
+**SDK 2.1 is in development.** [C/C++ packages and OpenAPI clients](docs/native-packages.md) are discoverable with `nex find`. Install exact versions and test them from a language 0.30 project. [Platform checks](docs/sdk-2.1-checks.md) · [Codex package lookup experiment](experiments/quality/codex-native-packages/README.md) · [Plugin 0.1.18](plugins/releases/nex-developer-tools-0.1.18-codex.zip) · [Skill 0.1.18](plugins/releases/nex-programming-0.1.18.zip)
+
+**SDK 2.0 development work.** [Dense arrays, SIMD and profile-guided builds](docs/dense.md) · [CPU, Metal and CUDA benchmarks](docs/nex-2.0.md) · [ONNX, RKNN and PyTorch inference](docs/models.md#reusable-sessions-in-sdk-20-development-builds). The stable downloads below are SDK 1.4.0. The language remains at 0.30.
+
 ## Run your first NEX program
 
 **Download SDK 1.4.0** to try `nex find`, `nex prompt` and `nex sample`. [Windows x64](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-sdk-1.4.0-windows-x86_64.tar.gz) · [macOS ARM64](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-sdk-1.4.0-macos-arm64.tar.gz) · [Linux x86-64](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-sdk-1.4.0-linux-x86_64.tar.gz) · [Linux ARM64](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-sdk-1.4.0-linux-arm64.tar.gz)

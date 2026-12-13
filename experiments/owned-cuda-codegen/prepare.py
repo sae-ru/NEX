@@ -52,7 +52,7 @@ def compile_ptx(library, shader, output, compute):
         if major.value < 12:
             raise RuntimeError("NVRTC 12+ is required for generated CUDA C++20")
         checked(create, C.byref(program), shader.read_bytes(), b"kernel.cu", 0, None, None)
-        options = [b"--std=c++20", ("--gpu-architecture=compute_" + str(compute)).encode(), b"--generate-line-info"]
+        options = [b"--std=c++20", b"-DNEX_CUDA_FIRST_ERROR=1", ("--gpu-architecture=compute_" + str(compute)).encode(), b"--generate-line-info"]
         result = compile_program(program, len(options), (C.c_char_p * len(options))(*options))
         size = C.c_size_t()
         checked(log_size, program, C.byref(size))
@@ -157,6 +157,8 @@ def main():
         assert descriptor["source_resources"]["source_task_bridge"]
         assert descriptor["resource_regions"]["dependency_graph"]["C_table_parent_creation"]
         assert descriptor["foreign_trap_reporting"]["C_table_prefix"] == "NEX_FFI_V1_TRAP_SIZE"
+        if descriptor.get("foreign_borrowed_bytes", {}).get("C_table_prefix") != "NEX_FFI_V1_BORROWED_BYTES_SIZE":
+            raise RuntimeError("generated CUDA uploads require the borrow_bytes FFI table")
         if emitter:
             capacity = ["--list-capacity", str(args.list_capacity)] if args.list_capacity is not None else []
             capacity += ["--byte-capacity", str(args.byte_capacity)] if args.byte_capacity is not None else []
@@ -241,6 +243,8 @@ def main():
             compilation_source = generation / "compilation.cu"
             compilation_source.write_bytes((generation / "kernel.cu").read_bytes() + b"\n" + (inputs / "gate.cu").read_bytes())
         if not args.source_only:
+            if b"defined(NEX_CUDA_FIRST_ERROR)" not in compilation_source.read_bytes():
+                raise RuntimeError("generated CUDA lacks the first-error protocol required by this provider")
             nvrtc = compile_ptx(args.nvrtc.resolve(strict=True), compilation_source, generation, args.compute)
             ptx = (generation / "kernel.ptx").read_bytes()
             if args.acceptance_gate and (b"nex_acceptance_gate" not in ptx or b"%clock64" not in ptx):
@@ -272,6 +276,7 @@ def main():
             "functions": generated["functions"], "parameter_types": generated["parameter_types"], "result_type": generated["result_type"],
             "signature_sha256": signatures, "source_input_pins": input_pins, "source_checked": True,
             "native_provider_built": False, "driver_initialized": False, "hardware_executed": False,
+            "host_input": "borrowed_bytes", "adapter_staging_bytes": 0,
             "public_CUDA_CLI_or_SDK_accepted": False, "NVRTC": nvrtc,
             "value_abi": value_abi, "maximum_batch_lanes": batch_lanes,
             "floating_point": generated.get("floating_point"), "all_f64_interface": all_f64,

@@ -473,3 +473,40 @@ runtime; retained managed values are distinct from rendered logs. A CPU-only
 fixture exercises the real publisher, C resource factories, nominal validation,
 source adapter and cleanup with no CUDA context. That does not qualify actual
 NVIDIA completion, cancellation, sanitizer or immutable SDK delivery.
+
+## CUDA status storage in SDK 2.0 development builds
+
+The generated provider now requires the `NEX_FFI_V1_BORROWED_BYTES_SIZE`
+table prefix. Input upload reads an immutable FFI byte range on the calling
+thread. The module issues `cuMemcpyHtoD` and drains the context before the
+borrow expires. It retains only the device allocation. The f64 decoder
+also borrows its selected byte range. The trace fields
+`host_input=borrowed_bytes` and `adapter_staging_bytes=0` describe the
+adapter's own host memory. A host-to-device transfer and possible
+[CUDA driver staging](https://docs.nvidia.com/cuda/cuda-driver-api/api-sync-behavior.html)
+remain. Device validation of this transfer change is pending. The resident
+kernel measurements below exclude uploads.
+
+Raw generated CUDA maps keep the dense per-lane status array by default.
+The session in `experiments/owned-cuda-codegen` builds the shader with
+`-DNEX_CUDA_FIRST_ERROR=1`. Its status pointer addresses an aligned 64-bit
+word initialized to `UINT64_MAX`. Only failed lanes participate in an unsigned
+atomic minimum over `(lane << 32) | code`. This preserves the first failing
+lane in input order and its complete 32-bit diagnostic. The host reads the word
+after completion and resets it before reuse on any unclean exit. Never mix
+the two protocols or share scratch between simultaneous launches.
+
+On an NVIDIA host, use the installed SDK and the repository's language 0.30
+example. Set `NVRTC` to the absolute path of the NVRTC 12+ library.
+
+```sh
+nex emit examples/gpu-cuda.nex --kind cuda --entry transform --input-layout columns -o transform.cu --json
+python3 "$SDK/share/nex/tools/bench_cuda_numeric.py" --shader transform.cu \
+  --nvrtc "$NVRTC" --first-error --output cuda.json
+```
+
+The benchmark compiles the emitted example and two C++ controls together,
+compares every result byte, tests NaN and overflow, then checks the first
+failing lane and recovery. Omit `--first-error` for the dense status protocol.
+CUDA events measure batches of resident kernel launches. Compilation, transfers,
+model inference and the full application are outside that interval.

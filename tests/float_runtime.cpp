@@ -12,6 +12,10 @@
 using JSON=nlohmann::ordered_json;
 using nexrt::Value;
 extern "C" {
+int64_t nex_owned_numeric_at(const nexrt::NativeSite *);
+void nex_owned_leave_at(int64_t,nexrt::Handle*,const nexrt::NativeSite*);
+int64_t nex_numeric_application_run_at(void *,int64_t,const char *const *,const nexrt::NativeSite *);
+double nex_f32_recurrence_at(double,double,double,int64_t,int64_t,const nexrt::NativeSite*);
 double nex_f64_add(double,double,int64_t);
 double nex_f64_sub(double,double,int64_t);
 double nex_f64_mul(double,double,int64_t);
@@ -82,7 +86,71 @@ void environmentCheck(int rounding){
   bool trapped=false;try{nex_f64_div(1.0,0.0,17);}catch(const nexrt::Trap &error){trapped=error.code=="E_DIV_ZERO"&&error.line==17;}
   require(trapped,"floating zero division did not trap");checkEnvironment();
 }
+int64_t numericEntry(int64_t,const char *const *){
+  if(std::fegetround()!=FE_TONEAREST || std::fetestexcept(FE_ALL_EXCEPT))return 1;
+  std::feraiseexcept(FE_INEXACT);
+  return 0;
+}
+void checkRecurrences(){
+  // Use volatile round trips as the independent, non-contracting oracle.
+  auto check=[](float seed,float scale,float bias,int n){
+    float x=seed;
+    for(int i=0;i<n;++i){
+      volatile float p=x*scale;
+      volatile float y=p+bias;
+      x=y==0?0:y;
+    }
+    const double got=nex_f32_recurrence_at(seed,scale,bias,-13,int64_t(n)-13,nullptr);
+    require(bits(got)==bits(double(x)),"rounded recurrence disagrees with scalar steps");
+  };
+  for(float x:{0.0f,0.125f,0.375f,-1.0f,0x1.fffffep-1f,0x1p-126f,0x1p120f}){
+    for(float a:{0.0f,1.0f,0.99999952f,0.5f,0.9998f})
+      for(float b:{0.0f,0x1p-25f,0x1.8p-24f,0.000001f,0x1p-149f})
+        for(int n:{0,1,31,32,65,4097})check(x,a,b,n);
+  }
+  check(0.375f,0.99999952f,0.000001f,1000000);
+  uint32_t seed=12;
+  auto next=[&](){return seed=seed*1664525u+1013904223u;};
+  for(int i=0;i<3000;++i){
+    float x=std::bit_cast<float>(0x3e000000u+next()%0x3000000u);
+    float a=std::bit_cast<float>(0x3f800000u-next()%8192u);
+    float b=std::bit_cast<float>(0x30800000u+next()%0x9800000u);
+    check(x,a,b,32+next()%8192);
+  }
+}
 void selfCheck(){
+  checkRecurrences();
+  // Host state is restored on return. Run outside the request scope.
+  std::fenv_t saved;
+  require(!std::fegetenv(&saved),"cannot save host environment");
+  for(int mode:{FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO}){
+    require(!std::fesetround(mode),"cannot change host rounding");
+    std::feclearexcept(FE_ALL_EXCEPT);
+    std::feraiseexcept(FE_INVALID);
+    const char *argv[]={"numeric",nullptr};
+    auto status=nex_numeric_application_run_at(reinterpret_cast<void*>(&numericEntry),1,argv,nullptr);
+    require(status==0,"numeric entry did not select the default environment");
+    require(std::fegetround()==mode && std::fetestexcept(FE_ALL_EXCEPT)==FE_INVALID,
+            "numeric application changed host floating environment");
+    {
+      nexrt::RequestScope request;
+      auto outer=nex_owned_numeric_at(nullptr);
+      require(std::fegetround()==FE_TONEAREST,"numeric host frame rounding");
+      std::feraiseexcept(FE_OVERFLOW);
+      auto inner=nex_owned_numeric_at(nullptr);
+      require(std::fetestexcept(FE_ALL_EXCEPT)==0,"nested numeric flags");
+      nex_owned_leave_at(inner,nullptr,nullptr);
+      require(std::fetestexcept(FE_OVERFLOW)!=0,"nested numeric restoration");
+      nex_owned_leave_at(outer,nullptr,nullptr);
+      require(std::fegetround()==mode,"mixed call changed host rounding");
+      // A trapped native invocation leaves an open frame for the host unwind.
+      (void)nex_owned_numeric_at(nullptr);
+      try{nex_f64_div(1.0,0.0,11);}catch(const nexrt::Trap &){}
+    }
+    require(std::fegetround()==mode && std::fetestexcept(FE_ALL_EXCEPT)==FE_INVALID,
+            "numeric unwind changed host environment");
+  }
+  require(!std::fesetenv(&saved),"cannot restore host environment");
   // The explicit migration kernel must coexist with ordinary finite f64.
   // The full kernel matrix is a separate extended group, with a real JDK oracle.
   using nexrt::ieee::Binary32;using nexrt::ieee::Binary64;

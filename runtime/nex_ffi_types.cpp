@@ -2,6 +2,7 @@
 #include "nex_json.h"
 #include "third_party/json.hpp"
 #include <algorithm>
+#include <array>
 #include <map>
 #include <set>
 
@@ -99,7 +100,13 @@ struct TypedContext::Impl {
   }
   struct Validation {
     Impl &context;const std::function<void()> &poll;bool arguments;
-    size_t nodes=0;std::set<std::pair<const Data*,size_t>> active,done;
+    using Key=std::pair<const Data*,size_t>;
+    // The first few visited nodes cover most typed result/list calls.
+    // A slot stays stable across recursion, including overflow to the sets.
+    struct Visit { Key key; bool finished=false; };
+    std::array<Visit,8> local{};
+    size_t used=0,nodes=0;
+    std::set<Key> active,done;
     Validation(Impl &context,const std::function<void()> &poll,bool arguments):context(context),poll(poll),arguments(arguments){}
     void check(const Value &value,size_t type,unsigned depth=0){
       if(depth>128||++nodes>100000)throw DataError("E_FFI_LIMIT","foreign value validation exceeds its depth/node budget");
@@ -108,11 +115,24 @@ struct TypedContext::Impl {
       if(t.kind==NEX_FFI_F64){if(value.tag!=Value::Floating)valueError("foreign result requires f64");(void)value.floating();return;}
       if(t.kind==NEX_FFI_BOOL){if(value.tag!=Value::Boolean||(value.scalar!=0&&value.scalar!=1))valueError("foreign result requires bool");return;}
       if(value.tag!=Value::Object||!value.object)valueError("foreign result requires an owned value");
-      const auto &d=*value.object;auto key=std::pair{&d,type};if(done.contains(key))return;
-      if(!active.insert(key).second)valueError("cyclic foreign value graph");
-      if(t.kind==NEX_FFI_STRING){if(d.kind!=Data::String)valueError("foreign result requires str");}
-      else if(t.kind==NEX_FFI_BYTES){if(d.kind!=Data::Bytes)valueError("foreign result requires bytes");(void)byteBuffer(value.object);}
-      else if(t.kind==NEX_FFI_FILE){if(d.kind!=Data::File||static_cast<const FileData&>(d).diagnosticIdentity||!static_cast<const FileData&>(d).resource.identity())valueError("foreign result requires a genuine file owner");}
+      // Byte buffers and strings have no child edges to traverse.
+      const auto &d=*value.object;
+      if(t.kind==NEX_FFI_BYTES){if(d.kind!=Data::Bytes)valueError("foreign result requires bytes");(void)byteBuffer(value.object);return;}
+      if(t.kind==NEX_FFI_STRING){if(d.kind!=Data::String)valueError("foreign result requires str");return;}
+      const Key key{&d,type};
+      for(size_t i=0;i<used;++i)if(local[i].key==key){
+        if(!local[i].finished)valueError("cyclic foreign value graph");
+        return;
+      }
+      Visit *slot=nullptr;
+      if(used<local.size()){
+        slot=&local[used++];
+        slot->key=key;
+      }else{
+        if(done.contains(key))return;
+        if(!active.insert(key).second)valueError("cyclic foreign value graph");
+      }
+      if(t.kind==NEX_FFI_FILE){if(d.kind!=Data::File||static_cast<const FileData&>(d).diagnosticIdentity||!static_cast<const FileData&>(d).resource.identity())valueError("foreign result requires a genuine file owner");}
       else if(t.kind==NEX_FFI_EXTERNAL_RESOURCE){
         if(d.kind!=Data::External)valueError("foreign result requires an external owner");
         const auto &r=externalResource(value.object);
@@ -133,7 +153,8 @@ struct TypedContext::Impl {
         const auto &fields=context.fields(type,variant);if(d.text!=expected||d.values.size()!=fields.size()||d.names.size()!=fields.size())valueError("foreign nominal identity/layout differs");
         for(size_t i=0;i<fields.size();++i){if(d.names[i]!=fields[i].name)valueError("foreign nominal field names differ");check(d.values[i],fields[i].type,depth+1);}
       }else valueError("unit cannot be a foreign value");
-      active.erase(key);done.insert(key);
+      if(slot)slot->finished=true;
+      else{active.erase(key);done.insert(key);}
     }
   };
 };

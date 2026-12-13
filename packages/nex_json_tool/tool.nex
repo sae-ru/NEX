@@ -1,0 +1,17 @@
+module nex_json_tool::tool;
+import "std/process.nex" as process;
+
+/// Call a granted Python or Node.js CLI adapter with one small JSON argument.
+/// Keep credentials and private data out of process arguments.
+pub server fn call_json<I: wire, O: wire>(tool: str, input: I, timeout_ms: i64, output_limit: i64) -> result<O> !{io} {
+  let message: str = encode_json(input);
+  if len(utf8_bytes(message)) > 4096 {
+    return err("E_ADAPTER_INPUT", "JSON argument exceeds 4096 bytes");
+  }
+  let output: process::Output = process::run(tool, [message], timeout_ms, output_limit)?;
+  if output.exit_code != 0 {
+    return err("E_ADAPTER_EXIT", "adapter exited with code " + str(output.exit_code));
+  }
+  let text: str = decode_utf8(output.stdout)?;
+  return decode_json<O>(text);
+}

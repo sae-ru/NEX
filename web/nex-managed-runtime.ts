@@ -2,7 +2,7 @@
 import * as base from './nex-runtime.ts';
 import * as execution from './nex-managed-context.ts';
 import {Cell as CellIdentity, HeapNode, type HeapValue, type HeapLimits} from './nex-managed-heap.ts';
-export {NexError, type Site} from './nex-runtime.ts';
+export {NexError, scalarWidth, type Site} from './nex-runtime.ts';
 export {scope, expression, root, beginStatement, endStatement, condition, functionBody,
   returned, handle, finalize, details, matches, rethrow, scopeTask, expressionTask,
   conditionTask, functionTaskBody, handleTask, finalizeTask} from './nex-managed-context.ts';
@@ -64,6 +64,28 @@ export function cellNew<T extends Value>(value: T): Cell<T> { return execution.h
 export function cellRead<T extends Value>(value: Cell<T>): T { return execution.heap().read(value) as T; }
 export function cellWrite<T extends Value>(value: Cell<T>, next: T): void { execution.heap().write(value, next); }
 export function cellCollect(): void { execution.heap().collect(); }
+export function collectionOperation<T extends Value>(op: number, cell: Cell<Value>, ...args: Value[]): Result<T> {
+  const key = op === 5 || op === 6 || (op >= 9 && op <= 11);
+  const input = op === 1 || op === 2 || op === 6 || op === 10;
+  try {
+    const out = execution.heap().collectionOperation(op, cell, key ? args[0] as bigint : 0n, input ? args[args.length - 1] : 0n);
+    return ok(out as T);
+  } catch (error) {
+    if (error instanceof base.NexError && ['E_BOUNDS', 'E_NOT_FOUND', 'E_EMPTY', 'E_STORAGE_TYPE'].includes(error.code))
+      return failure(error.code, error.message);
+    throw error;
+  }
+}
+export function storageOperation<T extends Value>(op: string,cell: Cell<bigint>,...args: (bigint|number)[]): Result<T> {
+  try {
+    const value=execution.heap().storageOperation(op,cell,args);
+    return ok((value instanceof Uint8Array?bytesValue(base.ByteBuffer.copy(value)):value) as T);
+  } catch(error){
+    if(error instanceof base.NexError && ['E_BOUNDS','E_BUFFER_CLOSED','E_BUFFER_LIMIT','E_FLOAT_RANGE','E_RANGE',
+      'E_NOT_FOUND','E_EMPTY','E_STORAGE_TYPE'].includes(error.code))return failure(error.code,error.message);
+    throw error;
+  }
+}
 export function bufferOperation<T extends boolean | bigint | ByteBuffer>(operation: number, cell: Cell<bigint>, argument: bigint, byte: bigint): Result<T> {
   try {
     const value = execution.heap().byteStorage(operation, cell, argument, byte);
@@ -73,6 +95,21 @@ export function bufferOperation<T extends boolean | bigint | ByteBuffer>(operati
       return failure(error.code, error.message);
     throw error;
   }
+}
+export function dense<T extends Value>(op: string,...args: Value[]): Result<T> {
+  const input=args.map((v):base.Value=>{
+    if(typeof v==='bigint'||typeof v==='number')return v;
+    const node=v as HeapNode;
+    if(node.kind==='bytes')return octets(node as ByteBuffer);
+    if(op.endsWith('_str'))return node.values.map(x=>raw(x as Text));
+    return node.values as ReadonlyArray<bigint|number>;
+  });
+  const result=base.dense<base.Value>(op,...input);
+  if(!base.isOk(result))return failure(base.errorCode(result),base.errorMessage(result));
+  const v=base.unwrap(result);
+  const converted=v instanceof base.ByteBuffer ? bytesValue(v)
+    : typeof v==='number'||typeof v==='bigint' ? v : list(v as ReadonlyArray<bigint>);
+  return ok(converted as T);
 }
 export function floatMath(operation: number, value: number): Result<number> {
   const result = base.floatMath(operation, value);

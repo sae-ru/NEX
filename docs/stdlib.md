@@ -1,5 +1,10 @@
 # Checked source standard library
 
+SDK 2.0 adds [mutable vectors, deques and maps](dense.md#mutable-collections)
+for user types and [direct file windows](files.md#direct-file-windows).
+See also [checked fixed-width arithmetic and arrays](language.md#fixed-widths-and-arrays-in-the-20-development-sdk)
+and the [API catalogue](stdlib-api.md).
+
 Toolchain 0.170 extends the ordinary 0.28 source modules with linear list construction. These functions compile
 through the same checker/reference/native/TypeScript pipeline as application
 source. The 0.167 additions remain ordinary source helpers; 0.170 list helpers use
@@ -32,6 +37,56 @@ The [generated reference](stdlib-api.md) lists public declarations, signatures
 and source documentation for every installed module. Look up an individual
 symbol with `nex doc --kind stdlib --symbol NAME --json`.
 [How to write API comments](nexdoc.md)
+
+## Dense arrays (SDK 2.0 development)
+
+[`std/dense.nex`](dense.md) contains 45 public functions for packed F32,
+I32, I8 and U8 arrays, views, products, score selection, duplicate removal,
+histograms, sliding maxima and checked sums. Use `nex find "top k"` to get
+an executable example. For an ONNX output of shape N×5, keep the buffer
+packed and call `dense::nms_f32` to return its row indices.
+
+[`std/storage.nex`](dense.md#owned-storage) adds 55 functions for mutable
+vectors, in-place row construction, an integer hash table, a ring deque
+and a reusable byte arena. Use `nex find "grow array"` or run the
+[storage example](../examples/storage.nex). Both modules require SDK 2.0.
+The [implementation matrix](nex-2.0.md#контейнеры-и-выполнение) lists the
+available operations and remaining limits.
+
+## Non-maximum suppression (SDK 2.0 development)
+
+Use `std/nms.nex` to keep the highest-scoring rectangles when detections
+overlap. Each candidate carries an application-provided `i64` ID, an `f64`
+score and a list of coordinates. The first four coordinates are left, top,
+right and bottom. The result contains the original IDs, sorted by descending
+score. Ties preserve input order.
+
+```nex
+module demo;
+import "std/nms.nex" as nms;
+
+test fn suppress() -> unit {
+  let a = nms::Candidate(7, 0.9, [0.0, 0.0, 3.0, 1.0]);
+  let b = nms::Candidate(9, 0.8, [1.0, 0.0, 4.0, 1.0]);
+  assert(nms::select([b, a], 0.5) == [7]);
+}
+```
+
+The rectangles share an area of 2 and their union has area 4. The second
+candidate is suppressed because the intersection over union (IoU) is
+**greater than or equal to** the threshold. A nonpositive union gives
+zero IoU. A threshold of zero therefore keeps only the first candidate.
+There is no grouping by class or implicit score cutoff. Filter or group
+the inputs before calling `select` if needed.
+
+Coordinates and side lengths round to finite binary32. Areas, intersections
+and the final division use binary64. Extra coordinates are ignored. A short
+list raises `E_BOUNDS`. Failed narrowing produces `E_RESULT` with the
+underlying `E_FLOAT_RANGE` diagnostic. The native release kernel runs for
+the pinned source and dependencies of eligible standalone and mixed applications.
+Other configurations use the portable NEX implementation. Worst-case time
+is quadratic in the candidate count, with linear working storage in the
+native kernel. See the [measurements](nex-2.0.md) or run `nex find nms`.
 
 ## Time, paths, formats and system libraries
 

@@ -1,0 +1,15 @@
+# Optional server-side CLI adapters. Tested with CPython 3.12 on macOS ARM64.
+av==19.1.0
+confluent-kafka==2.16.2
+duckdb==2.0.1
+grpcio==1.86.0
+mysql-connector-python==26.10.0
+numpy==2.5.5
+opencv-python-headless==5.1.0.95
+openpyxl==3.1.5
+paho-mqtt==2.2.0
+protobuf==7.37.0
+PyNaCl==1.6.2
+pypdfium2==5.15.2
+PySide6_Essentials==6.12.1
+python-docx==1.2.0

@@ -495,6 +495,18 @@ class Emitter {
     }
   }
 
+  void writeStatus(){
+    // Raw map callers get dense statuses by default. The owned provider
+    // consumes only the first failing lane. Keep its full 32-bit code (also
+    // used for source Result diagnostics) and deterministic lane order.
+    line("#if defined(NEX_CUDA_FIRST_ERROR) && defined(__CUDA_ARCH__)");
+    line("if (nex_s.code) atomicMin(reinterpret_cast<unsigned long long *>(errors),");
+    line("                          (lane << 32) | static_cast<unsigned long long>(nex_s.code));");
+    line("#else");
+    line("errors[lane] = nex_s.code;");
+    line("#endif");
+  }
+
   void kernelValues(){
     where=root.span;line("extern \"C\" __global__ void nex_generated_cuda_map(");
     if(layout=="rows")line("  const long long *input,");else for(size_t i=0;i<root.params.size();++i)line("  const long long *input_"+std::to_string(i)+",");
@@ -519,7 +531,7 @@ class Emitter {
     line("if (!nex_s.code) {");++indentation;line(std::string(root.result==Type::Unit?"":"nex_result = ")+call+";");--indentation;line("}");
     if(values.aggregate(root.result))line("for(unsigned i=0;i<"+std::to_string(width)+"U;++i) output[lane * "+std::to_string(width)+"ULL+i] = nex_s.code ? 0LL : nex_result.w[i];");
     else line("output[lane] = nex_s.code ? 0LL : "+values.store(root.result,"nex_result")+";");
-    line("errors[lane] = nex_s.code;");--indentation;line("}");
+    writeStatus();--indentation;line("}");
   }
 
 public:
@@ -580,7 +592,7 @@ public:
     for(const auto &argument:arguments)call+=argument+", ";call+="nex_s)";
     if(root.result==Type::F64)call="nex_bits(nex_f_bits("+call+"))";
     line("if (!nex_s.code) {");++indentation;line(std::string(root.result==Type::Unit?"":"nex_result = ")+call+";");--indentation;line("}");
-    line("output[lane] = nex_s.code ? 0LL : nex_result;");line("errors[lane] = nex_s.code;");--indentation;line("}");
+    line("output[lane] = nex_s.code ? 0LL : nex_result;");writeStatus();--indentation;line("}");
     emission.source=prefix+"\n"+text;return emission;
   }
 };

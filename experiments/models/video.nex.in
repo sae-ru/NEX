@@ -1,0 +1,27 @@
+module inference;
+import "std/process.nex" as proc;
+import "std/dense.nex" as d;
+import "std/time.nex" as t;
+
+server extern fn model_run(data: list<bytes>) -> result<list<bytes>> !{ffi} =
+  foreign("model", "model_run", "@PIN@");
+
+server fn main() -> unit !{io, ffi} {
+  let start = t::monotonic();
+  let decoded = unwrap(proc::run("FFMPEG", ["-nostdin", "-v", "error", "-i", "frames.mkv",
+    "-frames:v", "32", "-pix_fmt", "grayf32le", "-f", "rawvideo", "pipe:1"], 30000, 786432));
+  assert(decoded.exit_code == 0 && len(decoded.stdout) == 524288);
+  let ready = t::monotonic();
+  var i = 0;
+  while i < 32 {
+    let frame = slice(decoded.stdout, i*16384, 16384);
+    let output = unwrap(model_run([frame]));
+    let rows = unwrap(d::view_f32(output[0], 15));
+    assert(unwrap(d::nms_f32(rows, 0.5)) == [i%2, 2]);
+    i = i+1;
+  }
+  let end = t::monotonic();
+  print(unwrap(t::elapsed(start, ready)));
+  print(unwrap(t::elapsed(ready, end)));
+  print(i);
+}

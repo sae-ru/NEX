@@ -1,0 +1,59 @@
+{
+  "schema": "nex.bindgen/1",
+  "name": "nex_lz4",
+  "version": "1.0.0",
+  "language": "c++",
+  "header": "adapter.hpp",
+  "libraries": [
+    "lz4"
+  ],
+  "notice": "NOTICE",
+  "keywords": [
+    "lz4",
+    "compression",
+    "сжатие"
+  ],
+  "functions": {
+    "compress_block": {
+      "symbol": "nexkit::compress_block",
+      "bytes": [
+        0
+      ],
+      "returns": "bytes",
+      "description": "Compress one LZ4 block. Store the input size separately.",
+      "example": {
+        "expression": {
+          "call": "decompress_block",
+          "args": [
+            {
+              "call": "compress_block",
+              "args": [
+                "block"
+              ]
+            },
+            5
+          ]
+        },
+        "equals": "block"
+      }
+    },
+    "decompress_block": {
+      "symbol": "nexkit::decompress_block",
+      "bytes": [
+        0
+      ],
+      "returns": "bytes",
+      "description": "Decode an LZ4 block with an exact original size.",
+      "example": [
+        {
+          "call": "compress_block",
+          "args": [
+            "block"
+          ]
+        },
+        5,
+        "block"
+      ]
+    }
+  }
+}

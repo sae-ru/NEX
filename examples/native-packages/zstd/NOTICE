@@ -1,0 +1,2 @@
+NEX zstd adapter. See the SDK's MIT license.
+Uses the operator-installed library zstd. Its own distribution terms apply.

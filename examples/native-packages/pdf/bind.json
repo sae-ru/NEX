@@ -1,0 +1,25 @@
+{
+  "schema": "nex.bindgen/1",
+  "name": "nex_pdf",
+  "version": "1.0.0",
+  "language": "c++",
+  "header": "adapter.hpp",
+  "frameworks": [
+    "CoreGraphics"
+  ],
+  "notice": "NOTICE",
+  "keywords": [
+    "pdf",
+    "pages",
+    "страницы"
+  ],
+  "functions": {
+    "page_count": {
+      "symbol": "nexkit::page_count",
+      "bytes": [
+        0
+      ],
+      "description": "Count pages of an unlocked PDF with Apple Core Graphics."
+    }
+  }
+}

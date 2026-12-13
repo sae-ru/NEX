@@ -1,0 +1,3 @@
+NEX example adapter, MIT. Links against the operator-provided zlib.
+zlib is copyright (C) Jean-loup Gailly and Mark Adler.
+The original library and its license are available at https://zlib.net/.

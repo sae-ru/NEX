@@ -25,6 +25,7 @@
 #include "nex_clocks.h"
 #include "nex_sdk_console.h"
 #include "nex_sdk_float.h"
+#include "nex_nms.h"
 #include <unordered_set>
 #include <algorithm>
 #include <vector>
@@ -87,6 +88,14 @@ struct ApplicationState {
   Handle *head=nullptr;ApplicationState *parent=nullptr;int64_t token=0;
   RequestScope *request=nullptr;ApplicationState *application=nullptr;
   ReferenceAttachment references;
+  std::optional<FloatEnvironment> numericEnvironment;
+  std::unique_ptr<ByteWorkspace> numericBytes;
+  std::optional<MappedWindow> window;
+#ifdef __linux__
+  MappedWindow spareWindow;
+#endif
+  std::vector<MappedWindow> extraWindows;
+  std::vector<std::unique_ptr<int64_t[]>> tableStorage;
 };
 thread_local ApplicationState *currentApplication=nullptr;
 struct FunctionOwners {
@@ -107,6 +116,15 @@ std::atomic<int64_t> liveHandles{0};
 thread_local std::vector<void(*)() noexcept> resourceCleanups;
 }
 bool inRequestScope(){return currentRequest!=nullptr;}
+bool hasNumericFrame()noexcept{
+  return functionOwners.current && functionOwners.current->numericEnvironment.has_value();
+}
+ByteWorkspace *numericWorkspace(){
+  if(currentRequest || !currentApplication)return nullptr;
+  auto &pool=currentApplication->numericBytes;
+  if(!pool)pool=std::make_unique<ByteWorkspace>();
+  return pool.get();
+}
 void pollHostOperation(int64_t line){if(currentRequest)currentRequest->poll(line,true);}
 void registerRuntimeCleanup(void (*cleanup)() noexcept){
   if(std::find(resourceCleanups.begin(),resourceCleanups.end(),cleanup)==resourceCleanups.end())resourceCleanups.push_back(cleanup);
@@ -120,6 +138,13 @@ void *managedReferenceContext(void *(*create)(void *),void *argument,void (*dest
 }
 struct Handle {
   nexrt::ValueOwner<Data> data;
+  // Optional dense view of a read-only list local. Other handles sharing the
+  // same Data do not share the lifetime of the view.
+  // Layout [capacity, signed width, count, payload...]. A negative width
+  // denotes a private record array. The payload is its only element store.
+  std::unique_ptr<int64_t[]> numericRows;
+  std::unique_ptr<uint8_t[]> fixedElements;
+  bool recordArray()const noexcept{return numericRows && numericRows[1]<0;}
   RequestScope *owner=currentRequest;
   ApplicationState *applicationOwner=ownershipState();
   Handle *previous=nullptr,*next=nullptr;
@@ -165,6 +190,10 @@ void FunctionOwners::leave(Handle *kept)noexcept{
   if(transfer)kept->detach();
   current=state->parent;--depth;
   while(state->head)delete state->head;
+  state->window.reset();
+  state->extraWindows.clear();
+  state->tableStorage.clear();
+  state->numericEnvironment.reset();
   if(transfer)kept->attach(ownershipState());
   state->token=0;state->parent=available;available=state;
 }
@@ -201,7 +230,7 @@ struct RequestScope::Impl {
   std::shared_ptr<Control> control;
   size_t resourceBindingLimit=64;
   bool boundPersistentResources=false;
-  std::function<bool()> cancellation;
+  std::function<bool()> cancellation,loopCancellation;
   ReferenceAttachment references;
   ApplicationState *application=currentApplication;
   ReferenceAttachment *borrowedReferences=nullptr;
@@ -275,7 +304,7 @@ RequestScope::~RequestScope(){
   if(impl->worker&&!impl->borrowedReferences)cleanupRuntimeResources();
   currentRequest=nullptr;resource_detail::requestBinder=nullptr;
   if(persistent){
-    impl->cancellation={};
+    impl->cancellation={};impl->loopCancellation={};
     {std::lock_guard lock(persistent->mutex);persistent->invocation.reset();}
     persistent->busy=false;if(persistent->ended)persistent->retire();
   }
@@ -308,34 +337,81 @@ ResourceDomain &RequestScope::bindResources(const ResourceDomain &capability){
 void RequestScope::setCancellation(std::function<bool()> check){
   if(impl->worker)throw Trap("E_CONTEXT","worker cannot replace the request cancellation callback",0);
   impl->cancellation=std::move(check);
+  impl->loopCancellation={};
+}
+void RequestScope::setLoopCancellation(std::function<bool()> check){
+  if(impl->worker)throw Trap("E_CONTEXT","worker cannot replace the request cancellation callback",0);
+  impl->loopCancellation=std::move(check);
 }
 void RequestScope::poll(int64_t line,bool forceCancellation){checkExecution(line,forceCancellation,true);}
+// Only compiler-proven runs without early exits, calls or suspension.
+// Charge the entire block in one atomic reservation, including under a
+// shared task budget. The terminal false condition is a separate step.
+// Custom hosts keep their 64-step callback cadence. Workers and HTTP
+// handlers with a dedicated computation poll check cancellation and the
+// deadline at every block boundary, even for an unaligned initial step.
+int64_t RequestScope::loopLimit(int64_t begin,int64_t end,int64_t line,Loop kind){
+  if(begin>=end){poll(line,false);return end;}
+  const bool batch=kind!=Loop::Ordinary && (impl->worker || impl->loopCancellation);
+  const uint64_t remaining=uint64_t(end)-uint64_t(begin);
+  const uint64_t limit=batch?(kind==Loop::Scalar?512:4096):64;
+  auto count=checkExecution(line,batch,true,true,std::min(remaining,limit));
+  return begin+int64_t(count);
+}
+// Summaries replace arithmetic, not the source's logical iterations. A
+// custom host still receives each 64-step poll. Preserve the step charged
+// for the terminal condition, including when the budget ends mid-block.
+void RequestScope::chargeReduction(int64_t count,int64_t line){
+  const bool batch=impl->worker || impl->loopCancellation;
+  if(!batch){
+    for(int64_t at=0;at<count;)at=loopLimit(at,count,line,Loop::Reduction);
+    poll(line,false);
+    return;
+  }
+  auto left=uint64_t(count)+1;
+  while(left)left-=checkExecution(line,true,true,true,std::min<uint64_t>(left,4097));
+}
 std::chrono::steady_clock::time_point RequestScope::deadline()const noexcept{return impl->control->deadline;}
 std::optional<std::chrono::steady_clock::time_point> currentRequestDeadline()noexcept{
   if(currentRequest)return currentRequest->deadline();
   return std::nullopt;
 }
-void RequestScope::checkExecution(int64_t line,bool forceCancellation,bool consumeStep){
-  auto state=impl;auto control=state->control;
+uint64_t RequestScope::checkExecution(int64_t line,bool forceCancellation,bool consumeStep,
+                                      bool scalarBlock,uint64_t requested){
+  // Only an external callback can destroy the scope during a poll.
+  // Keep both owners alive across re-entry, but avoid atomic refcount
+  // traffic for ordinary computation and worker polls.
+  auto *state=impl.get();
+  auto *control=state->control.get();
+  std::shared_ptr<Impl> pinned;
+  std::shared_ptr<Control> pinnedControl;
   // The host's cancellation callback belongs to the coordinator thread. Worker
   // polls only read shared atomic state; waiting coordinators still run it.
   if(!state->worker&&(forceCancellation||(control->steps.load()%64)==0)){
-    auto cancellation=state->cancellation;
+    pinned=impl;
+    pinnedControl=state->control;
+    auto cancellation=scalarBlock&&state->loopCancellation?state->loopCancellation:state->cancellation;
     if(cancellation&&cancellation())control->cancelled=true;
   }
   if(!control->active){state->resources.revoke();throw Trap("E_CANCELLED","request scope has ended",line);}
   if(control->cancelled){state->resources.revoke();throw Trap("E_CANCELLED","request was cancelled",line);}
   if(state->workerStop&&state->workerStop->load()){state->resources.revoke();throw Trap("E_CANCELLED","worker group was cancelled",line);}
+  uint64_t charged=0;
   if(consumeStep){
     auto steps=control->steps.load();
-    while(steps<control->budget&&!control->steps.compare_exchange_weak(steps,steps+1)){}
-    if(steps>=control->budget)control->exhausted=true;
+    for(;;){
+      if(steps>=control->budget){control->exhausted=true;break;}
+      charged=std::min(requested,control->budget-steps);
+      if(scalarBlock && !forceCancellation)charged=std::min<uint64_t>(charged,64-(steps%64));
+      if(control->steps.compare_exchange_weak(steps,steps+charged))break;
+    }
   }
   if(control->exhausted){state->resources.revoke();throw Trap("E_LIMIT","request execution budget exceeded",line);}
   if(std::chrono::steady_clock::now()>=control->deadline){state->resources.revoke();throw Trap("E_TIMEOUT","request deadline exceeded",line);}
 #ifdef NEX_ASYNC_TASKS
   if(state->taskStop&&state->taskStop->stopped())throw Trap("E_CANCELLED","task was cancelled",line);
 #endif
+  return charged;
 }
 #ifdef NEX_STRUCTURED_WORKERS
 namespace {
@@ -345,6 +421,67 @@ struct ParallelDepth {
   ParallelDepth(){++parallelDepth;}
   ~ParallelDepth(){--parallelDepth;}
 };
+// The coordinator owns and retires its pool. It lends the current operation
+// only until every participating lane acknowledges completion. Each item
+// still gets fresh request, owner and cancellation state.
+class MapPool {
+  std::mutex mutex;
+  std::condition_variable changed,done;
+  size_t generation=0, active=0, pending=0;
+  bool closing=false;
+  void *context=nullptr;
+  void (*dispatch)(void*,size_t) noexcept=nullptr;
+  std::vector<std::jthread> threads;
+  void loop(size_t lane,size_t seen){
+    std::unique_lock lock(mutex);
+    for(;;){
+      changed.wait(lock,[&]{return closing||generation!=seen;});
+      if(closing)return;
+      seen=generation;
+      if(lane>=active)continue;
+      const auto call=dispatch;
+      auto *job=context;
+      lock.unlock();
+      call(job,lane);
+      lock.lock();
+      if(--pending==0)done.notify_one();
+    }
+  }
+public:
+  ~MapPool(){
+    {std::lock_guard lock(mutex);closing=true;}
+    changed.notify_all();
+    threads.clear();
+  }
+  template<class Job,class Check>
+  void run(size_t count,Job &job,Check check,std::atomic<bool> &stop){
+    std::unique_lock lock(mutex);
+    if(context)throw DataError("E_CONTEXT","coordinator cannot reenter a parallel map");
+    // Grow before publishing the job. A failed thread creation cannot leave
+    // a callback accessing stack data after an exception.
+    threads.reserve(count);
+    while(threads.size()<count){
+      threads.emplace_back([this,lane=threads.size(),seen=generation]{loop(lane,seen);});
+    }
+    context=&job;
+    dispatch=[](void *data,size_t lane) noexcept {(*static_cast<Job*>(data))(lane);};
+    active=pending=count;
+    ++generation;
+    changed.notify_all();
+    std::exception_ptr failure;
+    while(pending){
+      lock.unlock();
+      try{check();}
+      catch(...){failure=std::current_exception();stop=true;}
+      lock.lock();
+      if(failure){done.wait(lock,[&]{return !pending;});break;}
+      done.wait_for(lock,std::chrono::milliseconds(2),[&]{return !pending;});
+    }
+    dispatch=nullptr;context=nullptr;active=0;
+    if(failure)std::rethrow_exception(failure);
+  }
+};
+thread_local MapPool mapPool;
 void parallelValueCheck(const Value &value){
   validateParallelValue(value,[]{pollHostOperation(0);});
 }
@@ -386,38 +523,31 @@ struct ParallelAccess {
         // operating-system threads or introduce a nested request capability.
         for(size_t i=0;i<output->values.size();++i)try{invoke(i);}catch(...){failures[i]=std::current_exception();}
       }else if(!output->values.empty()){
-        std::atomic<size_t> next{0},finished{0};std::atomic<bool> stop{false};bool started=false;
-        std::mutex mutex;std::condition_variable ready;
+        std::atomic<bool> stop{false};
         auto control=owner->impl->control;
-        const size_t count=std::min(size_t(workers),output->values.size());
-        std::exception_ptr coordinatorFailure;
-        // Declared last: every partial construction/failure joins before any
-        // captured state, input, output or completion primitive can be destroyed.
-        std::vector<std::jthread> threads;threads.reserve(count);
-        try{
-          for(size_t worker=0;worker<count;++worker)threads.emplace_back([&]{
-            ParallelDepth depth;
-            {std::unique_lock lock(mutex);ready.wait(lock,[&]{return started||stop.load();});}
-            for(;;){
-              if(stop.load())break;
-              auto index=next.fetch_add(1);if(index>=output->values.size())break;
+        const size_t length=output->values.size();
+        const size_t count=std::min(size_t(workers),length);
+        struct alignas(64) Lane {std::atomic<size_t> next{0};size_t end=0;};
+        std::array<Lane,parallelMaximumWorkers> lanes;
+        for(size_t i=0;i<count;++i){
+          lanes[i].next=length*i/count;
+          lanes[i].end=length*(i+1)/count;
+        }
+        auto runLane=[&](size_t lane) noexcept {
+          ParallelDepth depth;
+          // Drain the local contiguous range, then steal remaining work.
+          // Every index has a single writer, including error slots.
+          for(size_t offset=0;offset<count;++offset){
+            auto &queue=lanes[(lane+offset)%count];
+            while(!stop.load()){
+              const auto index=queue.next.fetch_add(1,std::memory_order_relaxed);
+              if(index>=queue.end)break;
               try{RequestScope scope(control,&stop);invoke(index);}
               catch(...){failures[index]=std::current_exception();}
             }
-            ++finished;ready.notify_all();
-          });
-          {std::lock_guard lock(mutex);started=true;}ready.notify_all();
-          std::unique_lock lock(mutex);
-          while(finished.load()!=count){
-            lock.unlock();owner->checkExecution(location,true,false);lock.lock();
-            ready.wait_for(lock,std::chrono::milliseconds(2),[&]{return finished.load()==count;});
           }
-        }catch(...){
-          coordinatorFailure=std::current_exception();
-          {std::lock_guard lock(mutex);stop=true;}ready.notify_all();
-        }
-        for(auto &thread:threads)thread.join();
-        if(coordinatorFailure)std::rethrow_exception(coordinatorFailure);
+        };
+        mapPool.run(count,runLane,[&]{owner->checkExecution(location,true,false);},stop);
       }
       // Global cancellation, exhaustion and elapsed deadlines take precedence
       // over ordinary per-item errors. Waiting never adds execution steps.
@@ -519,6 +649,41 @@ Value parallelCompiledValues(const Value &items,const Value &environment,int64_t
 #include "nex_tasks_impl.h"
 #include "nex_task_values_impl.h"
 #endif
+// Index-only windows are tied to a native ownership frame. Unwinding clears
+// all remaining pins even when an operation exits via a runtime trap.
+MappedWindow *spareLocalWindow()noexcept{
+#ifdef __linux__
+  // One entry per standalone invocation, independent of recursion depth.
+  if(functionOwners.current && !currentRequest && currentApplication)
+    return &currentApplication->spareWindow;
+#endif
+  return nullptr;
+}
+const uint8_t *pinLocalWindow(MappedWindow window){
+  auto *frame=functionOwners.current;
+  if(!frame || currentRequest)throw DataError("E_CONTEXT","a local window requires an application frame");
+  auto address=window.address();
+  if(!frame->window)frame->window.emplace(std::move(window));
+  else frame->extraWindows.push_back(std::move(window));
+  return address;
+}
+void dropLocalWindow(const uint8_t *address)noexcept{
+  auto *frame=functionOwners.current;
+  if(frame->window && frame->window->address()==address){
+#ifdef __linux__
+    if(frame->window->inode)
+      if(auto *spare=spareLocalWindow())*spare=std::move(*frame->window);
+#endif
+    frame->window.reset();
+    return;
+  }
+  auto &windows=frame->extraWindows;
+  for(size_t i=windows.size();i>0;--i)if(windows[i-1].address()==address){
+    if(i!=windows.size())windows[i-1]=std::move(windows.back());
+    windows.pop_back();
+    return;
+  }
+}
 Handle *makeHandle(const Value &value){if(value.tag!=Value::Object)throw DataError("E_RUNTIME","host handle requires an object");return new Handle(value.object);}
 Value readHandle(const Handle *handle){return Value(handle->data);}
 Handle *makeSourceErrorHandle(const NativeSourceException &error){return makeHandle(nativeSourceErrorRecord(error));}
@@ -639,6 +804,12 @@ int64_t nex_read_utc_millis(){return nexrt::utcMilliseconds();}
 int64_t nex_read_monotonic_nanos(){return nexrt::monotonicNanoseconds();}
 int64_t nex_read_utc_millis_at(const nexrt::NativeSite *){return nexrt::utcMilliseconds();}
 int64_t nex_read_monotonic_nanos_at(const nexrt::NativeSite *){return nexrt::monotonicNanoseconds();}
+int64_t nex_elapsed_unwrap_at(int64_t start,int64_t finish,int64_t line,const nexrt::NativeSite *site){
+  if(start>=0 && finish>=start)return finish-start;
+  return nexrt::hostOperation({line,site},[&]{
+    return nexrt::unwrap(nexrt::failure("E_CLOCK_ORDER","expected ordered ticks from one process")).scalar;
+  });
+}
 
 #ifdef NEX_STRUCTURED_WORKERS
 static Handle *impl_nex_parallel_map(Handle *items,Handle *environment,int64_t workers,void *bridge,int64_t input,int64_t output,nexrt::SourceLocation location){
@@ -689,6 +860,15 @@ void nex_parallel_leave_at(const nexrt::NativeSite*){}
 #endif
 static int64_t impl_nex_owned_enter(nexrt::SourceLocation location){
   return nexrt::hostOperation(location,[&]{return nexrt::functionOwners.enter();});
+}
+int64_t nex_owned_numeric_at(const nexrt::NativeSite *site){
+  return nexrt::hostOperation({0,site},[&]{
+    auto &owners=nexrt::functionOwners;
+    auto token=owners.enter();
+    try{owners.current->numericEnvironment.emplace();}
+    catch(...){owners.leave(nullptr);throw;}
+    return token;
+  });
 }
 int64_t nex_owned_enter(){return impl_nex_owned_enter(nexrt::SourceLocation{});}
 int64_t nex_owned_enter_at(const nexrt::NativeSite *site){return impl_nex_owned_enter(nexrt::SourceLocation{0,site});}
@@ -797,6 +977,12 @@ static void impl_nex_source_error_unhandled(Handle *error,SourceLocation locatio
 }
 void nex_source_error_unhandled(Handle *error){impl_nex_source_error_unhandled(error,{});}
 void nex_source_error_unhandled_at(Handle *error,const nexrt::NativeSite *site){impl_nex_source_error_unhandled(error,{0,site});}
+double nex_single_at(double x,int64_t line,const nexrt::NativeSite *site){
+  return nexrt::hostOperation({line,site},[&]{return nexrt::checkedSingle(x);});
+}
+void nex_small_overflow_at(int64_t width,int64_t line,const nexrt::NativeSite *site){
+  nexrt::runtimeFail("E_OVERFLOW",width==8?"u8 arithmetic overflow":"i32 arithmetic overflow",nexrt::SourceLocation{line,site});
+}
 static int64_t impl_nex_add(int64_t a,int64_t b,nexrt::SourceLocation line){
   return nexrt::hostOperation(line,[&]() -> int64_t {int64_t r;if(__builtin_add_overflow(a,b,&r))fail("E_OVERFLOW","i64 arithmetic overflow",line);return r;});
 }
@@ -920,6 +1106,28 @@ Handle * nex_string_new_at(const char *text,int64_t size,int64_t line, const nex
 static Handle * impl_nex_list_new(nexrt::SourceLocation location){
   return nexrt::hostOperation(location,[&]() -> Handle * {return guarded(location,[]{return owned(nexrt::Data::make(nexrt::Data::List));});});
 }
+// Reserve a bounded amount up front, even for untrusted generator lengths.
+// Failure to reserve is harmless: ordinary append still reports real failures
+// in source order, after the corresponding callback.
+Handle *nex_list_reserved_at(int64_t length,const nexrt::NativeSite *site){
+  return nexrt::hostOperation({0,site},[&]{
+    auto data=nexrt::Data::make(nexrt::Data::List);
+    if(length>0){
+      try{data->values.reserve(size_t(std::min<int64_t>(length,65536)));}
+      catch(const std::bad_alloc &){}
+    }
+    return owned(std::move(data));
+  });
+}
+
+void nex_list_take_heap_at(Handle *list,Handle *item,const nexrt::NativeSite *site){
+  nexrt::hostOperation({0,site},[&]{
+    // Only an unpublished builder and an owned expression result enter here.
+    // If growth throws, the function frame still owns both handles.
+    list->data->values.emplace_back(std::move(item->data));
+    delete item;
+  });
+}
 Handle * nex_list_new(){return impl_nex_list_new(nexrt::SourceLocation{});}
 Handle * nex_list_new_at(const nexrt::NativeSite *nex_site){return impl_nex_list_new(nexrt::SourceLocation{0,nex_site});}
 static Handle * impl_nex_record_new(int64_t count, nexrt::SourceLocation location){
@@ -998,6 +1206,320 @@ static int64_t impl_nex_collection_get_i64(Handle *p,int64_t index,nexrt::Source
 }
 int64_t nex_collection_get_i64(Handle *p,int64_t index,int64_t line){return impl_nex_collection_get_i64(p, index, line);}
 int64_t nex_collection_get_i64_at(Handle *p,int64_t index,int64_t line, const nexrt::NativeSite *nex_site){return impl_nex_collection_get_i64(p, index, nexrt::SourceLocation{line,nex_site});}
+// Retained by the local array handle. A set() always publishes a different
+// list, so previously issued views cannot be invalidated by an update.
+// The safe initial accumulator interval covers every subset, including
+// every prefix of any contiguous subrange. Compute it once while packing.
+struct FixedSumInterval {int64_t low=INT32_MIN,high=INT32_MAX;};
+int64_t nex_fixed_sum_safe_at(const uint8_t *data,int64_t seed,const nexrt::NativeSite *){
+  if(!data)return 0;
+  FixedSumInterval bounds;
+  std::memcpy(&bounds,data-sizeof(bounds),sizeof(bounds));
+  return seed>=bounds.low&&seed<=bounds.high;
+}
+// low = INT32_MIN - sum(negative values), high = INT32_MAX - sum(positive
+// values). When the seed passed the interval test, neither side saturated.
+// The same two bounds already needed to prove safety give the exact sum.
+int64_t nex_fixed_sum_full_at(const uint8_t *data,int64_t seed,int64_t count,int64_t line,
+                              const nexrt::NativeSite *site){
+  if(nexrt::currentRequest)nexrt::hostOperation({line,site},[&]{
+    nexrt::currentRequest->chargeReduction(count,line);
+  });
+  FixedSumInterval bounds;
+  std::memcpy(&bounds,data-sizeof(bounds),sizeof(bounds));
+  return seed+(int64_t(INT32_MIN)-bounds.low)+(int64_t(INT32_MAX)-bounds.high);
+}
+const uint8_t *nex_fixed_elements_at(Handle *owner,int64_t count,int64_t tag,const nexrt::NativeSite *site){
+  // Bound extra work between cancellation checks in a request. Larger
+  // inputs keep the checked per-element fallback.
+  if(nexrt::inRequestScope() && count>16384)return nullptr;
+  const auto location=nexrt::SourceLocation{0,site};
+  return guarded(location,[&]() -> const uint8_t *{
+    const auto &values=owner->data->values;
+    if(count<0||uint64_t(count)!=values.size())fail("E_SHAPE","fixed array length mismatch",location);
+    const size_t prefix=tag==1?sizeof(FixedSumInterval):0;
+    if(owner->fixedElements)return owner->fixedElements.get()+prefix;
+    const size_t width=tag==0?1:tag<3?4:8;
+    if(values.size()>(SIZE_MAX-prefix)/width)fail("E_MEMORY","fixed array too large",location);
+    std::unique_ptr<uint8_t[]> storage(new uint8_t[prefix+width*values.size()]);
+    uint8_t *bytes=storage.get()+prefix;
+    FixedSumInterval bounds;
+    for(size_t i=0;i<values.size();++i){
+      const auto v=values[i].scalar;
+      if(tag==0)bytes[i]=uint8_t(v);
+      else if(tag==1){
+        const auto x=int32_t(v);std::memcpy(bytes+4*i,&x,4);
+        // Once a side excludes every i32 seed it can stop accumulating.
+        if(x<0&&bounds.low<=INT32_MAX)bounds.low-=x;
+        if(x>0&&bounds.high>=INT32_MIN)bounds.high-=x;
+      }
+      else if(tag==2){const auto x=float(std::bit_cast<double>(v));std::memcpy(bytes+4*i,&x,4);}
+      else std::memcpy(bytes+8*i,&v,8);
+    }
+    if(prefix)std::memcpy(storage.get(),&bounds,sizeof(bounds));
+    owner->fixedElements=std::move(storage);
+    return bytes;
+  });
+}
+// Layout is the compiler's numericWords order. Pointer-free records only.
+// A shape mismatch is never allowed to write beyond the supplied row.
+static bool copyNumericRow(const nexrt::Data &record,int64_t *words,int64_t count){
+  int64_t pos=0;
+  auto copy=[&](auto &&self,const nexrt::Data &data,unsigned depth)->bool{
+    if(data.kind!=nexrt::Data::Record || depth>4)return false;
+    for(const auto &v:data.values){
+      if(v.tag==nexrt::Value::Object){
+        if(!v.object || !self(self,*v.object,depth+1))return false;
+      }else if(pos<count)words[pos++]=v.scalar;
+      else return false;
+    }
+    return true;
+  };
+  return copy(copy,record,1) && pos==count;
+}
+
+// A statically bounded table larger than the stack allowance is owned by
+// its invocation frame. The normal exit and the trap unwinder both release it.
+int64_t *nex_table_workspace_at(int64_t words,int64_t line,const nexrt::NativeSite *site){
+  return nexrt::hostOperation({line,site},[&]{
+    auto *state=nexrt::functionOwners.current;
+    if(!state || words<=0 || words>32768)throw nexrt::DataError("E_MEMORY","invalid table workspace");
+    return state->tableStorage.emplace_back(std::make_unique_for_overwrite<int64_t[]>(words)).get();
+  });
+}
+// Created only for a non-escaping local whose reads and writes have all
+// been proven by the emitter. Retain the ordinary application lifetime and
+// cleanup protocol. The array stores no per-element Data or Handle.
+Handle *nex_numeric_array_at(int64_t width,const nexrt::NativeSite *site){
+  return guarded(nexrt::SourceLocation{0,site},[&]{
+    auto storage=std::make_unique<int64_t[]>(3);
+    storage[1]=-width;
+    auto *array=owned(nexrt::Data::make(nexrt::Data::List));
+    array->numericRows=std::move(storage);
+    return array;
+  });
+}
+static int64_t *nextRecord(Handle *array,nexrt::SourceLocation location){
+  auto &storage=array->numericRows;
+  const auto width=size_t(-storage[1]),count=size_t(storage[2]);
+  if(count>=size_t(storage[0])){
+    const size_t limit=(size_t(INT64_MAX)/sizeof(int64_t)-3)/width;
+    if(count>=limit)fail("E_MEMORY","numeric array exceeds addressable size",location);
+    const size_t capacity=std::min(limit,std::max(size_t(8),count*2));
+    std::unique_ptr<int64_t[]> next(new int64_t[3+capacity*width]);
+    std::copy_n(storage.get(),3+count*width,next.get());
+    next[0]=int64_t(capacity);
+    storage=std::move(next);
+  }
+  return storage.get()+3+count*width;
+}
+
+void nex_numeric_append_words_at(Handle *array,const int64_t *words,int64_t width,
+                                 int64_t line,const nexrt::NativeSite *site){
+  const auto location=nexrt::SourceLocation{line,site};
+  guarded(location,[&]{
+    if(!array->recordArray() || -array->numericRows[1]!=width)
+      fail("E_TYPE","wrong numeric array element width",location);
+    // The source is a caller slot or a different, immutable row view.
+    // Neither aliases this private array when growth relocates its data.
+    std::copy_n(words,width,nextRecord(array,location));
+    ++array->numericRows[2];
+  });
+}
+
+// Word zero is the row count. An empty view selects the original checked
+// access on every index, including negative indices and allocation failure.
+// This is a bounded optimisation, never a source-language collection limit.
+const int64_t *nex_numeric_rows_at(Handle *p,int64_t width,const nexrt::NativeSite *){
+  static constexpr int64_t empty=0;
+  if(!p || !p->data || p->data->kind!=nexrt::Data::List || width<1 || width>16)return &empty;
+  if(p->recordArray())return -p->numericRows[1]==width?p->numericRows.get()+2:&empty;
+  const auto &items=p->data->values;
+  constexpr size_t maxWords=(8*1024*1024)/sizeof(int64_t);
+  const auto maxRows=(maxWords-3)/size_t(width);
+  if(items.empty() || items.size()>maxRows)return &empty;
+  // Private prefix [capacity, width] precedes the visible count. Callers
+  // borrow this view only across immutable uses. A push on the originating
+  // local preserves that prefix and a subsequent traversal fills its tail.
+  auto &storage=p->numericRows;
+  if(storage && storage[1]!=width)return &empty;
+  if(!storage || size_t(storage[0])<items.size()){
+    const auto capacity=std::min(maxRows,std::max(items.size(),
+        storage?size_t(storage[0])*2:size_t(8)));
+    std::unique_ptr<int64_t[]> replacement(new(std::nothrow) int64_t[3+capacity*width]);
+    if(!replacement)return &empty;
+    replacement[0]=int64_t(capacity);
+    replacement[1]=width;
+    replacement[2]=0;
+    storage=std::move(replacement);
+  }
+  for(size_t i=size_t(storage[2]);i<items.size();++i){
+    const auto &v=items[i];
+    if(!v.object && width==1 && (v.tag==nexrt::Value::Floating || v.tag==nexrt::Value::Integer))
+      storage[3+i]=v.scalar;
+    else if(!v.object || !copyNumericRow(*v.object,storage.get()+3+i*width,width))return &empty;
+  }
+  storage[2]=int64_t(items.size());
+  return storage.get()+2;
+}
+
+// This handle belongs to the reassigned local. A saved value, captured
+// iterator or enclosing aggregate owns another reference to the old Data.
+void nex_numeric_append_at(Handle *p,Handle *object,int64_t word,int64_t tag,
+                           int64_t line,const nexrt::NativeSite *site){
+  guarded(nexrt::SourceLocation{line,site},[&]{
+    if(p->recordArray()){
+      if(!object)fail("E_TYPE","expected numeric array item",{line,site});
+      auto *destination=nextRecord(p,{line,site});
+      if(!copyNumericRow(*object->data,destination,-p->numericRows[1]))
+        fail("E_TYPE","wrong numeric array element layout",{line,site});
+      ++p->numericRows[2];
+      return;
+    }
+    auto value=object?nexrt::Value(object->data):nexrt::Value::taggedScalar(word,tag);
+    if(p->data.unique()){
+      p->data->values.push_back(std::move(value));
+    }else{
+      auto copy=nexrt::Data::make(*p->data);
+      copy->values.push_back(std::move(value));
+      p->data=std::move(copy);
+    }
+    // All previous elements are unchanged, including after copy-on-write.
+  });
+}
+
+void nex_numeric_pack_at(Handle *p,int64_t indexed,int64_t index,int64_t *words,
+                         int64_t count,int64_t line,const nexrt::NativeSite *site){
+  const auto location=nexrt::SourceLocation{line,site};
+  guarded(location,[&]{
+    if(indexed && p->recordArray()){
+      nexrt::bounds(index,size_t(p->numericRows[2]));
+      if(-p->numericRows[1]!=count)fail("E_TYPE","wrong numeric array width",location);
+      std::copy_n(p->numericRows.get()+3+index*count,count,words);
+      return;
+    }
+    const auto *record=&*p->data;
+    if(indexed){
+      nexrt::bounds(index,record->values.size());
+      const auto &item=record->values[size_t(index)];
+      if(!item.object)fail("E_TYPE","expected a numeric record",location);
+      record=&*item.object;
+    }
+    if(!copyNumericRow(*record,words,count))
+      fail("E_TYPE","wrong numeric record layout",location);
+  });
+}
+
+// The list and its records stay borrowed until the native function returns.
+// A missing coordinate or an uncertain narrowing returns no result. The
+// caller will run the original NEX body, with its exact trap sites and order.
+Handle *nex_numeric_nms_at(Handle *input,double threshold,const nexrt::NativeSite *site){
+  return guarded(nexrt::SourceLocation{0,site},[&]() -> Handle * {
+    const auto &items=input->data->values;
+    auto ids=nexrt::Data::make(nexrt::Data::List);
+    ids->values.reserve(items.size());
+    auto record=[&](size_t i) -> const auto & {return items[i].object->values;};
+    auto score=[&](size_t i){return std::bit_cast<double>(record(i)[1].scalar);};
+    auto read=[&](size_t i,double (&xyxy)[4]){
+      const auto &coordinates=record(i)[2].object->values;
+      if(coordinates.size()<4)return false;
+      for(size_t j=0;j<4;++j)xyxy[j]=std::bit_cast<double>(coordinates[j].scalar);
+      return true;
+    };
+    auto keep=[&](size_t i){ids->values.emplace_back(record(i)[0].scalar);};
+    if(nexrt::currentRequest){
+      auto check=[](){nexrt::pollHostOperation(0);};
+      if(!nexrt::nms::select(items.size(),threshold,score,read,keep,check))return nullptr;
+    }else if(!nexrt::nms::select(items.size(),threshold,score,read,keep))return nullptr;
+    return owned(std::move(ids));
+  });
+}
+
+// The recognised comparator only reads a finite f64 or i64 field. Copy
+// the list spine once, retain each immutable item, and keep equal keys stable.
+Handle *nex_numeric_sort_at(Handle *list,int64_t field,int64_t floating,int64_t descending,
+                            int64_t line,const nexrt::NativeSite *site){
+  const auto location=nexrt::SourceLocation{line,site};
+  return guarded(location,[&]{
+    const auto &source=list->data->values;
+    // Decorate short record lists once. The explicit index keeps ties
+    // stable while sorting small keys, without moving any owned values.
+    if(field>=0 && source.size()>=4 && source.size()<=64){
+      struct Entry {int64_t key;size_t index;};
+      std::array<Entry,64> order;
+      for(size_t i=0;i<source.size();++i)order[i]={source[i].object->values.at(size_t(field)).scalar,i};
+      std::sort(order.begin(),order.begin()+source.size(),[&](Entry a,Entry b){
+        if(floating){
+          const double x=std::bit_cast<double>(a.key),y=std::bit_cast<double>(b.key);
+          if(x!=y)return descending?x>y:x<y;
+        }else if(a.key!=b.key)return descending?a.key>b.key:a.key<b.key;
+        return a.index<b.index;
+      });
+      auto result=nexrt::Data::make(nexrt::Data::List);
+      result->values.reserve(source.size());
+      for(size_t i=0;i<source.size();++i)result->values.push_back(source[order[i].index]);
+      return owned(std::move(result));
+    }
+    auto result=nexrt::Data::make(*list->data);
+    auto &items=result->values;
+    auto scalar=[&](const nexrt::Value &item)->int64_t{
+      if(field<0)return item.scalar;
+      return item.object->values.at(size_t(field)).scalar;
+    };
+    auto before=[&](const nexrt::Value &a,const nexrt::Value &b){
+      auto l=scalar(a),r=scalar(b);
+      if(descending)std::swap(l,r);
+      return floating?std::bit_cast<double>(l)<std::bit_cast<double>(r):l<r;
+    };
+    if(items.size()==2){
+      if(before(items[1],items[0]))std::swap(items[0],items[1]);
+    }else if(items.size()>2)std::stable_sort(items.begin(),items.end(),before);
+    return owned(std::move(result));
+  });
+}
+
+// Immutable list snapshots dominate these projections. The borrowed pointer
+// is never installed in a Handle slot, retained, or exposed to an external ABI.
+const nexrt::Data *nex_numeric_view_at(Handle *p,const nexrt::NativeSite *){
+  return p->data.get();
+}
+const nexrt::Data *nex_numeric_item_at(Handle *p,int64_t index,int64_t line,const nexrt::NativeSite *site){
+  return guarded(nexrt::SourceLocation{line,site},[&]{
+    nexrt::bounds(index,p->data->values.size());
+    return p->data->values[size_t(index)].object.get();
+  });
+}
+int64_t nex_numeric_view_field_at(const nexrt::Data *p,int64_t field,const nexrt::NativeSite *){
+  return p->values[size_t(field)].scalar;
+}
+int64_t nex_numeric_view_subscript_at(const nexrt::Data *p,int64_t field,int64_t index,
+                                      int64_t line,const nexrt::NativeSite *site){
+  const auto &items=p->values[size_t(field)].object->values;
+  if(uint64_t(index)<items.size())return items[size_t(index)].scalar;
+  return guarded(nexrt::SourceLocation{line,site},[&]() -> int64_t {
+    nexrt::bounds(index,items.size());
+    return 0;
+  });
+}
+
+// A checked scalar subscript into a record's list field can borrow both
+// containers until the read completes. Keep the source index's diagnostics.
+int64_t nex_numeric_subscript_at(Handle *record,int64_t field,int64_t index,
+                                 int64_t line,const nexrt::NativeSite *site){
+  return guarded(nexrt::SourceLocation{line,site},[&]{
+    const auto &list=record->data->values.at(size_t(field)).object;
+    nexrt::bounds(index,list->values.size());
+    return list->values[size_t(index)].scalar;
+  });
+}
+
+// The compiler borrows an immutable record for one statically typed scalar
+// field read. Fall back to the ordinary operation for all other inputs.
+int64_t nex_numeric_field_at(Handle *p,int64_t index,int64_t line,const nexrt::NativeSite *site){
+  if(p && p->data && p->data->kind==nexrt::Data::Record && uint64_t(index)<p->data->values.size())
+    return p->data->values[size_t(index)].scalar;
+  return impl_nex_collection_get_i64(p,index,nexrt::SourceLocation{line,site});
+}
 static Handle * impl_nex_collection_get_heap(Handle *p,int64_t index,nexrt::SourceLocation line){
   return nexrt::hostOperation(line,[&]() -> Handle * {return guarded(line,[&]{return owned(nexrt::get(p->data,index).object);});});
 }
@@ -1013,7 +1535,11 @@ static Handle * impl_nex_list_update_heap(Handle *p,int64_t index,Handle *value,
 }
 Handle * nex_list_update_heap(Handle *p,int64_t index,Handle *value,int64_t mode,int64_t line){return impl_nex_list_update_heap(p, index, value, mode, line);}
 Handle * nex_list_update_heap_at(Handle *p,int64_t index,Handle *value,int64_t mode,int64_t line, const nexrt::NativeSite *nex_site){return impl_nex_list_update_heap(p, index, value, mode, nexrt::SourceLocation{line,nex_site});}
+const uint8_t *nex_bytes_view_at(Handle *owner,const nexrt::NativeSite *site){
+  return nexrt::hostOperation({0,site},[&]{return nexrt::byteBuffer(owner->data).view().data();});
+}
 static int64_t impl_nex_length(Handle *p, nexrt::SourceLocation location){
+  if(p && p->recordArray())return p->numericRows[2];
   return nexrt::hostOperation(location,[&]() -> int64_t {return guarded(location,[&]{return nexrt::length(p->data);});});
 }
 int64_t nex_length(Handle *p){return impl_nex_length(p, nexrt::SourceLocation{});}
@@ -1051,7 +1577,7 @@ static Handle * impl_nex_bytes_from_octets(Handle *list,nexrt::SourceLocation lo
 Handle * nex_bytes_from_octets(Handle *list){return impl_nex_bytes_from_octets(list, nexrt::SourceLocation{});}
 Handle * nex_bytes_from_octets_at(Handle *list, const nexrt::NativeSite *nex_site){return impl_nex_bytes_from_octets(list, nexrt::SourceLocation{0,nex_site});}
 static Handle * impl_nex_utf8_bytes(Handle *value,nexrt::SourceLocation line){
-  return nexrt::hostOperation(line,[&]() -> Handle * {return nexrt::hostValue(line,[&]{return nexrt::Value(nexrt::utf8Bytes(value->data->text));});});
+  return nexrt::hostOperation(line,[&]() -> Handle * {return nexrt::hostValue(line,[&]{return nexrt::Value(nexrt::bytes(nexrt::ByteData::utf8View(value->data)));});});
 }
 Handle * nex_utf8_bytes(Handle *value,int64_t line){return impl_nex_utf8_bytes(value, line);}
 Handle * nex_utf8_bytes_at(Handle *value,int64_t line, const nexrt::NativeSite *nex_site){return impl_nex_utf8_bytes(value, nexrt::SourceLocation{line,nex_site});}
@@ -1098,13 +1624,19 @@ void nex_print_heap_at(Handle *p, const nexrt::NativeSite *nex_site){return impl
 static void impl_nex_runtime_finish(nexrt::SourceLocation location){
   return nexrt::hostOperation(location,[&]() -> void {
     if(nexrt::functionOwners.depth)fail("E_INTERNAL_SCOPE","compiler did not close every function ownership scope",location);
-    if(nexrt::currentApplication)nexrt::currentApplication->references.close();
+    if(auto *app=nexrt::currentApplication){
+      app->references.close();
+      app->numericBytes.reset();
+#ifdef __linux__
+      app->spareWindow=nexrt::MappedWindow{};
+#endif
+    }
     nexrt::cleanupRuntimeResources();if(nexrt::liveHandles||nexrt::liveObjects)fail("E_INTERNAL_LEAK","compiler did not release all managed values",location);
   });
 }
 void nex_runtime_finish(){return impl_nex_runtime_finish(nexrt::SourceLocation{});}
 void nex_runtime_finish_at(const nexrt::NativeSite *nex_site){return impl_nex_runtime_finish(nexrt::SourceLocation{0,nex_site});}
-static int64_t impl_nex_application_run(void *entry,int64_t argc,const char *const *argv,nexrt::SourceLocation location){
+static int64_t impl_nex_application_run(void *entry,int64_t argc,const char *const *argv,nexrt::SourceLocation location,bool numeric=false){
 #ifdef _WIN32
   // NEX print preserves UTF-8 bytes, including explicit CR/LF in strings.
   // Flush before restoring the modes of a trusted embedding host.
@@ -1121,6 +1653,8 @@ static int64_t impl_nex_application_run(void *entry,int64_t argc,const char *con
   } outputModes;
 #endif
   try{
+    std::optional<nexrt::FloatEnvironment> environment;
+    if(numeric)environment.emplace();
     nexrt::ApplicationScope scope;
     const nexrt::sdk_console::Invocation invocation(argc,argv);
     if(!entry)nexrt::runtimeFail("E_ENTRY","application entry is absent",location);
@@ -1150,8 +1684,106 @@ static int64_t impl_nex_application_run(void *entry,int64_t argc,const char *con
 }
 int64_t nex_application_run(void *entry,int64_t argc,const char *const *argv){return impl_nex_application_run(entry,argc,argv,nexrt::SourceLocation{});}
 int64_t nex_application_run_at(void *entry,int64_t argc,const char *const *argv,const nexrt::NativeSite *site){return impl_nex_application_run(entry,argc,argv,nexrt::SourceLocation{0,site});}
+int64_t nex_numeric_application_run_at(void *entry,int64_t argc,const char *const *argv,const nexrt::NativeSite *site){
+  return impl_nex_application_run(entry,argc,argv,nexrt::SourceLocation{0,site},true);
+}
+// The compiler has proved that both binary32 operations are finite.
+// On one positive binade the floats form a uniform integer grid. For
+// 0 < scale < 1, rounding a product advances by at most one grid unit
+// per input unit, so the product's displacement is nonincreasing.
+// Adding a constant shifts the grid by a fixed number of units unless
+// the shift is a half-way tie. Equal endpoint displacements therefore
+// prove every intermediate step, including the two separate roundings.
+// Never extrapolate over a binade edge, a tie, or a budget checkpoint.
+double nex_f32_recurrence_at(double seed,double factor,double offset,int64_t begin,int64_t end,
+                            const nexrt::NativeSite *){
+#ifdef __clang__
+#pragma clang fp contract(off)
+#endif
+  float x=float(seed);
+  const float scale=float(factor),bias=float(offset);
+  uint64_t remaining=uint64_t(end)-uint64_t(begin);
+  auto bits=[](float f){return std::bit_cast<uint32_t>(f);};
+  // Bound failed probes for fast-changing sequences. The scalar tail
+  // uses the same two instructions as an unoptimized source iteration.
+  unsigned misses=0;
+  while(remaining>=32 && misses<4 && x>0 && scale>0 && scale<=1){
+    const float product=x*scale;
+    const float next=product+bias;
+    if(next==x)return x;
+    constexpr uint32_t mask=(1u<<23)-1;
+    const uint32_t base=bits(x)&~mask;
+    auto interior=[&](float y){return bits(y)>base && bits(y)<=base+mask;};
+    if(!base || !interior(product) || !interior(next)){
+      x=next;
+      --remaining;
+      ++misses;
+      continue;
+    }
+    const double unit=double(std::bit_cast<float>(base+1))-double(std::bit_cast<float>(base));
+    if(std::abs((double(next)-double(product))-double(bias))==unit*0.5)break;
+    const int64_t delta=int64_t(bits(next))-bits(x);
+    const uint32_t room=delta>0?base+mask-bits(x):bits(x)-base-1;
+    uint64_t steps=std::min<uint64_t>(remaining,room/std::abs(delta));
+    auto at=[&](uint64_t n){
+      return std::bit_cast<float>(uint32_t(int64_t(bits(x))+int64_t(n)*delta));
+    };
+    for(;steps>=16;steps/=2){
+      const float lastProduct=at(steps-1)*scale;
+      if(interior(lastProduct) && lastProduct+bias==at(steps))break;
+    }
+    if(steps<16){
+      // Close to a grid edge, finish the short prefix normally. Only
+      // count a miss if a long run was possible in the current binade.
+      if(room/std::abs(delta)>=16){
+        ++misses;
+        // Finish a short run straddling a change in displacement.
+        // Do not count every scalar step near that change as a miss.
+        for(unsigned j=0;j<32;++j){
+          const float p=x*scale;
+          x=p+bias;
+        }
+        remaining-=32;
+        continue;
+      }
+      steps=1;
+    }else misses=0;
+    x=at(steps);
+    remaining-=steps;
+    // Cross a grid boundary by ordinary IEEE operations.
+    if(remaining && (bits(x)-base<=uint64_t(std::abs(delta)) ||
+                     base+mask-bits(x)<=uint64_t(std::abs(delta)))){
+      const float p=x*scale;
+      x=p+bias;
+      --remaining;
+    }
+  }
+  while(remaining){
+    const float p=x*scale;
+    x=p+bias;
+    --remaining;
+  }
+  return x==0?0:double(x);
+}
+int64_t nex_loop_limit_at(int64_t begin,int64_t end,int64_t line,const nexrt::NativeSite *site){
+  if(!nexrt::currentRequest)return end;
+  return nexrt::hostOperation({line,site},[&]{
+    return nexrt::currentRequest->loopLimit(begin,end,line,nexrt::RequestScope::Loop::Compact);
+  });
+}
+int64_t nex_reduction_limit_at(int64_t begin,int64_t end,int64_t line,const nexrt::NativeSite *site){
+  if(!nexrt::currentRequest)return end;
+  return nexrt::hostOperation({line,site},[&]{
+    return nexrt::currentRequest->loopLimit(begin,end,line,nexrt::RequestScope::Loop::Reduction);
+  });
+}
 static void impl_nex_poll(nexrt::SourceLocation line){
   return nexrt::hostOperation(line,[&]() -> void {if(nexrt::currentRequest)nexrt::currentRequest->poll(line,false);});
+}
+void nex_pure_poll_at(int64_t line,const nexrt::NativeSite *site){
+  if(nexrt::currentRequest)nexrt::hostOperation({line,site},[&]{
+    nexrt::currentRequest->computationStep(line);
+  });
 }
 void nex_poll(int64_t line){return impl_nex_poll(line);}
 void nex_poll_at(int64_t line, const nexrt::NativeSite *nex_site){return impl_nex_poll(nexrt::SourceLocation{line,nex_site});}

@@ -355,8 +355,18 @@ Value ForeignFunction::invokeWithResourceScope(std::span<const Value> arguments,
 Value ForeignFunction::invokeInRegion(std::span<const Value> arguments,ResourceAccess scope,ResourceRegionAuthority region,
     std::shared_ptr<ResourceExecutor> cleanup,Poll poll,ForeignCallLimits limits)const{
   auto retained=impl;if(!retained)fail("E_RESOURCE_CLOSED","foreign function is unavailable");auto lease=retained->owner.acquire();
+  if(!retained->signature.hasResources()){
+    // The synchronous call already owns a lease. Test the monotonic
+    // revocation flags on both sides of every poll. Retain the exact
+    // domain/owner error reported by the lease on a closed path.
+    auto checked=[&]{
+      if(!retained->owner.isOpen())lease.check();
+      pollNow(poll);
+      if(!retained->owner.isOpen())lease.check();
+    };
+    return invokeForeignTyped(retained->callback,arguments,retained->signature,retained->user,checked,limits);
+  }
   auto checked=[lease,poll=std::move(poll)]{lease.check();pollNow(poll);lease.check();};
-  if(!retained->signature.hasResources())return invokeForeignTyped(retained->callback,arguments,retained->signature,retained->user,std::move(checked),limits);
   auto access=retained->values->access().combine(scope);
   auto image=lease.value().image;auto manifest=retained->manifest;
   auto pin=std::make_shared<ResourceLease<Module>>(lease);

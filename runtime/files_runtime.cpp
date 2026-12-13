@@ -140,6 +140,41 @@ static Handle * impl_nex_file_write_text(Handle *path,Handle *text,nexrt::Source
 }
 Handle * nex_file_write_text(Handle *path,Handle *text,int64_t line){return impl_nex_file_write_text(path, text, line);}
 Handle * nex_file_write_text_at(Handle *path,Handle *text,int64_t line, const nexrt::NativeSite *nex_site){return impl_nex_file_write_text(path, text, nexrt::SourceLocation{line,nex_site});}
+// The compiler has validated the UTF-8 literal. File permissions, relative
+// component checks and physical mapping lifetime stay with the capability.
+Handle *nex_map_literal_at(const char *path,int64_t length,int64_t offset,int64_t count,int64_t line,
+                           const nexrt::NativeSite *site){
+  const nexrt::SourceLocation location{line,site};
+  return nexrt::hostValue(location,[&]{
+    prepare();
+    if(!nexrt::inRequestScope())
+      return nexrt::Value(nexrt::bytes(nexrt::ByteBuffer::publish(
+        nexrt::fileMappedWindow(std::string(path,size_t(length)),offset,count))));
+    return nexrt::unwrap(nexrt::fileMapReadOnly(std::string(path,size_t(length)),offset,count,
+      !nexrt::inRequestScope(),[&]{nexrt::pollHostOperation(location);}));
+  });
+}
+const uint8_t *nex_map_window_at(const char *path,int64_t length,int64_t offset,int64_t count,
+                                 int64_t line,const nexrt::NativeSite *site){
+  const nexrt::SourceLocation location{line,site};
+  return nexrt::hostOperation(location,[&]{
+    if(nexrt::inRequestScope())throw nexrt::DataError("E_CONTEXT","mapping needs an application frame");
+    prepare();
+    return nexrt::pinLocalWindow(nexrt::fileMappedWindow(std::string(path,size_t(length)),offset,count,nexrt::spareLocalWindow()));
+  });
+}
+void nex_drop_window_at(const uint8_t *address,const nexrt::NativeSite *){nexrt::dropLocalWindow(address);}
+void nex_window_bounds_at(int64_t line,const nexrt::NativeSite *site){
+  nexrt::runtimeFail("E_BOUNDS","byte index is outside buffer bounds",{line,site});
+}
+Handle *nex_map_readonly_at(Handle *path,int64_t offset,int64_t count,int64_t line,const nexrt::NativeSite *site){
+  const nexrt::SourceLocation location{line,site};
+  return nexrt::hostValue(location,[&]{
+    prepare();
+    return nexrt::fileMapReadOnly(nexrt::readHandle(path).object->text,offset,count,
+      !nexrt::inRequestScope(),[&]{nexrt::pollHostOperation(location);});
+  });
+}
 static Handle * impl_nex_file_read_bytes(Handle *path,nexrt::SourceLocation line){
   return nexrt::hostOperation(line,[&]() -> Handle * {
   return nexrt::hostValue(line,[&]{prepare();return nexrt::fileReadBytes(nexrt::readHandle(path).object->text,

@@ -1,0 +1,14 @@
+{
+  "schema": "nex.bindgen/1",
+  "name": "nex_zlib",
+  "version": "1.0.0",
+  "language": "c",
+  "header": "zlib.h",
+  "libraries": ["z"],
+  "notice": "NOTICE",
+  "keywords": ["zlib", "checksum", "контрольная сумма"],
+  "functions": {
+    "crc32": {"bytes": [1], "example": [0, "123456789", 3421780262], "description": "CRC32 checksum of a byte buffer. Start with 0."},
+    "adler32": {"bytes": [1], "example": [1, "hello", 103547413], "description": "Adler32 checksum of a byte buffer. Start with 1."}
+  }
+}

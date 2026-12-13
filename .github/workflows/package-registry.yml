@@ -30,6 +30,8 @@ jobs:
             python3 -B tools/nex_registry.py "$name@$version" --source "$(dirname "$source")" --output "$RUNNER_TEMP/nex-registry"
             cmp "$RUNNER_TEMP/nex-registry/$name/$version.json" "registry/$name/$version.json"
           done
+          python3 -B tools/nex_registry.py --index --output registry
+          git diff --exit-code -- registry/index.json
       - name: Export the static registry
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

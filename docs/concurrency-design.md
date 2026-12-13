@@ -83,11 +83,18 @@ The current native target accepts macOS/Linux 64-bit and Windows x86-64
 GNU/UCRT ABIs. Actual execution and acceptance belong to their recorded
 compiler/source/hardware receipts; a cross-build is not a device execution
 claim. Windows ARM64 execution and other CPU targets remain pending.
-The group requests1..16 threads and accepts at most65,536 items. It starts at
-most min(workers, items) operating-system threads, holds them until construction
-succeeds and joins every thread on normal/error/partial-construction paths.
-Empty input starts no threads. A nested group runs serially on its existing
-worker and cannot multiply operating-system threads.
+The group requests 1..16 workers and accepts at most 65,536 items. SDK 2.0
+keeps a pool on each calling thread. It grows on demand before the group
+is published. An empty input starts no threads. At most min(workers, items)
+lanes participate. Each lane starts with consecutive indices. Idle lanes
+claim remaining indices from their neighbours using atomic cursors. Results
+and failures still occupy slots in input order. Every item has its own
+request scope. A nested group runs serially on the current worker.
+
+A failed pool expansion starts no callbacks. Once the group is published,
+the caller waits for every lane to finish, including on errors and cancellation.
+Workers retain no job authority between groups. Exiting the coordinator
+thread signals the idle pool and joins its threads.
 
 Hosted work shares its existing request's atomic step counter, cancellation and
 absolute deadline; it does not renew them or inherit file/foreign authority.

@@ -1,0 +1,51 @@
+{
+  "schema": "nex.bindgen/1",
+  "name": "nex_tensor",
+  "version": "1.0.0",
+  "language": "c++",
+  "header": "adapter.hpp",
+  "notice": "NOTICE",
+  "keywords": [
+    "tensor",
+    "onnx",
+    "ml",
+    "тензор"
+  ],
+  "functions": {
+    "rgb_to_nchw": {
+      "symbol": "nexkit::rgb_to_nchw",
+      "bytes": [
+        0
+      ],
+      "returns": "bytes",
+      "description": "Convert RGB8, width and height to normalized little-endian f32 NCHW for std/model.",
+      "example": [
+        {
+          "bytes": [
+            255,
+            0,
+            0
+          ]
+        },
+        1,
+        1,
+        {
+          "bytes": [
+            0,
+            0,
+            128,
+            63,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    }
+  }
+}

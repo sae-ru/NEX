@@ -215,7 +215,7 @@
     "maximum_items": 65536,
     "maximum_value_graph_nodes": 262144,
     "maximum_workers": 16,
-    "native_execution": "bounded joined CPU threads",
+    "native_execution": "bounded per-coordinator CPU pool, work stealing, ordered group completion",
     "native_platforms": [
       "macOS 64-bit",
       "Linux 64-bit",
@@ -2293,7 +2293,7 @@
     "pending": [
       "matching full regression and installed SDK acceptance",
       "matching compiler/provider platform delivery",
-      "other model formats and dynamic/scalar shapes",
+      "dynamic/scalar shapes and device-resident model I/O",
       "owned model/device resources and persistent/async worker lifetime"
     ],
     "precision_policies": [
@@ -2304,6 +2304,39 @@
     "provider_effects": [
       "ffi"
     ],
+    "session_provider": {
+      "status": "development",
+      "tool": "tools/models/prepare_session.py",
+      "benchmark": "tools/models/bench_session.py",
+      "ordered_frames": {
+        "option": "--batch",
+        "function": "infer_batch_bytes",
+        "max_frames": 16,
+        "max_total_bytes": 786432,
+        "single_input_output": true
+      },
+      "formats": [
+        "onnx",
+        "rknn",
+        "torchscript",
+        "aotinductor"
+      ],
+      "backends": [
+        "onnx-cpu",
+        "onnx-cuda",
+        "onnx-zhouyi",
+        "rknn",
+        "torch-cpu",
+        "torch-cuda"
+      ],
+      "lifetime": "one serialized session per loaded native module",
+      "precision": "vendor",
+      "implicit_cpu_fallback": false,
+      "device_buffers": false,
+      "boundary": "typed FFI host bytes",
+      "static_shapes": true,
+      "trusted_in_process": true
+    },
     "provider_preparation": {
       "candidate_NPU_provider": "ZhouyiExecutionProvider",
       "device_initialized_during_preparation": false,
@@ -3480,18 +3513,31 @@
     },
     "media_jobs": "optional configured FFmpeg, one supervised background worker",
     "public_video": {
-      "conversion_inputs": ["AVI", "MKV"],
+      "conversion_inputs": [
+        "AVI",
+        "MKV"
+      ],
       "cache": "per public source, survives restart",
       "retry_after_seconds": 2
     },
     "public_thumbnail": {
-      "direct": ["JPEG", "GIF"],
-      "conversion_inputs": ["AVI", "MKV", "MP4"],
+      "direct": [
+        "JPEG",
+        "GIF"
+      ],
+      "conversion_inputs": [
+        "AVI",
+        "MKV",
+        "MP4"
+      ],
       "type": "image/jpeg",
       "cache": "per public source, survives restart",
       "retry_after_seconds": 2
     },
-    "public_media_probe": ["MP3", "MP4"],
+    "public_media_probe": [
+      "MP3",
+      "MP4"
+    ],
     "binary_response_max_bytes": 1048576,
     "media_profiles": {
       "browser_video": {
@@ -4791,13 +4837,13 @@
   },
   "diagnostic_catalogue": {
     "automatic_fix": false,
-    "catalogue_hash": "8266668298143512fc8be60698515a7df19ac89915aeb352bd8f9493bbb5a38d",
+    "catalogue_hash": "2b2295669c8d9e6d30bca4ef523035a1d500f38721263ffef59b6598b3d7da84",
     "catalogue_hash_algorithm": "BLAKE3/256",
     "checked_example_pairs": 9,
     "code_bytes_max": 128,
     "command": "nex explain CODE [--json]",
     "complete_code_registry": false,
-    "covered_codes": 107,
+    "covered_codes": 110,
     "graph_store_opened": false,
     "guide": "docs/diagnostics.md",
     "index_command": "nex explain --kind index [--json]",
@@ -5984,6 +6030,203 @@
         "module": "std::xml",
         "resource": "lib/xml.nex",
         "sha256": "c924d8cdf72ce7c08b0d5f1b1d2bac40c1925b1e2349cde0d717f24bb6987aa6"
+      },
+      "dense": {
+        "execution": "native, interpreter and TypeScript",
+        "functions": [
+          "view_f32",
+          "pack_f32",
+          "slice_f32",
+          "f32_at",
+          "view_i32",
+          "pack_i32",
+          "slice_i32",
+          "i32_at",
+          "view_i8",
+          "pack_i8",
+          "slice_i8",
+          "i8_at",
+          "view_u8",
+          "pack_u8",
+          "slice_u8",
+          "u8_at",
+          "dot_f32",
+          "affine_f32",
+          "matmul_f32",
+          "matmul_i8",
+          "top_k_f32",
+          "nms_f32",
+          "sorted_i64",
+          "unique_i64",
+          "window_max_i64",
+          "sum_i64",
+          "prefix_i64",
+          "histogram_i64",
+          "span",
+          "span_at",
+          "transform_reduce",
+          "affine_sum_f32",
+          "text_view",
+          "text_slice",
+          "text_find",
+          "text_value",
+          "order_i64",
+          "partial_order_i64",
+          "nth_i64",
+          "order_f64",
+          "partial_order_f64",
+          "nth_f64",
+          "order_str",
+          "partial_order_str",
+          "nth_str"
+        ],
+        "guide": "docs/dense.md",
+        "import": "std/dense.nex",
+        "module": "std::dense",
+        "resource": "lib/dense.nex",
+        "sha256": "322f308b5ed4d8f6fd44ac3e87f7e77b9c79399d543abc30c5aa28b3c06b5148",
+        "types": [
+          "F32",
+          "I32",
+          "I8",
+          "U8",
+          "Array2<T>",
+          "Array3<T>",
+          "Array4<T>",
+          "Span<T>",
+          "TextView"
+        ]
+      },
+      "nms": {
+        "coordinates": "first four bbox values x1,y1,x2,y2 rounded to binary32",
+        "execution": "native, interpreter and TypeScript",
+        "functions": [
+          "select"
+        ],
+        "guide": "docs/stdlib.md",
+        "import": "std/nms.nex",
+        "module": "std::nms",
+        "order": "descending score, ties in input order",
+        "resource": "lib/nms.nex",
+        "sha256": "389ab3932c79ead14b614ffa02881c6413632d173580f6ae10c6bba3ddd4afb0",
+        "suppression": "IoU >= threshold",
+        "types": [
+          "Candidate"
+        ]
+      },
+      "storage": {
+        "execution": "owner context, native, interpreter and managed TypeScript",
+        "functions": [
+          "reserve",
+          "length",
+          "capacity",
+          "clear",
+          "close",
+          "vector_f32",
+          "push_f32",
+          "get_f32",
+          "put_f32",
+          "freeze_f32",
+          "vector_i32",
+          "push_i32",
+          "get_i32",
+          "put_i32",
+          "freeze_i32",
+          "vector_u8",
+          "push_u8",
+          "get_u8",
+          "put_u8",
+          "freeze_u8",
+          "vector_i8",
+          "push_i8",
+          "get_i8",
+          "put_i8",
+          "freeze_i8",
+          "rows4_f32",
+          "emplace4",
+          "component",
+          "freeze_rows4",
+          "int_map",
+          "map_length",
+          "map_reset",
+          "map_close",
+          "map_set",
+          "map_get",
+          "map_erase",
+          "map_has",
+          "deque",
+          "deque_length",
+          "deque_reset",
+          "deque_close",
+          "push_front",
+          "pop_front",
+          "front",
+          "push_back",
+          "pop_back",
+          "back",
+          "arena",
+          "arena_length",
+          "arena_reset",
+          "arena_close",
+          "arena_alloc",
+          "arena_get",
+          "arena_put",
+          "arena_freeze"
+        ],
+        "guide": "docs/dense.md",
+        "import": "std/storage.nex",
+        "module": "std::storage",
+        "resource": "lib/storage.nex",
+        "sha256": "0eec7644c92a01460d21721ca24b17a6d10a779ac1a9433ab7a26348700e1f5d",
+        "types": [
+          "Vector<T>",
+          "Row4",
+          "IntMap",
+          "Deque",
+          "Arena"
+        ]
+      },
+      "mapped": {
+        "execution": "native read-only file mapping in FileScope",
+        "functions": [
+          "region"
+        ],
+        "guide": "docs/dense.md",
+        "import": "std/mapped.nex",
+        "module": "std::mapped",
+        "resource": "lib/mapped.nex",
+        "sha256": "4d23f8d2d6ca3d6f2b0eec55d88f88ec0334bd997369096e23c239b0be6d0729"
+      },
+      "mutable": {
+        "execution": "owner context, native, interpreter and managed TypeScript",
+        "functions": [
+          "vector",
+          "length",
+          "push_back",
+          "push_front",
+          "pop_front",
+          "pop_back",
+          "at",
+          "put",
+          "snapshot",
+          "clear",
+          "table",
+          "map_length",
+          "map_put",
+          "map_get",
+          "map_has",
+          "map_remove",
+          "entries"
+        ],
+        "guide": "docs/dense.md",
+        "import": "std/mutable.nex",
+        "module": "std::mutable",
+        "resource": "lib/mutable.nex",
+        "sha256": "2df45af2844e9aef5885e11b1641430d60762d41d293b0a73507a17f21f30fef",
+        "types": [
+          "Vector<T>",
+          "Map<K,V>"
+        ]
       }
     },
     "pending": [
@@ -6895,12 +7138,16 @@
   "types": [
     "i64",
     "f64",
+    "i32",
+    "u8",
+    "f32",
     "bool",
     "unit",
     "str",
     "bytes",
     "file",
     "list<T>",
+    "Array<T,N>",
     "result<T>",
     "nominal structures",
     "nominal enums",

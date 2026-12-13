@@ -8,6 +8,7 @@ llvm::json::Value wireSchema(const Program &p,const Type &type){
   if(containsTaskAuthority(p,type))throw Error("E_TYPE","task and channel authority cannot cross the JSON boundary");
   llvm::json::Object records,enums;std::set<std::string> seen;
   std::function<llvm::json::Value(const Type&)> describe=[&](const Type &t)->llvm::json::Value{
+    if(t.narrow()||t.fixed())throw Error("E_TYPE","convert fixed values to wire scalars or lists before JSON encoding");
     if(t.kind==Type::List)return llvm::json::Object{{"list",describe(*t.element)}};
     if(t.kind==Type::Result)return llvm::json::Object{{"result",describe(*t.element)}};
     if(t.kind==Type::Record){const auto &nominal=p.structure(t.name);

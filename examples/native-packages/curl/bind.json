@@ -1,0 +1,44 @@
+{
+  "schema": "nex.bindgen/1",
+  "name": "nex_curl",
+  "version": "1.0.0",
+  "language": "c++",
+  "header": "adapter.hpp",
+  "libraries": [
+    "curl"
+  ],
+  "notice": "NOTICE",
+  "keywords": [
+    "curl",
+    "percent",
+    "url"
+  ],
+  "functions": {
+    "url_escape": {
+      "symbol": "nexkit::url_escape",
+      "bytes": [
+        0
+      ],
+      "returns": "str",
+      "description": "Percent-encode raw bytes for a URL component.",
+      "example": [
+        "a/b c",
+        {
+          "text": "a%2Fb%20c"
+        }
+      ]
+    },
+    "url_unescape": {
+      "symbol": "nexkit::url_unescape",
+      "bytes": [
+        0
+      ],
+      "returns": "bytes",
+      "description": "Decode percent escapes to bytes.",
+      "example": [
+        "a%2Fb%20c",
+        "a/b c"
+      ]
+    }
+  }
+}

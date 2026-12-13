@@ -164,6 +164,9 @@ struct Unifier {
     if(left==right)return true;
     if(left.kind==Type::Parameter&&left.arguments.empty()&&variables.contains(left.name))return bind(left,right,depth);
     if(right.kind==Type::Parameter&&right.arguments.empty()&&variables.contains(right.name))return bind(right,left,depth);
+    // A fixed array carries its length in addition to the element type.
+    if(left.fixed()||right.fixed())
+      return left.fixed()&&right.fixed()&&left.name==right.name&&unify(*left.element,*right.element,depth+1);
     auto a=application(left),b=application(right);
     if(a||b){
       if(!a||!b||a->arguments.size()!=b->arguments.size()||!unify(a->constructor,b->constructor,depth+1))return false;

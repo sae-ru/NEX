@@ -66,7 +66,14 @@ def main():
     args = parser.parse_args()
     nex = args.nex.resolve(strict=True)
     with tempfile.TemporaryDirectory(prefix="nex-api-find-") as folder:
-        root = Path(folder).resolve()
+        scratch = Path(folder).resolve()
+        # A configured TEMP may live inside a legacy checkout on the Windows stand.
+        # Keep the project-free discovery cases independent from any parent manifest.
+        if any((parent / "nex.json").is_file() for parent in scratch.parents):
+            manifest(scratch)
+            (scratch / "demo.nex").write_text("module scratch;\n", encoding="utf8")
+        root = scratch / "case"
+        root.mkdir()
         result = invoke(nex, root, "find", "прочитать CSV и разобрать целое число")
         assert result["schema"] == "nex.find/1" and result["language"] == "0.30", result
         assert {name for row in result["results"] for name in row["imports"]} == {"std/csv.nex", "std/decimal.nex"}, result

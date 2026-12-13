@@ -67,8 +67,8 @@ separate outcomes. They do not become catchable source errors; user finalizers
 are skipped on those fatal outcomes while runtime-owned cleanup remains required.
 
 Structured tasks have bounded scopes, futures, channels, deadlines and ownership
-rules. `parallel_map` uses bounded joined CPU threads in its native scope;
-reference and TypeScript evaluation are sequential semantic oracles. Long browser
+rules. `parallel_map` waits for all native CPU jobs in the group.
+Reference and TypeScript evaluation are sequential semantic oracles. Long browser
 work can use the separately checked Worker adapter. These execution models have
 separate contracts, discoverable from the selected compiler.
 

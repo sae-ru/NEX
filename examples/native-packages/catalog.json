@@ -1,0 +1,32 @@
+{
+  "openapi": "3.1.0",
+  "info": {"title": "Catalog", "version": "1.0.0"},
+  "paths": {
+    "/books/{isbn}": {
+      "get": {
+        "operationId": "get_book",
+        "parameters": [
+          {"name": "isbn", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "edition", "in": "query", "required": true, "schema": {"type": "integer"}}
+        ],
+        "responses": {
+          "200": {"description": "Book", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Book"}}}}
+        }
+      }
+    },
+    "/books": {
+      "post": {
+        "operationId": "create_book",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Book"}}}},
+        "responses": {
+          "201": {"description": "Inserted", "content": {"application/json": {"schema": {"type": "boolean"}}}}
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Book": {"type": "object", "required": ["title"], "additionalProperties": false, "properties": {"title": {"type": "string"}}}
+    }
+  }
+}

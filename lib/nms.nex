@@ -1,0 +1,89 @@
+/// Greedy non-maximum suppression for scored, axis-aligned rectangles.
+module std::nms;
+
+import "./float_math.nex" as floats;
+import "./list.nex" as lists;
+
+/// bbox holds left, top, right and bottom in that order. IDs need not be consecutive.
+pub struct Candidate {
+  id: i64;
+  score: f64;
+  bbox: list<f64>;
+}
+
+struct Box {
+  left: f64;
+  top: f64;
+  right: f64;
+  bottom: f64;
+  area: f64;
+}
+
+fn maximum(a: f64, b: f64) -> f64 {
+  if a > b {
+    return a;
+  }
+  return b;
+}
+
+fn minimum(a: f64, b: f64) -> f64 {
+  if a < b {
+    return a;
+  }
+  return b;
+}
+
+fn prepare(item: Candidate) -> Box {
+  let left = unwrap(floats::round_f32(item.bbox[0]));
+  let top = unwrap(floats::round_f32(item.bbox[1]));
+  let right = unwrap(floats::round_f32(item.bbox[2]));
+  let bottom = unwrap(floats::round_f32(item.bbox[3]));
+  let width = maximum(0.0, unwrap(floats::round_f32(right - left)));
+  let height = maximum(0.0, unwrap(floats::round_f32(bottom - top)));
+  return Box(left, top, right, bottom, width * height);
+}
+
+fn overlap(a: Box, b: Box) -> f64 {
+  let width = minimum(a.right, b.right) - maximum(a.left, b.left);
+  let height = minimum(a.bottom, b.bottom) - maximum(a.top, b.top);
+  let intersection = maximum(0.0, width) * maximum(0.0, height);
+  let combined = a.area + b.area - intersection;
+  if combined <= 0.0 {
+    return 0.0;
+  }
+  return intersection / combined;
+}
+
+fn suppressed(kept: list<Box>, current: Box, threshold: f64) -> bool {
+  for prior in kept {
+    if overlap(current, prior) >= threshold {
+      return true;
+    }
+  }
+  return false;
+}
+
+/// Return IDs in descending score order. Equal scores preserve input order.
+/// Suppress when IoU >= threshold. Round coordinates and side lengths to binary32.
+/// @example
+/// ~~~nex
+/// let a = Candidate(7, 0.9, [0.0, 0.0, 3.0, 1.0]);
+/// let b = Candidate(9, 0.8, [1.0, 0.0, 4.0, 1.0]);
+/// assert(select([b, a], 0.5) == [7]);
+/// ~~~
+pub fn select(items: list<Candidate>, threshold: f64) -> list<i64> {
+  let ordered = lists::sort_by<Candidate> !{}(items,
+    fn(a: Candidate, b: Candidate) -> bool {
+      return a.score > b.score;
+    });
+  var kept: list<Box> = [];
+  var ids: list<i64> = [];
+  for item in ordered {
+    let current = prepare(item);
+    if !suppressed(kept, current, threshold) {
+      kept = push(kept, current);
+      ids = push(ids, item.id);
+    }
+  }
+  return ids;
+}

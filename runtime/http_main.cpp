@@ -63,6 +63,21 @@ extern "C" nexrt::Handle *nex_server_dispatch(nexrt::Handle *request);
 namespace {
 namespace fs=std::filesystem;
 std::atomic<bool> interrupted{false};
+// A socket probe can cost more than thousands of register operations.
+// Only coalesce probes inside compiler-proven scalar loops. All ordinary
+// polls still check the live socket, including the poll before commit.
+struct ArithmeticPoll {
+  const httplib::Request &request;
+  std::chrono::steady_clock::time_point next{};
+  bool cancelled(){
+    if(interrupted)return true;
+    auto now=std::chrono::steady_clock::now();
+    if(now<next)return false;
+    if(request.is_connection_closed())return true;
+    next=now+std::chrono::microseconds(500);
+    return false;
+  }
+};
 static_assert(std::atomic<bool>::is_always_lock_free);
 void signal(int){interrupted=1;}
 #ifndef NEX_HTTP_FILE_HANDLER
@@ -882,11 +897,13 @@ void dispatchFiles(const Config &config,nexrt::TextFiles &files,transfer::Store 
       throw transfer::Failure{403,"INVALID_CSRF"};
   }
   std::erase_if(fields,[](const auto &item){return item.first==transfer::csrfField;});
+  ArithmeticPoll arithmeticPoll{request};
   nexrt::RequestScope scope(config.budget,config.timeout);
   scope.setCancellation([&]{
     if(callback)return callback->kind!="close"&&(interrupted||*callback->cancelled);
     return interrupted||request.is_connection_closed();
   });
+  if(!callback)scope.setLoopCancellation([&]{return arithmeticPoll.cancelled();});
   nexrt::FileScope grant(files);
   std::unique_ptr<nexrt::Database> db;
   std::unique_ptr<nexrt::StorageScope> storage;
@@ -1305,7 +1322,11 @@ int main(int argc,char **argv){
         }
         HttpDiagnostics::Request observation(diagnostics,std::move(incident));
         nexrt::IncidentBinding trace(observation.context);
-        nexrt::RequestScope scope(c.budget,c.timeout);scope.setCancellation([&]{return interrupted||request.is_connection_closed();});scope.poll();
+        ArithmeticPoll arithmeticPoll{request};
+        nexrt::RequestScope scope(c.budget,c.timeout);
+        scope.setCancellation([&]{return interrupted||request.is_connection_closed();});
+        scope.setLoopCancellation([&]{return arithmeticPoll.cancelled();});
+        scope.poll();
 #ifdef NEX_HTTP_FILES_ENABLED
         std::unique_ptr<nexrt::FileScope> filesScope;
         if(configuredFiles)filesScope=std::make_unique<nexrt::FileScope>(*configuredFiles);

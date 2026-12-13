@@ -141,6 +141,16 @@ export function finiteFloat(value: number, site?: Site): number {
   if (!Number.isFinite(value)) fail('E_FLOAT', 'non-finite f64 result', site);
   return value === 0 ? 0 : value;
 }
+export function scalarWidth<T extends bigint|number>(kind: string,x:T,site?:Site):T {
+  if(typeof x==='number'){
+    const y=Math.fround(x);
+    if(!Number.isFinite(y))fail('E_FLOAT_RANGE','non-finite f32 result',site);
+    return (y===0?0:y) as T;
+  }
+  if(kind==='u8'?x<0n||x>255n:x< -2147483648n||x>2147483647n)
+    fail('E_OVERFLOW',kind+' arithmetic overflow',site);
+  return x;
+}
 export function floatAdd(a: number, b: number, site?: Site): number { return finiteFloat(finiteFloat(a, site) + finiteFloat(b, site), site); }
 export function floatSub(a: number, b: number, site?: Site): number { return finiteFloat(finiteFloat(a, site) - finiteFloat(b, site), site); }
 export function floatMul(a: number, b: number, site?: Site): number { return finiteFloat(finiteFloat(a, site) * finiteFloat(b, site), site); }
@@ -153,6 +163,180 @@ export function floatRem(a: number, b: number, site?: Site): number {
   a = finiteFloat(a, site); b = finiteFloat(b, site);
   if (b === 0) fail('E_DIV_ZERO', 'division by zero', site);
   return finiteFloat(a % b, site);
+}
+// Portable counterpart to the SDK's little-endian bulk numeric operations.
+// Only the checked std/dense module can request these signatures.
+class DenseError extends Error {
+  readonly code: string;
+  constructor(code: string, message: string) { super(message); this.code=code; }
+}
+function denseValue(op: string, args: Value[]): Value {
+  const reject = (code: string, reason: string): never => { throw new DenseError(code, reason); };
+  const shape = (ok: boolean) => { if (!ok) reject("E_SHAPE", "dense array dimensions do not match"); };
+  function narrow(x: number): number {
+    const value=Math.fround(x);
+    if (!Number.isFinite(value)) reject("E_FLOAT_RANGE","non-finite binary32");
+    return value===0 ? 0 : value;
+  }
+  function data(i: number): DataView {
+    const bytes=(args[i] as ByteBuffer).toUint8Array();
+    return new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  }
+  function finish(view: DataView): ByteBuffer { return ByteBuffer.copy(new Uint8Array(view.buffer)); }
+  const numberAt = (v: DataView, i: number) => narrow(v.getFloat32(i*4,true));
+  if (op.startsWith('pack_')) {
+    const values=args[0] as ReadonlyArray<bigint|number>;
+    const width=(op==='pack_u8'||op==='pack_i8') ? 1 : 4;
+    const output=new DataView(new ArrayBuffer(width*values.length));
+    values.forEach((v,i)=>{
+      if (op==='pack_f32') output.setFloat32(4*i,narrow(v as number),true);
+      else {
+        if ((op==='pack_i32' && (v< -2147483648n || v>2147483647n)) ||
+            (op==='pack_i8' && (v< -128n || v>127n)) ||
+            (op==='pack_u8' && (v<0n || v>255n))) reject('E_RANGE','integer outside element range');
+        if (width===1) output.setUint8(i,Number(v));
+        else output.setInt32(i*4,Number(v),true);
+      }
+    });
+    return finish(output);
+  }
+  if(op.startsWith('order_')||op.startsWith('nth_')||op.startsWith('partial_order_')){
+    const keys=args[0] as ReadonlyArray<bigint|number|string>;
+    const count=keys.length,nth=op.startsWith('nth_');
+    const k=args.length>1?Number(args[1]):count;
+    if(k<0||k>count||(nth&&k===count))reject('E_RANGE','invalid rank or count');
+    const ids=Array.from({length:count},(_,i)=>i);
+    // JavaScript string comparison orders UTF-16 units. NEX orders scalars.
+    const scalarKeys=op.endsWith('_str')?keys.map(key=>Array.from(key as string,c=>c.codePointAt(0)!)):undefined;
+    ids.sort((i,j)=>{
+      if(scalarKeys){
+        const l=scalarKeys[i],r=scalarKeys[j];
+        for(let p=0;p<Math.min(l.length,r.length);++p)if(l[p]!==r[p])return l[p]-r[p];
+        return l.length-r.length||i-j;
+      }
+      return keys[i]===keys[j]?i-j:keys[i]<keys[j]?-1:1;
+    });
+    return nth?BigInt(ids[k]):list(ids.slice(0,k).map(i=>BigInt(i)));
+  }
+  if (op.endsWith('_i64')) {
+    const items=args[0] as ReadonlyArray<bigint>;
+    const out: bigint[]=[];
+    if (op==='sorted_i64') return list([...items].sort((a,b)=>a<b?-1:a>b?1:0));
+    if (op==='window_max_i64') {
+      const width=Number(args[1]);
+      if (width<=0) reject('E_RANGE','window must be positive');
+      const queue:number[]=[];
+      let start=0;
+      for(let i=0;i<items.length;i++){
+        while(start<queue.length && queue[start]<=i-width) start++;
+        while(start<queue.length && items[queue[queue.length-1]]<=items[i]) queue.pop();
+        queue.push(i);
+        if(i+1>=width) out.push(items[queue[start]]);
+      }
+      return list(out);
+    }
+    if (op==='sum_i64' || op==='prefix_i64') {
+      let sum=0n;
+      for(const value of items){
+        sum+=value;
+        if(sum< -9223372036854775808n || sum>9223372036854775807n)
+          reject('E_OVERFLOW','dense signed sum overflow');
+        if(op==='prefix_i64') out.push(sum);
+      }
+      return op==='sum_i64'?sum:list(out);
+    }
+    const counts=new Map<bigint,bigint>();
+    for(const value of items) counts.set(value,(counts.get(value)??0n)+1n);
+    for(const [key,value] of counts){out.push(key);if(op==='histogram_i64')out.push(value);}
+    return list(out);
+  }
+  const a=data(0);
+  if(op==='find_bytes'){
+    const needle=data(1),start=Number(args[2]);
+    if(start<0||start>a.byteLength)reject('E_BOUNDS','invalid byte offset');
+    outer: for(let i=start;i<=a.byteLength-needle.byteLength;++i){
+      for(let j=0;j<needle.byteLength;++j)if(a.getUint8(i+j)!==needle.getUint8(j))continue outer;
+      return BigInt(i);
+    }
+    return -1n;
+  }
+  if (op==='matmul_i8' || op==='matmul_f32') {
+    const b=data(1), f32=op==='matmul_f32';
+    const m=args[2] as bigint,k=args[3] as bigint,n=args[4] as bigint;
+    shape(m>0n && k>0n && n>0n);
+    if (m*k*n>67108864n) reject('E_LIMIT','dense matrix work limit exceeded');
+    const width=f32?4:1;
+    shape(a.byteLength===Number(m*k)*width && b.byteLength===Number(k*n)*width);
+    const output=new DataView(new ArrayBuffer(4*Number(m*n)));
+    const read=(v:DataView,i:number)=>f32?numberAt(v,i):v.getInt8(i);
+    const rows=Number(m), columns=Number(n), inner=Number(k);
+    for(let i=0;i<rows;i++) for(let j=0;j<columns;j++){
+      let sum=0;
+      for(let q=0;q<inner;q++) sum+=read(a,i*inner+q)*read(b,q*columns+j);
+      if(f32) output.setFloat32((i*columns+j)*4,narrow(sum),true);
+      else {
+        if(sum< -2147483648 || sum>2147483647) reject("E_COMPUTE_OVERFLOW","matrix result outside i32");
+        output.setInt32((i*columns+j)*4,sum,true);
+      }
+    }
+    return finish(output);
+  }
+  const width=(op==='i8_at'||op==='u8_at') ? 1 : 4;
+  shape(a.byteLength%width===0);
+  const size=a.byteLength/width;
+  if(op.endsWith('_at')){
+    const i=Number(args[1]);
+    if(i<0||i>=size) reject('E_BOUNDS','invalid dense index');
+    if(op==='f32_at')return numberAt(a,i);
+    return BigInt(op==='i32_at'?a.getInt32(i*4,true):op==='i8_at'?a.getInt8(i):a.getUint8(i));
+  }
+  if(op==='dot_f32'){
+    const b=data(1);
+    shape(a.byteLength===b.byteLength);
+    let sum=0;
+    for(let i=0;i<size;i++)sum+=numberAt(a,i)*numberAt(b,i);
+    return sum===0 ? 0 : sum;
+  }
+  if(op==='affine_sum_f32'){
+    const scale=narrow(args[1] as number),bias=narrow(args[2] as number);
+    let sum=0;
+    for(let i=0;i<size;++i)sum+=narrow(narrow(numberAt(a,i)*scale)+bias);
+    return sum===0?0:sum;
+  }
+  if(op==='affine_f32'){
+    const scale=narrow(args[1] as number), bias=narrow(args[2] as number);
+    const output=new DataView(new ArrayBuffer(size*4));
+    for(let i=0;i<size;i++)
+      output.setFloat32(i*4,narrow(narrow(numberAt(a,i)*scale)+bias),true);
+    return finish(output);
+  }
+  const top=op==='top_k_f32';
+  const count=top?size:size/5, limit=Number(args[1]);
+  if(top && (limit<0 || limit>count)) reject('E_RANGE','invalid k');
+  shape(Number.isInteger(count));
+  if(!top && count>16384) reject('E_LIMIT','dense NMS row limit exceeded');
+  const order=Array.from({length:count},(_,i)=>({i,score:numberAt(a,top?i:i*5+4)}));
+  order.sort((x,y)=>y.score-x.score||x.i-y.i);
+  if(top)return list(order.slice(0,limit).map(x=>BigInt(x.i)));
+  const kept: number[][]=[], ids: bigint[]=[];
+  for(const {i} of order){
+    const x=numberAt(a,i*5),y=numberAt(a,i*5+1),u=numberAt(a,i*5+2),v=numberAt(a,i*5+3);
+    const area=Math.max(0,narrow(u-x))*Math.max(0,narrow(v-y));
+    const skip=kept.some(([l,t,r,b,previous])=>{
+      const intersection=Math.max(0,Math.min(u,r)-Math.max(x,l))*Math.max(0,Math.min(v,b)-Math.max(y,t));
+      const union=area+previous-intersection;
+      return (union>0 ? intersection/union : 0)>=limit;
+    });
+    if(!skip){kept.push([x,y,u,v,area]);ids.push(BigInt(i));}
+  }
+  return list(ids);
+}
+export function dense<T extends Value>(op: string, ...args: Value[]): Result<T> {
+  try { return ok(denseValue(op,args) as T); }
+  catch(error){
+    if(error instanceof DenseError)return err(error.code,error.message);
+    throw error;
+  }
 }
 export function floatMath(operation: number, value: number): Result<number> {
   const operations = [Math.fround, Math.sqrt, Math.log, Math.sin, Math.cos, Math.exp];

@@ -1,0 +1,25 @@
+module inference;
+
+import "std/time.nex" as t;
+
+server extern fn model_run_many(data: list<bytes>) -> result<list<bytes>> !{ffi} =
+  foreign("model", "model_run_many", "@PIN@");
+
+server fn main() -> unit !{fs, ffi, io} {
+  let inputs = [[unwrap(file_read_bytes("x0"))], [unwrap(file_read_bytes("x1"))]];
+  let expected = [[unwrap(file_read_bytes("y0"))], [unwrap(file_read_bytes("y1"))]];
+  assert(expected[0] != expected[1]);
+  let frames = list(8, fn(j:i64)->bytes { return inputs[j%2][0]; });
+  let answers = list(8, fn(j:i64)->bytes { return expected[j%2][0]; });
+  var i = 0;
+  while i < @TOTAL@ {
+    let start = t::monotonic();
+    let y = unwrap(model_run_many(frames));
+    let end = t::monotonic();
+    assert(y == answers);
+    if i >= 32 {
+      print(unwrap(t::elapsed(start, end)));
+    }
+    i = i + 8;
+  }
+}

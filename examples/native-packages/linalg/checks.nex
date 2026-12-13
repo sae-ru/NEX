@@ -1,0 +1,10 @@
+module linear_checks;
+import "nex_linalg/bindings.nex" as math;
+import "std/dense.nex" as dense;
+
+server test fn products() -> unit !{ffi} {
+  let x: dense::F32 = unwrap(dense::pack_f32([3.0, 4.0]));
+  let y: dense::F32 = unwrap(dense::pack_f32([2.0, 5.0]));
+  assert(math::eigen_norm(x.data) == 5.0);
+  assert(math::openblas_dot(x.data, y.data) == 26.0);
+}

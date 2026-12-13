@@ -34,7 +34,8 @@ def case_specs():
     return shared, cases
 
 
-def inspect_trace(path, kernels, errors, shader_hash, ptx_hash, gate_hash="", pending=False, cancelled=False):
+def inspect_trace(path, kernels, errors, shader_hash, ptx_hash, gate_hash="", pending=False, cancelled=False,
+                  borrowed_input=False):
     assert path.stat().st_size <= 16 * 1024 * 1024
     rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
     assert all(row["schema"] == "nex.experimental-owned-CUDA-trace/2" and type(row["steady_ns"]) is int and row["steady_ns"] >= 0 for row in rows)
@@ -56,6 +57,11 @@ def inspect_trace(path, kernels, errors, shader_hash, ptx_hash, gate_hash="", pe
     assert {row["session"] for row in ready} == {row["session"] for row in sessions}
     assert len(ready) == len(sessions) and all(row["kernel_sha256"] == shader_hash and row["PTX_sha256"] == ptx_hash and row["arguments"] == 2 and row["cpu_fallback"] is False for row in ready)
     assert all(row["gate_source_sha256"] == gate_hash and row["acceptance_gate_compiled"] == bool(gate_hash) for row in ready)
+    if borrowed_input:
+        uploads = [row for row in rows if row["event"] == "upload_completed"]
+        assert not kernels or uploads
+        assert all(row["host_input"] == "borrowed_bytes" and row["adapter_staging_bytes"] == 0
+                   and row["physical_completion_verified"] for row in uploads)
     queued = [row for row in rows if row["event"] == "kernel_queued"]
     complete = [row for row in rows if row["event"] in ["kernel_completed", "kernel_failure_settled", "physical_drain"]]
     failed = [row for row in complete if row["event"] == "kernel_failure_settled"]
@@ -104,7 +110,9 @@ def inspect_trace(path, kernels, errors, shader_hash, ptx_hash, gate_hash="", pe
         assert session_created[row["session"]]["steady_ns"] <= row["steady_ns"] <= end["steady_ns"] <= session_closed[row["session"]]["steady_ns"]
     for identity, row in scratch.items():
         end = scratch_closed[identity]
-        assert row["bytes"] == end["bytes"] == 32768 * 4 and end["physical_completion_verified"]
+        # Older receipts use a dense status array. New sessions identify their ABI.
+        expected = {None: 32768 * 4, "first-error-u64": 8}[row.get("format")]
+        assert row["bytes"] == end["bytes"] == expected and end["physical_completion_verified"]
         assert session_created[identity]["steady_ns"] <= row["steady_ns"] <= end["steady_ns"] <= session_closed[identity]["steady_ns"]
     launches = indexed("kernel_queued", lambda row: (row["session"], row["dispatch"]))
     settlements = {(row["session"], row["dispatch"]): row for row in complete}
@@ -272,8 +280,11 @@ server fn owned_output(session:d::Session,a:bytes,b:bytes,count:i64)->d::Buffer 
                     assert b"E_OVERFLOW" in native.stderr
             else:
                 assert native.stderr == b""
-            row["reference"] = inspect_trace(reference_trace, kernels, errors, preparation["kernel_sha256"], preparation["NVRTC"]["PTX_sha256"], preparation["acceptance_gate"]["source_sha256"], pending, code == "E_CANCELLED")
-            row["native"] = inspect_trace(native_trace, kernels, errors, preparation["kernel_sha256"], preparation["NVRTC"]["PTX_sha256"], preparation["acceptance_gate"]["source_sha256"], pending, code == "E_CANCELLED")
+            checks = (kernels, errors, preparation["kernel_sha256"], preparation["NVRTC"]["PTX_sha256"],
+                      preparation["acceptance_gate"]["source_sha256"], pending, code == "E_CANCELLED",
+                      preparation.get("host_input") == "borrowed_bytes")
+            row["reference"] = inspect_trace(reference_trace, *checks)
+            row["native"] = inspect_trace(native_trace, *checks)
             assert row["reference"]["sessions"] == row["native"]["sessions"]
             save()
         guard()

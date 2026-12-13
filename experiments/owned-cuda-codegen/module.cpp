@@ -131,7 +131,10 @@ struct Session {
   std::atomic<uint32_t> busy{0};
   uint64_t nextDispatch=1;
   CUfunction gate=nullptr;GateConfiguration gateConfig{0,0};
-  static constexpr uint64_t scratchBytes=32768*4;
+  // The previous dispatch may have failed, been cancelled or thrown during
+  // readback. Only a completed, clean readback allows reuse of the sentinel.
+  static constexpr uint64_t scratchBytes=sizeof(uint64_t);
+  bool cleanStatus=false;
   std::string name,uuid,pci;
   void start(unsigned ordinal){
     driver.check(driver.p_cuInit(0),"cuInit");int count=0,version=0;driver.check(driver.p_cuDeviceGetCount(&count),"cuDeviceGetCount");
@@ -282,7 +285,11 @@ struct Creation {
   Session *session=nullptr;Buffer *a=nullptr;
   std::vector<Buffer*> columns;
   unsigned ordinal=0,dtype=0,lanes=0,steps=0;
-  std::vector<uint8_t> data;std::string code,message,sourceCode,sourceMessage;bool sourceFault=false;
+  // Callback-local argument only. Nothing in Buffer retains the reference
+  // or the immutable host view after the synchronous upload.
+  nex_ffi_ref upload=0;
+  uint64_t uploadBytes=0;
+  std::string code,message,sourceCode,sourceMessage;bool sourceFault=false;
   explicit Creation(Kind value):kind(value){}
 };
 static void destroySession(void *p)noexcept{delete static_cast<Session*>(p);}
@@ -304,14 +311,14 @@ static nex_ffi_status factory(const nex_ffi_api_v1 *api,nex_ffi_call call,void *
       if(GENERATED_ACCEPTANCE_GATE)d.check(d.p_cuModuleGetFunction(&session->gate,session->module,"nex_acceptance_gate"),"cuModuleGetFunction acceptance gate");
       d.check(d.p_cuStreamCreate(&session->stream,CU_STREAM_NON_BLOCKING),"cuStreamCreate");++ledger.streams;
       d.check(d.p_cuMemAlloc(&session->overflow,Session::scratchBytes),"cuMemAlloc statuses");ledger.allocate(Session::scratchBytes);
-      TRACE(JSON{{"event","status_storage_allocated"},{"session",session->identity},{"bytes",Session::scratchBytes}});
+      TRACE(JSON{{"event","status_storage_allocated"},{"format","first-error-u64"},{"session",session->identity},{"bytes",Session::scratchBytes}});
       TRACE(JSON{{"event","generated_session_ready"},{"session",session->identity},{"kernel_sha256",GENERATED_SHADER_SHA256},{"PTX_sha256",GENERATED_PTX_SHA256},{"gate_source_sha256",GENERATED_GATE_SOURCE_SHA256},{"acceptance_gate_compiled",bool(GENERATED_ACCEPTANCE_GATE)},{"arguments",GENERATED_ARGUMENTS},{"cpu_fallback",false}});
     }else if(input.kind==Creation::ReaderOpen){
       auto value=std::make_unique<ReadCursor>();value->buffer=input.a;*out=value.release();
       TRACE(JSON{{"event","read_cursor_created"},{"session",input.a->session->identity},{"buffer",input.a->identity},{"cursor",static_cast<ReadCursor*>(*out)->identity}});
     }else{
       auto value=std::make_unique<Buffer>();auto buffer=value.get();buffer->session=input.session;buffer->dtype=input.dtype;
-      buffer->bytes=input.kind==Creation::BufferUpload?input.data.size():uint64_t(input.lanes)*8*GENERATED_OUTPUT_WORDS;*out=value.release();
+      buffer->bytes=input.kind==Creation::BufferUpload?input.uploadBytes:uint64_t(input.lanes)*8*GENERATED_OUTPUT_WORDS;*out=value.release();
       buffer->allocationBytes=buffer->bytes;
 #if GENERATED_TEXT_VALUES
       if(input.kind==Creation::BufferGenerated)buffer->allocationBytes+=uint64_t(input.lanes)*8*GENERATED_DIAGNOSTIC_WORDS;
@@ -320,9 +327,20 @@ static nex_ffi_status factory(const nex_ffi_api_v1 *api,nex_ffi_call call,void *
       d.check(d.p_cuMemAlloc(&buffer->pointer,size_t(buffer->allocationBytes)),"cuMemAlloc");ledger.allocate(buffer->allocationBytes);
       TRACE(JSON{{"event","buffer_allocated"},{"session",session.identity},{"buffer",buffer->identity},{"bytes",buffer->allocationBytes}});
       if(input.kind==Creation::BufferUpload){
-        d.check(d.p_cuMemcpyHtoD(buffer->pointer,input.data.data(),input.data.size()),"cuMemcpyHtoD");session.drain();
-        TRACE(JSON{{"event","upload_completed"},{"session",session.identity},{"bytes",buffer->bytes},{"elapsed_ns",ns(started)},{"physical_completion_verified",true}});
+        const uint8_t *source=nullptr;
+        checked(api->borrow_bytes(call,input.upload,0,input.uploadBytes,&source));
+        d.check(d.p_cuMemcpyHtoD(buffer->pointer,source,size_t(input.uploadBytes)),"cuMemcpyHtoD");
+        session.drain();
+        TRACE(JSON{{"event","upload_completed"},{"session",session.identity},{"bytes",buffer->bytes},
+                   {"host_input","borrowed_bytes"},{"adapter_staging_bytes",0},
+                   {"elapsed_ns",ns(started)},{"physical_completion_verified",true}});
       }else{
+        if(!session.cleanStatus){
+          constexpr uint64_t empty=UINT64_MAX;
+          d.check(d.p_cuMemcpyHtoD(session.overflow,&empty,sizeof(empty)),"initialize first-error status");
+          session.drain();
+        }
+        session.cleanStatus=false;
         const auto dispatch=session.nextDispatch++;
         Event begin(d),end(d);d.check(d.p_cuEventRecord(begin.value,session.stream),"cuEventRecord begin");
         for(unsigned i=0;i<session.gateConfig.repeats;++i){
@@ -354,9 +372,16 @@ static nex_ffi_status factory(const nex_ffi_api_v1 *api,nex_ffi_call call,void *
         float milliseconds=0;d.check(d.p_cuEventElapsedTime(&milliseconds,begin.value,end.value),"cuEventElapsedTime");
         if(!std::isfinite(milliseconds)||milliseconds<0||double(milliseconds)>double(INT64_MAX)/1000000.0)throw Error("E_DEVICE_ABI","CUDA returned an invalid elapsed event time");
         buffer->kernelNs=uint64_t(double(milliseconds)*1000000.0);
-        std::vector<unsigned> errors(lanes);d.check(d.p_cuMemcpyDtoH(errors.data(),session.overflow,errors.size()*sizeof(unsigned)),"cuMemcpyDtoH statuses");session.drain();flight.done=true;session.busy=0;
+        uint64_t first=0;
+        d.check(d.p_cuMemcpyDtoH(&first,session.overflow,sizeof(first)),"cuMemcpyDtoH first error");
+        session.drain();flight.done=true;session.busy=0;
+        session.cleanStatus=first==UINT64_MAX;
         unsigned code=0,lane=0;
-        for(unsigned i=0;i<lanes;++i){(void)laneError(errors[i]);if(!code&&errors[i]){code=errors[i];lane=i;}}
+        if(!session.cleanStatus){
+          lane=unsigned(first>>32);code=unsigned(first);
+          if(lane>=lanes||!code)throw Error("E_DEVICE_ABI","invalid first-error word");
+          (void)laneError(code);
+        }
         TRACE(JSON{{"event",code?"kernel_failure_settled":"kernel_completed"},{"session",session.identity},{"dispatch",dispatch},{"output_buffer",buffer->identity},{"elements",lanes},{"lane_status",code},{"failed_lane",lane},{"kernel_ns",buffer->kernelNs},{"elapsed_ns",ns(started)},{"kernel_sha256",GENERATED_SHADER_SHA256},{"physical_completion_verified",true},{"cpu_fallback",false}});
         if(code){
 #if GENERATED_TEXT_VALUES
@@ -423,8 +448,9 @@ static nex_ffi_status floatCodec(const nex_ffi_api_v1 *api,nex_ffi_call call,con
  auto offset=integer(api,call,args[1]),amount=integer(api,call,args[2]);
  if(length>floatChunk||offset<0||amount<0||uint64_t(amount)>floatChunk||uint64_t(offset)>length||uint64_t(amount)>length-uint64_t(offset))
   throw Error("E_GPU_INPUT","f64 codec range exceeds declared bounds");
- const auto size=uint64_t(amount);std::vector<uint8_t> bytes(size*8);
+ const auto size=uint64_t(amount);
  if(encode){
+  std::vector<uint8_t> bytes(size*8);
   for(uint64_t i=0;i<size;++i){
    if(i%128==0)checked(api->poll(call));ValueReference child(api,call);checked(api->child(call,args[0],uint64_t(offset)+i,&child.value));double value=0;
    checked(api->get_f64(call,child.value,&value));auto bits=finiteWord(std::bit_cast<uint64_t>(value));
@@ -432,7 +458,8 @@ static nex_ffi_status floatCodec(const nex_ffi_api_v1 *api,nex_ffi_call call,con
   }
   ValueReference data(api,call);checked(api->make_bytes(call,bytes.data(),bytes.size(),&data.value));return api->make_success(call,data.value,out);
  }
- uint64_t copied=0;checked(api->copy_bytes(call,args[0],uint64_t(offset)*8,bytes.data(),bytes.size(),&copied));if(copied!=bytes.size())return NEX_FFI_INTERNAL;
+ const uint8_t *bytes=nullptr;
+ checked(api->borrow_bytes(call,args[0],uint64_t(offset)*8,size*8,&bytes));
  std::vector<nex_ffi_ref> values;values.reserve(size);
  struct References {const nex_ffi_api_v1 *api;nex_ffi_call call;std::vector<nex_ffi_ref> &values;~References(){for(auto r:values)(void)api->release(call,r);}} cleanup{api,call,values};
  for(uint64_t i=0;i<size;++i){
@@ -443,7 +470,9 @@ static nex_ffi_status floatCodec(const nex_ffi_api_v1 *api,nex_ffi_call call,con
 }
 static nex_ffi_status callback(const nex_ffi_api_v1 *api,nex_ffi_call call,const nex_ffi_ref *args,uint64_t count,nex_ffi_ref *out,void *user)noexcept{
  try{
-  if(api->struct_size<NEX_FFI_V1_TRAP_SIZE||!api->raise_trap)return NEX_FFI_ARGUMENT;checked(api->poll(call));auto op=uint64_t(user);
+  if(api->struct_size<NEX_FFI_V1_BORROWED_BYTES_SIZE||!api->raise_trap||!api->borrow_bytes)
+    return NEX_FFI_ARGUMENT;
+  checked(api->poll(call));auto op=uint64_t(user);
   if(op==10||op==11)return floatCodec(api,call,args,count,out,op==10);
   if(op==9){
    if(count!=2)return NEX_FFI_ARGUMENT;uint64_t cn=0,mn=0,written=0;
@@ -454,7 +483,19 @@ static nex_ffi_status callback(const nex_ffi_api_v1 *api,nex_ffi_call call,const
    return api->raise_trap(call,code,cn,message,mn);
   }
   if(op==1){if(count!=1)return NEX_FFI_ARGUMENT;auto ordinal=integer(api,call,args[0]);if(ordinal<0||ordinal>63)return failure(api,call,out,"E_COMPUTE_DEVICE","GPU index must be0..63");Creation in{Creation::SessionOpen};in.ordinal=uint32_t(ordinal);return construct(api,call,in,Session::scratchBytes+sizeof(Session),0,out);}
-  if(op==2){if(count!=3)return NEX_FFI_ARGUMENT;auto *session=static_cast<Session*>(borrow(api,call,args[0],0));auto dtype=integer(api,call,args[1]);if(dtype!=1)return failure(api,call,out,"E_GPU_INPUT","generated input uses immutable byte columns");uint64_t size=0;checked(api->byte_size(call,args[2],&size));auto width=dtype==3?4u:1u;if(!size||size>uint64_t(maximumElements)*width||size>1044480||size%width)return failure(api,call,out,"E_COMPUTE_SIZE","buffer byte count exceeds exact dtype bounds");Creation in{Creation::BufferUpload};in.session=session;in.dtype=uint32_t(dtype);in.data.resize(size);uint64_t copied=0;checked(api->copy_bytes(call,args[2],0,in.data.data(),size,&copied));if(copied!=size)return NEX_FFI_INTERNAL;return construct(api,call,in,size+sizeof(Buffer),args[0],out);}
+  if(op==2){
+   if(count!=3)return NEX_FFI_ARGUMENT;
+   auto *session=static_cast<Session*>(borrow(api,call,args[0],0));
+   if(integer(api,call,args[1])!=1)
+     return failure(api,call,out,"E_GPU_INPUT","generated input uses immutable byte columns");
+   uint64_t size=0;
+   checked(api->byte_size(call,args[2],&size));
+   if(!size||size>uint64_t(maximumElements)||size>1044480)
+     return failure(api,call,out,"E_COMPUTE_SIZE","buffer byte count exceeds exact dtype bounds");
+   Creation in{Creation::BufferUpload};
+   in.session=session;in.dtype=1;in.upload=args[2];in.uploadBytes=size;
+   return construct(api,call,in,size+sizeof(Buffer),args[0],out);
+  }
   if(op==3){
    if(count!=4)return NEX_FFI_ARGUMENT;
    auto *session=static_cast<Session*>(borrow(api,call,args[0],0));
@@ -515,6 +556,6 @@ static const nex_ffi_export_v1 exports[]={
  {sizeof(nex_ffi_export_v1),0,"encode_f64",PIN_ENCODE_F64,callback,(void*)10},
  {sizeof(nex_ffi_export_v1),0,"decode_f64",PIN_DECODE_F64,callback,(void*)11}
 };
-extern "C" const nex_ffi_module_v1 *nex_ffi_module_entry(uint32_t abi,uint32_t size){static const nex_ffi_module_v1 m{NEX_FFI_MODULE_ABI_V1,sizeof(nex_ffi_module_v1),sizeof(exports)/sizeof(exports[0]),sizeof(nex_ffi_export_v1),exports};return abi==1&&size>=NEX_FFI_V1_TRAP_SIZE?&m:nullptr;}
+extern "C" const nex_ffi_module_v1 *nex_ffi_module_entry(uint32_t abi,uint32_t size){static const nex_ffi_module_v1 m{NEX_FFI_MODULE_ABI_V1,sizeof(nex_ffi_module_v1),sizeof(exports)/sizeof(exports[0]),sizeof(nex_ffi_export_v1),exports};return abi==NEX_FFI_ABI_V1&&size>=NEX_FFI_V1_BORROWED_BYTES_SIZE?&m:nullptr;}
 
 __attribute__((destructor)) static void unloaded(){TRACE(JSON{{"event","module_unloaded"},{"physical_completion_verified",ledger.balanced()}});}
