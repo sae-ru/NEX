@@ -36,6 +36,8 @@ CHECKS = {
     "crypto": 'assert(crypto::sha256_hex(utf8_bytes("abc")) == '
               '"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");',
     "pdf": 'assert(pdf::page_count(utf8_bytes(' + json.dumps(one_page_pdf()) + ')) == 1);',
+    "podofo": 'assert(podofo::page_count(podofo::append_pages(utf8_bytes(' + json.dumps(one_page_pdf()) +
+              '), podofo::blank_a4())) == 2);',
     "tensor": 'assert(tensor::rgb_to_nchw(unwrap(bytes([255,0,0,0,255,0])), 2, 1) == '
               'unwrap(bytes([0,0,128,63,0,0,0,0,0,0,0,0,0,0,128,63,0,0,0,0,0,0,0,0])));',
 }
@@ -80,6 +82,10 @@ def exercise(nex, registry, names, app):
         imports.append(f'import "{package}/bindings.nex" as {name};')
         ids.append(package)
         checks.append(CHECKS[name])
+    if "pdf" in names and "podofo" in names:
+        # Read the merged file with an independent implementation on macOS.
+        checks.append("assert(pdf::page_count(podofo::append_pages(podofo::blank_a4(), "
+                      "podofo::blank_a4())) == 2);")
     if "png" in names:
         for request, expected in (("создать PNG", "encode_rgba"), ("прочитать PNG", "decode_rgba")):
             match = cli("find", request, "--registry", registry, "--limit", "1")["results"][0]
@@ -107,7 +113,8 @@ def main():
     parser.add_argument("--prefix", type=Path, help="Optional native dependency prefix with include/ and lib/")
     parser.add_argument("--bundle-dir", type=Path, action="append", default=[], help="Additional trusted runtime library directory")
     parser.add_argument("--bundle-deps", action="store_true", help="Collect private libraries under --prefix")
-    parser.add_argument("--only", nargs="+", choices=sorted(CHECKS))
+    parser.add_argument("--only", nargs="+", choices=sorted(CHECKS),
+                        help="Build selected adapters, including optional podofo when explicitly listed")
     parser.add_argument("--verify-only", action="store_true", help="Use the supplied prebuilt registry")
     options = parser.parse_args()
     if options.bundle_dir and not options.bundle_deps:
@@ -116,7 +123,11 @@ def main():
         parser.error("use --bundle-deps only when building with --prefix")
     nex = options.nex.resolve(strict=True)
     registry = options.directory.resolve()
-    names = sorted(set(options.only or [n for n in CHECKS if n != "pdf" or sys.platform == "darwin"]))
+    # PoDoFo is opt-in. Keep the standard kit usable on machines without its headers.
+    default = set(CHECKS) - {"podofo"}
+    if sys.platform != "darwin":
+        default.discard("pdf")
+    names = sorted(set(options.only or default))
     env = os.environ.copy()
     if options.prefix:
         prefix = options.prefix.resolve(strict=True)

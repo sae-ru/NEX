@@ -1,0 +1,76 @@
+{
+  "schema": "nex.bindgen/1",
+  "name": "nex_podofo",
+  "version": "1.0.0",
+  "language": "c++",
+  "header": "adapter.hpp",
+  "libraries": [
+    "podofo"
+  ],
+  "notice": "NOTICE",
+  "keywords": [
+    "podofo",
+    "pdf",
+    "документы",
+    "страницы"
+  ],
+  "functions": {
+    "blank_a4": {
+      "symbol": "nexkit::blank_a4",
+      "description": "Create a PDF with one blank A4 page.",
+      "example": {
+        "expression": {
+          "call": "page_count",
+          "args": [
+            {
+              "call": "blank_a4",
+              "args": []
+            }
+          ]
+        },
+        "equals": 1
+      }
+    },
+    "page_count": {
+      "symbol": "nexkit::page_count",
+      "description": "Count pages of a PDF in memory with PoDoFo.",
+      "example": {
+        "expression": {
+          "call": "page_count",
+          "args": [
+            {
+              "call": "blank_a4",
+              "args": []
+            }
+          ]
+        },
+        "equals": 1
+      }
+    },
+    "append_pages": {
+      "symbol": "nexkit::append_pages",
+      "description": "Append the pages of a second PDF to the first, up to 512 pages total.",
+      "example": {
+        "expression": {
+          "call": "page_count",
+          "args": [
+            {
+              "call": "append_pages",
+              "args": [
+                {
+                  "call": "blank_a4",
+                  "args": []
+                },
+                {
+                  "call": "blank_a4",
+                  "args": []
+                }
+              ]
+            }
+          ]
+        },
+        "equals": 2
+      }
+    }
+  }
+}

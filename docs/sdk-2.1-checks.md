@@ -23,17 +23,21 @@ The transferred source archive had SHA-256 `c581e3325d428f98f8e4aead37ec3fab4f88
 
 ## Additional macOS ARM64 coverage
 
-The development build passed 17 core groups and 10 targeted groups covering discovery, bindings, a local HTTPS registry, CLI, project versions, model sessions, standard application APIs and HTTP clients. The seven checked-in source releases and their index reproduced from package directories.
+The development build passed 17 core groups and 10 targeted groups covering discovery, bindings, a local HTTPS registry, CLI, project versions, model sessions, standard application APIs and HTTP clients. The seven checked-in source releases and their index reproduced from package directories. After the first push, a clean project discovered `opencv_gray_png` over HTTPS in the GitHub registry, installed `nex_adapters` together with `nex_json_tool` and verified both pins offline.
 
 | Area | Actual coverage | Limits |
 | --- | --- | --- |
 | In-process libraries | Ten package checks with private dependencies where needed. JPEG, PNG, WebP, zlib, Zstandard, LZ4, SHA-256 via OpenSSL, libcurl URL conversion, tensor preparation and Core Graphics PDF page count | The repository ships binding sources. A distributor builds binaries for its target. |
+| PDF composition | The optional [PoDoFo 1.1.0 package](../examples/native-packages/podofo/bind.json) created and joined PDFs in memory. Core Graphics independently opened the merged output and counted two pages from a fresh installation. | macOS ARM64, 1 MiB output limit |
+| CPU model sessions | The installed SDK ran the existing ONNX Runtime and LibTorch fixtures twice each in the interpreter and twice in native code. The trace recorded a cold call and a reused session in each process. | Existing local CPU model bundles, no inference performance claims |
 | Linear algebra | [Eigen norm and OpenBLAS dot product](../examples/native-packages/linalg/checks.nex) in the interpreter and native code | Separate optional package |
 | [CLI adapters](../tools/optional_packages/README.md) | OpenCV grayscale PNG, FFmpeg via PyAV, PDFium, libsodium, XLSX, DOCX, DuckDB, MySQL 8.4 in Docker, unary gRPC/Protobuf, MQTT, Kafka and Qt 6 | Requires a separate Python process. MQTT used a loopback test responder. Kafka used librdkafka's mock broker. Qt rendered a label offscreen. |
 | Other ecosystems | [Python-Markdown and PostCSS](../examples/package-tools/verify.py) ran as dedicated CLI tools | Python, Node and their modules are installed separately. |
 | Existing integrations | [libarchive](../lib/archive.nex), [HTTP providers](../lib/http_client.nex), [NATS JetStream](../packages/nex_jetstream), [model sessions](models.md) | No new broker deployment or full accelerator performance run in this package check. |
 
-PoDoFo, general-purpose Qt UI bindings, automatic imports of arbitrary Python or npm modules, and broad native bindings for all adapter operations are still open. The registry contains source packages. The native packages and the Python environment used here are local test builds.
+The PoDoFo test used a local source build with system libxml2. The initial XML library pulled in a separate ICU data library and exceeded the 32 MiB package budget. Using the OS library reduced the decoded files to 16,253,226 bytes. No change to the limit was required. The combined Core Graphics and PoDoFo release executable matched the build receipt SHA-256 `1fd40afe4a86a731423fd5c8df5aa4e5bb189c5a67106c94c912e683a2be9ce0`.
+
+General-purpose Qt UI bindings, automatic imports of arbitrary Python or npm modules, and broad native bindings for all adapter operations are still open. The registry contains source packages. The native packages and the Python environment used here are local test builds.
 
 ## Reproduce the common checks
 

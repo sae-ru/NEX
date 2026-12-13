@@ -78,6 +78,8 @@ install(FILES .claude-plugin/marketplace.json
 install(FILES tools/nex_sample.py tools/nex_dep.py tools/nex_bindgen.py tools/nex_link.py tools/nex_openapi.py
   tools/build_native_packages.py tools/nex_registry.py tools/nex_incident.py tools/nex_find.py DESTINATION share/nex/tools)
 install(DIRECTORY registry DESTINATION share/nex FILES_MATCHING PATTERN "*.json")
+install(DIRECTORY packages DESTINATION share/nex FILES_MATCHING
+  PATTERN "nex-package.json" PATTERN "*.nex" PATTERN ".nex" EXCLUDE)
 install(FILES tools/ctest_report.py DESTINATION share/nex/tools)
 install(DIRECTORY tools/llm/ DESTINATION share/nex/tools/llm PATTERN __pycache__ EXCLUDE)
 install(FILES tests/task_http_server.py tests/http_file_transfers.py tests/http_realtime.py
@@ -132,6 +134,9 @@ install(FILES tests/task_provider_debug_lifetime.py DESTINATION share/nex/tools 
 install(FILES tests/task_provider_debug_lifetime.cpp DESTINATION share/nex/tools RENAME quality_task_fence.cpp)
 install(FILES experiments/quality/llm_cost.py DESTINATION share/nex/tools)
 install(FILES experiments/quality/llm_cost.py DESTINATION share/nex/experiments/quality)
+install(DIRECTORY experiments/quality/codex-native-packages DESTINATION share/nex/experiments/quality
+  FILES_MATCHING PATTERN "README.md" PATTERN "comparison.json" PATTERN "pilot.json"
+  PATTERN "run.py" PATTERN "*.nex" PATTERN __pycache__ EXCLUDE)
 install(DIRECTORY experiments/quality/llm-campaign-v1 DESTINATION share/nex/experiments/quality PATTERN __pycache__ EXCLUDE)
 install(DIRECTORY experiments/quality/llm-campaign-v2 DESTINATION share/nex/experiments/quality PATTERN __pycache__ EXCLUDE)
 install(DIRECTORY experiments/quality/llm-campaign-v3 DESTINATION share/nex/experiments/quality PATTERN __pycache__ EXCLUDE)

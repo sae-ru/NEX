@@ -78,7 +78,7 @@ python3 tools/build_native_packages.py --nex /path/to/nex --directory ./catalog 
 python3 tools/build_native_packages.py --nex /path/to/nex --directory ./catalog --verify-only --only zlib tensor
 ```
 
-Omit `--only` for the complete available platform set. The full build needs the libraries below. Pass `--prefix /path/to/dependencies` for a non-default `include` and `lib` directory. To prepare a local SDK with prebuilt packages, use a fresh SDK staging directory and select its `share/nex/registry` as the output. Use `--verify-only` only with packages you trust. The script installs them in a fresh application, runs examples and interpreter checks, builds a release executable, verifies its SHA-256 against the build receipt and executes it. A failed staging directory should never be published.
+Omit `--only` for the standard platform set. PoDoFo is optional and needs an explicit `--only podofo`. Pass `--prefix /path/to/dependencies` for a non-default `include` and `lib` directory. To prepare a local SDK with prebuilt packages, use a fresh SDK staging directory and select its `share/nex/registry` as the output. Use `--verify-only` only with packages you trust. The script installs them in a fresh application, runs examples and interpreter checks, builds a release executable, verifies its SHA-256 against the build receipt and executes it. A failed staging directory should never be published.
 
 To include private dynamic dependencies, set `bundle_dirs` in the binding configuration or pass `--bundle-deps --prefix DIR` to the script. Each extra `--bundle-dir DIR` adds a trusted directory. Use an isolated distribution prefix. The packaging tool follows linked imports, requires a unique match for each private library and records hashes. macOS uses `otool`, `install_name_tool` and ad hoc signing. Linux uses `readelf` and may need `patchelf` for nested dependencies. Windows uses `llvm-readobj`. System libraries and runtime plugins loaded by name need separate deployment planning. Check redistribution terms and include appropriate notices before publishing. See [platform checks](sdk-2.1-checks.md).
 
@@ -94,6 +94,9 @@ To include private dynamic dependencies, set `bundle_dirs` in the binding config
 | `nex_curl` | Percent-encode and decode URL components | libcurl |
 | `nex_tensor` | Convert packed RGB8 to normalized little-endian NCHW f32 planes | C++20 |
 | `nex_pdf` | Count pages of unlocked PDF documents | Apple Core Graphics, macOS only |
+| `nex_podofo` | Create a blank A4 PDF, count pages or append all pages of a second document | [PoDoFo 1.1.0](../examples/native-packages/podofo/bind.json), opt-in |
+
+Build the optional PDF adapter with `python3 tools/build_native_packages.py --nex /path/to/nex --directory ./catalog --only podofo --prefix "$PODOFO"`. The prefix needs headers and a library resolvable at runtime. For a private build, append `--bundle-deps` and specify any additional library roots with `--bundle-dir`. On macOS with both packages present, use `--only pdf podofo --verify-only` to open the merged document with Core Graphics. The adapter works in memory, caps merged documents at 512 pages and output at 1 MiB, and supplies no password. Page concatenation does not preserve document signatures or merge all document metadata.
 
 See [optional integrations](../tools/optional_packages/README.md) for OpenCV, PDFium, libsodium, FFmpeg, database and messaging clients, Qt and document readers. The [linear algebra example](../examples/native-packages/linalg/verify.py) uses C++ with Eigen and OpenBLAS.
 

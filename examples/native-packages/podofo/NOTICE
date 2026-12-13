@@ -1,0 +1,4 @@
+The NEX PoDoFo adapter is distributed under the SDK's MIT license.
+Requires an operator-provided PoDoFo library (tested with 1.1.0).
+Obtain the library, license files and redistribution notices from https://github.com/podofo/podofo.
+Include all applicable notices and meet the redistribution terms for any bundled libraries.
