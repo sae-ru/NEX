@@ -8,7 +8,13 @@ namespace host_fixture {
 std::atomic<unsigned> next{1};std::mutex logMutex;
 void event(const char *name,unsigned id,unsigned kind){std::lock_guard lock(logMutex);if(auto path=std::getenv("NEX_CUDA_OUTCOME_EVENTS")){std::ofstream out(path,std::ios::app);out<<JSON{{"event",name},{"id",id},{"kind",kind},{"actual_GPU",false}}.dump()<<'\n';}}
 struct Object{unsigned id=next++,kind,mode=0,special=0;Object *parent=nullptr;std::vector<uint8_t> data;size_t offset=0;explicit Object(unsigned kind):kind(kind){}};
-struct Input:Creation{Object *parent=nullptr;unsigned mode=0;explicit Input(Kind kind):Creation(kind){}};
+struct Input : Creation {
+  Object *parent = nullptr;
+  unsigned mode = 0;
+  // The CPU fixture owns its simulated buffer. Real CUDA uploads borrow a host view.
+  std::vector<uint8_t> data;
+  explicit Input(Kind kind) : Creation(kind) {}
+};
 void destroy(void *p)noexcept{auto value=static_cast<Object*>(p);event("destroy",value->id,value->kind);delete value;}
 std::pair<std::string,std::string> packet(unsigned mode){
  if(mode==2)return {std::string("source\0code",11),std::string("before\0after",12)+"🌍"};

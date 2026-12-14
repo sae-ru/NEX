@@ -301,6 +301,27 @@ class SourceCompatibilityHost(unittest.TestCase):
             import sdk_compatibility
         self.compat = sdk_compatibility
 
+    def test_published_program_result_is_distinct_from_process_exit(self):
+        import sdk_compat_examples as examples
+
+        def observe(name, stdout, result, exit_code=0):
+            replies = [{'revision': 'a' * 64}, {'stdout': stdout, **result},
+                       {'stdout': stdout, 'stderr': '', 'exit_code': exit_code}]
+            with mock.patch.object(examples, 'invoke', side_effect=replies), \
+                    mock.patch.object(examples, 'named_tests', return_value=[]):
+                return examples.observe('nex', Path('.'), name, 'build', 'cache', Path('.'))[0]
+
+        integer = observe('source-syntax', '1485\n', {'value': 0})
+        self.assertEqual(integer['reference_value'], 0)
+        self.assertIsNone(observe('native-host-session', '42\n', {'value': None})['reference_value'])
+        for result in ({}, {'value': None}, {'value': False}, {'value': 0.0}, {'value': 1}):
+            with self.subTest(result=result), self.assertRaisesRegex(ValueError, 'wrong reference'):
+                observe('source-syntax', '1485\n', result)
+        for name, stdout, code in [('native-host-session', '42\n', 0),
+                                   ('source-syntax', '1484\n', 0), ('source-syntax', '1485\n', 1)]:
+            with self.subTest(name=name, stdout=stdout, code=code), self.assertRaises(ValueError):
+                observe(name, stdout, {'value': 0}, code)
+
     def test_nested_example_projects_get_independent_copies(self):
         import sdk_compat_examples as examples
         with tempfile.TemporaryDirectory() as directory:

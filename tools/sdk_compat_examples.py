@@ -39,6 +39,9 @@ PROGRAMS = {
     },
     "source-syntax": {"main.nex": ("1485\n", ("transfers::totals",))},
 }
+# Most published examples have a unit main. Check integer results separately
+# from process exit codes, since a missing result is not a successful i64 main.
+I64_MAIN_RESULTS = {("source-syntax", "main.nex"): 0}
 WORKBOARD = {
     "client.nex": ("web", ("workboard::client_app::persistent_requests_and_worker_values",)),
     "server.nex": ("native", ("workboard::server_app::principal_export_names",)),
@@ -191,8 +194,11 @@ def observe(nex, project, name, build_dir, runtime_cache, examples):
             reference = invoke(nex, project, "eval", entry)
             native = invoke(nex, project, "run", entry, "--profile", "release", "--build-directory",
                             str(build_dir), runtime_cache=runtime_cache)
+            expected_value = I64_MAIN_RESULTS.get((name, entry))
             if (reference.get("stdout") != native.get("stdout") or native.get("exit_code") != 0
-                    or native.get("stderr") != "" or "value" not in reference or reference["value"] is not None
+                    or type(native["exit_code"]) is not int or native.get("stderr") != ""
+                    or "value" not in reference or type(reference["value"]) is not type(expected_value)
+                    or reference["value"] != expected_value
                     or not isinstance(reference.get("stdout"), str)
                     or (expected is not None and expected != native["stdout"])):
                 raise ValueError(f"{name}/{entry}: wrong reference or native result")
