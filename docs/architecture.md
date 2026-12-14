@@ -1,6 +1,6 @@
 ---
 status: current
-applies_to: "language 0.30; toolchain 1.4.0"
+applies_to: "language 0.30; toolchain 2.1.0"
 owner: repository
 ---
 
@@ -13,7 +13,7 @@ of an LLM. The selected compiler's `describe` output defines its capabilities;
 execution and matching SDK acceptance. [The specification](language.md) and
 [grammar](grammar.ebnf) define the language; [PLAN](../PLAN.md) includes unfinished work.
 
-SDK 1.4.0 uses language 0.30 for ordinary projects, including projects without
+SDK 2.1.0 uses language 0.30 for ordinary projects, including projects without
 an explicit language version. Its checked graph uses `nex.program/18`. Older
 0.28 and 0.29 graphs are available for inspection and explicit migration.
 Task descriptors distinguish ABI7 and ABI8. C FFI has its own

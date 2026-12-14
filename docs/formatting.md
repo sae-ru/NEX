@@ -1,6 +1,6 @@
 ---
 status: current
-applies_to: "toolchain 1.4.0; language 0.30"
+applies_to: "toolchain 2.1.0; language 0.30"
 owner: repository
 ---
 

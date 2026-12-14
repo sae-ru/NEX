@@ -1,6 +1,6 @@
 # NEX SDK distribution
 
-SDK 1.4.0 uses language 0.30 for ordinary development. Open older graphs for
+SDK 2.1.0 uses language 0.30 for ordinary development. Open older graphs for
 inspection or [migrate them explicitly](compatibility.md#archived-source-and-the-physical-projection).
 Select the archive for macOS ARM64, Windows x64, Linux x86-64 or Linux ARM64.
 The installation guide lists host prerequisites, checksum verification and a first native build.

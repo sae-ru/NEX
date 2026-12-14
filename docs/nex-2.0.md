@@ -1048,7 +1048,7 @@ LLVM также сгенерировал код для x86-64 Linux и Windows �
 
 Когда модель находит несколько рамок вокруг одного объекта, NMS оставляет
 рамку с наибольшей оценкой и исключает слишком похожие рамки. Функция
-[`nms::select`](stdlib.md#non-maximum-suppression-sdk-20-development)
+[`nms::select`](stdlib.md#non-maximum-suppression-sdk-21)
 возвращает исходные ID в порядке отбора. Её можно найти через `nex find nms`.
 
 В этом замере разделены два изменения.
@@ -1259,8 +1259,8 @@ done
 около 0,295 мс разницы на 120 проходов. Дальше стоит отдельно измерять
 обход и сравнение точек, рост списков и упаковку результата.
 
-Для GPU см. [запуск CUDA-теста](gpu-codegen.md#cuda-status-storage-in-sdk-20-development-builds).
-Для моделей см. [подготовку и запуск сессии](models.md#reusable-sessions-in-sdk-20-development-builds).
+Для GPU см. [запуск CUDA-теста](gpu-codegen.md#cuda-status-storage-in-sdk-21).
+Для моделей см. [подготовку и запуск сессии](models.md#reusable-model-sessions).
 
 ## Какие модели действительно запускались
 

@@ -1,8 +1,8 @@
 # Development CI
 
 Open the [current SDK release](https://github.com/sae-ru/NEX/releases/latest)
-for the verified archives. The SDK 1.4.0 release uses `qualification.json` for
-the four standard archives, `compatibility.json` for comparison with 1.3.0 and
+for the verified archives. The SDK 2.1.0 release uses `qualification.json` for
+the four standard archives, `compatibility.json` for comparison with 1.4.0 and
 `qualification-legacy-linux.json` for native Astra and Debian checks.
 The [SDK 1.0 hardware record](https://github.com/sae-ru/NEX/releases/download/v1.0.0/qualification.json)
 documents the earlier GPU and NPU workloads separately.

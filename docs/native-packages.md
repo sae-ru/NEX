@@ -2,7 +2,7 @@
 
 [По-русски](native-packages.ru.md) · [Dependency pins](stdlib-application.md) · [Native ABI](ffi-design.md)
 
-SDK 2.1 development builds use language 0.30. A package maintainer builds a native adapter once per host target. Applications import ordinary NEX declarations. A consumer with a matching prebuilt package can skip Clang and the library's development headers. The host supplies system libraries. Package authors can include private runtime libraries in the release.
+SDK 2.1.0 uses language 0.30. A package maintainer builds a native adapter once per host target. Applications import ordinary NEX declarations. A consumer with a matching prebuilt package can skip Clang and the library's development headers. The host supplies system libraries. Package authors can include private runtime libraries in the release.
 
 ## Use an existing library
 

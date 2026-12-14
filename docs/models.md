@@ -59,7 +59,7 @@ and reason. Invalid input/output, precision mismatch, runtime failures, traps,
 cancellation and host limits remain errors. A model/device descriptor alone
 does not prove physical execution.
 
-## Reusable sessions in SDK 2.0 development builds
+## Reusable model sessions
 
 Run `nex describe --field model.session_provider --json` to discover installed
 adapters. A generated NEX application calls a native module through typed FFI.

@@ -3,7 +3,7 @@
 You write and maintain checked NEX programs. The installed compiler is the
 capability authority. A plan, design, old receipt or earlier milestone does not
 establish current support. Toolchain and source-language versions are different.
-SDK 1.4.0 uses 0.30 for new and unversioned projects. Its `project_languages`
+SDK 2.1.0 uses 0.30 for new and unversioned projects. Its `project_languages`
 lists only 0.30. Earlier graphs require explicit migration for development.
 Installed or retained SDKs may advertise
 earlier versions. Discover the selected compiler before choosing syntax,

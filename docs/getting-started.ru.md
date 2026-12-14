@@ -1,6 +1,6 @@
 # Начать работу с NEX
 
-**SDK 1.4.0** доступен для macOS ARM64, Windows x64, Linux x86-64 и Linux ARM64. Новые проекты используют язык **0.30**.
+**SDK 2.1.0** доступен для macOS ARM64, Windows x64, Linux x86-64 и Linux ARM64. Новые проекты используют язык **0.30**.
 SDK использует 0.30 для обычной разработки. Старые графы можно просматривать и мигрировать.
 Обычный CLI поддерживает читаемый исходный код, runtime-контракты и явную
 миграцию старых графов с сохранением истории.
@@ -11,6 +11,8 @@ SDK использует 0.30 для обычной разработки. Ста
 и процессора, а также файл `SHA256SUMS`. Системные требования указаны
 в описании релиза. [Свежий релиз на GitHub](https://github.com/sae-ru/NEX/releases/latest)
 
+После установки выполните `nex doctor --json`. Для этого выпуска ожидаются `version` равное `2.1.0` и `language` равное `0.30`. В новом проекте выполните `nex find "opencv" --limit 1`. [Инструкция по пакетам](native-packages.ru.md) объясняет, какие операции требуют внешних библиотек.
+
 ## Установить SDK для Linux или Windows из релиза
 
 Откройте пустой каталог, в котором хотите хранить SDK. При запуске команд
@@ -18,20 +20,20 @@ SDK использует 0.30 для обычной разработки. Ста
 распакованный каталог вместе. PATH изменяется только в текущем терминале.
 
 **Linux (Bash).** Команда `uname -m` показывает архитектуру, а
-`getconf GNU_LIBC_VERSION` — системную версию glibc. Для SDK 1.4.0 выберите один
+`getconf GNU_LIBC_VERSION` — системную версию glibc. Для SDK 2.1.0 выберите один
 из архивов ниже. Контрольная сумма каждого есть в `SHA256SUMS`.
 
 | Система | Архив |
 | --- | --- |
-| x86-64 с glibc 2.38 или новее | [Стандартный x86-64](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-sdk-1.4.0-linux-x86_64.tar.gz) |
-| ARM64 с glibc 2.38 или новее | [Стандартный ARM64](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-sdk-1.4.0-linux-arm64.tar.gz) |
-| Astra Linux x86-64, проверено на glibc 2.28 | [Astra x86-64](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-sdk-1.4.0-linux-x86_64-glibc2.28.tar.gz) |
-| Debian 12 ARM64, проверено на glibc 2.36 | [Debian ARM64](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-sdk-1.4.0-linux-arm64-glibc2.36.tar.gz) |
+| x86-64 с glibc 2.38 или новее | [Стандартный x86-64](https://github.com/sae-ru/NEX/releases/download/v2.1.0/nex-sdk-2.1.0-linux-x86_64.tar.gz) |
+| ARM64 с glibc 2.38 или новее | [Стандартный ARM64](https://github.com/sae-ru/NEX/releases/download/v2.1.0/nex-sdk-2.1.0-linux-arm64.tar.gz) |
+| Astra Linux x86-64, проверено на glibc 2.28 | [Astra x86-64](https://github.com/sae-ru/NEX/releases/download/v2.1.0/nex-sdk-2.1.0-linux-x86_64-glibc2.28.tar.gz) |
+| Debian 12 ARM64, проверено на glibc 2.36 | [Debian ARM64](https://github.com/sae-ru/NEX/releases/download/v2.1.0/nex-sdk-2.1.0-linux-arm64-glibc2.36.tar.gz) |
 
 Архив Astra содержит файлы C/C++ для линковки. Debian и стандартные архивы
 используют заголовки и стартовые объектные файлы GCC из системы. Требования к
 библиотекам каждого архива указаны в релизе и в `share/nex/sdk-bundle.json`.
-Для скриптов SDK нужен Python 3.10 или новее. [Проверки установки на Astra и Debian](https://github.com/sae-ru/NEX/releases/download/v1.4.0/qualification-legacy-linux.json)
+Для скриптов SDK нужен Python 3.10 или новее. [Проверки установки на Astra и Debian](https://github.com/sae-ru/NEX/releases/download/v2.1.0/qualification-legacy-linux.json)
 
 ```bash
 read -r -p 'Release tag: ' tag
@@ -85,25 +87,25 @@ nex.exe doctor --json
 
 ## Установить SDK для macOS ARM64
 
-Для нативной сборки под macOS компилятор из SDK 1.4.0 определяет путь через
+Для нативной сборки под macOS компилятор из SDK 2.1.0 определяет путь через
 `xcrun --sdk macosx --show-sdk-path`, если переменная `SDKROOT` не задана.
 Это работает и при прямом вызове из редактора или сгенерированного сценария.
 Явно выбранный компилятор и настройки сборки сохраняют приоритет.
 
 Перед полной проверкой SDK выполните в том же терминале `export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"`. Скрипт `sdk_acceptance.py` собирает пример на C11 напрямую через Clang, которому нужен путь к заголовкам Apple. [Подробная инструкция](sdk.md#relocatable-macos-development-bundle-027-under-validation)
 
-[SDK 1.4.0](https://github.com/sae-ru/NEX/releases/tag/v1.4.0) требует macOS 27.0+ на ARM64, Apple command-line
+[SDK 2.1.0](https://github.com/sae-ru/NEX/releases/tag/v2.1.0) требует macOS 27.0+ на ARM64, Apple command-line
 tools с macOS SDK и Python 3.10+. Для веб-сборок нужны также Node.js 22.18+ и npm.
 Переносимый архив для разработки включает выбранный компилятор и зависимости
 библиотек. Храните весь распакованный каталог вместе.
 
-В пустом каталоге введите тег релиза (например, `v1.4.0`). Архив останется
+В пустом каталоге введите тег релиза (например, `v2.1.0`). Архив останется
 в этом каталоге. Каждая версия SDK распакуется в свой каталог под `~/.local/nex`.
 
 ```sh
-printf 'Release tag (e.g. v1.4.0): '
+printf 'Release tag (e.g. v2.1.0): '
 IFS= read -r tag
-printf 'Archive filename (e.g. nex-sdk-1.4.0-macos-arm64.tar.gz): '
+printf 'Archive filename (e.g. nex-sdk-2.1.0-macos-arm64.tar.gz): '
 IFS= read -r archive
 url="https://github.com/sae-ru/NEX/releases/download/$tag"
 sdk_dir="$HOME/.local/nex"
@@ -120,7 +122,7 @@ curl -fL "$url/$archive" -o "$archive" &&
   nex describe --kind index --json
 ```
 
-[Результаты приёмки](https://github.com/sae-ru/NEX/releases/download/v1.4.0/qualification.json) закрепляют
+[Результаты приёмки](https://github.com/sae-ru/NEX/releases/download/v2.1.0/qualification.json) закрепляют
 исходный коммит, архив и проверки перенесённой/восстановленной установок.
 Подписи ad-hoc. Developer ID и notarization остаются отдельными этапами.
 
@@ -277,7 +279,7 @@ nex snapshot --directory ../my-app-snapshot --json
 
 ## Как подключить LLM
 
-Для SDK 1.4.0 используйте [NEX Developer Tools 0.1.15 из SDK](sdk-build.md#agent-tools-in-the-installed-sdk).
+Для SDK 2.1.0 используйте [NEX Developer Tools 0.1.18 из SDK](sdk-build.md#agent-tools-in-the-installed-sdk).
 Поставьте каталог `bin` этого SDK первым в PATH текущего сеанса. Команда
 `nex describe --field source_syntax --json` покажет доступный синтаксис.
 
@@ -304,7 +306,7 @@ nex snapshot --directory ../my-app-snapshot --json
 
 ### Hermes
 
-Распакуйте [отдельный навык 0.1.15](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-programming-0.1.15.zip) в `~/.hermes/skills/`. Файл должен оказаться в `~/.hermes/skills/nex-programming/SKILL.md`. В Hermes вызовите `/nex-programming`. [Руководство по навыкам Hermes](https://hermesagent.com/docs/user-guide/features/skills)
+Распакуйте [отдельный навык 0.1.18](https://github.com/sae-ru/NEX/releases/download/v2.1.0/nex-programming-0.1.18.zip) в `~/.hermes/skills/`. Файл должен оказаться в `~/.hermes/skills/nex-programming/SKILL.md`. В Hermes вызовите `/nex-programming`. [Руководство по навыкам Hermes](https://hermesagent.com/docs/user-guide/features/skills)
 
 Запустите `hermes` из каталога приложения. Команда `/context` в Hermes показывает,
 какие инструкции проекта он загрузил. Если в проекте есть собственный `.hermes.md`,
@@ -314,8 +316,8 @@ nex snapshot --directory ../my-app-snapshot --json
 
 ### Codex
 
-Установите NEX Developer Tools 0.1.15 и откройте каталог проекта. В новом чате
-Codex вызовите `$nex-developer-tools:nex-programming`. [Скачать плагин Codex](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-developer-tools-0.1.15-codex.zip) · [Инструкция установки](codex-plugin-install.md#установка)
+Установите NEX Developer Tools 0.1.18 и откройте каталог проекта. В новом чате
+Codex вызовите `$nex-developer-tools:nex-programming`. [Скачать плагин Codex](https://github.com/sae-ru/NEX/releases/download/v2.1.0/nex-developer-tools-0.1.18-codex.zip) · [Инструкция установки](codex-plugin-install.md#установка)
 
 ### Claude Code
 
@@ -343,7 +345,7 @@ claude plugin marketplace add sae-ru/NEX --sparse .claude-plugin plugins/nex
 
 ### DeepSeek Harness
 
-Скачайте [nex-programming-0.1.15.zip](https://github.com/sae-ru/NEX/releases/download/v1.4.0/nex-programming-0.1.15.zip) и распакуйте в `.agents/skills/` в корне приложения. Harness найдёт файл `.agents/skills/nex-programming/SKILL.md` и загрузит инструкции по запросу.
+Скачайте [nex-programming-0.1.18.zip](https://github.com/sae-ru/NEX/releases/download/v2.1.0/nex-programming-0.1.18.zip) и распакуйте в `.agents/skills/` в корне приложения. Harness найдёт файл `.agents/skills/nex-programming/SKILL.md` и загрузит инструкции по запросу.
 
 Чтобы получить навык из текущей ветки `main`, выполните команды Git в Bash или PowerShell.
 

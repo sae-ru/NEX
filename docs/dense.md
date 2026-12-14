@@ -1,4 +1,4 @@
-# Dense arrays and release builds in SDK 2.0
+# Dense arrays and release builds in SDK 2.1
 
 These APIs use source language 0.30. The 1.4 SDK does not include this module.
 Search with `nex find "matrix multiplication"` or inspect the [API](stdlib-api.md#stddense).
@@ -70,7 +70,7 @@ with its original bounds and overflow checks. [Benchmark and commands](nex-2.0.m
 - `nms_f32(rows, threshold)` reads consecutive groups of five floats in the order
   left, top, right, bottom, score. It returns the original row indices,
   suppressing overlaps at or above the threshold. The maximum is 16,384 rows.
-  For arbitrary user IDs or binary64 scores use [`std/nms.nex`](stdlib.md#non-maximum-suppression-sdk-20-development).
+  For arbitrary user IDs or binary64 scores use [`std/nms.nex`](stdlib.md#non-maximum-suppression-sdk-21).
 - `sorted_i64`, `unique_i64`, `histogram_i64`, `window_max_i64`,
   `sum_i64` and `prefix_i64` operate on ordinary integer lists. Distinct
   keys appear in first-seen order. Histograms flatten alternating key/count

@@ -1,6 +1,6 @@
 # Checked source standard library
 
-SDK 2.0 adds [mutable vectors, deques and maps](dense.md#mutable-collections)
+SDK 2.1 adds [mutable vectors, deques and maps](dense.md#mutable-collections)
 for user types and [direct file windows](files.md#direct-file-windows).
 See also [checked fixed-width arithmetic and arrays](language.md#fixed-widths-and-arrays-in-the-20-development-sdk)
 and the [API catalogue](stdlib-api.md).
@@ -38,7 +38,7 @@ and source documentation for every installed module. Look up an individual
 symbol with `nex doc --kind stdlib --symbol NAME --json`.
 [How to write API comments](nexdoc.md)
 
-## Dense arrays (SDK 2.0 development)
+## Dense arrays (SDK 2.1)
 
 [`std/dense.nex`](dense.md) contains 45 public functions for packed F32,
 I32, I8 and U8 arrays, views, products, score selection, duplicate removal,
@@ -49,11 +49,11 @@ packed and call `dense::nms_f32` to return its row indices.
 [`std/storage.nex`](dense.md#owned-storage) adds 55 functions for mutable
 vectors, in-place row construction, an integer hash table, a ring deque
 and a reusable byte arena. Use `nex find "grow array"` or run the
-[storage example](../examples/storage.nex). Both modules require SDK 2.0.
+[storage example](../examples/storage.nex). Both modules require SDK 2.1.
 The [implementation matrix](nex-2.0.md#контейнеры-и-выполнение) lists the
 available operations and remaining limits.
 
-## Non-maximum suppression (SDK 2.0 development)
+## Non-maximum suppression (SDK 2.1)
 
 Use `std/nms.nex` to keep the highest-scoring rectangles when detections
 overlap. Each candidate carries an application-provided `i64` ID, an `f64`

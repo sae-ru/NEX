@@ -474,7 +474,7 @@ fixture exercises the real publisher, C resource factories, nominal validation,
 source adapter and cleanup with no CUDA context. That does not qualify actual
 NVIDIA completion, cancellation, sanitizer or immutable SDK delivery.
 
-## CUDA status storage in SDK 2.0 development builds
+## CUDA status storage in SDK 2.1
 
 The generated provider now requires the `NEX_FFI_V1_BORROWED_BYTES_SIZE`
 table prefix. Input upload reads an immutable FFI byte range on the calling

@@ -9,7 +9,7 @@ Browser filesystem remains unsupported.
 
 ## Direct file windows
 
-SDK 2.0 provides `std/mapped.nex` for synchronous native server functions.
+SDK 2.1 provides `std/mapped.nex` for synchronous native server functions.
 The call uses the same anchored file scope as normal reads.
 
 ```nex
@@ -138,7 +138,7 @@ pending. Current filesystem support is macOS/Linux; the Windows target rejects
 these calls. The underlying adapter design and direct native probes are recorded
 in [files-design.md](files-design.md).
 
-In the SDK 2.0 POSIX runtime, synchronous byte reads of at least 64 KiB
+In the SDK 2.1 POSIX runtime, synchronous byte reads of at least 64 KiB
 can go directly into anonymous mapped pages. A successful read makes the
 pages read-only. Slices keep those pages alive without copying. The input
 file can then close, change or be truncated without invalidating any

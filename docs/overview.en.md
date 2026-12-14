@@ -8,7 +8,7 @@ with less repeated context, while keeping execution efficient and behavior preci
 The goal is maximum exact meaning per necessary token, high performance and safe
 execution.
 
-**SDK 1.4.0** uses language **0.30**, including when a project omits the
+**SDK 2.1.0** uses language **0.30**, including when a project omits the
 language version. Inspect or migrate older 0.28 and 0.29 graphs explicitly.
 [Download the latest stable SDK](https://github.com/sae-ru/NEX/releases/latest) · [Platform status](../README.md#development-status) · [1.x compatibility terms](compatibility.md#compatibility-target-for-10)
 

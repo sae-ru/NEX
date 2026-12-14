@@ -1,9 +1,13 @@
-# SDK 2.1 development checks
+# SDK 2.1.0 verification
 
 **14 December 2026 · Language 0.30**
 [Package commands](native-packages.md) · [По-русски](native-packages.ru.md) · [Codex measurement](../experiments/quality/codex-native-packages/README.md)
 
-## What passed on the five test systems
+## Release archives
+
+Use [the release files](https://github.com/sae-ru/NEX/releases/tag/v2.1.0) and check the archive against `SHA256SUMS`. [Qualification](https://github.com/sae-ru/NEX/releases/download/v2.1.0/qualification.json) records the compiler and archive identities for the four standard targets. [Compatibility](https://github.com/sae-ru/NEX/releases/download/v2.1.0/compatibility.json) compares the standard archives with SDK 1.4.0. [Older glibc](https://github.com/sae-ru/NEX/releases/download/v2.1.0/qualification-legacy-linux.json) records the native installation checks on Astra and Debian. The hardware and package experiments below have their own scope.
+
+## Preliminary checks on five systems
 
 All five built the compiler and ran the same three checks on a development snapshot. The SDK build favoured compilation time (`-O0` and `NDEBUG` for the test compiler where supported). The application under test used the release profile. These checks exercise functionality. The [2.0 performance measurements](nex-2.0.md) have a different scope.
 

@@ -5,7 +5,7 @@ Hermes and other LLMs. Start with [BOOTSTRAP.md](BOOTSTRAP.md), then use the
 compact [coding contract](SYSTEM_PROMPT.md).
 [Learning entry](LEARNING.md) links the public bilingual guides and labelled examples. Retrieve the detailed guide for the feature you are changing.
 
-SDK 1.4.0 uses language 0.30 for ordinary projects, including those without
+SDK 2.1.0 uses language 0.30 for ordinary projects, including those without
 an explicit language version. Older graphs (0.28 and 0.29) can be inspected and
 migrated. Check `nex describe --field project_languages --json` on the active SDK.
 [Request missing features in NEX Issues](https://github.com/sae-ru/NEX/issues) · [1.x compatibility terms](../docs/compatibility.md#compatibility-target-for-10)

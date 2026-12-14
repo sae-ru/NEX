@@ -2,7 +2,7 @@
 
 Use the installed compiler as the capability authority. PLAN and proposed
 designs are not implemented features. Preserve the project's language version.
-SDK 1.4.0 supports only 0.30 for ordinary development. Inspect or migrate
+SDK 2.1.0 supports only 0.30 for ordinary development. Inspect or migrate
 archived 0.28 and 0.29 graphs explicitly. Check the installed SDK with
 `nex describe --field project_languages --json`. Discover
 `managed_references` and read its `references` guide before using cells/state.
