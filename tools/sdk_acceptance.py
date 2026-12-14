@@ -264,6 +264,7 @@ def exercise_bounded_language_entry(*, cli, run, compiler, resources, root, brow
         'language': index['language'], 'toolchain': index['toolchain'],
         'compiler_build': index['compiler_build'], 'descriptor_hash': index['descriptor_hash'],
         'catalogue_hash': catalogue['catalogue_hash'], 'covered_codes': len(catalogue['codes']),
+        'catalogue_codes': catalogue['codes'],
         'response_bytes_max': cap['response_bytes_max'], 'unknown_codes_invented': False,
         'guide': entry['guide'], 'guide_sha256': hashlib.sha256(guide.encode()).hexdigest(),
         'guide_bytes': len(guide.encode()), 'sheet_checked': True, 'sheet_stdout': '4\n',
@@ -273,12 +274,26 @@ def exercise_bounded_language_entry(*, cli, run, compiler, resources, root, brow
         'complete_SDK_workflow_claimed': False}
 
 
+def _valid_catalogue_coverage(value):
+    count = value.get('covered_codes')
+    if type(count) is not int:
+        return False
+    if 'catalogue_codes' not in value:
+        # Receipts produced before 2.1 only recorded the reviewed count.
+        version = value.get('toolchain')
+        return isinstance(version, str) and version.startswith(('0.', '1.')) and count in (103, 105, 107)
+    codes = value['catalogue_codes']
+    return (isinstance(codes, list) and len(codes) == count and count >= 110 and
+            all(isinstance(code, str) and code for code in codes) and
+            codes == sorted(set(codes)) and 'E_PARSE' in codes)
+
+
 def validate_bounded_language_entry_evidence(report):
     value = report.get('evidence', {}).get('bounded_language_entry', {})
     require(isinstance(value, dict) and value.get('schema') == 'nex.bounded-language-entry/1' and
             value.get('ok') is True and value.get('compiler_sha256') == report.get('compiler_sha256') and
             value.get('language') == report.get('language') and value.get('toolchain') == report.get('version') and
-            value.get('covered_codes') in (103, 105, 107) and type(value.get('covered_codes')) is int and
+            _valid_catalogue_coverage(value) and
             value.get('response_bytes_max') == 8192 and value.get('unknown_codes_invented') is False and
             value.get('guide') == 'llm/QUICK_REFERENCE.md' and
             type(value.get('guide_bytes')) is int and 0 < value['guide_bytes'] <= 6144 and

@@ -110,7 +110,11 @@ class QuickReference(h.ToolchainCase):
         report={'compiler_sha256':proof['compiler_sha256'],'version':proof['toolchain'],'language':h.CURRENT_LANGUAGE,
             'resource_hashes':resources,'evidence':{'browser_build':True,'bounded_language_entry':proof}}
         sdk.validate_bounded_language_entry_evidence(report)
-        for key,value in [('compiler_sha256','0'*64),('guide_bytes',6145),('sheet_checked',False),
+        codes=proof['catalogue_codes']
+        self.assertEqual(len(codes),proof['covered_codes'])
+        for key,value in [('compiler_sha256','0'*64),('covered_codes',len(codes)-1),
+                          ('covered_codes',float(len(codes))),('catalogue_codes',codes[:-1]+codes[:1]),
+                          ('guide_bytes',6145),('sheet_checked',False),
                           ('reference_stdout','wrong'),('native',{}),('typescript',{'requested':True,'executed':False}),
                           ('model_token_savings_measured',True),('source_sha256',{})]:
             changed=copy.deepcopy(report);changed['evidence']['bounded_language_entry'][key]=value
@@ -142,7 +146,7 @@ class QuickReference(h.ToolchainCase):
             capture_output=True,text=True,timeout=180)
         self.assertEqual(checked.returncode,0,checked.stdout+checked.stderr)
         print(json.dumps({'bounded_entry_subworkflow':proof,'strict_TypeScript':pinned,
-            'SDK_receipt_rejection_controls':10,'complete_SDK_workflow_executed':False}))
+            'SDK_receipt_rejection_controls':13,'complete_SDK_workflow_executed':False}))
 
 
 if __name__=='__main__':unittest.main(verbosity=2)

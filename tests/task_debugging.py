@@ -569,7 +569,8 @@ fn main()->unit !{task,io,throw}{
  var data:bytes=utf8_bytes("x");var i:i64=0;
  while i<22{data=data+data;i=i+1;}
  let text:str="A🌍\\u0000λ";
- let result:i64=with_tasks(1,fn(scope:task_scope)->i64 !{task,throw}{observe(set(data,len(data)-1,255),text,scope);return 0;});
+ let owner:bytes=utf8_bytes("prefix")+set(data,len(data)-1,255);
+ let result:i64=with_tasks(1,fn(scope:task_scope)->i64 !{task,throw}{observe(slice(owner,6,len(data)),text,scope);return 0;});
  print(result);
 }
 ''')

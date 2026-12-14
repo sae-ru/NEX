@@ -764,10 +764,22 @@ class _ExactBytes:
             if offset:
                 raise ValueError("invalid empty stopped byte range")
             return
-        storage = _ExactVector(_shared(_member(buffer, "storage")), None)
-        if storage.stride != 1 or offset + self.size > storage.size:
-            raise ValueError("stopped byte view exceeds owned storage")
-        self.address = storage.address + offset
+        storage = _shared(_member(buffer, "storage"))
+        # ByteBuffer now aliases the first byte of an owned or mapped region.
+        # Older builds point at the vector itself. Use the stopped type to
+        # distinguish them before applying the slice offset exactly once.
+        element = storage.GetType().GetCanonicalType().GetUnqualifiedType()
+        if element.GetName() == "unsigned char" and element.GetByteSize() == 1:
+            base = storage.GetLoadAddress()
+        else:
+            vector = _ExactVector(storage, None)
+            if vector.stride != 1 or offset + self.size > vector.size:
+                raise ValueError("stopped byte view exceeds owned storage")
+            base = vector.address
+        limit = (1 << (8 * data.GetTarget().GetAddressByteSize())) - 1
+        if not base or base > limit - offset - self.size:
+            raise ValueError("invalid stopped byte storage address")
+        self.address = base + offset
 
     def read(self, start, count):
         if start < 0 or count < 0 or start > self.size or count > self.size - start:
