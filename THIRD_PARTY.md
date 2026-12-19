@@ -46,7 +46,7 @@ and driver remain operator-selected external platform dependencies.
 | Python 3.9.6 (macOS); 3.12.3 (Linux) | Integration-test runner | Installed interpreter; no Python runtime in generated programs |
 | React / React DOM 19.3.1; Scheduler 0.28.0 | Runtime of generated browser applications | MIT; copies of package license text are included in `web/THIRD_PARTY_NOTICES.txt` and generated `dist` |
 | TypeScript 7.0.2 | Checks generated browser source | Apache-2.0; npm development dependency |
-| Vite 8.3.4 | Browser dev/preview server and bundler | MIT; npm development dependency |
+| Vite 8.3.7 | Browser dev/preview server and bundler | MIT; npm development dependency |
 | Playwright 1.64.1 | Browser acceptance tests | Apache-2.0; npm development dependency and separately installed browser engines |
 | Apache Commons Collections 4.6.0 | Manual ring queue example and two unmodified Java oracle sources | Apache-2.0; source archive provenance, full license and original notice in `tests/fixtures/java-circular-fifo`; adapted source/license/notice in `examples/java-circular-fifo` |
 
