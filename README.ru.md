@@ -4,31 +4,32 @@
 
 **Язык и SDK для разработки с ИИ-агентом.** Новый агент получает незнакомый репозиторий, находит функцию по упавшему тесту и собирает проверенный бинарник. Рабочему приложению модель не нужна.
 
-[Скачать SDK 2.1.0](https://github.com/sae-ru/NEX/releases/tag/v2.1.0) · [Быстрый старт](#запустите-первую-программу) · [VS Code](#разработка-в-vs-code) · [Агенты для разработки](#разработка-с-агентом) · [English](README.md)
+[Скачать SDK 2.4.0](https://github.com/sae-ru/NEX/releases/tag/v2.4.0) · [Быстрый старт](#запустите-первую-программу) · [VS Code](#разработка-в-vs-code) · [Агенты для разработки](#разработка-с-агентом) · [English](README.md)
 
 [![Core CI](https://github.com/sae-ru/NEX/actions/workflows/core.yml/badge.svg?branch=main)](https://github.com/sae-ru/NEX/actions/workflows/core.yml) · [Запросить функцию](https://github.com/sae-ru/NEX/issues) · [MIT](LICENSE) · [Language 0.30](docs/language.md)
 
-[Что нового в SDK 2.1.0](#что-нового-в-sdk-210) · [Пример с переводами](examples/source-syntax/README.md) · [Проверка автоисправлений](docs/local-repair-030-2026-12-12.ru.md)
+[Что нового в SDK 2.4.0](#что-нового-в-sdk-240) · [Пример с переводами](examples/source-syntax/README.md) · [Проверка автоисправлений](docs/local-repair-030-2026-12-12.ru.md)
 
-**SDK 2.1.0 · язык 0.30 · инструменты для агентов 0.1.18.** Найдите библиотеку по задаче, закрепите её версию и проверьте программу до выпуска. [Пакеты и OpenAPI](docs/native-packages.ru.md) · [Проверки](docs/sdk-2.1-checks.md) · [Замер на Codex](experiments/quality/codex-native-packages/README.md)
+**Стабильный SDK 2.4.0 · язык 0.30 · инструменты для агентов 0.1.21.** Извлекайте пакет кадров за один сеанс FFmpeg. [API видео](docs/video.md) · [Замеры на 50 кадрах](docs/sdk-2.4-checks.md) · [Проверки по платформам](https://github.com/sae-ru/NEX/releases/download/v2.4.0/qualification.json)
 
-**В разработке SDK 2.4** · [Пакетное декодирование видео](docs/video.md) · [Замеры на 50 кадрах](docs/sdk-2.4-checks.md) · [Внешний JSON](docs/external-json.md) · [JetStream без Python](docs/dependency-clients.md#jetstream) · [Импорт и проверка моделей](docs/model-tools.md) · [Нативные тензоры, ONNX Runtime, OpenCV, GPU и NPU](docs/tensor.md) · [Замеры тензорных операций](docs/sdk-2.2-checks.md). По ссылкам выше доступен стабильный SDK 2.1.
+[Пакеты и OpenAPI](docs/native-packages.ru.md) · [Внешний JSON](docs/external-json.md) · [JetStream без Python](docs/dependency-clients.md#jetstream) · [Импорт и проверка моделей](docs/model-tools.md) · [Нативные тензоры, ONNX Runtime, OpenCV, GPU и NPU](docs/tensor.md) · [Замеры тензорных операций](docs/sdk-2.2-checks.md)
 
 [Плотные массивы и SIMD](docs/dense.md) · [Модели ONNX, RKNN и PyTorch](docs/models.md#reusable-model-sessions) · [Измерения на CPU, Metal и CUDA](docs/nex-2.0.md)
 
 ## Запустите первую программу
 
-**Скачайте SDK 2.1.0**, чтобы попробовать `nex prompt` и `nex sample`. [Windows x64](https://github.com/sae-ru/NEX/releases/download/v2.1.0/nex-sdk-2.1.0-windows-x86_64.tar.gz) · [macOS ARM64](https://github.com/sae-ru/NEX/releases/download/v2.1.0/nex-sdk-2.1.0-macos-arm64.tar.gz) · [Linux x86-64](https://github.com/sae-ru/NEX/releases/download/v2.1.0/nex-sdk-2.1.0-linux-x86_64.tar.gz) · [Linux ARM64](https://github.com/sae-ru/NEX/releases/download/v2.1.0/nex-sdk-2.1.0-linux-arm64.tar.gz)
+**Скачайте SDK 2.4.0**, чтобы попробовать `nex prompt` и `nex sample`. [Windows x64](https://github.com/sae-ru/NEX/releases/download/v2.4.0/nex-sdk-2.4.0-windows-x86_64.tar.gz) · [macOS 27.2+ ARM64](https://github.com/sae-ru/NEX/releases/download/v2.4.0/nex-sdk-2.4.0-macos-arm64.tar.gz) · [Linux x86-64](https://github.com/sae-ru/NEX/releases/download/v2.4.0/nex-sdk-2.4.0-linux-x86_64.tar.gz) · [Linux ARM64](https://github.com/sae-ru/NEX/releases/download/v2.4.0/nex-sdk-2.4.0-linux-arm64.tar.gz)
 
-Есть отдельные архивы для Linux со старыми версиями glibc. [Astra Linux x86-64, glibc 2.28](https://github.com/sae-ru/NEX/releases/download/v2.1.0/nex-sdk-2.1.0-linux-x86_64-glibc2.28.tar.gz) · [Debian 12 ARM64, glibc 2.36](https://github.com/sae-ru/NEX/releases/download/v2.1.0/nex-sdk-2.1.0-linux-arm64-glibc2.36.tar.gz) · [Как выбрать архив](docs/getting-started.ru.md#установить-sdk-для-linux-или-windows-из-релиза)
+Есть отдельные архивы для Linux со старыми версиями glibc. [Astra Linux x86-64, glibc 2.28](https://github.com/sae-ru/NEX/releases/download/v2.4.0/nex-sdk-2.4.0-linux-x86_64-glibc2.28.tar.gz) · [Debian 12 ARM64, glibc 2.36](https://github.com/sae-ru/NEX/releases/download/v2.4.0/nex-sdk-2.4.0-linux-arm64-glibc2.36.tar.gz) · [Как выбрать архив](docs/getting-started.ru.md#установить-sdk-для-linux-или-windows-из-релиза)
 
 В SDK есть [пул PostgreSQL и потоковые курсоры](docs/stdlib-application.md#sqlite-and-postgresql)
 и [диагностика задержек HTTP и SQL](docs/server.md#sql-incident-traces-for-native-task-handlers).
 Будущие задачи перечислены в [PLAN.md](PLAN.md).
 
-Сверьте контрольную сумму, распакуйте архив и добавьте каталог `bin` в PATH. Затем выполните команды ниже. [Контрольные суммы и требования к системе](https://github.com/sae-ru/NEX/releases/tag/v2.1.0)
+Сверьте контрольную сумму, распакуйте архив и добавьте каталог `bin` в PATH. Затем выполните команды ниже. [SHA256SUMS](https://github.com/sae-ru/NEX/releases/download/v2.4.0/SHA256SUMS) · [Требования](https://github.com/sae-ru/NEX/releases/tag/v2.4.0)
 
 ```sh
+nex doctor --json
 nex init nex-demo
 cd nex-demo
 nex test
@@ -41,19 +42,25 @@ nex run
 В примере Workboard есть браузерный интерфейс, нативный HTTP-сервер и SQLite.
 [Исходники и запуск Workboard](examples/workboard/README.md)
 
-## Что нового в SDK 2.1.0
+## Что нового в SDK 2.4.0
+
+Чтобы сделать лист миниатюр, передайте несколько временных меток одним вызовом. [Нативный адаптер FFmpeg](docs/video.md) держит декодер открытым и возвращает кадры в памяти. Вызов `frames_at` выдаёт тензоры изображений, а `frames_at_jpeg` — готовые JPEG. Команда `nex find frames_at_jpeg --limit 1` показывает полный пример. Для сборки адаптера нужны библиотеки разработки FFmpeg.
+
+В SDK также вошли [разбор внешнего JSON](docs/external-json.md), [нативный JetStream](docs/dependency-clients.md#jetstream) и [тензоры и OpenCV](docs/tensor.md). В каждом руководстве указано, какие дополнительные библиотеки нужны для запуска примеров.
+
+### Как найти и закрепить версию пакета
 
 Команда `nex find` ищет по задаче в проекте, стандартной библиотеке и пакетах SDK. Попробуйте в новом проекте найти операцию OpenCV и подключить её исходники.
 
 ```sh
 nex find "opencv" --limit 1
-nex dep add nex_adapters@0.1.0 --registry https://raw.githubusercontent.com/sae-ru/NEX/v2.1.0/registry
+nex dep add nex_adapters@0.1.0 --registry https://raw.githubusercontent.com/sae-ru/NEX/v2.4.0/registry
 nex dep verify --json
 ```
 
-Для установки без сети укажите в `--registry` путь к каталогу `share/nex/registry` распакованного SDK. Эти команды проверяют пакет и его зависимости. Для выполнения операции установите [адаптер OpenCV](tools/optional_packages/README.md). В нём используется отдельный процесс Python. Для работы с C и C++ внутри процесса используйте [генератор привязок](docs/native-packages.ru.md). Для REST API доступен `nex openapi`.
+Для установки без сети укажите в `--registry` путь к каталогу `share/nex/registry` распакованного SDK. Эти команды проверяют пакет и его зависимости. Для выполнения операции установите [адаптер OpenCV](tools/optional_packages/README.md). Именно этот пакет запускает отдельный процесс Python. [Нативный адаптер OpenCV](docs/tensor.md) работает в процессе приложения. Для работы с C и C++ внутри процесса используйте [генератор привязок](docs/native-packages.ru.md). Для REST API доступен `nex openapi`.
 
-В SDK также вошли [массивы чисел, изменяемые контейнеры и SIMD](docs/dense.md), [отображение файлов](docs/files.md) и [повторное использование сессий моделей](docs/models.md#reusable-model-sessions). Драйверы и библиотеки моделей устанавливаются отдельно.
+В SDK есть [массивы чисел, изменяемые контейнеры и SIMD](docs/dense.md), [отображение файлов](docs/files.md) и [повторное использование сессий моделей](docs/models.md#reusable-model-sessions). Драйверы и библиотеки моделей устанавливаются отдельно.
 
 ### Пример на языке 0.30
 
@@ -121,7 +128,7 @@ SDK умеет показать исходник функции, её вызов
 Установите SDK NEX и расширение **NEX Language Tools**. В VS Code откройте
 **Extensions → Install from VSIX…** и выберите файл `.vsix`. Если VS Code
 не находит `nex` в PATH, укажите путь к исполняемому файлу SDK в
-`nex.compilerPath`. [Скачать VSIX 0.10.0](https://github.com/sae-ru/NEX/releases/download/v2.1.0/nex-language-tools-0.10.0.vsix) · [Как собрать и установить расширение](editor/vscode/README.md#install-the-extension)
+`nex.compilerPath`. [Скачать VSIX 0.10.0](https://github.com/sae-ru/NEX/releases/download/v2.4.0/nex-language-tools-0.10.0.vsix) · [Как собрать и установить расширение](editor/vscode/README.md#install-the-extension)
 
 Откройте `examples/workboard`. Вызовите **NEX: Build Project**, выберите
 **Server and Web**, затем вызовите **NEX: Run Project**. Расширение запустит
@@ -131,20 +138,20 @@ SDK умеет показать исходник функции, её вызов
 
 ## Разработка с агентом
 
-В SDK 2.1.0 входят NEX Developer Tools 0.1.18. Установите плагин из [локального каталога SDK](docs/sdk-build.md#agent-tools-in-the-installed-sdk) или с GitHub. В `nex.compilerPath` в VS Code укажите тот же исполняемый файл, который вызываете из терминала.
+В SDK 2.4.0 входят NEX Developer Tools 0.1.21. Установите плагин из [локального каталога SDK](docs/sdk-build.md#agent-tools-in-the-installed-sdk) или с GitHub. В `nex.compilerPath` в VS Code укажите тот же исполняемый файл, который вызываете из терминала.
 
 **Codex.** Добавьте каталог GitHub и установите плагин, затем в новом чате вызовите `$nex-developer-tools:nex-programming`.
 
 ```sh
-codex plugin marketplace add sae-ru/NEX --ref v2.1.0 --sparse .agents/plugins --sparse plugins/nex
+codex plugin marketplace add sae-ru/NEX --ref v2.4.0 --sparse .agents/plugins --sparse plugins/nex
 codex plugin add nex-developer-tools@nex-plugins
 ```
 
-[Скачать плагин Codex 0.1.18](https://github.com/sae-ru/NEX/releases/download/v2.1.0/nex-developer-tools-0.1.18-codex.zip)
+[Скачать плагин Codex 0.1.21](https://github.com/sae-ru/NEX/releases/download/v2.4.0/nex-developer-tools-0.1.21-codex.zip)
 
 **Claude Code.** Установите общий плагин NEX из локальной копии репозитория или из свежей сборки SDK. В каталоге приложения вызовите `/nex-developer-tools:nex-programming`. [Установка в Claude Code](docs/getting-started.ru.md#claude-code)
 
-**Hermes и DeepSeek Harness.** Распакуйте каталог `nex-programming` из ZIP в `~/.hermes/skills/` для Hermes или в `~/.dsh/skills/` либо `.agents/skills/` проекта для DeepSeek Harness. В агенте вызовите `/nex-programming`. [Скачать навык 0.1.18](https://github.com/sae-ru/NEX/releases/download/v2.1.0/nex-programming-0.1.18.zip)
+**Hermes и DeepSeek Harness.** Распакуйте каталог `nex-programming` из ZIP в `~/.hermes/skills/` для Hermes или в `~/.dsh/skills/` либо `.agents/skills/` проекта для DeepSeek Harness. В агенте вызовите `/nex-programming`. [Скачать навык 0.1.21](https://github.com/sae-ru/NEX/releases/download/v2.4.0/nex-programming-0.1.21.zip)
 
 Команда `nex prompt` прикладывает к заданию выбранные сигнатуры, доступный исходник точки входа и команду для правки и проверки. Полученный текст можно передать в первое сообщение любого агента. [Пример вызова](docs/cli.md#prepare-a-coding-task-before-starting-the-agent) · [Инструкции для агентов](llms.txt) · [Установка из архива](docs/codex-plugin-install.md#установка)
 
@@ -206,18 +213,18 @@ TypeScript / React / Vite клиентом. Устройства подключ�
 
 ## Состояние разработки
 
-В сборке для разработки версия компилятора **2.4.0**, языка **0.30**, ABI задач **7/8**. Графы 0.28 и 0.29
-можно просматривать и явно мигрировать с сохранением истории. **SDK 2.1.0**
+В стабильном SDK версия компилятора **2.4.0**, языка **0.30**, ABI задач **7/8**. Графы 0.28 и 0.29
+можно просматривать и явно мигрировать с сохранением истории. **SDK 2.4.0**
 доступен для macOS ARM64, Windows x64, Linux x86-64 и Linux ARM64.
-[Скачать SDK](https://github.com/sae-ru/NEX/releases/tag/v2.1.0) · [Совместимость](docs/compatibility.ru.md)
+[Скачать SDK](https://github.com/sae-ru/NEX/releases/tag/v2.4.0) · [Совместимость](docs/compatibility.ru.md)
 
 В SDK 1.2.0 для языка 0.30 появились потоковое чтение и запись CSV, строгий разбор десятичных целых и запись всех байтов при частичной записи в файл. [Справочник стандартной библиотеки](docs/stdlib.md#streaming-csv-and-file-io)
 
-Проверка перехода с SDK 1.4.0 охватывает документированное поведение исходников 0.30,
+Проверка перехода с SDK 2.1.0 охватывает документированное поведение исходников 0.30,
 публичные сигнатуры стандартной библиотеки, поля ответов CLI и восстановление
 истории проекта. Четыре стандартных архива SDK сравнили с предыдущим
-стабильным SDK 1.4.0. Два архива для старых glibc прошли отдельную проверку
-нативной установки и запуска. [Условия совместимости](docs/compatibility.ru.md) · [Результаты сравнения](https://github.com/sae-ru/NEX/releases/download/v2.1.0/compatibility.json) · [Проверки на Astra и Debian](https://github.com/sae-ru/NEX/releases/download/v2.1.0/qualification-legacy-linux.json)
+стабильным SDK 2.1.0. Два архива для старых glibc прошли отдельную проверку
+нативной установки и запуска. [Условия совместимости](docs/compatibility.ru.md) · [Результаты сравнения](https://github.com/sae-ru/NEX/releases/download/v2.4.0/compatibility.json) · [Проверки на Astra и Debian](https://github.com/sae-ru/NEX/releases/download/v2.4.0/qualification-legacy-linux.json)
 
 Язык 0.30 поддерживает типизированные ячейки, [ссылочные задачи](docs/reference-tasks.md),
 [постоянное состояние UI](docs/persistent-ui.md), нативные библиотеки и
@@ -288,7 +295,7 @@ ctest --test-dir build -L '^core$' --output-on-failure
 `python3 -B tools/sdk_build.py run --with-plugins` с конфигурацией платформы и новым
 каталогом для результатов. [Руководство по сборке](docs/sdk-build.md)
 К релизу приложен отчёт о приёмке каждого переносимого архива.
-[Результаты SDK 2.1.0 по платформам](https://github.com/sae-ru/NEX/releases/download/v2.1.0/qualification.json)
+[Результаты SDK 2.4.0 по платформам](https://github.com/sae-ru/NEX/releases/download/v2.4.0/qualification.json)
 
 Полный цикл для согласованного этапа приёмки:
 

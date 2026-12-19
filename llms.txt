@@ -6,14 +6,14 @@
 
 ## Start a task
 
-With SDK 2.1.0, run `nex prompt` before starting the agent.
+With SDK 2.4.0, run `nex prompt` before starting the agent.
 Pass the resulting text as its first message. If a task already includes that
 context, use its entry and edit/check template directly.
 
-SDKs 1.4.0 and 2.1.0 both use language 0.30. Look for `source_syntax` in
+SDKs 2.1.0 and 2.4.0 both use language 0.30. Look for `source_syntax` in
 `nex describe --kind index --json` before using inferred locals, named
-fields, immutable updates or `for` loops. For SDK 2.1.0 use the bundled
-NEX Developer Tools 0.1.18 and select the same executable in the editor,
+fields, immutable updates or `for` loops. For SDK 2.4.0 use the bundled
+NEX Developer Tools 0.1.21 and select the same executable in the editor,
 shell and API helper.
 
 1. Read the project's instructions, `nex.json`, the affected source and its test.
@@ -31,10 +31,10 @@ shell and API helper.
 - [Coding contract](llm/SYSTEM_PROMPT.md)
 - [Model-independent guide](llm/LEARNING.md)
 - [Repository instructions](AGENTS.md)
-- [SDK 2.1.0 local marketplace](docs/sdk-build.md#agent-tools-in-the-installed-sdk)
+- [SDK 2.4.0 local marketplace](docs/sdk-build.md#agent-tools-in-the-installed-sdk)
 - [Bundled programming skill](plugins/nex/skills/nex-programming/SKILL.md)
-- [Codex plugin 0.1.18](https://github.com/sae-ru/NEX/releases/download/v2.1.0/nex-developer-tools-0.1.18-codex.zip)
-- [Standalone skill 0.1.18 for Hermes and DeepSeek Harness](https://github.com/sae-ru/NEX/releases/download/v2.1.0/nex-programming-0.1.18.zip)
+- [Codex plugin 0.1.21](https://github.com/sae-ru/NEX/releases/download/v2.4.0/nex-developer-tools-0.1.21-codex.zip)
+- [Standalone skill 0.1.21 for Hermes and DeepSeek Harness](https://github.com/sae-ru/NEX/releases/download/v2.4.0/nex-programming-0.1.21.zip)
 - [Small checked program](examples/learn/hello/main.nex)
 - [Workboard web and server example](examples/workboard/README.md)
 
@@ -49,12 +49,12 @@ Search the selected SDK with `nex find "describe the task" --limit 3 --json` and
 - [Capability and guide manifest](llm/language-pack.json)
 - [Labelled example corpus](llm/corpus.json)
 - [Current stable SDK downloads](https://github.com/sae-ru/NEX/releases/latest)
-- [SDK 2.1.0 platform qualification](https://github.com/sae-ru/NEX/releases/download/v2.1.0/qualification.json)
-- [SDK 2.1.0 native installation on Astra Linux and Debian 12](https://github.com/sae-ru/NEX/releases/download/v2.1.0/qualification-legacy-linux.json)
+- [SDK 2.4.0 platform qualification](https://github.com/sae-ru/NEX/releases/download/v2.4.0/qualification.json)
+- [SDK 2.4.0 native installation on Astra Linux and Debian 12](https://github.com/sae-ru/NEX/releases/download/v2.4.0/qualification-legacy-linux.json)
 - [Language 0.30 source and project compatibility](docs/compatibility.md#compatibility-target-for-10)
 - [Public 1.x standard-library API](llm/stdlib-public-api-1.0.0.json)
 - [Stable CLI fields for project tools](docs/cli-consumer-contract.md)
-- [SDK 1.4.0 to SDK 2.1.0 compatibility results](https://github.com/sae-ru/NEX/releases/download/v2.1.0/compatibility.json)
+- [SDK 2.1.0 to SDK 2.4.0 compatibility results](https://github.com/sae-ru/NEX/releases/download/v2.4.0/compatibility.json)
 
 For native hosts or devices, query the corresponding compiler capabilities and
 consult the host ABI or release qualification record for the exact target.

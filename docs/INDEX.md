@@ -64,7 +64,7 @@ project and archived languages and toolchain by the same script.
 | [Sequential immutable text construction](text-construction.md) | toolchain 0.171; language 0.28 | repository |
 | [Three-backend agreement corpus](agreement.md) | toolchain 0.281.0; language 0.28, 0.29, 0.30 | repository |
 | [Промпт для продолжения NEX в Codex на Windows](WINDOWS-CODEX-PROMPT.md) | toolchain 2.1.0; language 0.30 | repository |
-| [Совместимость NEX и переход на SDK 2.1.0](compatibility.ru.md) | toolchain 2.1.0; language 0.30 | repository |
+| [Совместимость NEX и переход на SDK 2.4.0](compatibility.ru.md) | toolchain 2.4.0; language 0.30 | repository |
 
 ## Deferred (1)
 
