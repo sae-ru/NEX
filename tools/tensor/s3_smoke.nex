@@ -1,0 +1,45 @@
+module object_smoke;
+import "./tensor.nex" as t;
+
+server fn main() -> unit !{ffi, io} {
+  let key = "sdk-test/пример 22.bin";
+  let empty = utf8_bytes("");
+  let x = unwrap(t::full_f32([8388608], 1.0));
+  let put = unwrap(t::s3_put_tensor(key, x, 30000));
+  assert(unwrap(t::status(put)) == 200);
+  let h = unwrap(t::s3("HEAD", key, empty, -1, -1, 4096, 3000));
+  assert(unwrap(t::status(h)) == 200);
+  assert(unwrap(t::response_header(h, "Content-Length")) == "33554432");
+  let part = unwrap(t::s3("GET", key, empty, 13, 44, 32, 3000));
+  assert(unwrap(t::status(part)) == 206);
+  assert(unwrap(t::payload_read(part, 0, 32)) == unwrap(t::read(x, 13, 32)));
+  let full = unwrap(t::s3("GET", key, empty, -1, -1, 33554432, 30000));
+  assert(unwrap(t::payload_size(full)) == 33554432);
+  var offset = 0;
+  while offset < 33554432 {
+    assert(unwrap(t::payload_read(full, offset, 524288)) == unwrap(t::read(x, offset, 524288)));
+    offset = offset + 524288;
+  }
+  let stream = unwrap(t::s3_open(key, 33554432, 30000));
+  offset = 0;
+  while offset < 33554432 {
+    let chunk = unwrap(t::stream_next(stream, 65536));
+    assert(len(chunk) > 0 && len(chunk) <= 65536);
+    assert(chunk == unwrap(t::read(x, offset, len(chunk))));
+    offset = offset + len(chunk);
+  }
+  assert(len(unwrap(t::stream_next(stream, 1))) == 0);
+  assert(resource_close(stream));
+  let short = unwrap(t::s3_open(key, 16, 3000));
+  assert(error_code(t::stream_next(short, 64)) == "E_HTTP_LIMIT");
+  assert(resource_close(short));
+  let cancelled = unwrap(t::s3_open(key, 33554432, 30000));
+  assert(unwrap(t::stream_cancel(cancelled)));
+  assert(error_code(t::stream_next(cancelled, 1)) == "E_HTTP_CANCELLED");
+  assert(resource_close(cancelled));
+  let drop = unwrap(t::s3("DELETE", key, empty, -1, -1, 4096, 3000));
+  assert(unwrap(t::status(drop)) == 204);
+  let missing = unwrap(t::s3("GET", key, empty, -1, -1, 4096, 3000));
+  assert(unwrap(t::status(missing)) == 404);
+  print("S3 OK");
+}

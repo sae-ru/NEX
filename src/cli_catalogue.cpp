@@ -283,6 +283,7 @@ const std::vector<CliCommand> &cliCommands(){
     add("run","[FILE] [-- PROGRAM_ARGS...]","Compile and run a native program.","build",native+" --foreign");
     add("prompt","[TASK] [--input PATH --output PATH] [-- SDK_SELECTORS...] | --from-trace FILE [--manifest FILE]","Prepare an agent task with project context and its first edit and check. Reads omitted task from stdin for ordinary tasks.","cli","--input --output --from-trace --manifest");
     add("bindgen","CONFIG.json --directory REGISTRY","Build a native package from selected C or C++ functions with Clang.","cli","--directory --output");
+    add("model","inspect|import|verify FILE [--manifest FILE] [--output PATH]","Inspect graph ports, prepare models or compare inference with a reference.","cli","--manifest --output");
     add("openapi","SPEC.json --name PACKAGE --version SEMVER --directory REGISTRY","Generate a NEX client package from a local OpenAPI description.","api","--directory --name --version");
     add("dep","add NAME@VERSION | restore | verify | host NAME[,NAME...]","Install, verify or explicitly grant pinned package exports.","cli","--kind --registry --directory --sha256");
     add("sample","[FILE] --input PATH --output PATH","Build once and check file examples from JSON pairs on stdin.","cli","--input --output");

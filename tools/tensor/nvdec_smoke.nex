@@ -1,0 +1,28 @@
+module nvdec_probe;
+import "./tensor.nex" as t;
+
+// The diagnostic download happens after checking the device-only path.
+// Run twice with the same payload from a local file and a loopback source.
+server fn main() -> unit !{ffi, io} {
+  let video = unwrap(t::open_rtsp("TEST", -1, 10000, true));
+  var frames = 0;
+  for stream in [0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2] {
+    let rgb = unwrap(t::next_cuda_rgb(video, 640, 640, stream));
+    assert(unwrap(t::device(rgb)) == "cuda:0");
+    assert(unwrap(t::shape(rgb)) == [1, 3, 640, 640]);
+    assert(unwrap(t::wait(rgb)));
+    let stats = unwrap(t::metrics());
+    assert(stats[4] == 0 && stats[5] == frames * 4915200);
+    let cpu = unwrap(t::download(rgb, stream));
+    assert(resource_close(rgb));
+    assert(unwrap(t::wait(cpu)));
+    print(unwrap(t::sha256(cpu)));
+    assert(resource_close(cpu));
+    frames = frames + 1;
+  }
+  assert(resource_close(video));
+  let counts = unwrap(t::metrics());
+  let timing = unwrap(t::telemetry());
+  assert(counts[4] == 0 && counts[5] == 58982400 && timing[17] == 12);
+  assert(unwrap(t::trim_gpu()) > 0);
+}

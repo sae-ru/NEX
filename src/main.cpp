@@ -87,13 +87,14 @@ Options options(int argc,char **argv) {
         o.flags.insert(a);
       }else{
         if(i+1==argc)throw Error("E_OPTION",definition->restrictionMessage.empty()?"missing value for "+a:definition->restrictionMessage);
-        if(o.values.contains(a)&&(definition->unique||a.starts_with("--task-")||o.command=="cost"||o.command=="explain"||o.command=="dep"||o.command=="bindgen"||o.command=="openapi"||o.command=="sample"||o.command=="prompt"))
+        if(o.values.contains(a)&&(definition->unique||a.starts_with("--task-")||o.command=="cost"||o.command=="explain"||o.command=="dep"||o.command=="bindgen"||o.command=="openapi"||o.command=="model"||o.command=="sample"||o.command=="prompt"))
           throw Error("E_OPTION",definition->restrictionMessage.empty()?"duplicate option "+a:definition->restrictionMessage);
         o.values[a]=argv[++i];
       }
     }else o.positional.push_back(a);
   }
-  if(o.command=="dep"){if(o.positional.size()>2)throw Error("E_OPTION","too many dependency arguments");}
+  if(o.command=="model"){if(o.positional.size()>2)throw Error("E_OPTION","expected a model action and file");}
+  else if(o.command=="dep"){if(o.positional.size()>2)throw Error("E_OPTION","too many dependency arguments");}
   else if(o.positional.size()>1)throw Error("E_OPTION","expected at most one source file or directory");
   return o;
 }
@@ -477,6 +478,17 @@ int run(const Options &o) {
       resourceFile("plugins/nex/skills/nex-programming/scripts/prompt.py"),o.compiler,
       o.has("--json")?"json":"text",o.positional.empty()?"":o.positional.front(),o.get("--input"),o.get("--output")};
     args.insert(args.end(),o.extra.begin(),o.extra.end());
+    return execute(args);
+  }
+  if(o.command=="model"){
+    if(o.positional.size()!=2||!o.extra.empty()||
+       std::any_of(o.flags.begin(),o.flags.end(),[](const auto &s){return s!="--json";})||
+       std::any_of(o.values.begin(),o.values.end(),[](const auto &kv){return kv.second.empty()||(kv.first!="--output"&&kv.first!="--manifest");}))
+      throw Error("E_OPTION","model inspect|import|verify FILE [--manifest CONFIG.json] [--output FILE]");
+    std::vector<std::string> args{pythonProgram(),"-I","-B","-X","utf8",resourceFile("tools/nex_model.py")};
+    for(const auto &[key,value]:o.values)args.push_back(key+"="+value);
+    if(o.has("--json"))args.push_back("--json");
+    args.insert(args.end(),{"--",o.positional.front(),o.positional.back()});
     return execute(args);
   }
   if(o.command=="bindgen"||o.command=="openapi"){

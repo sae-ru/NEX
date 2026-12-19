@@ -87,6 +87,22 @@ ForeignSignature::ForeignSignature(const std::string &text){
 }
 const std::string &ForeignSignature::canonical()const{if(!layout)schemaError("foreign signature has no layout");return layout->canonical;}
 bool ForeignSignature::hasResources()const{return layout&&std::any_of(layout->types.begin(),layout->types.end(),[](const auto &t){return t.kind==NEX_FFI_EXTERNAL_RESOURCE;});}
+bool ForeignSignature::unaryResourceAction(std::string &name,std::string &identity)const{
+  if(!layout||layout->parameters.size()!=1)return false;
+  const auto &arg=layout->types.at(layout->parameters[0]);
+  const auto &result=layout->types.at(layout->result);
+  if(arg.kind!=NEX_FFI_EXTERNAL_RESOURCE||result.kind!=NEX_FFI_RESULT||
+     layout->types.at(result.item).kind!=NEX_FFI_BOOL)return false;
+  name=arg.name;
+  identity=arg.identity;
+  return true;
+}
+bool ForeignSignature::canCreateResources()const{
+  if(!layout)return false;
+  for(auto index:layout->resultReachable)
+    if(layout->types[index].kind==NEX_FFI_EXTERNAL_RESOURCE)return true;
+  return false;
+}
 namespace foreign_detail {
 struct TypedContext::Impl {
   std::shared_ptr<const ForeignSignature::Layout> layout;
@@ -160,7 +176,7 @@ struct TypedContext::Impl {
 };
 TypedContext::TypedContext(const ForeignSignature &signature):impl(std::make_unique<Impl>(signature)){}
 TypedContext::~TypedContext()=default;
-std::pair<std::string,std::string> TypedContext::resource(size_t type)const{const auto &t=impl->shape(type);if(t.kind!=NEX_FFI_EXTERNAL_RESOURCE)valueError("foreign type is not an external resource");return {t.name,t.identity};}
+std::pair<const std::string&,const std::string&> TypedContext::resource(size_t type)const{const auto &t=impl->shape(type);if(t.kind!=NEX_FFI_EXTERNAL_RESOURCE)valueError("foreign type is not an external resource");return {t.name,t.identity};}
 bool TypedContext::resourceConstructible(size_t type)const{return impl->shape(type).kind==NEX_FFI_EXTERNAL_RESOURCE&&impl->layout->resultReachable.contains(type);}
 bool TypedContext::resourceDeclared(const std::string &name,const std::string &identity)const{return std::any_of(impl->layout->types.begin(),impl->layout->types.end(),[&](const auto &t){return t.kind==NEX_FFI_EXTERNAL_RESOURCE&&t.name==name&&t.identity==identity;});}
 void TypedContext::arguments(std::span<const Value> values,const std::function<void()> &poll){

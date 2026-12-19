@@ -270,6 +270,13 @@ class Interpreter {
       if(e->text=="unwrap")return watch?watch->unwrap(args[0]):nexrt::unwrap(args[0]);
       if(e->text=="error_code")return watch?watch->error(args[0],true):V(nexrt::string(nexrt::isSuccess(args[0])?"":args[0].object->text));
       if(e->text=="error_message")return watch?watch->error(args[0],false):V(nexrt::string(nexrt::isSuccess(args[0])?"":args[0].object->values[0].object->text));
+      if(e->text=="$read_external_json"||e->text=="$write_external_json"||e->text=="$select_external_json"){
+        bool write=e->text=="$write_external_json",select=e->text=="$select_external_json";
+        return nexrt::externalJSON(write?1:select?2:args.size()==3?3:0,write?V{}:full(args[0]),
+          args.size()>=2?full(args[1]).object->text:std::string{},
+          write?full(args[0]):args.size()==3?full(args[2]):V{},
+          write||select?std::string{}:json(wireSchema(p,*e->type.element),false));
+      }
       if(e->text=="encode_json")return V(nexrt::string(nexrt::encodeJSON(full(args[0]))));
       if(e->text=="decode_json")return nexrt::decodeJSON(full(args[0]).object->text,json(wireSchema(p,e->annotation),false));
       if(e->text=="read_env")return nexrt::readEnvironment(args[0].object->text);

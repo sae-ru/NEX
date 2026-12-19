@@ -1,0 +1,17 @@
+module rockchip;
+import "./tensor.nex" as t;
+
+server fn main() -> unit !{ffi, io, fs} {
+  let model = unwrap(t::open_rknn("model.bin"));
+  let x = unwrap(t::from_bytes(unwrap(file_read_bytes("x0")), [1, 224, 224, 3], "i8"));
+  let y = unwrap(t::predict(model, x));
+  assert(unwrap(t::shape(y)) == [1, 1001]);
+  assert(unwrap(t::read(y, 0, 4004)) == unwrap(file_read_bytes("y0")));
+  let resident = unwrap(t::npu_input(model, x));
+  assert(unwrap(t::device(resident)) == "npu:0");
+  let repeat = unwrap(t::predict(model, resident));
+  assert(unwrap(t::read(repeat, 0, 4004)) == unwrap(t::read(y, 0, 4004)));
+  assert(resource_close(model));
+  assert(resource_close(resident));
+  print("rknn OK");
+}

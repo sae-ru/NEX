@@ -12,7 +12,8 @@ import subprocess
 from urllib.parse import urlsplit
 
 HERE = Path(__file__).resolve().parent
-SYMBOLS = ("publish", "pull", "body", "ack")
+SYMBOLS = ("publish", "pull", "body", "ack",
+           "fetch", "count", "payload_at", "metadata", "header", "settle", "publish_headers", "consumer", "kv_create", "kv_write", "kv_revision", "kv_read")
 
 
 def unique(pairs):
@@ -134,7 +135,7 @@ def prepare(args):
     pin = sha(manifest.read_bytes())
     bindings.write_text(template.replace("@PIN@", pin))
     write_json(output / "foreign.json", {"schema": "nex.foreign-host/1", "module_limit": 1,
-        "resource_limit": 32, "resource_bytes": 8388608, "libraries": {
+        "resource_limit": 32, "resource_bytes": 67108864, "libraries": {
             "jetstream": {"directory": "./bundle", "manifest_sha256": pin, "exports": list(SYMBOLS)}}})
     run(compiler, "check", "--json")
 

@@ -265,6 +265,21 @@ add_test(NAME cuda_lists COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE
 set_tests_properties(cuda_lists PROPERTIES TIMEOUT 300)
 add_test(NAME cuda_values COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/cuda_values.py $<TARGET_FILE:nex>)
 set_tests_properties(cuda_values PROPERTIES TIMEOUT 300)
+add_test(NAME model_tools COMMAND ${Python3_EXECUTABLE} -IB
+  ${CMAKE_CURRENT_SOURCE_DIR}/tests/model_tools.py $<TARGET_FILE:nex>)
+set_tests_properties(model_tools PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+add_test(NAME external_json COMMAND ${Python3_EXECUTABLE} -B
+  ${CMAKE_CURRENT_SOURCE_DIR}/tests/sdk23.py $<TARGET_FILE:nex>)
+set_tests_properties(external_json PROPERTIES TIMEOUT 300)
+add_executable(nex_jetstream_catalogue_tests tests/jetstream_catalogue.cpp)
+target_include_directories(nex_jetstream_catalogue_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/runtime)
+add_test(NAME jetstream_catalogue COMMAND nex_jetstream_catalogue_tests)
+add_test(NAME video_batches COMMAND ${Python3_EXECUTABLE} -IB
+  ${CMAKE_CURRENT_SOURCE_DIR}/tests/video_batches.py $<TARGET_FILE:nex> ${CMAKE_CXX_COMPILER})
+set_tests_properties(video_batches PROPERTIES TIMEOUT 360 SKIP_RETURN_CODE 77)
+add_test(NAME native_tensor COMMAND ${Python3_EXECUTABLE} -B
+  ${CMAKE_CURRENT_SOURCE_DIR}/tests/native_tensor.py $<TARGET_FILE:nex> ${CMAKE_CXX_COMPILER})
+set_tests_properties(native_tensor PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
 add_test(NAME model_sessions COMMAND ${Python3_EXECUTABLE} -B
   ${CMAKE_CURRENT_SOURCE_DIR}/tests/model_sessions.py $<TARGET_FILE:nex>)
 set_tests_properties(model_sessions PROPERTIES TIMEOUT 180)

@@ -12,6 +12,8 @@
 
 **SDK 2.1.0 · язык 0.30 · инструменты для агентов 0.1.18.** Найдите библиотеку по задаче, закрепите её версию и проверьте программу до выпуска. [Пакеты и OpenAPI](docs/native-packages.ru.md) · [Проверки](docs/sdk-2.1-checks.md) · [Замер на Codex](experiments/quality/codex-native-packages/README.md)
 
+**В разработке SDK 2.4** · [Пакетное декодирование видео](docs/video.md) · [Замеры на 50 кадрах](docs/sdk-2.4-checks.md) · [Внешний JSON](docs/external-json.md) · [JetStream без Python](docs/dependency-clients.md#jetstream) · [Импорт и проверка моделей](docs/model-tools.md) · [Нативные тензоры, ONNX Runtime, OpenCV, GPU и NPU](docs/tensor.md) · [Замеры тензорных операций](docs/sdk-2.2-checks.md). По ссылкам выше доступен стабильный SDK 2.1.
+
 [Плотные массивы и SIMD](docs/dense.md) · [Модели ONNX, RKNN и PyTorch](docs/models.md#reusable-model-sessions) · [Измерения на CPU, Metal и CUDA](docs/nex-2.0.md)
 
 ## Запустите первую программу
@@ -204,7 +206,7 @@ TypeScript / React / Vite клиентом. Устройства подключ�
 
 ## Состояние разработки
 
-В `main` версия компилятора **2.1.0**, языка **0.30**, ABI задач **7/8**. Графы 0.28 и 0.29
+В сборке для разработки версия компилятора **2.4.0**, языка **0.30**, ABI задач **7/8**. Графы 0.28 и 0.29
 можно просматривать и явно мигрировать с сохранением истории. **SDK 2.1.0**
 доступен для macOS ARM64, Windows x64, Linux x86-64 и Linux ARM64.
 [Скачать SDK](https://github.com/sae-ru/NEX/releases/tag/v2.1.0) · [Совместимость](docs/compatibility.ru.md)

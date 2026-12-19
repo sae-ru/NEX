@@ -140,7 +140,10 @@
     "C_table_prefix": "NEX_FFI_V1_BORROWED_BYTES_SIZE",
     "lifetime": "calling thread until callback returns",
     "read_only": true,
-    "maximum_distinct_values": 64
+    "maximum_distinct_values": 64,
+    "pinned_prefix": "NEX_FFI_V1_PINNED_BYTES_SIZE",
+    "retained_view": "pin_bytes",
+    "publish_view": "resource_bytes"
   },
   "foreign_trap_reporting": {
     "status": "development",
@@ -2304,39 +2307,6 @@
     "provider_effects": [
       "ffi"
     ],
-    "session_provider": {
-      "status": "development",
-      "tool": "tools/models/prepare_session.py",
-      "benchmark": "tools/models/bench_session.py",
-      "ordered_frames": {
-        "option": "--batch",
-        "function": "infer_batch_bytes",
-        "max_frames": 16,
-        "max_total_bytes": 786432,
-        "single_input_output": true
-      },
-      "formats": [
-        "onnx",
-        "rknn",
-        "torchscript",
-        "aotinductor"
-      ],
-      "backends": [
-        "onnx-cpu",
-        "onnx-cuda",
-        "onnx-zhouyi",
-        "rknn",
-        "torch-cpu",
-        "torch-cuda"
-      ],
-      "lifetime": "one serialized session per loaded native module",
-      "precision": "vendor",
-      "implicit_cpu_fallback": false,
-      "device_buffers": false,
-      "boundary": "typed FFI host bytes",
-      "static_shapes": true,
-      "trusted_in_process": true
-    },
     "provider_preparation": {
       "candidate_NPU_provider": "ZhouyiExecutionProvider",
       "device_initialized_during_preparation": false,
@@ -2351,6 +2321,39 @@
       "tool": "tools/models/prepare.py"
     },
     "provider_realm": "server",
+    "session_provider": {
+      "backends": [
+        "onnx-cpu",
+        "onnx-cuda",
+        "onnx-zhouyi",
+        "rknn",
+        "torch-cpu",
+        "torch-cuda"
+      ],
+      "benchmark": "tools/models/bench_session.py",
+      "boundary": "typed FFI host bytes",
+      "device_buffers": false,
+      "formats": [
+        "onnx",
+        "rknn",
+        "torchscript",
+        "aotinductor"
+      ],
+      "implicit_cpu_fallback": false,
+      "lifetime": "one serialized session per loaded native module",
+      "ordered_frames": {
+        "function": "infer_batch_bytes",
+        "max_frames": 16,
+        "max_total_bytes": 786432,
+        "option": "--batch",
+        "single_input_output": true
+      },
+      "precision": "vendor",
+      "static_shapes": true,
+      "status": "development",
+      "tool": "tools/models/prepare_session.py",
+      "trusted_in_process": true
+    },
     "source_support": true,
     "source_task_bridge": false,
     "status": "development_checked_model_library",
@@ -2361,6 +2364,69 @@
       "i32"
     ],
     "tensor_native": true,
+    "tensor_provider": {
+      "api": "tools/tensor/api.def",
+      "boundary": "owned server resources",
+      "cuda_device_buffers": true,
+      "default_artifact_bytes": 536870912,
+      "default_elements": 16777216,
+      "default_io_bytes": 134217728,
+      "dlpack": "DLManagedTensor",
+      "dtypes": [
+        "u8",
+        "i8",
+        "i32",
+        "i64",
+        "f16",
+        "f32",
+        "f64"
+      ],
+      "dynamic_axes": "symbolic axes and explicit output profiles",
+      "engine_batch": true,
+      "features": [
+        "ort",
+        "cuda",
+        "torch",
+        "weights",
+        "opencv",
+        "ffmpeg",
+        "nvdec",
+        "nvjpeg",
+        "rknn",
+        "valkey",
+        "http"
+      ],
+      "guide": "docs/tensor.md",
+      "implicit_cpu_fallback": false,
+      "maximum_rank": 8,
+      "model_commands": [
+        "import",
+        "inspect",
+        "verify"
+      ],
+      "offline_preparation": "tools/nex_model.py",
+      "source": "tools/tensor/build.sh",
+      "status": "development",
+      "supervisor": "tools/tensor/supervise.cpp",
+      "torch_inputs_outputs": 64,
+      "video": {
+        "async": true,
+        "backends": [
+          "cpu",
+          "nvdec",
+          "videotoolbox",
+          "qsv",
+          "rkmpp"
+        ],
+        "cache": "explicit idle LRU",
+        "guide": "docs/video.md",
+        "jpeg": "MJPEG in memory",
+        "max_batch": 256,
+        "timestamps": "microseconds from stream start"
+      },
+      "weights": "safetensors",
+      "windows_source": "tools/tensor/build.ps1"
+    },
     "tensor_reference": true,
     "tensor_typescript": true
   },
@@ -5898,6 +5964,7 @@
           "postgres_migrate_async",
           "begin",
           "tx_query",
+          "postgres_returning",
           "tx_execute",
           "commit",
           "rollback",
@@ -5905,18 +5972,18 @@
           "cursor_next",
           "close_cursor"
         ],
+        "guide": "docs/stdlib-everyday.md",
+        "import": "std/sql.nex",
+        "module": "std::sql",
+        "resource": "lib/sql.nex",
+        "sha256": "1531f51d6c8676c1879449a9519f52d729c6fc35a5602ebe527a81b004d46ec0",
         "types": [
           "Value",
           "Column",
           "Database",
           "Transaction",
           "Cursor"
-        ],
-        "guide": "docs/stdlib-everyday.md",
-        "import": "std/sql.nex",
-        "module": "std::sql",
-        "resource": "lib/sql.nex",
-        "sha256": "7d4313f2e6090fab1db541b09b09cda79fb1c3cc090d0e4064c12eecd3ba2df9"
+        ]
       },
       "time": {
         "execution": "native and TypeScript",
@@ -6227,6 +6294,24 @@
           "Vector<T>",
           "Map<K,V>"
         ]
+      },
+      "json": {
+        "execution": "server",
+        "functions": [
+          "decode",
+          "decode_bytes",
+          "encode",
+          "select",
+          "kind",
+          "keys",
+          "get",
+          "get_or"
+        ],
+        "guide": "docs/external-json.md",
+        "import": "std/json.nex",
+        "module": "std::json",
+        "resource": "lib/json.nex",
+        "sha256": "f594980bf2197e31fc63b39472067610f82a3bf7c609cef621e5917f7534b7a2"
       }
     },
     "pending": [

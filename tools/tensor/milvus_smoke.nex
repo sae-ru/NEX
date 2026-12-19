@@ -1,0 +1,32 @@
+module vector_smoke;
+import "./tensor.nex" as t;
+import "std/text.nex" as text;
+import "std/cli.nex" as cli;
+
+server fn call_api(op: str, body: str) -> str !{ffi} {
+  let response = unwrap(t::milvus(op, utf8_bytes(body), 65536, 30000));
+  let n = unwrap(t::payload_size(response));
+  return text::trim(unwrap(decode_utf8(unwrap(t::payload_read(response, 0, n)))));
+}
+
+server fn main() -> unit !{ffi, io} {
+  var readback = false;
+  for arg in unwrap(cli::args()) {
+    if arg == "readback" { readback = true; }
+  }
+  if !readback {
+    let common = "{\"collectionName\":\"nex_test\"}";
+    print(call_api("collections/create", "{\"collectionName\":\"nex_test\",\"dimension\":4,\"metricType\":\"L2\",\"consistencyLevel\":\"Strong\"}"));
+    print(call_api("collections/describe", common));
+    print(call_api("collections/load", common));
+    print(call_api("entities/insert", "{\"collectionName\":\"nex_test\",\"data\":[{\"id\":9007199254740993,\"vector\":[1,0,0,0]},{\"id\":2,\"vector\":[0,1,0,0]}]}"));
+    return;
+  }
+  assert(unwrap(t::milvus_upsert("nex_test", 9007199254740995, [0.0, 0.0, 1.0, 0.0], 30000)));
+  let hits = unwrap(t::milvus_search("nex_test", [0.0, 0.0, 1.0, 0.0], 1, 30000));
+  assert(unwrap(t::hit_ids(hits)) == [9007199254740995]);
+  assert(unwrap(t::hit_distances(hits)) == [0.0]);
+  print("typed Milvus OK");
+  print(call_api("entities/get", "{\"collectionName\":\"nex_test\",\"id\":[9007199254740993,2]}"));
+  print(call_api("entities/search", "{\"collectionName\":\"nex_test\",\"data\":[[1,0,0,0]],\"limit\":1}"));
+}

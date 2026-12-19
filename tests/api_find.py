@@ -93,6 +93,10 @@ def main():
         ]:
             card = invoke(nex, root, "find", query, "--limit", "1")["results"][0]
             assert symbol in {row["symbol"] for row in card["declarations"]}, (query, card)
+        for query in ("frames_at_jpeg", "извлечь кадры из видео в JPEG", "video frames at jpeg"):
+            video = invoke(nex, root, "find", query, "--limit", "1")["results"][0]
+            assert video["title"] == "tensor::frames_at_jpeg" and video["imports"] == ["./tensor.nex"], video
+            assert video["example"]["source"] == (RESOURCES/"tools/tensor/video_example.nex").read_text()
         package = invoke(nex, root, "find", "persistent background job queue", "--limit", "1")["results"][0]
         assert package["package"]["id"] == "workboard_jobs@0.1.0"
         assert "workboard_jobs/queue.nex" in package["imports"]

@@ -396,6 +396,98 @@ def sdk_declarations(nex, catalogue, candidates, task, search, floor):
     yield from declarations(checked_json(nex, "doc", "--kind", "stdlib"), "sdk")
 
 
+def tensor_api(task, catalogue, search=""):
+    """Match only the native adapter, never advertise an installed accelerator."""
+    tags = {"tensor", "тензор", "тензоры", "safetensors", "dlpack", "cublas", "cudnn", "tensorrt",
+            "onnx", "rknn", "libtorch", "nvdec", "zhouyi", "torchscript", "milvus", "sigv4", "rtsp", "nvjpeg", "nvenc", "videotoolbox", "rkmpp", "qsv", "video", "видео"}
+    explicit = task & tags or task & {"opencv", "ffmpeg", "cuda"} and task & {
+        "native", "нативный", "прямой", "resize", "gemm", "nchw", "relu", "без"}
+    api = catalogue.parent.parent / "tools/tensor/api.def"
+    # Keep compound operation names discoverable without an additional
+    # provider keyword, while leaving generic queries to the standard library.
+    query = search.strip().casefold().removeprefix("tensor::")
+    compound = "_" in query and re.fullmatch(r"[a-z0-9_]+", query)
+    ffmpeg_frames = "ffmpeg" in task and task & {"кадры", "кадров", "frames"}
+    if not (explicit or compound or ffmpeg_frames) or not api.is_file():
+        return
+    hints = {"gemm":"cublas matmul", "relu":"cudnn", "upload":"gpu cuda",
+             "open_onnx":"onnx tensorrt zhouyi", "infer":"inference batch инференс",
+             "open_torch":"libtorch torchscript dlpack", "load_weight":"safetensors weights вес веса",
+             "forward_many":"multi multiple inputs outputs несколько входов выходов", "open_nvdec":"nvdec", "open_rtsp":"rtsp",
+             "frames_at":"video timestamps extract кадры меткам", "frames_at_jpeg":"jpeg timestamps extract кадры",
+             "decode_batch":"video batch frames пакет кадров", "seek_us":"video seek timestamp позиция",
+             "open_video_backend":"videotoolbox qsv rkmpp", "encode_video":"nvenc h264 hevc",
+             "open_rknn":"rknn", "zeros":"tensor тензор тензоры",
+             "next_cuda_rgb":"nvdec cuda rgb", "telemetry":"metrics очередь queue метрики",
+             "milvus_search":"vector search поиск", "s3_open":"stream download потоковое",
+             "prepare_shaped":"shape dynamic axes profile", "view_bytes":"zero copy",
+             "s3":"sigv4", "normalize":"nchw nhwc", "decode":"opencv jpeg", "open_video":"ffmpeg"}
+    for row in api.read_text(encoding="utf8").splitlines():
+        if not row or row.startswith("#"):
+            continue
+        feature, name, params, result = row.split("|")
+        video = feature in {"ffmpeg", "nvdec", "nvjpeg"}
+        exact = video and name == query
+        if not explicit and not (exact or video and ffmpeg_frames):
+            continue
+        if feature == "outputs":
+            feature = "torch" if task & {"torch", "libtorch", "torchscript"} else "ort"
+        hits = task & (words(name) | words(hints.get(name, "")) | {feature})
+        if not hits:
+            continue
+        score = 60 + 30*len(hits) + 24*len(task & words(name)) + 8*len(task & words(hints.get(name,"")))
+        if exact:
+            score += 200
+        features = "cuda ort" if feature == "ort" and task & {"cuda", "tensorrt"} else feature
+        title = "tensor::" + name
+        desc = f"SDK 2.4 native provider. NX_FEATURES='{features}' bash tools/tensor/build.sh NEW_DIR"
+        if feature in {"ort", "torch", "rknn", "weights"} or name in {"open_video", "open_nvdec", "open_video_backend", "open_cached_video"}:
+            desc += " ARTIFACT"
+        guide = "video" if video else "tensor"
+        desc += f". See docs/{guide}.md for dependencies. Run the binary with --nex-foreign foreign.json."
+        example = None
+        if name == "frames_at_jpeg":
+            desc = ('Set NEX_TENSOR_MODEL_DIR to the directory with clip.mp4 (at least 1 s). '
+                    'NX_FEATURES=ffmpeg bash "$NEX_SDK/share/nex/tools/tensor/build.sh" reader '
+                    '"$NEX_TENSOR_MODEL_DIR/clip.mp4"\nSave demo.nex and run inside reader. See docs/video.md.')
+            example = {"file": "demo.nex", "source": (api.parent/"video_example.nex").read_text(encoding="utf8"),
+                       "argv": ["nex", "run", "demo.nex", "--foreign", "foreign.json", "--profile", "release"]}
+        yield score, title, hits, None, {
+            "symbol": title, "scope": "native provider", "imports": ["./tensor.nex"],
+            "signature": f"pub server extern fn {name}({params}) -> result<{result}> !{{ffi}}",
+            "description": desc, "example": example}
+
+
+def jetstream_api(task, catalogue):
+    """Use the actual public signatures from the platform kit template."""
+    provider = catalogue.parent.parent / "tools/jetstream_provider/bindings.nex.in"
+    tags = task & {"jetstream", "nats"}
+    if not tags or not provider.is_file():
+        return
+    hints = {"queue": "native compose connection pool docker очередь",
+             "fetch_raw": "pull batch receive пакет получить",
+             "settle_raw": "ack nak progress term confirm подтвердить",
+             "publish_headers_raw": "send publish dedup публикация отправить",
+             "consumer_raw": "durable consumer", "payload_at_raw": "body bytes",
+             "kv_read_raw": "get read", "kv_write_raw": "set put"}
+    for row in provider.read_text(encoding="utf8").splitlines():
+        decl = re.match(r"pub server (?:extern )?fn (\w+)\(", row)
+        if not decl:
+            continue
+        name = decl[1]
+        matches = task & (words(name) | words(hints.get(name, "")))
+        if not matches and name != "queue":
+            continue
+        title = "jetstream_bindings::" + name
+        desc = ("SDK 2.3 native JetStream kit (Linux/macOS). Extract a matching kit or set "
+                "NATS_ROOT and NATS_LICENSE and run bash tools/jetstream_provider/build.sh NEW_DIR. "
+                "Set NEX_JETSTREAM_ENDPOINTS and run with --nex-foreign foreign.json. "
+                "See tools/jetstream_provider/smoke.nex.")
+        yield 85 + 40 * len(matches), title, tags | matches, None, {
+            "symbol": title, "scope": "native provider", "imports": ["./bindings.nex"],
+            "signature": row.split(" = foreign(")[0].split(" { return")[0], "description": desc}
+
+
 def selected_cards(nex, search, language, catalogue, project, limit, registry=None):
     task = search_terms(search)
     if not task:
@@ -410,6 +502,8 @@ def selected_cards(nex, search, language, catalogue, project, limit, registry=No
             registries.insert(0, registry)
     candidates = list(registry_candidates(nex, search, task, registries, project))
     if language == "0.30":
+        candidates.extend(tensor_api(task, catalogue, search))
+        candidates.extend(jetstream_api(task, catalogue))
         recipes = json.loads(catalogue.read_text(encoding="utf8"))["recipes"]
         for recipe in recipes:
             hits, phrases = query_terms(task, recipe["terms"])

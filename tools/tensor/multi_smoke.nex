@@ -1,0 +1,23 @@
+module tensor_multi;
+import "./tensor.nex" as t;
+
+server fn main() -> unit !{ffi, io} {
+  let weights = unwrap(t::load_weight("linear.safetensors", "weight"));
+  assert(unwrap(t::shape(weights)) == [2, 2]);
+  assert(!is_ok(t::load_weight("linear.safetensors", "other")));
+  let model = unwrap(t::open_torch("pair.pt", -1));
+  let x = unwrap(t::full_f32([2, 2], 1.0));
+  let pair = unwrap(t::forward_many(model, [weights, x]));
+  assert(unwrap(t::output_count(pair)) == 2);
+  let y = unwrap(t::output(pair, 0));
+  let z = unwrap(t::output(pair, 1));
+  assert(resource_close(pair));
+  assert(resource_close(x));
+  assert(resource_close(weights));
+  assert(resource_close(model));
+  assert(unwrap(t::as_bytes(y)) == unwrap(t::as_bytes(unwrap(t::full_f32([2, 2], 3.0)))));
+  assert(unwrap(t::as_bytes(z)) == unwrap(t::as_bytes(unwrap(t::full_f32([2, 2], 1.0)))));
+  assert(resource_close(y));
+  assert(resource_close(z));
+  print("weights and multi-output Torch OK");
+}

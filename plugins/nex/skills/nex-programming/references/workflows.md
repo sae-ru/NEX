@@ -99,6 +99,53 @@ Preserve the test's expected behavior.
 
 ## Numeric code and inference
 
+On SDK 2.2 or newer, read `nex describe --field model.tensor_provider --json` and
+`docs/tensor.md` from the selected SDK. Build only the required features
+using `bash tools/tensor/build.sh NEW_DIRECTORY` under its resource root.
+For example, `NX_FEATURES=opencv` selects direct OpenCV. Use the exact
+generated import, opaque Tensor type and matching `--foreign foreign.json`
+(`--nex-foreign` for an executable). Pin each authorized model and deploy
+it under `NEX_TENSOR_MODEL_DIR`. Keep vendor libraries on the target.
+
+On Windows x64 use tools/tensor/build.ps1 for base and CPU ORT. On Linux
+use nvdec for next_cuda_rgb with resident TensorRT inputs. Check telemetry
+and explicit transfers. Run providers that may hang in a separate worker under
+nex-supervise with a timeout per attempt. Enable retries only if
+replaying the operation is safe.
+
+Batch by the leading tensor dimension. Use prepare_shaped for derived output
+axes. Use execute for retained inputs and
+execute_with to bind new inputs with compatible output shapes. For a pending
+inference call use infer_async and collect,
+including the error path. Close resources when finished. Check both shape
+and values. Measure warmed inference with completed outputs, separately
+from transfers. Report the graph, runtime, backend, device, sample counts,
+result checks and paired time ratios. Never infer hardware availability
+from a compiler descriptor or the presence of an SDK.
+
+## Video batches
+
+For SDK 2.4+, check `nex describe --field model.tensor_provider.video --json`
+and the SDK's docs/video.md. Generate `tensor.nex` with NX_FEATURES=ffmpeg.
+For adjacent time offsets in microseconds use `frames_at_jpeg` for encoded
+bytes or `frames_at` for BGR. For a live source use `decode_batch`.
+Read the actual timestamps with `video_batch_pts`. Retained frames, jobs,
+decoder leases and batches require `resource_close`. Check the selected
+hardware decoder on the target before promising acceleration.
+
+## SDK 2.3 integrations
+
+- For external UTF-8 bytes call `json::decode_bytes<T>`. Optional fields use
+  `std::option::Option<T>`. Read a nested field with `json::get<T>` and a JSON Pointer.
+- For JetStream use a matching prebuilt kit or `bash tools/jetstream_provider/build.sh NEW_DIR`.
+  The operator supplies NEX_JETSTREAM_ENDPOINTS and the foreign host grant.
+  A Compose alias requires explicit transport selection. See docs/dependency-clients.md.
+- Inspect a trusted graph with `nex model inspect FILE --json`, then check conversion
+  with `nex model verify MODEL.onnx --manifest compare.json --json`.
+  Bind SafeTensors to matching ONNX initializers or load a named weight with
+  the weights provider. Use forward_many for multiple TorchScript inputs and outputs.
+  See docs/model-tools.md for the offline preparation dependencies.
+
 Check SDK capabilities before using 2.0 APIs. Query the exact operations you need in
 `std/dense.nex`, `std/storage.nex`, `std/mapped.nex` or `std/model.nex`.
 For fixed-shape inference, inspect `nex describe --field model.session_provider --json`.

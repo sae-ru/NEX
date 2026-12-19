@@ -1,0 +1,25 @@
+module probe;
+import "./tensor.nex" as t;
+
+server fn main() -> unit !{ffi, io} {
+  let x = unwrap(t::full_f32([2, 3], 2.0));
+  let y = unwrap(t::full_f32([3, 4], 3.0));
+  let a = unwrap(t::upload(x, 0, 1));
+  let b = unwrap(t::upload(y, 0, 2));
+  let c = unwrap(t::gemm(a, b, 0));
+  let d = unwrap(t::relu(c, 1));
+  assert(resource_close(a));
+  assert(resource_close(b));
+  assert(resource_close(c));
+  let z = unwrap(t::download(d, 2));
+  assert(resource_close(d));
+  assert(unwrap(t::wait(z)));
+  assert(unwrap(t::shape(z)) == [2, 4]);
+  let expected = unwrap(t::full_f32([2, 4], 18.0));
+  assert(unwrap(t::read(z, 0, 32)) == unwrap(t::read(expected, 0, 32)));
+  let counts = unwrap(t::metrics());
+  assert(counts[3] == 64);
+  assert(counts[4] == 72);
+  assert(counts[5] == 32);
+  print("cuda OK");
+}

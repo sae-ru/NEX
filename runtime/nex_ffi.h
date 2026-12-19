@@ -25,6 +25,14 @@ enum {
   NEX_FFI_UNIT=13, NEX_FFI_RESULT=14, NEX_FFI_EXTERNAL_RESOURCE=15
 };
 
+/* A host pin may outlive a call and may be released on any thread. Never
+   mutate the data. Call release(owner) exactly once, including on errors. */
+typedef struct nex_ffi_bytes_pin_v1 {
+  const uint8_t *data;
+  uint64_t length;
+  void *owner;
+  void (*release)(void *);
+} nex_ffi_bytes_pin_v1;
 struct nex_ffi_api_v1;
 /* Writing a nonnull native object transfers it to the host, including on error.
    The factory polls cooperatively; destroy must not throw or retain C tokens. */
@@ -85,13 +93,18 @@ typedef struct nex_ffi_api_v1 {
      invoking thread, even if the reference is released. Never retain it in
      a native resource or asynchronous operation. A zero-length view is NULL. */
   nex_ffi_status (*borrow_bytes)(nex_ffi_call,nex_ffi_ref,uint64_t,uint64_t,const uint8_t**);
+  nex_ffi_status (*pin_bytes)(nex_ffi_call,nex_ffi_ref,uint64_t,uint64_t,nex_ffi_bytes_pin_v1*);
+  /* Trusted modules only. The span must be immutable CPU memory wholly owned
+     by the supplied resource and valid through its physical destruction. */
+  nex_ffi_status (*resource_bytes)(nex_ffi_call,nex_ffi_ref,nex_ffi_type,const uint8_t*,uint64_t,nex_ffi_ref*);
 } nex_ffi_api_v1;
 #define NEX_FFI_V1_TRANSPORT_SIZE ((uint32_t)offsetof(nex_ffi_api_v1,argument_type))
 #define NEX_FFI_V1_TYPED_SIZE ((uint32_t)offsetof(nex_ffi_api_v1,resource_create))
 #define NEX_FFI_V1_RESOURCE_SIZE ((uint32_t)offsetof(nex_ffi_api_v1,resource_create_with_parents))
 #define NEX_FFI_V1_RESOURCE_PARENTS_SIZE ((uint32_t)offsetof(nex_ffi_api_v1,raise_trap))
 #define NEX_FFI_V1_TRAP_SIZE ((uint32_t)offsetof(nex_ffi_api_v1,borrow_bytes))
-#define NEX_FFI_V1_BORROWED_BYTES_SIZE ((uint32_t)sizeof(nex_ffi_api_v1))
+#define NEX_FFI_V1_BORROWED_BYTES_SIZE ((uint32_t)offsetof(nex_ffi_api_v1,pin_bytes))
+#define NEX_FFI_V1_PINNED_BYTES_SIZE ((uint32_t)sizeof(nex_ffi_api_v1))
 
 /* Require this major ABI and a table prefix at least minimum_size bytes long. */
 const nex_ffi_api_v1 *nex_ffi_get_api(uint32_t abi_version,uint32_t minimum_size);

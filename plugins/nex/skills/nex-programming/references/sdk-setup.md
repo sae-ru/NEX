@@ -19,7 +19,7 @@ PowerShell, invoke a quoted path with `&`. Discover the selected compiler before
 using language features; compiler fallback and a project's explicit source
 language can differ.
 
-SDKs 2.1, 2.0, 1.4 and 1.3 report language 0.30. Check `toolchain` and
+SDKs 2.4, 2.3, 2.2, 2.1, 2.0, 1.4 and 1.3 report language 0.30. Check `toolchain` and
 `fields` in the discovery index. For a shell with multiple installations,
 prepend the selected SDK's `bin` directory to PATH for that session or pass
 `--nex /path/to/sdk/bin/nex` to `scripts/api.py`. In VS Code set

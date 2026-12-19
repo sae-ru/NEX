@@ -1,0 +1,32 @@
+module probe;
+import "./tensor.nex" as t;
+
+server fn main() -> unit !{ffi, io} {
+  let s = unwrap(t::open_onnx("model.onnx", "cpu", 0, 8));
+  let x = unwrap(t::zeros([3, 2], "f32"));
+  let y = unwrap(t::infer(s, [x]));
+  assert(unwrap(t::output_count(y)) == 1);
+  let z = unwrap(t::output(y, 0));
+  assert(resource_close(y));
+  assert(unwrap(t::shape(z)) == [3, 2]);
+  assert(unwrap(t::read(z, 0, 24)) == unwrap(t::read(x, 0, 24)));
+  let p = unwrap(t::prepare(s, [x]));
+  let pending = unwrap(t::infer_async(s, [x]));
+  assert(resource_close(x));
+  assert(resource_close(s));
+  let async_out = unwrap(t::collect(pending, 5000));
+  assert(unwrap(t::completed(pending)));
+  assert(!unwrap(t::cancel(pending)));
+  assert(!is_ok(t::collect(pending, 0)));
+  assert(unwrap(t::output_count(async_out)) == 1);
+  assert(resource_close(async_out));
+  assert(resource_close(pending));
+  assert(unwrap(t::execute(p)));
+  let result1 = unwrap(t::snapshot(p, 0));
+  assert(unwrap(t::execute(p)));
+  assert(unwrap(t::read(result1, 0, 24)) == unwrap(t::read(z, 0, 24)));
+  assert(resource_close(p));
+  assert(resource_close(result1));
+  assert(resource_close(z));
+  print("ONNX OK");
+}

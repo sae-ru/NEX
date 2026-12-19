@@ -7,7 +7,7 @@ Execution Language**. It discovers the installed compiler's capabilities,
 retrieves focused language guides and symbol context, then checks a coherent
 change with the compiler and relevant tests.
 
-**Plugin version 0.1.18.** The plugin is versioned separately from the SDK and
+**Development plugin 0.1.21.** SDK 2.4 supports batched video extraction alongside external JSON, JetStream and model workflows. The downloads below are for stable 0.1.18. The plugin is versioned separately from the SDK and
 source language. The GitHub Releases page lists published distributions. [Releases](https://github.com/sae-ru/NEX/releases)
 
 [Download the catalog ZIP](../releases/nex-developer-tools-0.1.18.zip)
@@ -106,7 +106,7 @@ From the NEX repository root, with Python 3.9 or newer:
 python3 tools/package_codex_plugin.py --output /absolute/path/to/artifacts
 ```
 
-This creates `nex-developer-tools-0.1.18.zip`, an inventory and a SHA256 file.
+This creates `nex-developer-tools-0.1.21.zip`, an inventory and a SHA256 file.
 The ZIP has `plugin.json` at its root and includes only the explicitly listed
 plugin files. See [PUBLISHING.md](PUBLISHING.md) for verification, submission
 steps and the remaining publisher-owned actions.

@@ -1,0 +1,28 @@
+module dynamic_probe;
+import "./tensor.nex" as t;
+
+server fn main() -> unit !{ffi, io} {
+  let trans = unwrap(t::open_onnx("dynamic.onnx", "cpu", 0, 8));
+  let flatten = unwrap(t::open_onnx("flatten.onnx", "cpu", 0, 8));
+  for rows in [3, 7] {
+    let x = unwrap(t::full_f32([2, rows, 5], 1.0));
+    let next = unwrap(t::full_f32([2, rows, 5], 2.0));
+    let other = unwrap(t::infer_async(trans, [x]));
+    assert(!is_ok(t::prepare_shaped(trans, [x], [[2, rows, 5]])));
+    assert(!is_ok(t::prepare(flatten, [x])));
+    let plan = unwrap(t::prepare_shaped(flatten, [x], [[2, rows * 5]]));
+    assert(unwrap(t::execute(plan)));
+    let first = unwrap(t::snapshot(plan, 0));
+    assert(unwrap(t::execute_with(plan, [next])));
+    let second = unwrap(t::snapshot(plan, 0));
+    let out = unwrap(t::output(unwrap(t::collect(other, 5000)), 0));
+    assert(unwrap(t::shape(out)) == [2, 5, rows]);
+    assert(unwrap(t::shape(second)) == [2, rows * 5]);
+    assert(unwrap(t::sha256(first)) == unwrap(t::sha256(x)));
+    assert(unwrap(t::sha256(second)) == unwrap(t::sha256(next)));
+  }
+  let stats = unwrap(t::telemetry());
+  assert(stats[0] == 0 && stats[1] == 0 && stats[2] >= 1);
+  assert(stats[7] == 6 && stats[8] > 0 && stats[6] > 0);
+  print("dynamic, profiles, queue OK");
+}

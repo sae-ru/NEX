@@ -1,0 +1,70 @@
+module test_video_nvidia;
+import "./tensor.nex" as t;
+
+// 640x360 H.264 test pattern, 25 fps, no B-frames, at least 50 frames.
+server fn main() -> unit !{ffi,io} {
+  let video = unwrap(t::open_video_backend("clip.mp4",30000,"nvdec"));
+  let times = [0,40000,80000,120000,160000,200000,240000,280000,320000,360000,400000,440000,480000,520000,560000,600000,640000,680000,720000,760000,800000,840000,880000,920000,960000,1000000,1040000,1080000,1120000,1160000,1200000,1240000,1280000,1320000,1360000,1400000,1440000,1480000,1520000,1560000,1600000,1640000,1680000,1720000,1760000,1800000,1840000,1880000,1920000,1960000];
+  let batch = unwrap(t::frames_at(video,times));
+  assert(unwrap(t::video_batch_pts(batch)) == times);
+  assert(unwrap(t::video_batch_size(batch)) == 50);
+  assert(unwrap(t::video_stats(video)) == [1,50,1]);
+  print("NVDEC indexed BGR 50 OK");
+  let device_frames = unwrap(t::video_batch_hashes(batch));
+  let refvideo = unwrap(t::open_video("clip.mp4",30000));
+  let reference = unwrap(t::frames_at(refvideo,times));
+  assert(unwrap(t::video_batch_pts(reference)) == times);
+  let software_frames = unwrap(t::video_batch_hashes(reference));
+  var count = 0;
+  var index = 0;
+  while index < 50 {
+    if device_frames[index] == software_frames[index] {
+      count = count + 1;
+    }
+    index = index + 1;
+  }
+  print("BGR identical to software");
+  print(count); assert(count == 50);
+  assert(resource_close(reference));
+  assert(resource_close(refvideo));
+  let jpegs = unwrap(t::frames_at_jpeg(video,times,3));
+  assert(unwrap(t::video_batch_pts(jpegs)) == times);
+  assert(unwrap(t::video_batch_size(jpegs)) == 50);
+  assert(resource_close(video));
+  print("NVDEC JPEG 50 OK");
+  for stream in [0,1,0] {
+    let packet = unwrap(t::video_batch_frame(jpegs,stream));
+    let gpu = unwrap(t::nvjpeg_decode(packet,stream));
+    assert(unwrap(t::device(gpu)) == "cuda:0");
+    assert(unwrap(t::shape(gpu)) == [360,640,3]);
+    let recoded = unwrap(t::nvjpeg_encode(gpu,90,stream));
+    assert(unwrap(t::shape(recoded))[0] > 128);
+    let again = unwrap(t::nvjpeg_decode(recoded,stream));
+    let host = unwrap(t::download(again,stream));
+    assert(unwrap(t::wait(host)));
+    assert(unwrap(t::shape(host)) == [360,640,3]);
+    assert(resource_close(host));
+    assert(resource_close(again));
+    assert(resource_close(recoded));
+    assert(resource_close(gpu));
+    assert(resource_close(packet));
+  }
+  assert(resource_close(jpegs));
+  print("nvJPEG roundtrip on two streams OK");
+  for codec in ["h264_nvenc","hevc_nvenc"] {
+    let movie = unwrap(t::encode_video(batch,codec,25,1500000));
+    print(codec);
+    print(unwrap(t::shape(movie))[0]);
+    let decoder = unwrap(t::open_video_tensor(movie,-1,30000,false));
+    let images = unwrap(t::decode_batch(decoder,51));
+    assert(unwrap(t::video_batch_size(images)) == 50);
+    let last = unwrap(t::video_batch_frame(images,49));
+    assert(unwrap(t::shape(last)) == [360,640,3]);
+    assert(resource_close(last));
+    assert(resource_close(images));
+    assert(resource_close(decoder));
+    assert(resource_close(movie));
+  }
+  assert(resource_close(batch));
+  print("NVENC H264 and HEVC 50 frames each OK");
+}

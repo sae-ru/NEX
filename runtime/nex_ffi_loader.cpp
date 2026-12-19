@@ -9,6 +9,7 @@
 #include "third_party/json.hpp"
 #include <openssl/evp.h>
 #include <array>
+#include <optional>
 #include <cerrno>
 #include <chrono>
 #include <condition_variable>
@@ -140,6 +141,7 @@ struct Image {
 #endif
   std::shared_ptr<foreign_detail::ResourceRegistry> resourceTypes=std::make_shared<foreign_detail::ResourceRegistry>();
   std::map<std::string,nex_ffi_export_v1> exports;
+  std::map<std::string,nex_ffi_action_fn_v1> actions;
   ~Image(){if(handle)::dlclose(handle);if(!directory.empty()){
 #ifdef _WIN32
     if(host_windows::identity(directory)!=identity)return;
@@ -233,6 +235,16 @@ std::shared_ptr<Image> loadImage(const Manifest &manifest,const Poll &poll){
     if(item.struct_size<sizeof(nex_ffi_export_v1)||item.struct_size>table->export_stride||item.reserved||!item.callback||!ownedAddress(reinterpret_cast<const void*>(item.callback),*image,manifest))fail("E_FFI_ABI","invalid module export descriptor");
     auto name=bounded(item.name,128),sha=bounded(item.signature_sha256,64);auto expected=manifest.exports.find(name);
     if(!identifier(name)||!hash(sha)||expected==manifest.exports.end()||expected->second!=sha||!image->exports.emplace(name,item).second)fail("E_FFI_ABI","native export name or signature differs from manifest");
+    if(item.struct_size==sizeof(nex_ffi_action_v1)){
+      nex_ffi_action_v1 extended;
+      std::memcpy(&extended,reinterpret_cast<const char*>(table->exports)+i*table->export_stride,
+                  sizeof extended);
+      if(extended.tag==NEX_FFI_ACTION_TAG && extended.action){
+        if(!ownedAddress(reinterpret_cast<const void*>(extended.action),*image,manifest))
+          fail("E_FFI_ABI","resource action outside pinned module");
+        image->actions.emplace(name,extended.action);
+      }
+    }
   }pollNow(poll);return image;
 }
 struct ImageSlot {std::mutex mutex;std::condition_variable changed;bool loading=false;std::thread::id thread;std::weak_ptr<Image> value;};
@@ -296,7 +308,11 @@ ForeignBundleSnapshot inspectForeignBundle(const ForeignLibraryGrant &grant,size
   for(const auto &name:grant.exports)if(!result.exports.contains(name))fail("E_FFI_SIGNATURE","granted export is absent from pinned bundle");
   result.files.emplace("manifest.json",result.manifest);pollNow(poll);return result;
 }
-struct ForeignFunction::Impl {ResourceOwner<Module> owner;ForeignSignature signature;nex_ffi_callback_v1 callback;void *user;std::shared_ptr<ResourceDomain> values;ResourceByteBudget bytes;std::shared_ptr<Manifest> manifest;};
+struct ForeignFunction::Impl {ResourceOwner<Module> owner;ForeignSignature signature;nex_ffi_callback_v1 callback;void *user;std::shared_ptr<ResourceDomain> values;ResourceByteBudget bytes;std::shared_ptr<Manifest> manifest;
+  nex_ffi_action_fn_v1 action=nullptr;
+  std::string actionName,actionHash;
+  std::optional<ExternalResourceType<foreign_detail::ForeignResourceObject>> actionType;
+};
 struct ForeignLibraries::Impl {
   const std::map<std::string,ForeignLibraryGrant> grants;const size_t limit,valueLimit;ResourceDomain resources;std::shared_ptr<ResourceDomain> values;ResourceByteBudget bytes;std::mutex mutex;
   std::map<std::string,std::shared_ptr<Manifest>> manifests;
@@ -338,7 +354,16 @@ ForeignFunction ForeignLibraries::bindWithResourceScope(const std::string &libra
       if(!candidate->loading&&(expired||(candidate->owner.identity()&&!candidate->owner.isOpen()))){retired.push_back(std::move(candidate));pos=retained->slots.erase(pos);}else ++pos;}
     auto &item=retained->slots[{access.scopeKey(),libraryName}];if(!item)item=std::make_shared<AuthSlot>(access);slot=item;}
   retired.clear();auto owner=authorize(slot,*manifest,checked);auto lease=owner.acquire();const auto &item=lease.value().image->exports.at(exportName);checked();
-  return ForeignFunction(std::make_shared<ForeignFunction::Impl>(ForeignFunction::Impl{owner,std::move(contract),item.callback,item.user,retained->values,retained->bytes,manifest}));
+  auto binding=std::make_shared<ForeignFunction::Impl>(ForeignFunction::Impl{
+      owner,std::move(contract),item.callback,item.user,retained->values,retained->bytes,manifest,nullptr,{},{},std::nullopt});
+  const auto &actions=lease.value().image->actions;
+  if(auto action=actions.find(exportName);action!=actions.end()){
+    if(!binding->signature.unaryResourceAction(binding->actionName,binding->actionHash))
+      fail("E_FFI_SIGNATURE","expected resource -> result<bool> action");
+    binding->actionType=lease.value().image->resourceTypes->type(binding->actionName,binding->actionHash);
+    binding->action=action->second;
+  }
+  return ForeignFunction(std::move(binding));
 }
 bool ForeignFunction::isOpen()const noexcept{auto retained=impl;return retained&&retained->owner.isOpen();}
 const ForeignSignature &ForeignFunction::signature()const{if(!impl)fail("E_RESOURCE_CLOSED","foreign function is unavailable");return impl->signature;}
@@ -348,6 +373,10 @@ Value ForeignFunction::invoke(std::span<const Value> arguments,Poll poll,Foreign
 Value ForeignFunction::invokeWithResourceScope(std::span<const Value> arguments,ResourceAccess scope,Poll poll,ForeignCallLimits limits)const{
   auto retained=impl;if(!retained)fail("E_RESOURCE_CLOSED","foreign function is unavailable");
   if(!retained->signature.hasResources())return invokeInRegion(arguments,{},{},{},std::move(poll),limits);
+  // invokeInRegion always joins the catalogue's value domain. Without a
+  // request binder there is no additional authority to join here.
+  if(!resource_detail::requestBinder && scope.scopeKey())
+    return invokeInRegion(arguments,std::move(scope),{},{},std::move(poll),limits);
   auto *domain=retained->values.get();if(auto binder=resource_detail::requestBinder)if(auto joined=binder(*domain))domain=joined;
   auto access=domain->access();if(scope.scopeKey())access=access.combine(scope);
   return invokeInRegion(arguments,std::move(access),{},{},std::move(poll),limits);
@@ -366,13 +395,62 @@ Value ForeignFunction::invokeInRegion(std::span<const Value> arguments,ResourceA
     };
     return invokeForeignTyped(retained->callback,arguments,retained->signature,retained->user,checked,limits);
   }
-  auto checked=[lease,poll=std::move(poll)]{lease.check();pollNow(poll);lease.check();};
+  const auto &image=lease.value().image;
+  const ForeignCallLimits defaults{};
+  if(retained->action && scope.scopeKey() && !region && !resource_detail::requestBinder &&
+     limits.operations==defaults.operations && limits.references==defaults.references &&
+     limits.copiedBytes==defaults.copiedBytes){
+    // Only immutable layout is cached. Copy the input before calling the host
+    // and acquire both the module and typed resource leases on every invocation.
+    if(arguments.size()!=1 || arguments[0].tag!=Value::Object ||
+       !arguments[0].object || arguments[0].object->kind!=Data::External)
+      fail("E_FFI_TYPE","expected a single resource");
+    auto input=arguments[0];
+    auto check=[&]{
+      retained->values->checkWith(scope);
+      lease.check();
+      pollNow(poll);
+      lease.check();
+      retained->values->checkWith(scope);
+    };
+    check();
+    const auto &resource=externalResource(input.object);
+    if(!resource.identity() || resource.typeName()!=retained->actionName ||
+       resource.typeHash()!=retained->actionHash)
+      fail("E_FFI_TYPE","resource action type differs");
+    const auto &type=*retained->actionType;
+    auto borrowed=resource.borrow(type);
+    auto pointer=borrowed.value(type).pointer;
+    check();
+    nex_ffi_action_error_v1 error{};
+    int32_t status;
+    try{status=retained->action(pointer,&error);}
+    catch(...){fail("E_FFI_EXCEPTION","resource action threw across its C boundary");}
+    check();
+    if(status==0||status==1)return success(Value(int64_t(status),true));
+    if(status!=-1)fail("E_FFI_ABI","invalid action result");
+    auto code=bounded(error.code,sizeof(error.code)-1);
+    unicodeOffsets(code,false);
+    return failure(std::move(code),bounded(error.message,sizeof(error.message)-1));
+  }
   auto access=retained->values->access().combine(scope);
-  auto image=lease.value().image;auto manifest=retained->manifest;
-  auto pin=std::make_shared<ResourceLease<Module>>(lease);
-  auto resources=std::make_shared<foreign_detail::ResourceContext>(image->resourceTypes,access,retained->bytes,pin,
-      [image,manifest](const void *address){return ownedAddress(address,*image,*manifest);},std::move(region),std::move(cleanup));
-  auto valuePoll=[checked=std::move(checked),access]{access.check();checked();access.check();};
+  std::shared_ptr<foreign_detail::ResourceContext> resources;
+  if(!retained->signature.canCreateResources()){
+    // A synchronous borrow ends before the local lease. A resource factory,
+    // on the other hand, needs a separate pin that may outlive this call.
+    resources=std::make_shared<foreign_detail::ResourceContext>(
+        image->resourceTypes,access,std::move(region));
+  }else{
+    auto pin=std::make_shared<ResourceLease<Module>>(lease);
+    resources=std::make_shared<foreign_detail::ResourceContext>(
+        image->resourceTypes,access,retained->bytes,pin,
+        [image,manifest=retained->manifest](const void *address){return ownedAddress(address,*image,*manifest);},
+        std::move(region),std::move(cleanup));
+  }
+  // Registration tears down synchronous callback state before returning.
+  auto valuePoll=[&]{
+    access.check();lease.check();pollNow(poll);lease.check();access.check();
+  };
   return foreign_detail::invokeForeignTypedResources(retained->callback,arguments,retained->signature,retained->user,std::move(valuePoll),limits,std::move(resources));
 }
 }

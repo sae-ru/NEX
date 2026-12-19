@@ -2,6 +2,25 @@
   "schema": "nex.api-recipes/1",
   "recipes": [
     {
+      "title": "Read external JSON bytes with numeric IDs and extra fields",
+      "terms": [
+        "external json",
+        "numeric id",
+        "внешний json",
+        "json bytes",
+        "json pointer",
+        "числовой идентификатор",
+        "лишние поля",
+        "json байты"
+      ],
+      "symbols": [
+        "std::json::decode_bytes",
+        "std::json::get",
+        "std::json::encode"
+      ],
+      "source": "module readings;\nimport \"std/json.nex\" as json;\n\nstruct Reading { id: i64; }\n\nserver test fn project_fields() -> unit {\n  let body = utf8_bytes(\"{\\\"id\\\":7,\\\"extra\\\":true}\");\n  let item = unwrap(json::decode_bytes<Reading>(body));\n  assert(item.id == 7);\n  assert(unwrap(json::get<i64>(\"[7]\", \"/0\")) == 7);\n  assert(unwrap(json::encode(item)) == \"{\\\"id\\\":7}\");\n}\n"
+    },
+    {
       "title": "Keep user records in a mutable queue and a hash table",
       "terms": [
         "mutable records",

@@ -2770,6 +2770,17 @@ class Emitter {
         result=fromScalar(result,e->type,e->span);
       }
       else if(e->text=="error_code"||e->text=="error_message")result=call("nex_error_text",{args[0],c(e->text=="error_message")},Type::Str,e->span);
+      else if(e->text=="$read_external_json"||e->text=="$write_external_json"||e->text=="$select_external_json"){
+        bool write=e->text=="$write_external_json",select=e->text=="$select_external_json";
+        auto missing=null(Type::Str,e->span);
+        auto value=write?args[0]:args.size()==3?args[2]:missing;
+        auto schema=write||select?std::string("{}"):json(wireSchema(p,*e->type.element),false);
+        auto bytes=rawBytes(schema,e->span);
+        auto op=write?1:select?2:args.size()==3?3:0;
+        result=call("nex_external_json",{c(op),write?missing:args[0],args.size()>=2?args[1]:missing,
+          value.type.heap()?value:missing,value.type.heap()?c(0):asI64(value,e->span),
+          value.type.heap()?c(0):c(scalarTag(value.type)),bytes,c(schema.size()),c(e->span.line)},e->type,e->span);
+      }
       else if(e->text=="encode_json")result=args[0].type.heap()?call("nex_encode_json_heap",{args[0],c(e->span.line)},Type::Str,e->span):call("nex_encode_json_i64",{asI64(args[0],e->span),c(scalarTag(args[0].type)),c(e->span.line)},Type::Str,e->span);
       else if(e->text=="decode_json"){
         auto schema=json(wireSchema(p,e->annotation),false);auto bytes=rawBytes(schema,e->span);result=call("nex_decode_json",{args[0],bytes,c(schema.size()),c(e->span.line)},e->type,e->span);
@@ -3529,6 +3540,7 @@ public:
     declaration("nex_format_i64","i64, i64","!llvm.ptr");declaration("nex_format_heap","!llvm.ptr","!llvm.ptr");declaration("nex_print_heap","!llvm.ptr");
     declaration("nex_ok_i64","i64, i64","!llvm.ptr");declaration("nex_ok_heap","!llvm.ptr","!llvm.ptr");declaration("nex_err","!llvm.ptr, !llvm.ptr","!llvm.ptr");
     declaration("nex_is_ok","!llvm.ptr","i64");declaration("nex_unwrap_i64","!llvm.ptr, i64","i64");declaration("nex_unwrap_heap","!llvm.ptr, i64","!llvm.ptr");declaration("nex_error_text","!llvm.ptr, i64","!llvm.ptr");
+    declaration("nex_external_json","i64, !llvm.ptr, !llvm.ptr, !llvm.ptr, i64, i64, !llvm.ptr, i64, i64","!llvm.ptr");
     declaration("nex_encode_json_i64","i64, i64, i64","!llvm.ptr");declaration("nex_encode_json_heap","!llvm.ptr, i64","!llvm.ptr");declaration("nex_decode_json","!llvm.ptr, !llvm.ptr, i64, i64","!llvm.ptr");
     declaration("nex_read_env","!llvm.ptr","!llvm.ptr");declaration("nex_store_get","!llvm.ptr, i64","!llvm.ptr");declaration("nex_store_put","!llvm.ptr, !llvm.ptr, i64","!llvm.ptr");declaration("nex_store_remove","!llvm.ptr, i64","!llvm.ptr");declaration("nex_store_keys","!llvm.ptr, i64","!llvm.ptr");
     declaration("nex_sdk_random","i64, i64","!llvm.ptr");
@@ -4929,7 +4941,7 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
         files|=fileUtility(utilityIntrinsicIndex(e->text));
       }
       if(e->text=="$os_random_bytes"||e->text=="$run_process")sdkSystemRuntime=true;
-      if(e->text=="encode_json"||e->text=="decode_json")wire=true;
+      if(e->text=="encode_json"||e->text=="decode_json"||e->text.ends_with("_external_json"))wire=true;
       if(e->text.starts_with("store_")||e->text=="$http_public_query")storage=true;
       if(e->text=="$scan_files"||e->text=="$map_readonly"||e->text=="file_read_text"||e->text=="file_write_text"||
          e->text=="file_read_bytes"||e->text=="file_write_bytes"||streamFileBuiltins().contains(e->text))files=true;

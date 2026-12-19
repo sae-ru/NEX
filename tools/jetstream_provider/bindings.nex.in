@@ -13,4 +13,16 @@ server fn pull(endpoint: str, stream: str, consumer: str, timeout_ms: i64) -> re
 }
 server fn body(message: js::Delivery) -> result<bytes> !{task,ffi} { return body_raw(message); }
 server fn ack(message: js::Delivery, timeout_ms: i64) -> result<bool> !{task,ffi} { return ack_raw(message, timeout_ms); }
+pub server extern fn fetch_raw(endpoint: str, stream: str, consumer: str, timeout_ms: i64, maximum: i64) -> result<js::Delivery> !{ffi} = foreign("jetstream", "fetch", "@PIN@");
+pub server extern fn count_raw(delivery: js::Delivery) -> result<i64> !{ffi} = foreign("jetstream", "count", "@PIN@");
+pub server extern fn payload_at_raw(delivery: js::Delivery, index: i64) -> result<bytes> !{ffi} = foreign("jetstream", "payload_at", "@PIN@");
+pub server extern fn metadata_raw(delivery: js::Delivery, index: i64) -> result<list<i64>> !{ffi} = foreign("jetstream", "metadata", "@PIN@");
+pub server extern fn header_raw(delivery: js::Delivery, index: i64, key: str) -> result<str> !{ffi} = foreign("jetstream", "header", "@PIN@");
+pub server extern fn settle_raw(delivery: js::Delivery, index: i64, action: str, delay_ms: i64, timeout_ms: i64) -> result<bool> !{ffi} = foreign("jetstream", "settle", "@PIN@");
+pub server extern fn publish_headers_raw(endpoint: str, subject: str, id: str, data: bytes, timeout_ms: i64, headers: list<str>) -> result<list<i64>> !{ffi} = foreign("jetstream", "publish_headers", "@PIN@");
+pub server extern fn consumer_raw(endpoint: str, stream: str, name: str, filter: str, mode: str, ack_ms: i64, deliveries: i64, pending: i64, timeout_ms: i64) -> result<list<i64>> !{ffi} = foreign("jetstream", "consumer", "@PIN@");
+pub server extern fn kv_create_raw(endpoint: str, bucket: str, ttl_ms: i64, max_bytes: i64, timeout_ms: i64) -> result<bool> !{ffi} = foreign("jetstream", "kv_create", "@PIN@");
+pub server extern fn kv_write_raw(endpoint: str, bucket: str, key: str, data: bytes, revision: i64, timeout_ms: i64) -> result<i64> !{ffi} = foreign("jetstream", "kv_write", "@PIN@");
+pub server extern fn kv_revision_raw(endpoint: str, bucket: str, key: str, timeout_ms: i64) -> result<i64> !{ffi} = foreign("jetstream", "kv_revision", "@PIN@");
+pub server extern fn kv_read_raw(endpoint: str, bucket: str, key: str, revision: i64, timeout_ms: i64) -> result<bytes> !{ffi} = foreign("jetstream", "kv_read", "@PIN@");
 pub server fn queue() -> js::Queue { return js::Queue(publish, pull, body, ack); }

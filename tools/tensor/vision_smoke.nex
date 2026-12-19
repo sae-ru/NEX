@@ -1,0 +1,35 @@
+module vision_test;
+import "./tensor.nex" as t;
+
+server fn main() -> unit !{io, ffi} {
+  let x = unwrap(t::zeros([47, 67, 3], "u8"));
+  let box = unwrap(t::rectangle(x, [2, 3, 32, 33], [0, 0, 255]));
+  let y = unwrap(t::narrow(box, 1, 2, 51, 1));
+  let a = unwrap(t::resize(y, 32, 32, "linear"));
+  let jpeg = unwrap(t::jpeg(a, 92));
+  let count = unwrap(t::shape(jpeg))[0];
+  let encoded = unwrap(t::read(jpeg, 0, count));
+  let rgb = unwrap(t::color(unwrap(t::decode(encoded)), "BGR_RGB"));
+  assert(unwrap(t::shape(rgb)) == [32, 32, 3]);
+  let p = unwrap(t::pad(rgb, [1, 2, 3, 4], [0, 0, 0]));
+  assert(unwrap(t::shape(p)) == [35, 39, 3]);
+  let norm = unwrap(t::normalize(rgb, "NCHW", [0.0, 0.0, 0.0], [1.0, 1.0, 1.0]));
+  assert(unwrap(t::shape(norm)) == [1, 3, 32, 32]);
+  let g = unwrap(t::color(p, "RGB_GRAY"));
+  let l = unwrap(t::laplacian(g));
+  assert(unwrap(t::dtype(l)) == "f32");
+  assert(unwrap(t::shape(unwrap(t::statistics(g)))) == [2, 1]);
+  assert(unwrap(t::shape(unwrap(t::histogram(g, 0, 64)))) == [64]);
+  let w = unwrap(t::warp(g, [1.0, 0.0, 0.0, 0.0, 1.0, 0.0], 35, 39));
+  assert(unwrap(t::read(w, 0, 1365)) == unwrap(t::read(g, 0, 1365)));
+  let a1 = unwrap(t::full_f32([2, 3], 2.0));
+  let b1 = unwrap(t::full_f32([3, 4], 3.0));
+  let product = unwrap(t::matmul(a1, b1));
+  let expected = unwrap(t::full_f32([2, 4], 18.0));
+  assert(unwrap(t::read(product, 0, 32)) == unwrap(t::read(expected, 0, 32)));
+  assert(!is_ok(t::matmul(a1, a1)));
+  assert(unwrap(t::shape(unwrap(t::svd(product, "s")))) == [2, 1]);
+  assert(unwrap(t::shape(unwrap(t::svd(product, "u")))) == [2, 2]);
+  assert(unwrap(t::shape(unwrap(t::svd(product, "vt")))) == [2, 4]);
+  print("opencv OK");
+}

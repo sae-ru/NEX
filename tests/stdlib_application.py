@@ -374,6 +374,13 @@ server fn main() -> unit !{task,db,throw} {
   assert(error_code(sql::postgres_query_async("SELECT 1", [], 2000)) == "E_SQL_BUSY");
   assert(is_ok(sql::tx_query(borrowed, "SELECT set_config('application_name','sdk-test',false) AS name", [], 2000)));
   assert(unwrap(sql::commit(borrowed, 2000)));
+  let data = unwrap(sql::begin(engine, 2000));
+  unwrap(sql::tx_execute(data, "CREATE TEMP TABLE nex_returning (id BIGINT PRIMARY KEY, doc JSONB, payload BYTEA, stamp TIMESTAMPTZ, ref UUID) ON COMMIT DROP", [], 2000));
+  let args = [sql::Value::Integer(9007199254740993), sql::Value::Text("{}"), sql::Value::Blob(utf8_bytes("abc")), sql::Value::Text("2026-12-14T00:00:00.123456Z"), sql::Value::Text("ab25b33c-8a82-4314-8c20-8833752b9983")];
+  let changed = unwrap(sql::postgres_returning(data, "INSERT INTO nex_returning VALUES($1,$2::jsonb,$3,$4::timestamptz,$5::uuid) ON CONFLICT (id) DO UPDATE SET doc=EXCLUDED.doc RETURNING id,doc,payload,ref,extract(microseconds from stamp)::bigint AS micros", args, 2000));
+  assert(unwrap(sql::integer(changed[0], "id")) == 9007199254740993);
+  assert(unwrap(sql::integer(changed[0], "micros")) == 123456);
+  assert(unwrap(sql::commit(data, 2000)));
   let b: list<list<sql::Column>> = unwrap(sql::postgres_query_async("SELECT pg_backend_pid() AS pid, current_setting('application_name') AS app", [], 2000));
   assert(unwrap(sql::integer(a[0], "pid")) == unwrap(sql::integer(b[0], "pid")));
   assert(unwrap(sql::text(a[0], "app")) == unwrap(sql::text(b[0], "app")));
@@ -384,7 +391,7 @@ server fn main() -> unit !{task,db,throw} {
                                                  ("run", ["--profile", "release"])]):
             namespace = f"sql_sdk_resources_{base_version}_{index}"
             table = namespace + ".entries" if postgres else "entries"
-            setup = (f'assert(is_ok(sql::postgres_execute_async("CREATE SCHEMA {namespace}", [], 2000)));'
+            setup = (f'discard: unwrap(sql::postgres_execute_async("CREATE SCHEMA {namespace}", [], 2000));'
                      if postgres else "")
             version = base_version + 2 * index
             replacements = {"DRIVER": driver, "ENGINE": engine, "PARAMS": params, "ARG": argument, "TABLE": table,

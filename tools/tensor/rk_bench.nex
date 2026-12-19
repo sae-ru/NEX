@@ -1,0 +1,21 @@
+module rockchip_bench;
+import "./tensor.nex" as t;
+import "std/time.nex" as clock;
+
+server fn main() -> unit !{ffi, io, fs} {
+  let model = unwrap(t::open_rknn("model.bin"));
+  let x = unwrap(t::from_bytes(unwrap(file_read_bytes("x0")), [1, 224, 224, 3], "i8"));
+  let expected = unwrap(file_read_bytes("y0"));
+  var i = 0;
+  while i < 176 {
+    let start = clock::monotonic();
+    let y = unwrap(t::predict(model, x));
+    let finish = clock::monotonic();
+    assert(unwrap(t::read(y, 0, 4004)) == expected);
+    assert(resource_close(y));
+    if i >= 16 {
+      print(unwrap(clock::elapsed(start, finish)));
+    }
+    i = i + 1;
+  }
+}

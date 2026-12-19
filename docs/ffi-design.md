@@ -422,6 +422,29 @@ environment and compares its output with the NEX model. That adapter example
 exercises the internal bridge directly; the separate 0.41 source template
 exercises `extern`, the `ffi` effect, interpreter and MLIR lowering.
 
+## SDK 2.2 development extensions
+
+The v1 host table keeps existing prefixes and adds
+`NEX_FFI_V1_PINNED_BYTES_SIZE`. A consumer checks this size before using
+`pin_bytes` to retain a read-only range after a synchronous call. A successful
+pin owns a release callback which the consumer invokes exactly once. A
+producer can expose a contiguous immutable range with `resource_bytes`. It
+must guarantee that the address and contents stay valid for the full
+resource lifetime. The host retains a typed borrow and its module until the
+last byte view is released. No raw pointer is returned to a NEX program.
+See the independent [reader module](../tools/tensor/pin_probe.cpp) and
+[ownership test](../tests/native_tensor.py).
+
+A synchronous leaf export may supply a `nex_ffi_action_v1` descriptor with
+the v1 export first, the action tag and an implementation of
+`Resource -> result<bool>`. The normal callback remains mandatory. The loader
+verifies the module address and typed signature. Each call acquires a fresh
+module lease and a typed borrow. The action can use the resource only for
+that call. It returns 0 or 1 on success and -1 with bounded UTF-8 error
+fields on failure. Non-default call limits, regional owners and request
+bindings keep the general callback path. A provider must implement identical
+behavior on both paths.
+
 ## Stable FFI acceptance gates
 
 Before claiming a stable FFI, complete and verify all of the following on the

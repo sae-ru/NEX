@@ -1,0 +1,26 @@
+services:
+  nats:
+    image: nats:2.10-alpine
+    command: ["-js", "-m", "8222"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8222/healthz?js-enabled-only=true"]
+      interval: 1s
+      timeout: 2s
+      retries: 30
+  seed:
+    image: nex-jetstream-check:2.3-local
+    command: ["/seed", "nats://nats:4222"]
+    depends_on:
+      nats:
+        condition: service_healthy
+  check:
+    image: nex-jetstream-check:2.3-local
+    environment:
+      NEX_JETSTREAM_ENDPOINTS: /check/endpoints.json
+    command: ["/check/jet-check", "--nex-foreign", "/check/foreign.json"]
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+networks:
+  default:
+    internal: true

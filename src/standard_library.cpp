@@ -7,7 +7,7 @@ llvm::json::Object module(const std::string &name,const char *sha,std::initializ
   llvm::json::Array functions;
   for(const auto *function:names)functions.push_back(function);
   llvm::json::Object capability{{"import","std/"+name+".nex"},{"module","std::"+name},{"resource","lib/"+name+".nex"},
-          {"sha256",sha},{"functions",std::move(functions)},{"execution",execution},{"guide",(name=="dense"||name=="storage"||name=="mutable"||name=="mapped")?"docs/dense.md":"docs/stdlib-everyday.md"}};
+          {"sha256",sha},{"functions",std::move(functions)},{"execution",execution},{"guide",name=="json"?"docs/external-json.md":(name=="dense"||name=="storage"||name=="mutable"||name=="mapped")?"docs/dense.md":"docs/stdlib-everyday.md"}};
   if(types.size()){
     llvm::json::Array exported;
     for(const auto *type:types)exported.push_back(type);
@@ -33,7 +33,7 @@ llvm::json::Object standardLibraryCapability(){
       {"cli",module("cli",NEX_STDLIB_CLI_SHA256,{"args","read_stdin","write_stdout","write_stderr","parse"},"native CLI and portable flag parsing",{"Mode","Flag","Argument","Parsed"})},
       {"buffer",module("buffer",NEX_STDLIB_BUFFER_SHA256,{"allocate","at","put","freeze","close"},"language 0.30 owner context, native and TypeScript",{"Buffer"})},
       {"option",module("option",NEX_STDLIB_OPTION_SHA256,{"is_some","value_or","map","and_then","to_result"},"native and TypeScript",{"Option<T>"})},
-      {"sql",module("sql",NEX_STDLIB_SQL_SHA256,{"column","integer","real","boolean","text","blob","is_null","decode_rows","sqlite_execute","sqlite_query","sqlite_migrate","postgres_execute","postgres_query","postgres_migrate","sqlite_query_async","postgres_query_async","sqlite_execute_async","postgres_execute_async","sqlite_migrate_async","postgres_migrate_async","begin","tx_query","tx_execute","commit","rollback","open_cursor","cursor_next","close_cursor"},"native SQLite and operator-provided PostgreSQL",{"Value","Column","Database","Transaction","Cursor"})},
+      {"sql",module("sql",NEX_STDLIB_SQL_SHA256,{"column","integer","real","boolean","text","blob","is_null","decode_rows","sqlite_execute","sqlite_query","sqlite_migrate","postgres_execute","postgres_query","postgres_migrate","sqlite_query_async","postgres_query_async","sqlite_execute_async","postgres_execute_async","sqlite_migrate_async","postgres_migrate_async","begin","tx_query","postgres_returning","tx_execute","commit","rollback","open_cursor","cursor_next","close_cursor"},"native SQLite and operator-provided PostgreSQL",{"Value","Column","Database","Transaction","Cursor"})},
       {"float32",module("float32",NEX_STDLIB_FLOAT32_SHA256,{"from_f64","to_f64","add","subtract","multiply","divide"},"native and TypeScript",{"F32"})},
       {"integers",module("integers",NEX_STDLIB_INTEGERS_SHA256,{"narrow","add","subtract","multiply","divide","u64","parse_u64","format_u64","add_u64","subtract_u64"},"native and TypeScript",{"Width","U64"})},
       {"async_io",module("async_io",NEX_STDLIB_ASYNC_IO_SHA256,{"open_http","read_file","read_http","close_http","write_file","row_at","query"},"native structured file and HTTP task providers",{"Chunk","HttpReader","Database"})},
@@ -82,6 +82,7 @@ llvm::json::Object standardLibraryCapability(){
       {"fixed_decimal",module("fixed_decimal",NEX_STDLIB_FIXED_DECIMAL_SHA256,{"parse","format","compare","add","subtract","multiply","divide"},"native and TypeScript",{"Decimal","Rounding"})},
       {"archive",module("archive",NEX_STDLIB_ARCHIVE_SHA256,{"pack","unpack","gzip","gunzip"},"server libarchive",{"File"})},
       {"xml",module("xml",NEX_STDLIB_XML_SHA256,{"parse"},"server Expat",{"Event"})},
+      {"json",module("json",NEX_STDLIB_JSON_SHA256,{"decode","decode_bytes","encode","select","kind","keys","get","get_or"},"server")},
       {"toml",module("toml",NEX_STDLIB_TOML_SHA256,{"to_json","decode"},"server")},
       {"random",module("random",NEX_STDLIB_RANDOM_SHA256,{"system_bytes","below"},"server OS entropy")},
       {"uuid",module("uuid",NEX_STDLIB_UUID_SHA256,{"v4","v4_from_bytes"},"server OS entropy and portable encoding")},

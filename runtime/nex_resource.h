@@ -3,6 +3,7 @@
 #include "nex_resource_executor.h"
 #include "nex_resource_region.h"
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <functional>
@@ -48,9 +49,11 @@ struct DomainState {
 };
 using Bindings = std::vector<std::shared_ptr<DomainState>>;
 inline auto lock(const Bindings &bindings) {
-  std::vector<std::unique_lock<std::mutex>> locks;
-  locks.reserve(bindings.size());
-  for(const auto &state:bindings)locks.emplace_back(state->mutex);
+  // Domain construction and joining both enforce this bound.
+  std::array<std::unique_lock<std::mutex>,8> locks;
+  if(bindings.size()>locks.size())throw DataError("E_RESOURCE_LIMIT","too many resource domains");
+  for(size_t i=0;i<bindings.size();++i)
+    locks[i]=std::unique_lock<std::mutex>(bindings[i]->mutex);
   return locks;
 }
 inline void check(const Bindings &bindings) {
@@ -130,12 +133,18 @@ template<class T> class ResourceLease {
 public:
   ResourceLease()=default;
   void check() const {
-    auto retained=control;
+    const auto &retained=control;
     if(!retained)throw DataError("E_RESOURCE_CLOSED","resource is closed");
+    // A lease already pins the payload. Both flags transition only once.
+    // Poll immutable bindings without reacquiring every domain lock. Keep
+    // the locked error path to preserve scope vs. close diagnostics.
+    if(!retained->closed->load()){
+      resource_detail::check(retained->bindings);
+      return;
+    }
     auto locks=resource_detail::lock(retained->bindings);
     resource_detail::check(retained->bindings);
-    std::lock_guard guard(retained->mutex);
-    if(retained->closed->load())throw DataError("E_RESOURCE_CLOSED","resource is closed");
+    throw DataError("E_RESOURCE_CLOSED","resource is closed");
   }
   const T &value() const {check();return *payload->value;}
 };
@@ -153,7 +162,7 @@ public:
   uint64_t identity() const noexcept {return control?control->identity:0;}
   ResourceRevocation revocation()const{return ResourceRevocation(control,control?control->settlement:ResourceSettlement{});}
   bool isOpen() const noexcept {
-    auto retained=control;if(!retained||retained->closed->load())return false;
+    const auto &retained=control;if(!retained||retained->closed->load())return false;
     for(const auto &state:retained->bindings)if(!state->active.load())return false;
     return true;
   }
@@ -180,7 +189,9 @@ class ResourceAccess {
 public:
   ResourceAccess()=default;
   const void *scopeKey()const noexcept{return own.get();}
-  void check()const{auto retained=bindings;auto locks=resource_detail::lock(retained);resource_detail::check(retained);}
+  // Snapshot membership is immutable and revocation is monotonic. New
+  // reservations and lease acquisition still lock the participating domains.
+  void check()const{resource_detail::check(bindings);}
   // Join retained authorities without creating a temporary lexical revoker.
   // scopeKey remains the left creation-domain key; it is not a joined cache key.
   ResourceAccess combine(const ResourceAccess &other)const{
@@ -313,6 +324,17 @@ public:
     if(retained.size()>=8)throw DataError("E_RESOURCE_LIMIT","combined resource domain exceeds eight");
     {auto locks=resource_detail::lock(retained);resource_detail::check(bindings);resource_detail::check(other.bindings);}
     return ResourceDomain(std::move(retained),limit);
+  }
+  // A synchronous borrow needs no new reservation. Its payload is already
+  // leased. Validate both immutable binding lists without building a temporary
+  // joined domain on every call. Preserve the unique-domain limit.
+  void checkWith(const ResourceAccess &other) const {
+    if(bindings.size()+other.bindings.size()>8){
+      (void)access().combine(other);
+      return;
+    }
+    resource_detail::check(bindings);
+    other.check();
   }
   size_t used() const noexcept {return own?own->used.load():0;}
   void revoke() noexcept {

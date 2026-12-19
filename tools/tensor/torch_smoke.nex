@@ -1,0 +1,13 @@
+module torch_test;
+import "./tensor.nex" as t;
+
+server fn main() -> unit !{ffi, io} {
+  let model = unwrap(t::open_torch("model.pt", -1));
+  let x = unwrap(t::full_f32([3, 2], 1.0));
+  let y = unwrap(t::forward(model, x));
+  assert(resource_close(x));
+  assert(unwrap(t::shape(y)) == [3, 2]);
+  assert(unwrap(t::metrics())[3] == 0);
+  assert(unwrap(t::read(y, 0, 4)) == unwrap(t::read(unwrap(t::full_f32([1], 1.0)), 0, 4)));
+  print("torch OK");
+}

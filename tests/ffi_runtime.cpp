@@ -248,6 +248,20 @@ int main(){try{
   const auto *base=byteBuffer(original.object).view().data();
   require(nex_ffi_get_api(NEX_FFI_ABI_V1,NEX_FFI_V1_TRAP_SIZE)==api,"old trap prefix is no longer available");
   require(nex_ffi_get_api(NEX_FFI_ABI_V1,NEX_FFI_V1_BORROWED_BYTES_SIZE)==api,"borrow suffix is missing");
+  require(NEX_FFI_V1_BORROWED_BYTES_SIZE<NEX_FFI_V1_PINNED_BYTES_SIZE&&api->pin_bytes&&api->resource_bytes,"pin suffix is missing");
+  nex_ffi_bytes_pin_v1 pin{};
+  {
+    auto source=Value(bytes(ByteBuffer::take({17,29,43})));
+    auto original=byteBuffer(source.object).view().data();
+    call([&](auto c,auto a,auto,auto o){
+      require(api->pin_bytes(c,a[0],1,3,&pin)==NEX_FFI_BOUNDS,"pinned past buffer");
+      ok(api->pin_bytes(c,a[0],1,2,&pin));
+      return api->make_i64(c,1,o);
+    },{source});
+    require(pin.data==original+1&&pin.length==2,"pin copied its input");
+  }
+  require(pin.data[0]==29&&pin.data[1]==43,"pinned memory expired");
+  pin.release(pin.owner);
   call([&](auto c,auto a,auto,auto o){
     const uint8_t *view=nullptr;
     ok(api->borrow_bytes(c,a[0],1,3,&view));

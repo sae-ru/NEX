@@ -20,7 +20,8 @@ APPLICATION_FILES=tuple(f'lib/{name}.nex' for name in (
     'async_io','buffer','cli','float32','float_math','integers','option','sql',
 ))
 NUMERIC_FILES=('lib/nms.nex','lib/dense.nex','lib/storage.nex','lib/mutable.nex','lib/mapped.nex')
-FILES=(*SDK_1_1_FILES,*EVERYDAY_FILES,*APPLICATION_FILES,*NUMERIC_FILES)
+JSON_FILES=('lib/json.nex',)
+FILES=(*SDK_1_1_FILES,*EVERYDAY_FILES,*APPLICATION_FILES,*NUMERIC_FILES,*JSON_FILES)
 
 
 def has_numeric_library(toolchain):
@@ -28,7 +29,11 @@ def has_numeric_library(toolchain):
 
 
 def application_files(toolchain):
-    return (*APPLICATION_FILES,*NUMERIC_FILES) if has_numeric_library(toolchain) else APPLICATION_FILES
+    if not has_numeric_library(toolchain):
+        return APPLICATION_FILES
+    if toolchain is None or tuple(map(int,toolchain.split('.'))) >= (2,3,0):
+        return (*APPLICATION_FILES,*NUMERIC_FILES,*JSON_FILES)
+    return (*APPLICATION_FILES,*NUMERIC_FILES)
 
 
 # Each module's examples are independently verified in the installed tree.
@@ -193,6 +198,8 @@ def validate(report):
         require(application,'SDK library evidence predates the numeric library')
     else:
         require(not set(NUMERIC_FILES).intersection(inventory),'unexpected numeric library for this SDK')
+    require(('lib/json.nex' in inventory) == (tuple(map(int, proof['toolchain'].split('.'))) >= (2,3,0)),
+            'external JSON library does not match SDK version')
     expected_files=SDK_1_1_FILES if current else (LEGACY_FILES if legacy else SDK_1_0_FILES)
     if everyday:
         expected_files=(*expected_files,*everyday_files(proof['toolchain']))

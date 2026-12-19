@@ -1,0 +1,25 @@
+module video_bench;
+import "./tensor.nex" as t;
+import "std/time.nex" as clock;
+
+server fn main() -> unit !{io, ffi} {
+  let v = unwrap(t::open_video_backend("@FILE@", 30000, "@BACKEND@"));
+  let times = [@TIMES@];
+  var index = 0;
+  while index < @RUNS@ {
+    let start = clock::monotonic();
+    let batch = unwrap(@EXTRACT@);
+    let stop = clock::monotonic();
+    print(unwrap(clock::elapsed(start,stop)));
+    assert(unwrap(t::video_batch_size(batch)) == len(times));
+    index = index + 1;
+    if index == @RUNS@ {
+      for pts in unwrap(t::video_batch_pts(batch)) { print(pts); }
+      for hash in unwrap(t::video_batch_hashes(batch)) { print(hash); }
+    }
+    assert(resource_close(batch));
+  }
+  let stats = unwrap(t::video_stats(v));
+  assert(stats[0] == @RUNS@ && stats[2] == @RUNS@);
+  assert(resource_close(v));
+}

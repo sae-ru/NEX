@@ -67,6 +67,12 @@ public:
     if(this!=&other){storage=std::move(other.storage);offset=other.offset;count=other.count;other.offset=other.count=0;}
     return *this;
   }
+  static ByteBuffer sharedSpan(std::shared_ptr<const uint8_t> first,size_t size){
+    sizeAllowed(size);
+    if(!size)return {};
+    if(!first)throw DataError("E_BOUNDS","missing immutable span");
+    return ByteBuffer(std::move(first),0,size);
+  }
   static ByteBuffer publish(MappedWindow window){
     if(!window.count)return {};
     return ByteBuffer(std::shared_ptr<const uint8_t>(std::move(window.base)),window.offset,window.count);

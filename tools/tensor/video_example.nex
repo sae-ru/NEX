@@ -1,0 +1,15 @@
+module video_example;
+import "./tensor.nex" as v;
+
+server fn main() -> unit !{ffi,io} {
+  let video = unwrap(v::open_video("clip.mp4",10000));
+  let batch = unwrap(v::frames_at_jpeg(video,[0,200000,400000,600000],3));
+  for time in unwrap(v::video_batch_pts(batch)) {
+    print(time);
+  }
+  for sha in unwrap(v::video_batch_hashes(batch)) {
+    print(sha);
+  }
+  assert(resource_close(batch));
+  assert(resource_close(video));
+}

@@ -1,0 +1,24 @@
+module video_gpu_probe;
+import "./tensor.nex" as t;
+
+server fn main() -> unit !{ffi, io} {
+  let session = unwrap(t::open_onnx("frame.onnx", "tensorrt", 0, 1));
+  let video = unwrap(t::open_rtsp("TEST", -1, 10000, true));
+  for stream in [0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2] {
+    let input = unwrap(t::next_cuda_rgb(video, 640, 640, stream));
+    assert(unwrap(t::device(input)) == "cuda:0");
+    let y = unwrap(t::output(unwrap(t::infer(session, [input])), 0));
+    assert(unwrap(t::device(y)) == "cuda:0");
+    assert(unwrap(t::shape(y)) == [1, 4, 320, 320]);
+    assert(unwrap(t::wait(y)));
+    assert(resource_close(input));
+    assert(resource_close(y));
+  }
+  assert(resource_close(video));
+  let counts = unwrap(t::metrics());
+  let stats = unwrap(t::telemetry());
+  assert(counts[4] == 0 && counts[5] == 0 && counts[6] == 12);
+  assert(stats[9] == 12 && stats[10] > 0 && stats[16] > 0 && stats[17] == 12);
+  assert(unwrap(t::trim_gpu()) > 0);
+  print("NVDEC CUDA TensorRT 12 frames, no host staging");
+}

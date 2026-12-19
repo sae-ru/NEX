@@ -1,0 +1,24 @@
+module overhead;
+import "./tensor.nex" as t;
+import "std/time.nex" as clock;
+
+server fn main() -> unit !{ffi, io} {
+  let s = unwrap(t::open_onnx("model.bin", "zhouyi", 0, 8));
+  let x = unwrap(t::full_f32([3, 2], 1.0));
+  let p = unwrap(t::prepare(s, [x]));
+  var i = 0;
+  while i < 2208 {
+    let start = clock::monotonic();
+    assert(unwrap(t::execute(p)));
+    let finish = clock::monotonic();
+    let native = unwrap(t::engine_ns(p));
+    let total = unwrap(clock::elapsed(start, finish));
+    assert(total >= native);
+    if i >= 8 {
+      print(total);
+      print(native);
+    }
+    i = i + 1;
+  }
+  print(unwrap(t::sha256(unwrap(t::snapshot(p, 0)))));
+}

@@ -1,0 +1,29 @@
+module bench;
+import "./tensor.nex" as t;
+import "std/time.nex" as clock;
+import "std/mutable.nex" as vec;
+
+server fn main() -> unit !{ffi, io, state} {
+  let s = unwrap(t::open_onnx("@GRAPH@", "@BACKEND@", 0, 8));
+  let x = unwrap(t::full_f32(@SHAPE@, 1.0));
+  let input = @INPUT@;
+  let p = unwrap(t::prepare(s, [input]));
+  let samples = vec::vector<i64>();
+  var i = 0;
+  while i < @COUNT@ + 8 {
+    let start = clock::monotonic();
+    assert(unwrap(t::execute(p)));
+    let finish = clock::monotonic();
+    if i >= 8 {
+      vec::push_back(samples, unwrap(clock::elapsed(start, finish)));
+    }
+    i = i + 1;
+  }
+  for ns in vec::snapshot(samples) {
+    print(ns);
+  }
+  let y = unwrap(t::snapshot(p, 0));
+  print(unwrap(t::sha256(y)));
+  let counts = unwrap(t::metrics());
+  assert(counts[6] == @COUNT@ + 8);
+}

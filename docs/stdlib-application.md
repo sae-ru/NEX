@@ -170,6 +170,14 @@ server fn find(name: str) -> result<list<Invoice>> !{db} {
 }
 ```
 
+For a PostgreSQL write that produces rows, call `sql::postgres_returning(tx, statement, params, timeout_ms)`
+inside an explicit PostgreSQL transaction. Supply one parameterized INSERT,
+UPDATE or DELETE with RETURNING, without a trailing semicolon. ON CONFLICT
+is supported. This uses a data-modifying CTE on the same pooled connection.
+Commit or roll back explicitly. Reconcile an `E_SQL_COMMIT_UNKNOWN` by the
+application key before retrying. UUID, JSONB and timestamptz use text,
+bytea uses Blob and bigint uses Integer. Use explicit casts for text parameters.
+
 Each ordinary query executes one read-only statement. Execute calls accept
 one statement without returned rows and report its affected row count.
 Rows are bounded to 4096, with additional limits on column count and

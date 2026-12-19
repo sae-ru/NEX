@@ -2,6 +2,21 @@
 #include "nex_json.h"
 using nexrt::Handle;
 extern "C" {
+Handle *nex_external_json_at(int64_t op, Handle *input, Handle *pointer, Handle *value, int64_t scalar,
+    int64_t tag, const char *schema, int64_t size, int64_t line, const nexrt::NativeSite *site) {
+  const nexrt::SourceLocation location{line,site};
+  return nexrt::hostOperation(location,[&]() -> Handle * {
+    return nexrt::hostValue(location,[&]{
+      return nexrt::externalJSON(op,input?nexrt::readHandle(input):nexrt::Value{},
+        pointer?nexrt::readHandle(pointer).object->text:std::string{},
+        value?nexrt::readHandle(value):nexrt::Value::taggedScalar(scalar,tag),std::string(schema,size));
+    });
+  });
+}
+Handle *nex_external_json(int64_t op, Handle *input, Handle *pointer, Handle *value, int64_t scalar,
+    int64_t tag, const char *schema, int64_t size, int64_t line) {
+  return nex_external_json_at(op,input,pointer,value,scalar,tag,schema,size,line,nullptr);
+}
 static Handle * impl_nex_encode_json_i64(int64_t value,int64_t tag,nexrt::SourceLocation line){
   return nexrt::hostOperation(line,[&]() -> Handle * {return nexrt::hostValue(line,[&]{return nexrt::Value(nexrt::string(nexrt::encodeJSON(nexrt::Value::taggedScalar(value,tag))));});});
 }

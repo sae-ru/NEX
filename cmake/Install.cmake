@@ -18,7 +18,7 @@ install(FILES tests/fixtures/java-int32/Oracle.java tests/fixtures/java-int32/or
 install(FILES tests/fixtures/java-long/Oracle.java tests/fixtures/java-long/oracle.json DESTINATION share/nex/tests/fixtures/java-long)
 install(FILES tests/java_long.py tests/java_long_cases.py tests/support.py tests/standard_library.py
   tests/stdlib_csv_streams.py tests/stdlib_everyday.py tests/stdlib_application.py tests/process_streaming.py
-  tests/nexdoc.py tests/api_find.py tests/native_packages.py tests/registry_search.py DESTINATION share/nex/tests)
+  tests/model_tools.py tests/sdk23.py tests/video_batches.py tests/video_colors.cpp tests/native_tensor.py tests/nexdoc.py tests/api_find.py tests/native_packages.py tests/registry_search.py DESTINATION share/nex/tests)
 install(FILES tests/ieee_numeric.cpp tests/ieee_numeric.py tests/ieee_numeric_cases.py
   tests/ieee_numeric_build.py tests/numeric_release.py DESTINATION share/nex/tests)
 install(DIRECTORY tests/fixtures/java-ieee DESTINATION share/nex/tests/fixtures PATTERN __pycache__ EXCLUDE)
@@ -76,7 +76,7 @@ install(FILES .agents/plugins/marketplace.json
 install(FILES .claude-plugin/marketplace.json
   DESTINATION share/nex/.claude-plugin COMPONENT AgentTools)
 install(FILES tools/nex_sample.py tools/nex_dep.py tools/nex_bindgen.py tools/nex_link.py tools/nex_openapi.py
-  tools/build_native_packages.py tools/nex_registry.py tools/nex_incident.py tools/nex_find.py DESTINATION share/nex/tools)
+  tools/build_native_packages.py tools/nex_registry.py tools/nex_incident.py tools/nex_find.py tools/nex_model.py DESTINATION share/nex/tools)
 install(DIRECTORY registry DESTINATION share/nex FILES_MATCHING PATTERN "*.json")
 install(DIRECTORY packages DESTINATION share/nex FILES_MATCHING
   PATTERN "nex-package.json" PATTERN "*.nex" PATTERN ".nex" EXCLUDE)
@@ -84,6 +84,7 @@ install(FILES tools/ctest_report.py DESTINATION share/nex/tools)
 install(DIRECTORY tools/llm/ DESTINATION share/nex/tools/llm PATTERN __pycache__ EXCLUDE)
 install(FILES tests/task_http_server.py tests/http_file_transfers.py tests/http_realtime.py
   tests/http_file_browser.cjs tests/http_realtime_browser.cjs DESTINATION share/nex/tests)
+install(DIRECTORY tools/tensor DESTINATION share/nex/tools PATTERN __pycache__ EXCLUDE)
 install(DIRECTORY experiments/models/ DESTINATION share/nex/tools/models
   PATTERN __pycache__ EXCLUDE)
 install(DIRECTORY experiments/owned-opencl/ DESTINATION share/nex/tools/owned-opencl

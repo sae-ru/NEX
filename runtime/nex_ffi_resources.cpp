@@ -16,6 +16,10 @@ ExternalResourceType<ForeignResourceObject> ResourceRegistry::type(const std::st
   return impl->types.emplace(std::move(key),ExternalResourceType<ForeignResourceObject>(name,hash)).first->second;
 }
 ResourceByteBudget ResourceRegistry::budget()const{return impl->imageBytes;}
+ResourceContext::ResourceContext(std::shared_ptr<ResourceRegistry> types,ResourceAccess scope,
+    ResourceRegionAuthority actor):registry(std::move(types)),access(std::move(scope)),region(std::move(actor)){
+  if(!registry)throw DataError("E_FFI_GRANT","resource borrow requires a module type registry");
+}
 ResourceContext::ResourceContext(std::shared_ptr<ResourceRegistry> registry,ResourceAccess access,
     ResourceByteBudget hostBytes,std::shared_ptr<void> pin,std::function<bool(const void*)> owns,
     ResourceRegionAuthority region,std::shared_ptr<ResourceExecutor> cleanup)
@@ -25,13 +29,15 @@ ResourceContext::ResourceContext(std::shared_ptr<ResourceRegistry> registry,Reso
 }
 void ResourceContext::check()const{access.check();if(region)region.check();}
 void ResourceContext::callbacks(nex_ffi_resource_factory_v1 factory,nex_ffi_resource_destroy_v1 destroy)const{
-  check();if(!factory||!destroy||!ownsCode(reinterpret_cast<const void*>(factory))||!ownsCode(reinterpret_cast<const void*>(destroy)))
+  check();if(!codePin||!ownsCode||!factory||!destroy||!ownsCode(reinterpret_cast<const void*>(factory))||!ownsCode(reinterpret_cast<const void*>(destroy)))
     throw DataError("E_FFI_TYPE","resource callbacks must belong to the current pinned module snapshot");
 }
 ExternalResource ResourceContext::create(const std::string &name,const std::string &hash,uint64_t bytes,
     nex_ffi_resource_destroy_v1 destroy,const std::function<void(void**,const ResourcePermit&)> &initialize,
     std::span<const ExternalResource> parents)const{
-  check();auto key=registry->type(name,hash);
+  check();
+  if(!codePin)throw DataError("E_FFI_GRANT","borrow-only callback cannot publish resources");
+  auto key=registry->type(name,hash);
   auto factory=[&](const ResourcePermit &permit){
     auto object=std::make_unique<ForeignResourceObject>(destroy);initialize(&object->pointer,permit);
     if(!object->pointer)throw DataError("E_RESOURCE_CLOSED","resource factory returned no native object");
@@ -43,10 +49,13 @@ ExternalResource ResourceContext::create(const std::string &name,const std::stri
   }
   return ExternalResource::makeInAccess(access,key,budgets,bytes,codePin,factory,parents);
 }
-ExternalResourceBorrow ResourceContext::borrow(const ExternalResource &value,const std::string &name,const std::string &hash)const{
-  check();auto type=registry->type(name,hash);return region?value.borrowInRegion(region,type):value.borrow(type);
-}
-void *ResourceContext::pointer(const ExternalResourceBorrow &lease,const std::string &name,const std::string &hash)const{
-  check();return lease.value(registry->type(name,hash)).pointer;
+ExternalResourceBorrow ResourceContext::borrow(const ExternalResource &value,const std::string &name,
+                                              const std::string &hash,void *&pointer)const{
+  check();
+  auto type=registry->type(name,hash);
+  auto lease=region?value.borrowInRegion(region,type):value.borrow(type);
+  check();
+  pointer=lease.value(type).pointer;
+  return lease;
 }
 }

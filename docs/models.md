@@ -1,5 +1,10 @@
 # Named model contract
 
+For SDK 2.3 see [model import, inspection and verification](model-tools.md).
+For SDK 2.2 and newer use the [native tensor provider](tensor.md) for larger models, bounded dynamic batches,
+device memory, DLPack and asynchronous work. Query `model.tensor_provider`.
+The existing `model.session_provider` below keeps its host-byte limits and independent-frame semantics.
+
 Toolchain0.122 provides `std/model.nex`, an ordinary language0.20 library for
 validated named tensor/model requests, explicit precision and provider dispatch.
 Query `nex describe --field model --json` before use. It changes no language

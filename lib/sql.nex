@@ -186,6 +186,12 @@ pub server fn tx_query(transaction: Transaction, statement: str, params: list<Va
   return sql_tx_read(transaction, statement, params, timeout_ms);
 }
 
+/// Execute a PostgreSQL INSERT, UPDATE or DELETE with RETURNING in an open transaction.
+/// Use one parameterized statement without a trailing semicolon. The caller commits or rolls back.
+pub server fn postgres_returning(transaction: Transaction, statement: str, params: list<Value>, timeout_ms: i64) -> result<list<list<Column>>> !{task, db} {
+  return tx_query(transaction, "WITH nex_changed AS (" + statement + ") SELECT * FROM nex_changed", params, timeout_ms);
+}
+
 /// Apply one statement within the transaction. An execution failure aborts the transaction.
 pub server fn tx_execute(transaction: Transaction, statement: str, params: list<Value>, timeout_ms: i64) -> result<i64> !{task, db} {
   return sql_tx_write(transaction, statement, params, timeout_ms);

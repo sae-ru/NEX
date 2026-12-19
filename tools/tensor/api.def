@@ -1,0 +1,121 @@
+# feature | method | parameters | result
+base|full_f32|shape: list<i64>, value: f64|Tensor
+base|assign|costs: Tensor, maximum: f64|Tensor
+base|zeros|shape: list<i64>, dtype: str|Tensor
+base|from_bytes|data: bytes, shape: list<i64>, dtype: str|Tensor
+base|view_bytes|data: bytes, shape: list<i64>, dtype: str|Tensor
+base|as_bytes|value: Tensor|bytes
+base|read|value: Tensor, offset: i64, count: i64|bytes
+base|narrow|value: Tensor, axis: i64, start: i64, count: i64, step: i64|Tensor
+base|shape|value: Tensor|list<i64>
+base|strides|value: Tensor|list<i64>
+base|dtype|value: Tensor|str
+base|device|value: Tensor|str
+base|ready|value: Tensor|bool
+base|wait|value: Tensor|bool
+base|metrics||list<i64>
+base|telemetry||list<i64>
+base|alias|value: Tensor|Tensor
+base|payload_size|payload: Payload|i64
+base|payload_read|payload: Payload, offset: i64, count: i64|bytes
+base|payload_tensor|payload: Payload, shape: list<i64>, dtype: str|Tensor
+http|http_open|path: str, maximum: i64, timeout_ms: i64|Download
+http|s3_open|key: str, maximum: i64, timeout_ms: i64|Download
+http|stream_next|download: Download, maximum: i64|bytes
+http|stream_cancel|download: Download|bool
+http|milvus_upsert|collection: str, id: i64, vector: list<f64>, timeout_ms: i64|bool
+http|milvus_search|collection: str, vector: list<f64>, count: i64, timeout_ms: i64|Hits
+http|hit_ids|matches: Hits|list<i64>
+http|hit_distances|matches: Hits|list<f64>
+http|status|payload: Payload|i64
+http|response_header|payload: Payload, key: str|str
+http|http_request|method: str, path: str, data: bytes, maximum: i64, timeout_ms: i64|Payload
+http|s3|method: str, key: str, data: bytes, first: i64, last: i64, maximum: i64, timeout_ms: i64|Payload
+http|milvus|operation: str, body: bytes, maximum: i64, timeout_ms: i64|Payload
+valkey|kv_get|key: str, maximum: i64, timeout_ms: i64|Payload
+valkey|kv_set_tensor|key: str, value: Tensor, ttl_ms: i64, timeout_ms: i64|bool
+http|s3_put_tensor|key: str, value: Tensor, timeout_ms: i64|Payload
+valkey|kv_set|key: str, value: bytes, ttl_ms: i64, timeout_ms: i64|bool
+opencv|decode_payload|payload: Payload|Tensor
+cuda|trim_gpu||i64
+cuda|upload|value: Tensor, gpu: i64, stream: i64|Tensor
+cuda|download|value: Tensor, stream: i64|Tensor
+cuda|gemm|left: Tensor, right: Tensor, stream: i64|Tensor
+cuda|relu|value: Tensor, stream: i64|Tensor
+ort|sha256|value: Tensor|str
+ort|open_onnx|alias: str, backend: str, device: i64, max_batch: i64|Session
+ort|infer_async|session: Session, inputs: list<Tensor>|Pending
+ort|completed|job: Pending|bool
+ort|cancel|job: Pending|bool
+ort|collect|job: Pending, timeout_ms: i64|Outputs
+ort|infer|session: Session, inputs: list<Tensor>|Outputs
+outputs|output|outputs: Outputs, index: i64|Tensor
+ort|port_name|session: Session, is_input: bool, index: i64|str
+ort|prepare|session: Session, inputs: list<Tensor>|Plan
+ort|prepare_shaped|session: Session, inputs: list<Tensor>, shapes: list<list<i64>>|Plan
+ort|execute|plan: Plan|bool
+ort|engine_ns|plan: Plan|i64
+ort|execute_with|plan: Plan, inputs: list<Tensor>|bool
+ort|backend|session: Session|str
+ort|port_count|session: Session, is_input: bool|i64
+ort|port_shape|session: Session, is_input: bool, index: i64|list<i64>
+ort|port_dtype|session: Session, is_input: bool, index: i64|str
+ort|snapshot|plan: Plan, index: i64|Tensor
+outputs|output_count|outputs: Outputs|i64
+opencv|decode|encoded: bytes|Tensor
+opencv|jpeg|image: Tensor, quality: i64|Tensor
+opencv|color|image: Tensor, conversion: str|Tensor
+opencv|resize|image: Tensor, height: i64, width: i64, interpolation: str|Tensor
+opencv|pad|image: Tensor, borders: list<i64>, bgr: list<i64>|Tensor
+opencv|normalize|image: Tensor, layout: str, mean: list<f64>, scale: list<f64>|Tensor
+opencv|warp|image: Tensor, matrix: list<f64>, height: i64, width: i64|Tensor
+opencv|laplacian|image: Tensor|Tensor
+opencv|histogram|image: Tensor, channel: i64, bins: i64|Tensor
+opencv|statistics|image: Tensor|Tensor
+opencv|blend|image: Tensor, other: Tensor, alpha: f64|Tensor
+opencv|rectangle|image: Tensor, box: list<i64>, bgr: list<i64>|Tensor
+opencv|matmul|left: Tensor, right: Tensor|Tensor
+opencv|svd|matrix: Tensor, part: str|Tensor
+nvdec|next_cuda_rgb|video: Video, height: i64, width: i64, stream: i64|Tensor
+ffmpeg|open_video|alias: str, timeout_ms: i64|Video
+ffmpeg|open_nvdec|alias: str, timeout_ms: i64|Video
+ffmpeg|open_video_tensor|data: Tensor, stream: i64, timeout_ms: i64, gpu: bool|Video
+ffmpeg|open_rtsp|source: str, stream: i64, timeout_ms: i64, gpu: bool|Video
+ffmpeg|next_frame|video: Video|Tensor
+ffmpeg|video_timing|video: Video|list<i64>
+ffmpeg|rewind_video|video: Video|bool
+ffmpeg|cancel_video|video: Video|bool
+ffmpeg|pts_us|video: Video|i64
+ffmpeg|open_video_backend|alias: str, timeout_ms: i64, backend: str|Video
+ffmpeg|open_tensor_backend|data: Tensor, stream: i64, timeout_ms: i64, backend: str|Video
+ffmpeg|open_rtsp_backend|source: str, stream: i64, timeout_ms: i64, backend: str|Video
+ffmpeg|seek_us|video: Video, offset_us: i64|i64
+ffmpeg|frames_at|video: Video, offsets_us: list<i64>|VideoBatch
+ffmpeg|frames_at_jpeg|video: Video, offsets_us: list<i64>, qscale: i64|VideoBatch
+ffmpeg|decode_batch|video: Video, maximum: i64|VideoBatch
+ffmpeg|video_batch_size|batch: VideoBatch|i64
+ffmpeg|video_batch_pts|batch: VideoBatch|list<i64>
+ffmpeg|video_batch_frame|batch: VideoBatch, index: i64|Tensor
+ffmpeg|video_batch_hashes|batch: VideoBatch|list<str>
+ffmpeg|jpeg_frame|frame: Tensor, qscale: i64|Tensor
+ffmpeg|video_stats|video: Video|list<i64>
+ffmpeg|video_cache|max_entries: i64, max_bytes: i64|VideoCache
+ffmpeg|open_cached_video|cache: VideoCache, alias: str, timeout_ms: i64, backend: str|Video
+ffmpeg|open_cached_tensor|cache: VideoCache, data: Tensor, stream: i64, timeout_ms: i64, backend: str|Video
+ffmpeg|video_cache_stats|cache: VideoCache|list<i64>
+ffmpeg|trim_video_cache|cache: VideoCache|i64
+ffmpeg|frames_at_async|video: Video, offsets_us: list<i64>, qscale: i64|VideoJob
+ffmpeg|decode_batch_async|video: Video, maximum: i64|VideoJob
+ffmpeg|video_ready|job: VideoJob|bool
+ffmpeg|video_collect|job: VideoJob, timeout_ms: i64|VideoBatch
+ffmpeg|video_cancel_job|job: VideoJob|bool
+ffmpeg|encode_video|batch: VideoBatch, encoder: str, fps: i64, bitrate: i64|Tensor
+nvjpeg|nvjpeg_encode|image: Tensor, quality: i64, stream: i64|Tensor
+nvjpeg|nvjpeg_decode|data: Tensor, stream: i64|Tensor
+torch|open_torch|alias: str, device: i64|Torch
+torch|forward|session: Torch, value: Tensor|Tensor
+torch|forward_many|session: Torch, inputs: list<Tensor>|Outputs
+weights|load_weight|alias: str, key: str|Tensor
+rknn|open_rknn|alias: str|Rockchip
+rknn|npu_input|session: Rockchip, value: Tensor|Tensor
+rknn|predict|session: Rockchip, value: Tensor|Tensor

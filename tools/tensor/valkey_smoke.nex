@@ -1,0 +1,21 @@
+module kv_smoke;
+import "./tensor.nex" as t;
+
+server fn main() -> unit !{ffi, io} {
+  assert(error_code(t::kv_get("missing", 128, 3000)) == "E_VALKEY_MISSING");
+  assert(unwrap(t::kv_set("empty", utf8_bytes(""), 30000, 3000)));
+  let empty = unwrap(t::kv_get("empty", 0, 3000));
+  assert(unwrap(t::payload_size(empty)) == 0);
+  let x = unwrap(t::full_f32([4194304], 1.0));
+  assert(unwrap(t::kv_set_tensor("data", x, 30000, 5000)));
+  assert(error_code(t::kv_get("data", 16777215, 5000)) == "E_VALKEY_LIMIT");
+  let value = unwrap(t::kv_get("data", 16777216, 5000));
+  let y = unwrap(t::payload_tensor(value, [4194304], "f32"));
+  assert(resource_close(value));
+  assert(unwrap(t::shape(y)) == [4194304]);
+  assert(unwrap(t::read(y, 16777208, 8)) == unwrap(t::read(x, 0, 8)));
+  let second = unwrap(t::kv_get("data", 16777216, 5000));
+  assert(unwrap(t::payload_size(second)) == 16777216);
+  assert(!is_ok(t::kv_set_tensor("large", unwrap(t::zeros([4194305], "i32")), 0, 5000)));
+  print("valkey OK");
+}

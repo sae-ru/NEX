@@ -1,0 +1,24 @@
+module video_probe;
+import "./tensor.nex" as t;
+
+server fn main() -> unit !{ffi, io} {
+  let v = unwrap(t::open_video("sample.mp4", 3000));
+  var i = 0;
+  while i < 12 {
+    let frame = unwrap(t::next_frame(v));
+    assert(unwrap(t::shape(frame)) == [96, 128, 3]);
+    assert(unwrap(t::pts_us(v)) == i * 100000);
+    assert(resource_close(frame));
+    i = i + 1;
+  }
+  assert(error_code(t::next_frame(v)) == "E_VIDEO_EOF");
+  assert(unwrap(t::rewind_video(v)));
+  let first = unwrap(t::next_frame(v));
+  assert(unwrap(t::video_timing(v))[1] == 0);
+  assert(unwrap(t::cancel_video(v)));
+  assert(!unwrap(t::cancel_video(v)));
+  assert(error_code(t::next_frame(v)) == "E_VIDEO_CANCELLED");
+  assert(error_code(t::open_rtsp("invalid-alias", -1, 3000, false)) == "E_VIDEO_SOURCE");
+  assert(resource_close(v));
+  print("ffmpeg OK");
+}

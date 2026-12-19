@@ -1,5 +1,9 @@
 # Checked source standard library
 
+SDK 2.3 adds [external JSON](external-json.md). Use `std/json.nex` for
+numeric IDs, projection, optional fields and JSON Pointer on servers.
+`decode_json<T>` retains the exact NEX wire contract.
+
 SDK 2.1 adds [mutable vectors, deques and maps](dense.md#mutable-collections)
 for user types and [direct file windows](files.md#direct-file-windows).
 See also [checked fixed-width arithmetic and arrays](language.md#fixed-widths-and-arrays-in-the-20-development-sdk)

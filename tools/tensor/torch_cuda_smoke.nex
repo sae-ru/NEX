@@ -1,0 +1,26 @@
+module native_bridge;
+import "./tensor.nex" as t;
+
+// Test fixture multiplies each position by its one-based index.
+server fn main() -> unit !{ffi, io} {
+  let model = unwrap(t::open_torch("model.pt", 0));
+  let cpu = unwrap(t::full_f32([3, 2], 2.0));
+  let x = unwrap(t::upload(cpu, 0, 1));
+  let y = unwrap(t::forward(model, x));
+  assert(unwrap(t::device(y)) == "cuda:0");
+  assert(resource_close(model));
+  assert(resource_close(x));
+  let result = unwrap(t::relu(y, 2));
+  assert(resource_close(y));
+  let counts = unwrap(t::metrics());
+  assert(counts[3] == 0);
+  assert(counts[4] == 24);
+  assert(counts[5] == 0);
+  let z = unwrap(t::download(result, 0));
+  assert(resource_close(result));
+  assert(unwrap(t::wait(z)));
+  let last = unwrap(t::full_f32([1], 12.0));
+  assert(unwrap(t::read(z, 20, 4)) == unwrap(t::read(last, 0, 4)));
+  assert(unwrap(t::metrics())[5] == 24);
+  print("CUDA DLPack LibTorch cuDNN OK");
+}

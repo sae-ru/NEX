@@ -1,0 +1,33 @@
+module graph_probe;
+import "./tensor.nex" as t;
+
+server fn main() -> unit !{ffi, io} {
+  // Use the same cache root for two different static shapes.
+  let first_model = unwrap(t::open_onnx("frame.onnx", "tensorrt", 0, 1));
+  let frame = unwrap(t::upload(unwrap(t::full_f32([1, 3, 640, 640], 1.0)), 0, 0));
+  let response = unwrap(t::infer(first_model, [frame]));
+  assert(unwrap(t::shape(unwrap(t::output(response, 0)))) == [1, 4, 320, 320]);
+  assert(resource_close(response));
+  assert(resource_close(first_model));
+  let model = unwrap(t::open_onnx("fixed.onnx", "tensorrt_graph", 0, 8));
+  let ones = unwrap(t::upload(unwrap(t::full_f32([8, 3, 640, 640], 1.0)), 0, 1));
+  let zeros = unwrap(t::upload(unwrap(t::zeros([8, 3, 640, 640], "f32")), 0, 2));
+  let plan = unwrap(t::prepare(model, [ones]));
+  assert(!is_ok(t::prepare(model, [ones])));
+  assert(!is_ok(t::infer(model, [ones])));
+  assert(unwrap(t::execute(plan)));
+  assert(unwrap(t::execute(plan)));
+  let first = unwrap(t::sha256(unwrap(t::snapshot(plan, 0))));
+  assert(unwrap(t::execute_with(plan, [zeros])));
+  let blank = unwrap(t::zeros([8, 4, 320, 320], "f32"));
+  assert(unwrap(t::sha256(unwrap(t::snapshot(plan, 0)))) == unwrap(t::sha256(blank)));
+  assert(unwrap(t::execute_with(plan, [ones])));
+  assert(first == unwrap(t::sha256(unwrap(t::snapshot(plan, 0)))));
+  assert(first != unwrap(t::sha256(blank)));
+  assert(unwrap(t::telemetry())[18] >= 117964800);
+  let normal = unwrap(t::open_onnx("fixed.onnx", "tensorrt", 0, 8));
+  let expected = unwrap(t::output(unwrap(t::infer(normal, [ones])), 0));
+  let host = unwrap(t::download(expected, 1));
+  assert(first == unwrap(t::sha256(host)));
+  print("TensorRT graph replay and changed inputs OK");
+}

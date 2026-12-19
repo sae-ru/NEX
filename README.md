@@ -12,6 +12,8 @@
 
 **SDK 2.1.0 · language 0.30 · agent tools 0.1.18.** Find a library by task, pin its version and test the application before shipping. [Packages and OpenAPI](docs/native-packages.md) · [Checks](docs/sdk-2.1-checks.md) · [Codex experiment](experiments/quality/codex-native-packages/README.md)
 
+**SDK 2.4 development** · [Batched video decoding](docs/video.md) · [50-frame comparison](docs/sdk-2.4-checks.md) · [External JSON](docs/external-json.md) · [JetStream without Python](docs/dependency-clients.md#jetstream) · [Model import and verification](docs/model-tools.md) · [Native tensors, ONNX Runtime, OpenCV, GPU and NPU](docs/tensor.md) · [Tensor measurements](docs/sdk-2.2-checks.md). The downloads above are the stable SDK 2.1.
+
 [Dense arrays and SIMD](docs/dense.md) · [ONNX, RKNN and PyTorch inference](docs/models.md#reusable-model-sessions) · [CPU, Metal and CUDA measurements](docs/nex-2.0.md)
 
 ## Run your first NEX program
@@ -199,7 +201,7 @@ platform acceptance.
 
 ## Development status
 
-The compiler in `main` reports **toolchain 2.1.0 / language 0.30 / task ABIs 7/8**.
+The development build reports **toolchain 2.4.0 / language 0.30 / task ABIs 7/8**.
 All ordinary projects use 0.30. Retained 0.28 and 0.29 graphs can be inspected
 and explicitly migrated. **SDK 2.1.0** is available for macOS ARM64, Windows x64,
 Linux x86-64 and Linux ARM64. [Download the SDK](https://github.com/sae-ru/NEX/releases/tag/v2.1.0) · [Migration guide](docs/compatibility.md#archived-source-and-the-physical-projection)

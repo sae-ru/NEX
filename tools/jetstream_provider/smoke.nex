@@ -1,0 +1,45 @@
+module queue_smoke;
+import "./bindings.nex" as js;
+import "std/json.nex" as json;
+
+struct Job {
+  id: i64;
+}
+
+server fn main() -> unit !{ffi, io} {
+  let info = unwrap(js::consumer_raw("local", "SDK", "worker", "jobs", "add", 3000, 3, 16, 5000));
+  assert(info[3] == 3000 && info[4] == 3 && info[5] == 16);
+  let message = utf8_bytes("{\"id\":9007199254740993,\"note\":\"batch\"}");
+  let headers = ["X-Test", "hello"];
+  let first = unwrap(js::publish_headers_raw("local", "jobs", "one", message, 5000, headers));
+  let duplicate = unwrap(js::publish_headers_raw("local", "jobs", "one", message, 5000, headers));
+  assert(first[0] == duplicate[0] && first[1] == 0 && duplicate[1] == 1);
+  let second = unwrap(js::publish_headers_raw("local", "jobs", "two", message, 5000, headers));
+  let batch = unwrap(js::fetch_raw("local", "SDK", "worker", 5000, 2));
+  assert(unwrap(js::count_raw(batch)) == 2);
+  assert(unwrap(js::payload_at_raw(batch, 0)) == message);
+  let job = unwrap(json::decode_bytes<Job>(unwrap(js::payload_at_raw(batch, 0))));
+  assert(job.id == 9007199254740993);
+  assert(unwrap(json::encode(job)) == "{\"id\":9007199254740993}");
+  assert(unwrap(js::metadata_raw(batch, 1))[0] == second[0]);
+  assert(unwrap(js::header_raw(batch, 0, "X-Test")) == "hello");
+  assert(unwrap(js::settle_raw(batch, 0, "progress", 0, 5000)));
+  assert(unwrap(js::settle_raw(batch, 0, "ack", 0, 5000)));
+  assert(unwrap(js::settle_raw(batch, 1, "nak", 20, 5000)));
+  assert(resource_close(batch));
+  let retry = unwrap(js::fetch_raw("local", "SDK", "worker", 5000, 1));
+  let meta = unwrap(js::metadata_raw(retry, 0));
+  assert(meta[0] == second[0] && meta[2] == 2);
+  assert(unwrap(js::settle_raw(retry, 0, "term", 0, 5000)));
+  assert(resource_close(retry));
+  let changed = unwrap(js::consumer_raw("local", "SDK", "worker", "jobs", "update", 4000, 3, 16, 5000));
+  assert(changed[3] == 4000);
+  assert(unwrap(js::kv_create_raw("local", "sdk", 5000, 256, 5000)));
+  let rev = unwrap(js::kv_write_raw("local", "sdk", "a", message, 0, 5000));
+  assert(unwrap(js::kv_revision_raw("local", "sdk", "a", 5000)) == rev);
+  assert(unwrap(js::kv_read_raw("local", "sdk", "a", rev, 5000)) == message);
+  assert(unwrap(js::kv_write_raw("local", "sdk", "a", message, rev, 5000)) > rev);
+  assert(!is_ok(js::kv_write_raw("local", "sdk", "a", message, rev, 5000)));
+  assert(error_code(js::fetch_raw("local", "SDK", "worker", 450, 1)) == "E_JETSTREAM_TIMEOUT");
+  print("JetStream OK");
+}

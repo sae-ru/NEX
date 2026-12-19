@@ -1,5 +1,14 @@
 # NEX project license
 
+## Optional tensor adapters
+
+The [DLPack v1.1 header](https://github.com/dmlc/dlpack/blob/v1.1/include/dlpack/dlpack.h)
+is distributed with its [Apache 2.0 license](tools/tensor/dlpack/LICENSE).
+The optional drivers link to operator-supplied runtimes, codecs and SDKs.
+No models or vendor runtimes are included with the tensor provider source.
+Keep the corresponding upstream notices when distributing compiled modules
+and their dependencies. The Valkey build also includes the supplied hiredis license.
+
 NEX-authored code and documentation are licensed under the [MIT License](LICENSE).
 The components listed below retain their original licenses, copyright notices
 and redistribution conditions. The project license does not replace those terms.

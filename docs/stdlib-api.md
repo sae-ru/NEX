@@ -36,6 +36,7 @@ Generated from checked SDK sources with `nex doc --kind stdlib`. See [NEXDoc](ne
 - [`std::integers`](#stdintegers)
 - [`std::java_int`](#stdjava_int)
 - [`std::java_long`](#stdjava_long)
+- [`std::json`](#stdjson)
 - [`std::lifo`](#stdlifo)
 - [`std::lists`](#stdlists)
 - [`std::log`](#stdlog)
@@ -5788,6 +5789,92 @@ pub fn unsigned_shift_right(value: Int64, amount: i64) -> Int64
 
 [Source `@std/java_long.nex:159`](../lib/java_long.nex#L159)
 
+## `std::json`
+
+External JSON for service and file boundaries. NEX wire encoding is unchanged.
+
+Import from `std/json.nex`.
+
+### `std::json::decode`
+
+```nex
+pub server fn decode<T: wire>(text: str) -> result<T>
+```
+
+Read a typed projection. Unknown record fields are ignored, missing Option fields are None.
+
+[Source `@std/json.nex:5`](../lib/json.nex#L5)
+
+### `std::json::decode_bytes`
+
+```nex
+pub server fn decode_bytes<T: wire>(data: bytes) -> result<T>
+```
+
+Parse directly from the UTF-8 input buffer.
+
+[Source `@std/json.nex:10`](../lib/json.nex#L10)
+
+### `std::json::encode`
+
+```nex
+pub server fn encode<T: wire>(value: T) -> result<str>
+```
+
+Emit JSON numbers for integers and null or the contained value for Option.
+
+[Source `@std/json.nex:15`](../lib/json.nex#L15)
+
+### `std::json::get`
+
+```nex
+pub server fn get<T: wire>(text: str, pointer: str) -> result<T>
+```
+
+Read a typed value at a pointer.
+
+[Source `@std/json.nex:35`](../lib/json.nex#L35)
+
+### `std::json::get_or`
+
+```nex
+pub server fn get_or<T: wire>(text: str, pointer: str, fallback: T) -> result<T>
+```
+
+Use the supplied default only for absent paths or explicit null.
+
+[Source `@std/json.nex:40`](../lib/json.nex#L40)
+
+### `std::json::keys`
+
+```nex
+pub server fn keys(text: str, pointer: str) -> result<list<str>>
+```
+
+List object keys at a pointer.
+
+[Source `@std/json.nex:30`](../lib/json.nex#L30)
+
+### `std::json::kind`
+
+```nex
+pub server fn kind(text: str, pointer: str) -> result<str>
+```
+
+Inspect the JSON kind at a pointer without a schema.
+
+[Source `@std/json.nex:25`](../lib/json.nex#L25)
+
+### `std::json::select`
+
+```nex
+pub server fn select(text: str, pointer: str) -> result<str>
+```
+
+Select JSON by RFC 6901 pointer. An empty pointer selects the entire document.
+
+[Source `@std/json.nex:20`](../lib/json.nex#L20)
+
 ## `std::lifo`
 
 Import from `std/lifo.nex`.
@@ -8805,7 +8892,7 @@ pub server fn close_cursor(cursor: Cursor, timeout_ms: i64) -> result<bool> !{ta
 
 Release a cursor early. Its task scope also releases abandoned cursors.
 
-[Source `@std/sql.nex:215`](../lib/sql.nex#L215)
+[Source `@std/sql.nex:221`](../lib/sql.nex#L221)
 
 ### `std::sql::column`
 
@@ -8825,7 +8912,7 @@ pub server fn commit(transaction: Transaction, timeout_ms: i64) -> result<bool> 
 
 Commit and release the transaction.
 
-[Source `@std/sql.nex:195`](../lib/sql.nex#L195)
+[Source `@std/sql.nex:201`](../lib/sql.nex#L201)
 
 ### `std::sql::cursor_next`
 
@@ -8835,7 +8922,7 @@ pub server fn cursor_next(cursor: Cursor, maximum: i64, timeout_ms: i64) -> resu
 
 Read 1..128 rows at a time. An empty list marks the end of the stream.
 
-[Source `@std/sql.nex:210`](../lib/sql.nex#L210)
+[Source `@std/sql.nex:216`](../lib/sql.nex#L216)
 
 ### `std::sql::decode_rows`
 
@@ -8875,7 +8962,7 @@ pub server fn open_cursor(database: Database, statement: str, params: list<Value
 
 Start one parameterized read-only query and retain its incremental reader.
 
-[Source `@std/sql.nex:205`](../lib/sql.nex#L205)
+[Source `@std/sql.nex:211`](../lib/sql.nex#L211)
 
 ### `std::sql::postgres_execute`
 
@@ -8937,6 +9024,17 @@ Run one read-only PostgreSQL query on the task I/O pool, with a deadline in mill
 
 [Source `@std/sql.nex:143`](../lib/sql.nex#L143)
 
+### `std::sql::postgres_returning`
+
+```nex
+pub server fn postgres_returning(transaction: Transaction, statement: str, params: list<Value>, timeout_ms: i64) -> result<list<list<Column>>> !{task, db}
+```
+
+Execute a PostgreSQL INSERT, UPDATE or DELETE with RETURNING in an open transaction.
+Use one parameterized statement without a trailing semicolon. The caller commits or rolls back.
+
+[Source `@std/sql.nex:191`](../lib/sql.nex#L191)
+
 ### `std::sql::real`
 
 ```nex
@@ -8955,7 +9053,7 @@ pub server fn rollback(transaction: Transaction, timeout_ms: i64) -> result<bool
 
 Roll back and release the transaction.
 
-[Source `@std/sql.nex:200`](../lib/sql.nex#L200)
+[Source `@std/sql.nex:206`](../lib/sql.nex#L206)
 
 ### `std::sql::sqlite_execute`
 
@@ -9035,7 +9133,7 @@ pub server fn tx_execute(transaction: Transaction, statement: str, params: list<
 
 Apply one statement within the transaction. An execution failure aborts the transaction.
 
-[Source `@std/sql.nex:190`](../lib/sql.nex#L190)
+[Source `@std/sql.nex:196`](../lib/sql.nex#L196)
 
 ### `std::sql::tx_query`
 

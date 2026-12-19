@@ -93,10 +93,16 @@ struct State {
   CallRefs refs;
   std::shared_ptr<TypedContext> types;
   std::shared_ptr<ResourceContext> resources;
+  ExternalResourceBorrow firstBorrow;
+  bool hasBorrow=false;
   std::vector<ExternalResourceBorrow> borrows;
   std::map<const Data*,Value> borrowedBytes;
   Value singleArgument;
   std::vector<Value> arguments;
+  // Most resource calls touch a single type token. Avoid allocating two
+  // map nodes on the hot path and keep the same per-call identity rules.
+  nex_ffi_type firstToken=0;
+  size_t firstIndex=0;
   std::map<nex_ffi_type,size_t> typeRefs;
   std::map<size_t,nex_ffi_type> typeTokens;
   std::function<void()> poll;
@@ -110,10 +116,13 @@ struct State {
   Value read(nex_ffi_ref ref) const {return entry(ref).value;}
   TypedContext &typed(){require(bool(types),NEX_FFI_TYPE);return *types;}
   nex_ffi_type typeToken(size_t index){
-    typed();auto i=typeTokens.find(index);if(i!=typeTokens.end())return i->second;
-    require(typeTokens.size()<4096,NEX_FFI_LIMIT);auto ref=token();typeRefs.emplace(ref,index);try{typeTokens.emplace(index,ref);}catch(...){typeRefs.erase(ref);throw;}return ref;
+    typed();
+    if(!firstToken){firstIndex=index;firstToken=token();return firstToken;}
+    if(firstIndex==index)return firstToken;
+    auto i=typeTokens.find(index);if(i!=typeTokens.end())return i->second;
+    require(typeTokens.size()<4095,NEX_FFI_LIMIT);auto ref=token();typeRefs.emplace(ref,index);try{typeTokens.emplace(index,ref);}catch(...){typeRefs.erase(ref);throw;}return ref;
   }
-  size_t type(nex_ffi_type ref){typed();auto i=typeRefs.find(ref);require(i!=typeRefs.end(),NEX_FFI_REF);return i->second;}
+  size_t type(nex_ffi_type ref){typed();if(firstToken && ref==firstToken)return firstIndex;auto i=typeRefs.find(ref);require(i!=typeRefs.end(),NEX_FFI_REF);return i->second;}
   nex_ffi_ref add(Value value,unsigned depth=0){
     (void)kind(value);require(refs.size()<limits.references&&depth<=128,NEX_FFI_LIMIT);
     auto ref=token();refs.emplace(ref,Entry{std::move(value),depth});return ref;
@@ -149,7 +158,7 @@ struct Registration {
     {std::lock_guard lock(r.mutex);auto i=r.calls.find(id);if(i!=r.calls.end()){retained=std::move(i->second);r.calls.erase(i);}}
     // Lookups on other threads can retain State, but never read these owner-only
     // fields. Release payloads and callback targets on the invoking thread.
-    if(retained){retained->refs.clear();retained->singleArgument={};retained->arguments.clear();retained->borrows.clear();retained->borrowedBytes.clear();retained->resources.reset();retained->types.reset();retained->poll={};retained->hostTrap={};}
+    if(retained){retained->refs.clear();retained->singleArgument={};retained->arguments.clear();retained->firstBorrow={};retained->borrows.clear();retained->borrowedBytes.clear();retained->resources.reset();retained->types.reset();retained->poll={};retained->hostTrap={};}
   }
 };
 template<class F> nex_ffi_status guarded(nex_ffi_call call,F body) noexcept {
@@ -317,18 +326,56 @@ nex_ffi_status resourceCreate(nex_ffi_call c,nex_ffi_type t,uint64_t bytes,nex_f
 }
 nex_ffi_status resourceBorrow(nex_ffi_call c,nex_ffi_ref r,nex_ffi_type t,void **o)noexcept{return guarded(c,[&](State &s){
   output(o);auto [name,identity]=s.typed().resource(s.type(t));
-  require(bool(s.resources),NEX_FFI_TYPE);require(s.borrows.size()<s.limits.references,NEX_FFI_LIMIT);
-  s.hostPoll();auto value=resource(s,r);
+  require(bool(s.resources),NEX_FFI_TYPE);
+  require(s.borrows.size()+unsigned(s.hasBorrow)<s.limits.references,NEX_FFI_LIMIT);
+  s.hostPoll();
+  const auto &value=resource(s,r);
   require(value.typeName()==name&&value.typeHash()==identity,NEX_FFI_TYPE);
-  auto lease=s.resources->borrow(value,name,identity);auto pointer=s.resources->pointer(lease,name,identity);
+  void *pointer=nullptr;
+  auto lease=s.resources->borrow(value,name,identity,pointer);
   // Native pointers last through this call even after release(ref), alias close,
   // request cancellation or catalogue revocation. The API grants no later use.
-  s.borrows.push_back(std::move(lease));s.hostPoll();*o=pointer;
+  if(!s.hasBorrow){
+    s.firstBorrow=std::move(lease);
+    s.hasBorrow=true;
+  }else s.borrows.push_back(std::move(lease));
+  s.hostPoll();*o=pointer;
 });}
 nex_ffi_status resourceClose(nex_ffi_call c,nex_ffi_ref r,uint32_t *o)noexcept{return guarded(c,[&](State &s){output(o);s.hostPoll();auto value=resource(s,r);*o=value.close()?1:0;});}
 nex_ffi_status resourceIsOpen(nex_ffi_call c,nex_ffi_ref r,uint32_t *o)noexcept{return guarded(c,[&](State &s){output(o);*o=resource(s,r).isOpen()?1:0;});}
 nex_ffi_status resourceIdentity(nex_ffi_call c,nex_ffi_ref r,uint64_t *o)noexcept{return guarded(c,[&](State &s){output(o);*o=resource(s,r).identity();});}
-const nex_ffi_api_v1 api={NEX_FFI_ABI_V1,uint32_t(sizeof(nex_ffi_api_v1)),getKind,getI64,getF64,getBool,byteSize,copyBytes,childCount,child,labelSize,copyLabel,identity,makeI64,makeF64,makeBool,makeString,makeBytes,makeList,makeSuccess,makeFailure,retain,release,poll,argumentType,resultType,typeKind,typeChildCount,typeChild,typeVariantCount,makeNominal,signatureSize,copySignature,resourceCreate,resourceBorrow,resourceClose,resourceIsOpen,resourceIdentity,resourceCreateWithParents,raiseTrap,borrowBytes};
+nex_ffi_status pinBytes(nex_ffi_call c,nex_ffi_ref r,uint64_t off,uint64_t length,
+                        nex_ffi_bytes_pin_v1 *out)noexcept{
+  return guarded(c,[&](State &s){
+    output(out);
+    const auto &v=s.entry(r).value;
+    require(kind(v)==NEX_FFI_BYTES,NEX_FFI_TYPE);
+    const auto &buf=byteBuffer(v.object);
+    auto span=buf.view();
+    require(off<=span.size()&&length<=span.size()-off,NEX_FFI_BOUNDS);
+    auto *owner=length?new ByteBuffer(buf):nullptr;
+    *out={length?span.data()+off:nullptr,length,owner,
+          [](void *p)noexcept{delete static_cast<ByteBuffer*>(p);}};
+  });
+}
+nex_ffi_status resourceBytes(nex_ffi_call c,nex_ffi_ref r,nex_ffi_type t,
+                             const uint8_t *data,uint64_t length,nex_ffi_ref *out)noexcept{
+  return guarded(c,[&](State &s){
+    output(out);
+    require(bool(s.resources),NEX_FFI_TYPE);
+    require(data||!length,NEX_FFI_ARGUMENT);
+    require(length<=(UINT64_C(1)<<30),NEX_FFI_LIMIT);
+    auto [name,hash]=s.typed().resource(s.type(t));
+    s.hostPoll();
+    const auto &v=resource(s,r);
+    require(v.typeName()==name&&v.typeHash()==hash,NEX_FFI_TYPE);
+    void *ignored=nullptr;
+    auto lease=std::make_shared<ExternalResourceBorrow>(s.resources->borrow(v,name,hash,ignored));
+    auto buffer=ByteBuffer::sharedSpan(std::shared_ptr<const uint8_t>(lease,data),length);
+    *out=s.add(Value(bytes(std::move(buffer))));
+  });
+}
+const nex_ffi_api_v1 api={NEX_FFI_ABI_V1,uint32_t(sizeof(nex_ffi_api_v1)),getKind,getI64,getF64,getBool,byteSize,copyBytes,childCount,child,labelSize,copyLabel,identity,makeI64,makeF64,makeBool,makeString,makeBytes,makeList,makeSuccess,makeFailure,retain,release,poll,argumentType,resultType,typeKind,typeChildCount,typeChild,typeVariantCount,makeNominal,signatureSize,copySignature,resourceCreate,resourceBorrow,resourceClose,resourceIsOpen,resourceIdentity,resourceCreateWithParents,raiseTrap,borrowBytes,pinBytes,resourceBytes};
 }
 
 extern "C" const nex_ffi_api_v1 *nex_ffi_get_api(uint32_t abi,uint32_t minimum){

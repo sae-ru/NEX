@@ -1,0 +1,42 @@
+/// External JSON for service and file boundaries. NEX wire encoding is unchanged.
+module std::json;
+
+/// Read a typed projection. Unknown record fields are ignored, missing Option fields are None.
+pub server fn decode<T: wire>(text: str) -> result<T> {
+  return read_external_json(text);
+}
+
+/// Parse directly from the UTF-8 input buffer.
+pub server fn decode_bytes<T: wire>(data: bytes) -> result<T> {
+  return read_external_json(data);
+}
+
+/// Emit JSON numbers for integers and null or the contained value for Option.
+pub server fn encode<T: wire>(value: T) -> result<str> {
+  return write_external_json(value);
+}
+
+/// Select JSON by RFC 6901 pointer. An empty pointer selects the entire document.
+pub server fn select(text: str, pointer: str) -> result<str> {
+  return select_external_json(text, pointer, 0);
+}
+
+/// Inspect the JSON kind at a pointer without a schema.
+pub server fn kind(text: str, pointer: str) -> result<str> {
+  return select_external_json(text, pointer, 1);
+}
+
+/// List object keys at a pointer.
+pub server fn keys(text: str, pointer: str) -> result<list<str>> {
+  return select_external_json(text, pointer, 2);
+}
+
+/// Read a typed value at a pointer.
+pub server fn get<T: wire>(text: str, pointer: str) -> result<T> {
+  return read_external_json(text, pointer);
+}
+
+/// Use the supplied default only for absent paths or explicit null.
+pub server fn get_or<T: wire>(text: str, pointer: str, fallback: T) -> result<T> {
+  return read_external_json(text, pointer, fallback);
+}

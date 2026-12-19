@@ -197,13 +197,18 @@ Value invokeScopedForeign(std::string_view description,std::span<const Value> ar
   // A standalone scope fixes its grants and pin. A call still acquires a
   // live lease each time. Request-bound resources and callback hosts must
   // bind in their own domain and preserve the full polling sequence.
-  if(!poll && !resource_detail::requestBinder && !selected->signature.hasResources()){
+  if(!poll && !resource_detail::requestBinder){
     auto function=selected->standalone;
     if(!function.isOpen()){
       function=state->libraries->bind(selected->library,selected->name,selected->signature,
                                       selected->pin,[state]{state->check();});
       selected->standalone=function;
     }
+    // The binding is immutable within this catalogue, but value ownership is
+    // per invocation. Do not cache borrows, domain access or native pointers.
+    if(selected->signature.hasResources())
+      return function.invokeWithResourceScope(arguments,state->resources.access(),
+                                               [state]{state->check();},state->limits.call);
     return function.invoke(arguments,[state]{state->check();},state->limits.call);
   }
   auto checked=[state,poll=std::move(poll)]{state->check();if(poll)poll();state->check();};

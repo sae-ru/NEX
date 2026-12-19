@@ -1,0 +1,6 @@
+{
+  "schema": "nex.jetstream-endpoints/1",
+  "endpoints": {
+    "local": {"url": "nats://nats:4222", "transport": "compose", "pool": 2}
+  }
+}

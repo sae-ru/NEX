@@ -66,7 +66,12 @@ public:
         return candidate->memory;
       }
     }
+#if defined(__cpp_lib_smart_ptr_for_overwrite) && __cpp_lib_smart_ptr_for_overwrite >= 202002L
     return std::make_shared_for_overwrite<uint8_t[]>(count);
+#else
+    // C++20 compilers using libstdc++ 11 still lack the shared array overload.
+    return Memory(new uint8_t[count]);
+#endif
   }
   static ByteBuffer publish(Memory &&block,size_t count){
     if(!count)return {};

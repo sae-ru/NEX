@@ -1,0 +1,54 @@
+module profile_probe;
+import "./tensor.nex" as t;
+
+server fn main() -> unit !{ffi, io} {
+  let s = unwrap(t::open_onnx("large.onnx", "cpu", 0, 8));
+  let other = unwrap(t::open_onnx("conv.onnx", "cpu", 0, 8));
+  assert(unwrap(t::backend(s)) == "cpu");
+  assert(unwrap(t::port_count(s, true)) == 1);
+  assert(unwrap(t::port_name(s, false, 0)) == "output");
+  assert(unwrap(t::port_shape(s, true, 0)) == [-1, 3, 640, 640]);
+  assert(unwrap(t::port_dtype(s, false, 0)) == "f32");
+  assert(error_code(t::port_shape(s, true, 1)) == "E_TENSOR_PORT");
+  for batch in [1, 7, 8] {
+    let x = unwrap(t::full_f32([batch, 3, 640, 640], 1.0));
+    let job = unwrap(t::infer_async(s, [x]));
+    let expected = unwrap(t::infer(other, [x]));
+    assert(resource_close(x));
+    let results = unwrap(t::collect(job, 30000));
+    let y = unwrap(t::output(results, 0));
+    let reference = unwrap(t::output(expected, 0));
+    assert(unwrap(t::shape(y)) == [batch, 4, 320, 320]);
+    assert(unwrap(t::sha256(y)) == unwrap(t::sha256(reference)));
+    assert(resource_close(expected));
+    assert(resource_close(results));
+    assert(resource_close(job));
+    assert(resource_close(reference));
+    assert(resource_close(y));
+  }
+  let bad = unwrap(t::zeros([9, 3, 640, 640], "f32"));
+  assert(error_code(t::infer(s, [bad])) == "E_TENSOR_BATCH");
+  assert(resource_close(bad));
+  let a = unwrap(t::full_f32([1, 3, 640, 640], 1.0));
+  let b = unwrap(t::zeros([1, 3, 640, 640], "f32"));
+  let p = unwrap(t::prepare(s, [a]));
+  assert(error_code(t::engine_ns(p)) == "E_TENSOR_TIMING");
+  assert(unwrap(t::execute(p)));
+  let y1 = unwrap(t::snapshot(p, 0));
+  let h = unwrap(t::sha256(y1));
+  let before = unwrap(t::metrics());
+  assert(unwrap(t::execute_with(p, [b])));
+  assert(resource_close(b));
+  let after = unwrap(t::metrics());
+  assert(before[2] == after[2]);
+  assert(before[3] == after[3]);
+  let y2 = unwrap(t::snapshot(p, 0));
+  assert(unwrap(t::sha256(y2)) != h);
+  assert(unwrap(t::sha256(y1)) == h);
+  let different = unwrap(t::zeros([2, 3, 640, 640], "f32"));
+  assert(error_code(t::execute_with(p, [different])) == "E_TENSOR_SHAPE");
+  assert(unwrap(t::execute(p)));
+  let y3 = unwrap(t::snapshot(p, 0));
+  assert(unwrap(t::sha256(y3)) == unwrap(t::sha256(y2)));
+  print("large model, 1/7/8, rebind, async and rollback OK");
+}

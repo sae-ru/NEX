@@ -1,0 +1,49 @@
+module sample;
+import "std/json.nex" as json;
+import "std/option.nex" as option;
+
+struct Item {
+  id: i64;
+  title: str;
+  priority: option::Option<i64>;
+}
+
+server fn main() -> unit !{io} {
+  let input = utf8_bytes("{\"id\":7,\"title\":\"blue\",\"new_field\":true}");
+  let item = unwrap(json::decode_bytes<Item>(input));
+  print(unwrap(json::encode(item)));
+}
+
+server test fn external_records() -> unit {
+  let doc = "{\"items\":[{\"id\":7,\"title\":\"blue\",\"more\":true}]}";
+  let item = unwrap(json::get<Item>(doc, "/items/0"));
+  assert(item.id == 7);
+  assert(option::value_or(item.priority, 5) == 5);
+  assert(unwrap(json::encode(item)) == "{\"id\":7,\"title\":\"blue\",\"priority\":null}");
+  let saved = unwrap(json::decode<Item>("{\"title\":\"🛠\",\"priority\":4,\"id\":9223372036854775807}"));
+  assert(option::value_or(saved.priority, 0) == 4);
+  assert(unwrap(json::decode<Item>(unwrap(json::encode(saved)))) == saved);
+  assert(unwrap(json::decode_bytes<Item>(utf8_bytes(unwrap(json::encode(item))))) == item);
+  assert(unwrap(json::get_or(doc, "/items/2", 3)) == 3);
+  assert(unwrap(json::get_or("null", "", "missing")) == "missing");
+  assert(unwrap(json::kind(doc, "/items")) == "array");
+  assert(unwrap(json::keys(doc, "")) == ["items"]);
+  assert(unwrap(json::select("{\"a/b\":{\"~\":12}}", "/a~1b/~0")) == "12");
+  assert(!is_ok(json::get_or(doc, "/items/0/title", 3)));
+  assert(!is_ok(json::decode<i64>("9223372036854775808")));
+  assert(!is_ok(json::decode<i64>("1.5")));
+  assert(!is_ok(json::decode<Item>("{\"id\":1,\"id\":2,\"title\":\"red\"}")));
+  assert(!is_ok(json::decode<Item>("{\"id\":1}")));
+  assert(!is_ok(json::get_or(doc, "/items/00", 2)));
+  assert(!is_ok(json::get_or(doc, "/items/0/id/next", 2)));
+  assert(!is_ok(json::get_or(doc, "/bad~2key", 2)));
+  assert(!is_ok(json::decode<i64>("18446744073709551616")));
+  assert(!is_ok(json::decode<bool>("true\u0000false")));
+  assert(unwrap(json::encode(7)) == "7");
+  assert(unwrap(json::encode(false)) == "false");
+  assert(unwrap(json::get_or("{}", "/n", 2.5)) == 2.5);
+  assert(unwrap(json::get_or("{}", "/n", true)));
+  assert(unwrap(json::decode<list<i64>>("[1,2,\"3\"]")) == [1,2,3]);
+  assert(!is_ok(decode_json<i64>("7")));
+  assert(unwrap(decode_json<i64>("\"7\"")) == 7);
+}

@@ -1,0 +1,21 @@
+module video_async;
+import "./tensor.nex" as v;
+
+// Local RTSP/TCP fixture. Do not wait for the full live feed on cancellation.
+server fn main() -> unit !{ffi,io} {
+  let live = unwrap(v::open_rtsp_backend("TEST",-1,15000,"cpu"));
+  assert(error_code(v::seek_us(live,0)) == "E_VIDEO_SEEK");
+  let first = unwrap(v::decode_batch_async(live,4));
+  let frames = unwrap(v::video_collect(first,5000));
+  assert(unwrap(v::video_batch_size(frames)) == 4);
+  assert(resource_close(frames));
+  assert(resource_close(first));
+  let pending = unwrap(v::decode_batch_async(live,256));
+  assert(error_code(v::decode_batch_async(live,1)) == "E_VIDEO_BUSY");
+  assert(error_code(v::video_collect(pending,1)) == "E_VIDEO_TIMEOUT");
+  assert(unwrap(v::video_cancel_job(pending)));
+  assert(error_code(v::video_collect(pending,5000)) == "E_VIDEO_CANCELLED");
+  assert(resource_close(pending));
+  assert(resource_close(live));
+  print("RTSP batch, timeout and cancellation OK");
+}

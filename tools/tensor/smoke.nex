@@ -1,0 +1,28 @@
+module probe;
+import "./tensor.nex" as t;
+
+server fn main() -> unit !{ffi, io} {
+  let x = unwrap(t::zeros([1, 3, 640, 640], "f32"));
+  let y = unwrap(t::narrow(x, 3, 5, 300, 2));
+  assert(resource_close(x));
+  assert(unwrap(t::shape(y)) == [1, 3, 640, 300]);
+  assert(unwrap(t::strides(y)) == [1228800, 409600, 640, 2]);
+  assert(!is_ok(t::narrow(y, 3, 299, 2, 1)));
+  assert(!is_ok(t::read(y, 0, 5)));
+  assert(resource_close(y));
+  assert(!is_ok(t::zeros([0], "f32")));
+  assert(!is_ok(t::zeros([9223372036854775807, 8], "u8")));
+  let batch = unwrap(t::zeros([8, 3, 640, 640], "f16"));
+  assert(unwrap(t::device(batch)) == "cpu");
+  assert(unwrap(t::dtype(batch)) == "f16");
+  assert(unwrap(t::ready(batch)));
+  assert(resource_close(batch));
+  let frame = unwrap(t::zeros([6220800], "i32"));
+  let retained = unwrap(t::as_bytes(frame));
+  assert(resource_close(frame));
+  let view = unwrap(t::view_bytes(retained, [1080, 1920, 3], "i32"));
+  assert(unwrap(t::metrics())[3] == 0);
+  assert(unwrap(t::read(view, 24883199, 1)) == unwrap(bytes([0])));
+  assert(resource_close(view));
+  print("tensor OK");
+}
