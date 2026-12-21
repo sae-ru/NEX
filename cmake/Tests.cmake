@@ -1968,6 +1968,9 @@ if(NEX_CI_SCOPE_RUNTIME_CACHE)
   # Captured/replayed builds must compile without the shared object cache.
   # Reserve CPU capacity for their compiler subprocesses on four-slot CI.
   set_tests_properties(task_foreign tasks task_limits_workflow PROPERTIES PROCESSORS 2)
+  # Like mixed_numeric_release, this suite builds many optimized native binaries.
+  # Keep its 600 s deadline independent of concurrent compiler jobs on Linux CI.
+  set_tests_properties(numeric_release PROPERTIES RUN_SERIAL TRUE)
   get_directory_property(NEX_UNCACHED_TESTS TESTS)
   list(REMOVE_ITEM NEX_UNCACHED_TESTS
     foreign_packaging hash_containers public_task_foreign_language_migration

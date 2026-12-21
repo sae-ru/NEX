@@ -1,4 +1,7 @@
 """Observable CLI help/completion/quiet behavior with real shell callbacks."""
+import contextlib
+import importlib.util
+import io
 import json
 import os
 from pathlib import Path
@@ -7,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 import support as h
 
 PUBLIC=set('analyze api apply bindgen build openapi changes check context contract core cost debug declarations dep describe diagnose doc doctor emit eval explain export ffi find fmt foreign graph guide help fix bench history identities import init inspect lock lsp migrate model operations package profile project prompt recover restore run sample search snapshot subgraph task test token toolchain verify web completion'.split())
@@ -32,7 +36,8 @@ class CLI(h.ToolchainCase):
         self.assertEqual((self.root/'src/main.nex').read_text().strip(), source)
         existing = subprocess.run([h.NEX, 'prompt', '--input', 'orders.csv', '--output', 'report.csv',
                                    '--json', '--', 'decimal.parse_i64'], cwd=self.root, input='Extend it',
-                                  text=True, capture_output=True, timeout=60, check=True)
+                                  text=True, capture_output=True, timeout=60)
+        self.assertEqual(existing.returncode, 0, existing.stdout + existing.stderr)
         prompt = json.loads(existing.stdout)['prompt']
         self.assertTrue(prompt.startswith('Extend it'))
         for expected in (source, 'orders.csv', 'report.csv', 'sample', 'parse_i64'):
@@ -41,6 +46,26 @@ class CLI(h.ToolchainCase):
         self.assertIn('Caller: fn main()', prompt)
         self.assertNotIn('init .', prompt)
         self.assertEqual(self.cli('prompt', 'Task', '--input', 'orders.csv', ok=False)['code'], 'E_OPTION')
+
+    def test_prompt_requests_documentation_once_per_selected_module(self):
+        script = h.REPO / 'plugins/nex/skills/nex-programming/scripts/api.py'
+        spec = importlib.util.spec_from_file_location('nex_prompt_api', script)
+        api = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(api)
+        output = io.StringIO()
+        with mock.patch.object(api, 'published_modules', return_value={}), \
+             mock.patch.object(api, 'sdk_json', wraps=api.sdk_json) as sdk, \
+             contextlib.redirect_stdout(output):
+            status = api.lookup(h.NEX, ['parse_i64', 'decimal.parse_i64', 'csv.open', 'csv.close'],
+                                start=True, show_commands=False)
+        self.assertEqual(status, 0, output.getvalue())
+        queries = [c.args[1:] for c in sdk.call_args_list if c.args[1] == 'doc']
+        self.assertEqual(queries, [
+            ('doc', '--kind', 'stdlib', '--symbol', 'std::decimal'),
+            ('doc', '--kind', 'stdlib', '--symbol', 'std::csv'),
+        ])
+        for text in ('result<i64>', 'open(', 'close(', 'Caller: server fn main()'):
+            self.assertIn(text, output.getvalue())
 
     @unittest.skipIf(os.name == 'nt', 'the generated ./run launcher is POSIX only')
     def test_prompt_launcher_uses_the_selected_compiler_when_path_differs(self):

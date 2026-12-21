@@ -77,21 +77,18 @@ def published_modules(doctor, project):
     return contract["modules"]
 
 
-def documented_modules(executable, project, modules):
-    """Read public declarations from SDKs without a versioned API snapshot."""
+def documented_module(executable, project, namespace):
+    """Read one checked module when the SDK has no matching API snapshot."""
     try:
-        docs = sdk_json(executable, "doc", "--kind", "stdlib")
+        docs = sdk_json(executable, "doc", "--kind", "stdlib", "--symbol", namespace)
     except ValueError:
         # Older compilers can advertise exports without supporting stdlib docs.
-        return {}
+        return None
     if (docs.get("schema") != "nex.documentation/1" or docs.get("kind") != "stdlib"
             or not docs.get("ok") or project.get("language") not in (None, docs.get("language"))):
-        return {}
-    imports = {info["module"]: info["import"] for info in modules.values()}
-    contracts = {}
+        return None
     for module in docs["modules"]:
-        namespace = module["name"]
-        if namespace not in imports:
+        if module["name"] != namespace:
             continue
         functions, types = {}, {}
         for decl in module["declarations"]:
@@ -108,8 +105,8 @@ def documented_modules(executable, project, modules):
                 if members:
                     signature += " { " + "; ".join(members) + " }"
                 types[name] = {"signature": signature}
-        contracts[imports[namespace]] = {"functions": functions, "types": types}
-    return contracts
+        return {"functions": functions, "types": types}
+    return None
 
 
 def show_entry(project):
@@ -286,9 +283,17 @@ def lookup(executable, selectors, show_project=False, start=False, sample_files=
         return 0
     modules = field("standard_library.modules")
     contracts = {}
-    if any(s.partition(".")[0] in modules or any(s in m["functions"] for m in modules.values())
-           for s in selectors):
-        contracts = published_modules(doctor, project) or documented_modules(executable, project, modules)
+
+    def contract_for(info):
+        # Resolve selectors first. A full stdlib scan can outlive the prompt
+        # timeout in debug builds, even when only one function is requested.
+        if not contracts:
+            contracts.update(published_modules(doctor, project))
+        path = info["import"]
+        if path not in contracts:
+            contracts[path] = documented_module(executable, project, info["module"])
+        return contracts[path]
+
     requests = []
     direct_builtins = []
     failed = False
@@ -312,7 +317,7 @@ def lookup(executable, selectors, show_project=False, start=False, sample_files=
                 module, _, member = selector.partition(".")
                 if module in modules:
                     info = modules[module]
-                    lines = module_lines(info, contracts.get(info["import"]), member, start)
+                    lines = module_lines(info, contract_for(info), member, start)
                     requests.append((module, member))
                 else:
                     builtin = selector.removeprefix("builtin:")
@@ -324,7 +329,7 @@ def lookup(executable, selectors, show_project=False, start=False, sample_files=
                         if len(owners) == 1:
                             module = owners[0].partition(".")[0]
                             info = modules[module]
-                            lines = module_lines(info, contracts.get(info["import"]), selector)
+                            lines = module_lines(info, contract_for(info), selector)
                             requests.append((module, selector))
                         else:
                             near = sorted({builtin_name(s) for s in field("builtins") if builtin_name(s).startswith(builtin + "_")})
