@@ -47,8 +47,15 @@ def acceptance(nex, root):
         return cli("find", query, "--limit", "1", *flags)["results"][0]
 
     for query, name in (("скачать из S3", "nex_s3"), ("valkey put", "nex_valkey"),
-                        ("jetstream publish", "nex_jetstream"), ("npm", "nex_json_tool")):
-        expect(card(query)["package"]["id"].startswith(name + "@"), query)
+                        ("publish queue", "nex_jetstream"), ("npm", "nex_json_tool")):
+        result = card(query)
+        expect(result.get("package", {}).get("id", "").startswith(name + "@"), (query, result))
+        if name == "nex_jetstream":
+            expect(result["title"] == "nex_jetstream::queue::publish", result)
+    # A provider-specific search selects the native kit shipped since SDK 2.3.
+    provider = card("jetstream publish")
+    expect(provider["scope"] == "native provider" and provider["imports"] == ["./bindings.nex"]
+           and provider["declarations"][0]["symbol"] == "jetstream_bindings::publish_headers_raw", provider)
     cli("find", "crc32", "--registry", "", success=False)
     cli("openapi", EXAMPLES / "catalog.json", "--directory", registry, success=False)
     expect(not (app / "vendor").exists() and not (app / ".nex").exists(), "find wrote into project")

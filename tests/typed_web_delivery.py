@@ -102,6 +102,9 @@ def build_case(variant):
   assert m['source_exceptions']=='nex.source-errors/2'
  metadata=json.loads((app/'nex-web.json').read_text());assert metadata['schema']=='nex.web/2' and metadata['language']==language
  assert metadata['revision']==checked['revision'] and metadata['key']==checked['web_projection']['key']
+ for name in ('package.json','package-lock.json'):
+  expected=Path(env['NEX_RESOURCE_DIR'])/'web'/name
+  assert (app/name).read_bytes()==expected.read_bytes(),(a.variant,name)
  main=(app/'src/program.ts').read_text();worker=(app/'src/worker-program.ts').read_text();assert 'PRIVATE_TYPED_WORKER_PAYLOAD' not in main and 'PRIVATE_TYPED_WORKER_PAYLOAD' in worker
  for file in list((app/'src').glob('*'))+list((app/'dist').rglob('*'))+[app/'nex-map.json',app/'nex-worker-map.json']:
   if file.is_file():
@@ -162,15 +165,16 @@ def agreement_cases():
  old_projection=golden['web_projection'];projection=new['web_projection']
  assert projection.keys()==old_projection.keys()
  assert all(projection[key]==old_projection[key] for key in ['schema','language','revision'])
- # The compiler now ships the browser binding contract and its empty adapter
- # with every web app. Pin shared assets to the checked production build and
- # keep the original source, map and all other SDK149 hashes exact.
+ # Web dependencies travel with the compiler, including Vite patch updates.
+ # Verify the manifests against the SDK above. Pin the shared asset hashes to
+ # the production build and keep the original SDK149 source and maps exact.
  added={'src/binding-contract.ts','src/browser-bindings.ts'}
  assert projection['files'].keys()==old_projection['files'].keys()|added
  current=json.loads((output/'pure/plan.stdout').read_text())['components'][0]['web_projection']
- current_assets=added|{'src/nex-task-runtime.ts','src/nex-runtime.ts','src/renderer.tsx','tsconfig.json','vite.config.js'}
+ current_assets=added|{'src/nex-task-runtime.ts','src/nex-runtime.ts','src/renderer.tsx',
+                       'package.json','package-lock.json','tsconfig.json','vite.config.js'}
  changed=[name for name in projection['files'] if projection['files'][name]!=old_projection['files'].get(name)]
- assert set(changed)<=current_assets
+ assert set(changed)<=current_assets,sorted(set(changed)-current_assets)
  for name in projection['files']:
   expected=current['files'][name] if name in current_assets else old_projection['files'][name]
   assert projection['files'][name]==expected,(name,projection['files'][name],expected)
