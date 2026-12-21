@@ -62,7 +62,9 @@ def main():
         if result.returncode:raise RuntimeError(name+' failed; inspect /build/'+name+'.log')
     try:
         report['scratch_filesystem']=check_scratch_filesystem();save()
-        run('configure',['cmake','-S','/src','-B','/build','-DCMAKE_CXX_COMPILER=clang++','-DCMAKE_C_COMPILER=clang','-DCMAKE_BUILD_TYPE=Debug','-DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld','-DLLVM_DIR=/usr/lib/llvm-22/lib/cmake/llvm','-DMLIR_DIR=/usr/lib/llvm-22/lib/cmake/mlir','-DNEX_Z3_ROOT=/opt/z3','-DNEX_CI_SCOPE_RUNTIME_CACHE=ON'])
+        model_python = Path('/opt/nex-model-tests/bin/python')
+        model_options = ['-DNEX_MODEL_TEST_PYTHON=' + str(model_python)] if model_python.is_file() else []
+        run('configure',['cmake','-S','/src','-B','/build','-DCMAKE_CXX_COMPILER=clang++','-DCMAKE_C_COMPILER=clang','-DCMAKE_BUILD_TYPE=Debug','-DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld','-DLLVM_DIR=/usr/lib/llvm-22/lib/cmake/llvm','-DMLIR_DIR=/usr/lib/llvm-22/lib/cmake/mlir','-DNEX_Z3_ROOT=/opt/z3','-DNEX_CI_SCOPE_RUNTIME_CACHE=ON', *model_options])
         build=['cmake','--build','/build','-j',str(args.jobs)]
         if args.tier=='core':build+=['--target','nex_core_tests']
         run('build',build)

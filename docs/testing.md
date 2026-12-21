@@ -38,6 +38,15 @@ Ubuntu Debug toolchain. Scheduled runs and empty manual inputs retain the full
 source and installed-SDK workflow. Profile tests print method progress without
 buffering so a timeout retains the last active scenario.
 
+The Linux wrapper prepares the CPU-only model environment for `model_tools`
+and the FFmpeg encoder and development libraries for `video_batches` during
+image construction. A full run needs both. Selected runs install only the
+requested providers. Core builds and distributed SDKs do not include them.
+Both groups run offline. Rebuild a previously cached toolchain image without
+`--skip-image-build` to pick up these dependencies. Outside the container,
+pass `-DNEX_MODEL_TEST_PYTHON=/path/to/venv/bin/python` to CMake to use an
+isolated model environment without changing the other tests.
+
 The selected 17 groups cover frontend checking, typed reference evaluation,
 checked float/byte runtimes, discovery/language-pack contracts and offline tool
 accounting/collection/CTest metadata and compiled diagnostic explanations. They require Python3.10+, the configured

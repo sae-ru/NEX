@@ -2,6 +2,7 @@
 !tools/
 !tools/linux/
 !tools/linux/Dockerfile
+!tools/linux/model-test-requirements.txt
 !tools/linux/debugger_packages.py
 !tools/linux/debugger-packages.json
 !build/

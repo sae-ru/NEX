@@ -55,6 +55,31 @@ RUN npm --prefix /opt/nex-web-deps ci --ignore-scripts --no-audit --no-fund --ca
     && rm -rf /opt/nex-web-deps/node_modules
 ENV NEX_NPM_CACHE=/opt/nex-npm-cache
 ENV npm_config_offline=true
+# Prepare optional test providers before the offline run. Keep the model
+# interpreter out of PATH so it cannot replace Python for LLDB or the SDK.
+ARG INSTALL_VIDEO_TESTS=0
+ARG INSTALL_MODEL_TESTS=0
+RUN set -eu; set --; \
+    if [ "$INSTALL_VIDEO_TESTS" = 1 ]; then \
+      set -- "$@" ffmpeg pkg-config libavcodec-dev libavformat-dev libavutil-dev libswscale-dev; \
+    fi; \
+    if [ "$INSTALL_MODEL_TESTS" = 1 ]; then set -- "$@" python3-venv; fi; \
+    if [ "$#" -gt 0 ]; then \
+      apt-get update; \
+      apt-get install -y --no-install-recommends "$@"; \
+      rm -rf /var/lib/apt/lists/*; \
+    fi; \
+    if [ "$INSTALL_VIDEO_TESTS" = 1 ]; then \
+      pkg-config --exists libavformat libavcodec libavutil libswscale openssl; \
+      ffmpeg -hide_banner -encoders | grep -q ' mpeg4 '; \
+    fi
+RUN --mount=type=bind,source=tools/linux/model-test-requirements.txt,target=/tmp/model-test-requirements.txt,readonly \
+    if [ "$INSTALL_MODEL_TESTS" = 1 ]; then \
+      python3 -m venv /opt/nex-model-tests && \
+      /opt/nex-model-tests/bin/python -m pip install --no-cache-dir --disable-pip-version-check \
+        --timeout 120 --retries 4 --only-binary=:all: --require-hashes -r /tmp/model-test-requirements.txt && \
+      /opt/nex-model-tests/bin/python -IB -c 'import numpy, onnx, onnxruntime, safetensors.numpy, torch'; \
+    fi
 WORKDIR /work
 # Supply source as a read-only mount and keep builds in a separate writable mount.
 CMD ["/bin/bash"]

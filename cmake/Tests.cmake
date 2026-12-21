@@ -265,7 +265,8 @@ add_test(NAME cuda_lists COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE
 set_tests_properties(cuda_lists PROPERTIES TIMEOUT 300)
 add_test(NAME cuda_values COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/cuda_values.py $<TARGET_FILE:nex>)
 set_tests_properties(cuda_values PROPERTIES TIMEOUT 300)
-add_test(NAME model_tools COMMAND ${Python3_EXECUTABLE} -IB
+set(NEX_MODEL_TEST_PYTHON "${Python3_EXECUTABLE}" CACHE FILEPATH "Python with the optional CPU model preparation packages")
+add_test(NAME model_tools COMMAND "${NEX_MODEL_TEST_PYTHON}" -IB
   ${CMAKE_CURRENT_SOURCE_DIR}/tests/model_tools.py $<TARGET_FILE:nex>)
 set_tests_properties(model_tools PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 add_test(NAME external_json COMMAND ${Python3_EXECUTABLE} -B

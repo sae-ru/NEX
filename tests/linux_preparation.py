@@ -12,11 +12,21 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools/linux'))
-from check import prepare_image
+from check import prepare_image, test_dependencies
 from debugger_packages import prepare,selected,NAMES
 
 
 class PreparationTests(unittest.TestCase):
+    def test_optional_providers_are_prepared_for_all_required_groups(self):
+        model = ['--build-arg', 'INSTALL_MODEL_TESTS=1']
+        video = ['--build-arg', 'INSTALL_VIDEO_TESTS=1']
+        self.assertEqual(test_dependencies('full', None), model + video)
+        self.assertEqual(test_dependencies('core', None), [])
+        self.assertEqual(test_dependencies('selected', ['cli_interface']), [])
+        self.assertEqual(test_dependencies('selected', ['model_tools']), model)
+        self.assertEqual(test_dependencies('selected', ['video_batches']), video)
+        self.assertEqual(test_dependencies('selected', ['video_batches', 'model_tools']), model + video)
+
     def package_lock(self):
         version='1:23.1.6-test';payloads={};packages={}
         for name in NAMES:

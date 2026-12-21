@@ -93,6 +93,15 @@ def verify_installed_sdk(output,image,arch,live=False):
         report.update(ok=False,checkpoint_error=str(error));save();raise
 
 
+def test_dependencies(tier, selected):
+    """Only the full run and explicit diagnostics need these optional providers."""
+    options = []
+    for group, flag in (('model_tools', 'INSTALL_MODEL_TESTS'), ('video_batches', 'INSTALL_VIDEO_TESTS')):
+        if tier == 'full' or group in (selected or ()):
+            options.extend(('--build-arg', flag + '=1'))
+    return options
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source',type=Path,default=Path(__file__).resolve().parents[2])
@@ -116,7 +125,7 @@ def main():
     if args.without_pinned_debugger and (args.tier != 'core' or args.skip_image_build):
         parser.error('--without-pinned-debugger requires a core check that assembles its image')
     if not args.skip_image_build:
-        image_options = []
+        image_options = test_dependencies(args.tier, args.select)
         debugger_cache = source/'build/linux-debugger-packages'
         if args.without_pinned_debugger:
             debugger_cache.mkdir(parents=True, exist_ok=True)
