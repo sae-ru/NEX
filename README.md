@@ -10,7 +10,7 @@
 
 [What changed in SDK 2.4.0](#what-changed-in-sdk-240) · [Transfer example](examples/source-syntax/README.md) · [Local repair experiment](docs/local-repair-030-2026-12-12.ru.md)
 
-**Stable SDK 2.4.0 · language 0.30 · agent tools 0.1.21.** Decode a batch of frames in a single FFmpeg session. [Video API](docs/video.md) · [50-frame benchmark](docs/sdk-2.4-checks.md) · [Platform checks](https://github.com/sae-ru/NEX/releases/download/v2.4.0/qualification.json)
+**Stable SDK 2.4.0 · language 0.30 · [NEX Developer Tools 0.1.22](https://github.com/sae-ru/NEX/releases/tag/codex-plugin-v0.1.22).** Decode a batch of frames in a single FFmpeg session. [Video API](docs/video.md) · [50-frame benchmark](docs/sdk-2.4-checks.md) · [Platform checks](https://github.com/sae-ru/NEX/releases/download/v2.4.0/qualification.json)
 
 [Packages and OpenAPI](docs/native-packages.md) · [External JSON](docs/external-json.md) · [JetStream without Python](docs/dependency-clients.md#jetstream) · [Model import and verification](docs/model-tools.md) · [Native tensors, ONNX Runtime, OpenCV, GPU and NPU](docs/tensor.md) · [Tensor measurements](docs/sdk-2.2-checks.md)
 
@@ -133,20 +133,21 @@ stop the server. [Workboard guide](examples/workboard/README.md#build-run-and-te
 
 ## Develop with an agent
 
-SDK 2.4.0 includes NEX Developer Tools 0.1.21. Install the plugin from the [local SDK marketplace](docs/sdk-build.md#agent-tools-in-the-installed-sdk) or GitHub. Set `nex.compilerPath` in VS Code to the same executable you use in the shell.
+Install [NEX Developer Tools 0.1.22](https://github.com/sae-ru/NEX/releases/tag/codex-plugin-v0.1.22) separately. The [prebuilt SDK 2.4.0 archives](docs/sdk-build.md#agent-tools-in-the-installed-sdk) include 0.1.21. You can keep your compiler. For a query such as `decimal.parse_i64`, the skill reads only the `std::decimal` module documentation. Set `nex.compilerPath` in VS Code to the same executable you use in the shell.
 
 **Codex.** Add the GitHub marketplace and install the plugin. In a new chat, invoke `$nex-developer-tools:nex-programming`.
 
 ```sh
-codex plugin marketplace add sae-ru/NEX --ref v2.4.0 --sparse .agents/plugins --sparse plugins/nex
+codex plugin marketplace add sae-ru/NEX --ref codex-plugin-v0.1.22 --sparse .agents/plugins --sparse plugins/nex
 codex plugin add nex-developer-tools@nex-plugins
+codex plugin list --marketplace nex-plugins --json
 ```
 
-[Download Codex plugin 0.1.21](https://github.com/sae-ru/NEX/releases/download/v2.4.0/nex-developer-tools-0.1.21-codex.zip)
+[Download Codex plugin 0.1.22](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.22/nex-developer-tools-0.1.22-codex.zip) · [SHA-256](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.22/nex-developer-tools-0.1.22-codex.sha256)
 
 **Claude Code.** Install the shared NEX plugin from a checkout or a freshly built SDK. Invoke `/nex-developer-tools:nex-programming` from your application. [Claude Code setup](docs/getting-started.en.md#claude-code)
 
-**Hermes and DeepSeek Harness.** Extract `nex-programming` into `~/.hermes/skills/` for Hermes, or into `~/.dsh/skills/` or the project’s `.agents/skills/` for DeepSeek Harness. Invoke `/nex-programming` in the agent. [Download the skill 0.1.21](https://github.com/sae-ru/NEX/releases/download/v2.4.0/nex-programming-0.1.21.zip)
+**Hermes and DeepSeek Harness.** Extract `nex-programming` into `~/.hermes/skills/` for Hermes, or into `~/.dsh/skills/` or the project’s `.agents/skills/` for DeepSeek Harness. Invoke `/nex-programming` in the agent. [Download the skill 0.1.22](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.22/nex-programming-0.1.22.zip) · [SHA-256](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.22/nex-programming-0.1.22.sha256)
 
 `nex prompt` adds selected API signatures, available entry source and an edit-and-test command to an assignment. Pass the resulting text to any agent as its first message. [Example invocation](docs/cli.md#prepare-a-coding-task-before-starting-the-agent) · [Agent instructions](llms.txt) · [Offline installation](docs/codex-plugin-install.md#installation)
 

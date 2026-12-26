@@ -10,7 +10,7 @@
 
 [Что нового в SDK 2.4.0](#что-нового-в-sdk-240) · [Пример с переводами](examples/source-syntax/README.md) · [Проверка автоисправлений](docs/local-repair-030-2026-12-12.ru.md)
 
-**Стабильный SDK 2.4.0 · язык 0.30 · инструменты для агентов 0.1.21.** Извлекайте пакет кадров за один сеанс FFmpeg. [API видео](docs/video.md) · [Замеры на 50 кадрах](docs/sdk-2.4-checks.md) · [Проверки по платформам](https://github.com/sae-ru/NEX/releases/download/v2.4.0/qualification.json)
+**Стабильный SDK 2.4.0 · язык 0.30 · [NEX Developer Tools 0.1.22](https://github.com/sae-ru/NEX/releases/tag/codex-plugin-v0.1.22).** Извлекайте пакет кадров за один сеанс FFmpeg. [API видео](docs/video.md) · [Замеры на 50 кадрах](docs/sdk-2.4-checks.md) · [Проверки по платформам](https://github.com/sae-ru/NEX/releases/download/v2.4.0/qualification.json)
 
 [Пакеты и OpenAPI](docs/native-packages.ru.md) · [Внешний JSON](docs/external-json.md) · [JetStream без Python](docs/dependency-clients.md#jetstream) · [Импорт и проверка моделей](docs/model-tools.md) · [Нативные тензоры, ONNX Runtime, OpenCV, GPU и NPU](docs/tensor.md) · [Замеры тензорных операций](docs/sdk-2.2-checks.md)
 
@@ -138,20 +138,21 @@ SDK умеет показать исходник функции, её вызов
 
 ## Разработка с агентом
 
-В SDK 2.4.0 входят NEX Developer Tools 0.1.21. Установите плагин из [локального каталога SDK](docs/sdk-build.md#agent-tools-in-the-installed-sdk) или с GitHub. В `nex.compilerPath` в VS Code укажите тот же исполняемый файл, который вызываете из терминала.
+Установите [NEX Developer Tools 0.1.22](https://github.com/sae-ru/NEX/releases/tag/codex-plugin-v0.1.22) отдельно. В готовые [архивы SDK 2.4.0](docs/sdk-build.md#agent-tools-in-the-installed-sdk) входит версия 0.1.21. Обновлять компилятор не нужно. Для запроса `decimal.parse_i64` навык читает справку только по модулю `std::decimal`. В `nex.compilerPath` в VS Code укажите тот же исполняемый файл, который вызываете из терминала.
 
 **Codex.** Добавьте каталог GitHub и установите плагин, затем в новом чате вызовите `$nex-developer-tools:nex-programming`.
 
 ```sh
-codex plugin marketplace add sae-ru/NEX --ref v2.4.0 --sparse .agents/plugins --sparse plugins/nex
+codex plugin marketplace add sae-ru/NEX --ref codex-plugin-v0.1.22 --sparse .agents/plugins --sparse plugins/nex
 codex plugin add nex-developer-tools@nex-plugins
+codex plugin list --marketplace nex-plugins --json
 ```
 
-[Скачать плагин Codex 0.1.21](https://github.com/sae-ru/NEX/releases/download/v2.4.0/nex-developer-tools-0.1.21-codex.zip)
+[Скачать плагин Codex 0.1.22](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.22/nex-developer-tools-0.1.22-codex.zip) · [SHA-256](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.22/nex-developer-tools-0.1.22-codex.sha256)
 
 **Claude Code.** Установите общий плагин NEX из локальной копии репозитория или из свежей сборки SDK. В каталоге приложения вызовите `/nex-developer-tools:nex-programming`. [Установка в Claude Code](docs/getting-started.ru.md#claude-code)
 
-**Hermes и DeepSeek Harness.** Распакуйте каталог `nex-programming` из ZIP в `~/.hermes/skills/` для Hermes или в `~/.dsh/skills/` либо `.agents/skills/` проекта для DeepSeek Harness. В агенте вызовите `/nex-programming`. [Скачать навык 0.1.21](https://github.com/sae-ru/NEX/releases/download/v2.4.0/nex-programming-0.1.21.zip)
+**Hermes и DeepSeek Harness.** Распакуйте каталог `nex-programming` из ZIP в `~/.hermes/skills/` для Hermes или в `~/.dsh/skills/` либо `.agents/skills/` проекта для DeepSeek Harness. В агенте вызовите `/nex-programming`. [Скачать навык 0.1.22](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.22/nex-programming-0.1.22.zip) · [SHA-256](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.22/nex-programming-0.1.22.sha256)
 
 Команда `nex prompt` прикладывает к заданию выбранные сигнатуры, доступный исходник точки входа и команду для правки и проверки. Полученный текст можно передать в первое сообщение любого агента. [Пример вызова](docs/cli.md#prepare-a-coding-task-before-starting-the-agent) · [Инструкции для агентов](llms.txt) · [Установка из архива](docs/codex-plugin-install.md#установка)
 

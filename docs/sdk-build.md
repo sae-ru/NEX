@@ -23,15 +23,15 @@ codex plugin add nex-developer-tools@nex-plugins
 ```
 
 For DeepSeek Harness or Hermes, copy the installed `nex-programming` folder
-into the harness's skills directory. The [standalone 0.1.21 ZIP](../plugins/releases/nex-programming-0.1.21.zip)
-contains the same files as SDK 2.4.0. With multiple SDKs installed,
+into the harness's skills directory. The [standalone 0.1.22 ZIP](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.22/nex-programming-0.1.22.zip)
+updates the 0.1.21 skill bundled with the prebuilt SDK 2.4.0. With multiple SDKs installed,
 use the same executable for `nex prompt`, `scripts/api.py --nex PATH` and the
 VS Code setting `nex.compilerPath`. Check `nex describe --field source_syntax --json`
 before using inferred locals or `for` loops. SDK 2.1 and 2.4 both use language 0.30.
 The helper gets standard library signatures and caller effects from the selected
 compiler if a matching API snapshot is absent. A generated POSIX launcher uses
 the selected executable when the shell resolves `nex` to another SDK.
-[Installation for Codex, Hermes and DeepSeek Harness](getting-started.en.md#use-an-llm) · [Agent tools 0.1.21](https://github.com/sae-ru/NEX/releases/tag/v2.4.0)
+[Installation for Codex, Hermes and DeepSeek Harness](getting-started.en.md#use-an-llm) · [Agent tools 0.1.22](https://github.com/sae-ru/NEX/releases/tag/codex-plugin-v0.1.22)
 
 On the Parcel Audit repair, version 0.1.14 used 136,510 tokens including
 cached input, down from 231,733 with 0.1.13. Both runs used SDK 1.2.0,

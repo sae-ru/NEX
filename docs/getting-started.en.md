@@ -276,7 +276,7 @@ before moving an existing store or upgrading language versions.
 
 ## Use an LLM
 
-For SDK 2.4.0, use [NEX Developer Tools 0.1.21 from the SDK](sdk-build.md#agent-tools-in-the-installed-sdk).
+Install [NEX Developer Tools 0.1.22](https://github.com/sae-ru/NEX/releases/tag/codex-plugin-v0.1.22) separately. The [prebuilt SDK 2.4.0 archives](sdk-build.md#agent-tools-in-the-installed-sdk) include 0.1.21.
 Keep its `bin` directory first on PATH for this session. Check
 `nex describe --field source_syntax --json` before using the new syntax.
 
@@ -303,7 +303,7 @@ to read the relevant callee. [Download the driver](https://github.com/sae-ru/NEX
 
 ### Hermes
 
-Extract the [standalone skill 0.1.21](https://github.com/sae-ru/NEX/releases/download/v2.4.0/nex-programming-0.1.21.zip) into `~/.hermes/skills/`. The file should be at `~/.hermes/skills/nex-programming/SKILL.md`. Invoke `/nex-programming` in Hermes. [Hermes skill documentation](https://hermesagent.com/docs/user-guide/features/skills)
+Extract the [standalone skill 0.1.22](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.22/nex-programming-0.1.22.zip) into `~/.hermes/skills/`. The file should be at `~/.hermes/skills/nex-programming/SKILL.md`. Invoke `/nex-programming` in Hermes. [Hermes skill documentation](https://hermesagent.com/docs/user-guide/features/skills)
 
 Start `hermes` in the application directory. In Hermes, `/context` shows which
 project instructions it loaded. If you use a project-specific `.hermes.md`,
@@ -313,8 +313,8 @@ available on the command path inside that environment.
 
 ### Codex
 
-Install NEX Developer Tools 0.1.21 and open the project directory. In a new Codex
-chat, invoke `$nex-developer-tools:nex-programming`. [Download the Codex plugin](https://github.com/sae-ru/NEX/releases/download/v2.4.0/nex-developer-tools-0.1.21-codex.zip) · [Installation instructions](codex-plugin-install.md#installation)
+Install NEX Developer Tools 0.1.22 and open the project directory. In a new Codex
+chat, invoke `$nex-developer-tools:nex-programming`. [Download the Codex plugin](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.22/nex-developer-tools-0.1.22-codex.zip) · [Installation instructions](codex-plugin-install.md#installation)
 
 ### Claude Code
 
@@ -342,7 +342,7 @@ directory into the application's `.claude/skills/` and invoke `/nex-programming`
 
 ### DeepSeek Harness
 
-Download [nex-programming-0.1.21.zip](https://github.com/sae-ru/NEX/releases/download/v2.4.0/nex-programming-0.1.21.zip) and extract it into `.agents/skills/` at the root of the application. Harness discovers `.agents/skills/nex-programming/SKILL.md` and loads its instructions on demand.
+Download [nex-programming-0.1.22.zip](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.22/nex-programming-0.1.22.zip) and extract it into `.agents/skills/` at the root of the application. Harness discovers `.agents/skills/nex-programming/SKILL.md` and loads its instructions on demand.
 
 To get the skill from the current `main`, use Git in Bash or PowerShell.
 

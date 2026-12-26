@@ -279,7 +279,7 @@ nex snapshot --directory ../my-app-snapshot --json
 
 ## Как подключить LLM
 
-Для SDK 2.4.0 используйте [NEX Developer Tools 0.1.21 из SDK](sdk-build.md#agent-tools-in-the-installed-sdk).
+Установите [NEX Developer Tools 0.1.22](https://github.com/sae-ru/NEX/releases/tag/codex-plugin-v0.1.22) отдельно. В [архивы SDK 2.4.0](sdk-build.md#agent-tools-in-the-installed-sdk) входит версия 0.1.21.
 Поставьте каталог `bin` этого SDK первым в PATH текущего сеанса. Команда
 `nex describe --field source_syntax --json` покажет доступный синтаксис.
 
@@ -306,7 +306,7 @@ nex snapshot --directory ../my-app-snapshot --json
 
 ### Hermes
 
-Распакуйте [отдельный навык 0.1.21](https://github.com/sae-ru/NEX/releases/download/v2.4.0/nex-programming-0.1.21.zip) в `~/.hermes/skills/`. Файл должен оказаться в `~/.hermes/skills/nex-programming/SKILL.md`. В Hermes вызовите `/nex-programming`. [Руководство по навыкам Hermes](https://hermesagent.com/docs/user-guide/features/skills)
+Распакуйте [отдельный навык 0.1.22](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.22/nex-programming-0.1.22.zip) в `~/.hermes/skills/`. Файл должен оказаться в `~/.hermes/skills/nex-programming/SKILL.md`. В Hermes вызовите `/nex-programming`. [Руководство по навыкам Hermes](https://hermesagent.com/docs/user-guide/features/skills)
 
 Запустите `hermes` из каталога приложения. Команда `/context` в Hermes показывает,
 какие инструкции проекта он загрузил. Если в проекте есть собственный `.hermes.md`,
@@ -316,8 +316,8 @@ nex snapshot --directory ../my-app-snapshot --json
 
 ### Codex
 
-Установите NEX Developer Tools 0.1.21 и откройте каталог проекта. В новом чате
-Codex вызовите `$nex-developer-tools:nex-programming`. [Скачать плагин Codex](https://github.com/sae-ru/NEX/releases/download/v2.4.0/nex-developer-tools-0.1.21-codex.zip) · [Инструкция установки](codex-plugin-install.md#установка)
+Установите NEX Developer Tools 0.1.22 и откройте каталог проекта. В новом чате
+Codex вызовите `$nex-developer-tools:nex-programming`. [Скачать плагин Codex](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.22/nex-developer-tools-0.1.22-codex.zip) · [Инструкция установки](codex-plugin-install.md#установка)
 
 ### Claude Code
 
@@ -345,7 +345,7 @@ claude plugin marketplace add sae-ru/NEX --sparse .claude-plugin plugins/nex
 
 ### DeepSeek Harness
 
-Скачайте [nex-programming-0.1.21.zip](https://github.com/sae-ru/NEX/releases/download/v2.4.0/nex-programming-0.1.21.zip) и распакуйте в `.agents/skills/` в корне приложения. Harness найдёт файл `.agents/skills/nex-programming/SKILL.md` и загрузит инструкции по запросу.
+Скачайте [nex-programming-0.1.22.zip](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.22/nex-programming-0.1.22.zip) и распакуйте в `.agents/skills/` в корне приложения. Harness найдёт файл `.agents/skills/nex-programming/SKILL.md` и загрузит инструкции по запросу.
 
 Чтобы получить навык из текущей ветки `main`, выполните команды Git в Bash или PowerShell.
 
