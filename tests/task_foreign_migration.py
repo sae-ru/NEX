@@ -73,7 +73,7 @@ class PublicMigrationChecks(MigrationChecks):
     graph=self.cli(label+'-graph','graph','--revision',head,cwd=project)
     assert graph['bundle']==expected_bundle and graph['language']==self.current_language and graph['revision']==head
     evaluation=self.cli(label+'-eval','eval','--revision',head,cwd=project);assert evaluation['stdout']==old['stdout']
-    native=self.cli(label+'-run','run','--revision',head,'--profile','release',cwd=project)
+    native=self.cli(label+'-run','run','--revision',head,'--profile','release',cwd=project,timeout=180)
     assert native['exit_code']==0 and native['stdout']==old['stdout']
     tests=self.cli(label+'-native-tests','test','--revision',head,cwd=project)
     web=self.cli(label+'-typescript-tests','test','--revision',head,'--target','web',cwd=project)

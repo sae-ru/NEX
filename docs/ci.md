@@ -30,9 +30,18 @@ triggered by pull requests, pushes to `main`/`codex/**`, or a manual request.
 Each job configures its own fresh build. No language model is invoked.
 
 The separate [full Linux workflow](../.github/workflows/full.yml) is manual or
-nightly at03:23 UTC on the default branch. It uses the existing Linux source,
-installed smoke and source-free installed workflow. It runs all configured
-CTest groups without a label filter by default. It does not run after every patch.
+scheduled nightly at 03:23 UTC on the default branch. Three parallel jobs
+divide the extended groups by CTest registration order, keeping fixtures together.
+A fourth job runs core groups, installs the SDK, runs smoke tests and checks
+the installation in a separate container without a source checkout.
+Each job keeps its own logs and JUnit results under `linux-part-*`.
+The final `linux-full` job compares source compiler hashes and CTest registries,
+verifies each receipt and checks the combined JUnit against the complete registry.
+Missing, duplicate, skipped or failed groups fail the workflow. The installed
+compiler can differ after installation changes its runtime paths, so the isolated
+SDK check verifies its hash against the installed executable separately.
+Optional packaging waits for full acceptance. Local `--tier full` without
+`--shard` still runs every stage on one host.
 The optional manual `test_group` input selects one exact diagnostic group and
 its actual fixtures on the same pinned Ubuntu Debug toolchain. Its distinct
 `linux-selected` name and receipt do not qualify the full source or installed

@@ -114,11 +114,13 @@ def main():
     parser.add_argument('--without-pinned-debugger', action='store_true',
                         help='Build the core/server toolchain without the LLDB 23 test cohort')
     parser.add_argument('--image',help='Explicit toolchain image/tag; recorded with its immutable image ID')
+    parser.add_argument('--shard', choices=('source-1','source-2','source-3','sdk'))
     parser.add_argument('--live',action='store_true',help='Also run real LLDB/DAP tests; requires native ptrace support')
     args=parser.parse_args()
     source=args.source.resolve();output=(args.output or source/'build'/('linux-'+args.arch)).resolve()
     if not (source/'CMakeLists.txt').is_file():parser.error('--source must name a NEX source checkout')
     if not 1<=args.jobs<=8:parser.error('--jobs must be 1..8')
+    if args.shard and (args.tier!='full' or args.live):parser.error('--shard requires full offline CI')
     if args.live and args.tier!='full':parser.error('--live requires --tier full')
     if (args.tier=='selected') != bool(args.select):parser.error('--tier selected requires --select; other tiers reject it')
     output.mkdir(parents=True,exist_ok=True);image=args.image or 'nex-linux-toolchain:'+args.arch
@@ -151,6 +153,7 @@ def main():
     server=json.loads(subprocess.check_output(['docker','version','--format','{{json .Server}}']))
     image_id=inspected['Id']
     metadata={'image':image,'image_id':image_id,'tier':args.tier,'selected_groups':args.select or [],'target_arch':args.arch,'docker_server_arch':server['Arch'],'emulated':server['Arch']!=args.arch}
+    if args.shard:metadata.update(tier='shard',shard=args.shard)
     if args.without_pinned_debugger:
         metadata['pinned_debugger'] = False
     (output/'environment.json').write_text(json.dumps(metadata,indent=2)+'\n')
@@ -162,9 +165,10 @@ def main():
     if args.tier in ('full','selected'):command+=['--cap-add=SYS_PTRACE','--security-opt','seccomp=unconfined']
     command += [image_id,'python3','/src/tools/linux/verify.py','--jobs',str(args.jobs),'--tier',args.tier]
     for name in args.select or []:command+=['--select',name]
+    if args.shard:command+=['--shard',args.shard]
     if args.live:command.append('--live')
     subprocess.run(command,check=True)
-    if args.tier=='full':verify_installed_sdk(output,image_id,args.arch,args.live)
+    if args.tier=='full' and args.shard in (None,'sdk'):verify_installed_sdk(output,image_id,args.arch,args.live)
     print(json.dumps({'ok':True,'directory':str(output),**metadata},indent=2))
 
 

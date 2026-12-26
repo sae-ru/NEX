@@ -192,8 +192,8 @@ class MigrationChecks:
             assert result['lock']['language'] == language, result
         return result
 
-    def cli(self, name, *arguments, cwd=None, ok=True):
-        return self.execute(name, [self.compiler, *arguments, '--json'], cwd=cwd, ok=ok, timeout=60)
+    def cli(self, name, *arguments, cwd=None, ok=True, timeout=60):
+        return self.execute(name, [self.compiler, *arguments, '--json'], cwd=cwd, ok=ok, timeout=timeout)
 
     def envelopes(self, data, language, revision):
         graph = data['graph']

@@ -10,6 +10,8 @@ on:
       - 'tests/ci_artifacts.py'
       - 'tools/ci/export_linux_install.py'
       - 'tests/ci_linux_install.py'
+      - 'tools/ci/linux_shards.py'
+      - 'tests/ci_linux_shards.py'
   pull_request:
     paths:
       - '.github/workflows/ci-artifacts.yml'
@@ -18,6 +20,8 @@ on:
       - 'tests/ci_artifacts.py'
       - 'tools/ci/export_linux_install.py'
       - 'tests/ci_linux_install.py'
+      - 'tools/ci/linux_shards.py'
+      - 'tests/ci_linux_shards.py'
   workflow_dispatch:
 
 permissions:
@@ -36,6 +40,7 @@ jobs:
           test "$(id -u)" -ne 0
           python3 -B tests/ci_artifacts.py
           python3 -B tests/ci_linux_install.py
+          python3 -B tests/ci_linux_shards.py
           sudo python3 -B tests/ci_artifacts.py --fixture build/ci-artifact-fixture
           sudo python3 -B tools/ci/export_evidence.py --input build/ci-artifact-fixture --output build/ci-artifact-export
       - name: Upload readable fixture evidence as the ordinary runner user

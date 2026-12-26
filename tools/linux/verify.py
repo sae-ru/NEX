@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -39,14 +40,17 @@ def main():
     parser.add_argument('--jobs',type=int,default=2)
     parser.add_argument('--tier',choices=('core','full','selected'),default='full')
     parser.add_argument('--select',action='append')
+    parser.add_argument('--shard', choices=('source-1','source-2','source-3','sdk'))
     parser.add_argument('--live',action='store_true')
     args=parser.parse_args()
     if not 1<=args.jobs<=8:parser.error('--jobs must be 1..8')
+    if args.shard and (args.tier!='full' or args.live):parser.error('--shard requires full offline CI')
     if args.live and args.tier!='full':parser.error('--live requires --tier full')
     if (args.tier=='selected') != bool(args.select):parser.error('--tier selected requires --select; other tiers reject it')
     root=Path('/build');started=time.monotonic()
     report={'ok':False,'source':'/src','network':'none','tier':args.tier,
             'selected_groups':args.select or [],'phases':[], 'release_qualification':False}
+    if args.shard:report.update(tier='shard',shard=args.shard)
     def save(): (root/'verification.json').write_text(json.dumps(report,indent=2)+'\n')
     def run(name,command, *, runtime_cache=None):
         row={'name':name,'command':list(map(str,command)),'status':'running',
@@ -59,7 +63,13 @@ def main():
                 env['NEX_RUNTIME_CACHE_DIR'] = runtime_cache
             result=subprocess.run(row['command'],stdout=log,stderr=subprocess.STDOUT,env=env)
         row.update(status='passed' if result.returncode==0 else 'failed',exit_code=result.returncode);save()
-        if result.returncode:raise RuntimeError(name+' failed; inspect /build/'+name+'.log')
+        if result.returncode:
+            if name=='ctest':
+                receipt=Path(command[command.index('--output')+1])/'ctest-receipt.json'
+                if receipt.is_file():
+                    results=json.loads(receipt.read_bytes())['results']
+                    print('CTest failed groups:', results['failed'], 'skipped:', results['skipped'], flush=True)
+            raise RuntimeError(name+' failed; inspect /build/'+name+'.log')
     try:
         report['scratch_filesystem']=check_scratch_filesystem();save()
         model_python = Path('/opt/nex-model-tests/bin/python')
@@ -98,24 +108,31 @@ def main():
             'version':json.loads((dependencies/'node_modules/typescript/package.json').read_text())['version'],
             'lock_sha256':hashlib.sha256((dependencies/'package-lock.json').read_bytes()).hexdigest(),
             'cache':cache,'offline':True,'ignore_scripts':True}
-        evidence='/build/ci-selected' if args.tier=='selected' else '/build/ci-full'
+        if args.shard:
+            sys.path.insert(0, '/src/tools/ci')
+            from linux_shards import partition
+            registry=json.loads(subprocess.check_output(['ctest','--test-dir','/build','--show-only=json-v1']))
+            args.select=partition(registry)[args.shard]
+        tier='selected' if args.shard else args.tier
+        evidence='/build/ci-selected' if tier=='selected' else '/build/ci-full'
         command=['python3','/src/tools/ci/ctest.py','--build','/build',
-                 '--output',evidence,'--tier',args.tier,'--jobs',str(args.jobs)]
+                 '--output',evidence,'--tier',tier,'--jobs',str(args.jobs)]
         for name in args.select or []:command+=['--select',name]
         # TemporaryDirectory is private to this invocation. CTest removes the
         # opt-in for all groups except the source suites explicitly listed in CMake.
         with tempfile.TemporaryDirectory(prefix='nex-ci-runtime-objects-') as cache_dir:
             run('ctest',command,runtime_cache=cache_dir)
         report['ctest']=json.loads((Path(evidence)/'ctest-receipt.json').read_text())
-        if args.tier=='selected':
+        if args.shard or tier=='full':
+            text=(Path(evidence)/'LastTest.log').read_text(errors='replace')
+            report['case_counts']=[int(n) for n in re.findall(r'Ran (\d+) tests? in ',text)]
+            report['skips']=re.findall(r"\.\.\. skipped ['\"]([^'\"]+)",text)
+        if tier=='selected' and args.shard!='sdk':
             report['compiler_sha256']=hashlib.sha256((root/'nex').read_bytes()).hexdigest()
             report['ok']=True
-            print(json.dumps({'ok':True,'tier':'selected','groups':report['ctest']['observed_groups'],
+            print(json.dumps({'ok':True,'tier':report['tier'],'groups':report['ctest']['observed_groups'],
                               'sdk_checked':False}),flush=True)
             return
-        text=(root/'Testing/Temporary/LastTest.log').read_text()
-        report['case_counts']=[int(n) for n in re.findall(r'Ran (\d+) tests? in ',text)]
-        report['skips']=re.findall(r"\.\.\. skipped ['\"]([^'\"]+)",text)
         run('install',['cmake','--install','/build','--prefix','/build/sdk'])
         run('sdk',['python3','/src/tools/linux/sdk_smoke.py','/build/sdk'])
         report['sdk']=json.loads((root/'sdk-smoke.json').read_text())

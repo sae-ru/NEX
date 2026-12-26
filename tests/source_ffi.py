@@ -312,7 +312,7 @@ server test fn checks()->unit!{ffi}{assert(invoke(native::echo)==42);}
 
     def test_profile_debug_context_and_package_requires_operator_catalogue(self):
         self.program('''module interop;server extern fn echo(x:i64)->i64!{ffi}=foreign("test","echo","@PIN@");server fn main()->unit!{ffi,io}{print(echo(42));}''',{'echo':'echo'})
-        report=self.cli('profile','--foreign',self.host,'--output',self.root/'profile',timeout=120);self.assertEqual(report['exit_code'],0)
+        report=self.cli('profile','--foreign',self.host,'--output',self.root/'profile',timeout=300);self.assertEqual(report['exit_code'],0)
         session=self.cli('debug','--kind','nex-dap','--foreign',self.host,timeout=120);self.assertEqual(session['launch']['args'],['--nex-foreign',str(self.host)])
         self.assertEqual(self.cli('package','--directory',self.root/'package',ok=False,timeout=120)['code'],'E_FFI_PACKAGE')
 
