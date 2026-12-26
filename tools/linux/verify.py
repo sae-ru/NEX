@@ -115,8 +115,10 @@ def main():
             args.select=partition(registry)[args.shard]
         tier='selected' if args.shard else args.tier
         evidence='/build/ci-selected' if tier=='selected' else '/build/ci-full'
+        # Leave CPU headroom for the nested native compilers in each suite.
+        test_jobs=min(args.jobs,3) if args.shard else args.jobs
         command=['python3','/src/tools/ci/ctest.py','--build','/build',
-                 '--output',evidence,'--tier',tier,'--jobs',str(args.jobs)]
+                 '--output',evidence,'--tier',tier,'--jobs',str(test_jobs)]
         for name in args.select or []:command+=['--select',name]
         # TemporaryDirectory is private to this invocation. CTest removes the
         # opt-in for all groups except the source suites explicitly listed in CMake.

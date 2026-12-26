@@ -46,7 +46,7 @@ client test fn source_error_payload()->unit !{task,throw}{
         # Cold C++ runtime compilation exceeds 60 seconds on measured ARM hosts.
         # This parent budget covers compilation; task execution keeps its limits.
         self.cli('test',self.file,timeout=180)
-        self.cli('test',self.file,'--profile','release',timeout=180)
+        self.cli('test',self.file,'--profile','release',timeout=360)
         self.file.write_text(text, newline="\n")
         output=self.root/'source-errors';self.cli('web',self.file,'--directory',output)
         driver=output/'src/check.ts'
@@ -80,7 +80,7 @@ else {assert.equal(result.body,'');assert(!result.message.includes('PRIVATE_WORK
         self.source(text)
         self.cli('test', self.file, '--target', 'web')
         self.file.write_text(text.replace('client fn', 'shared fn').replace('client test fn', 'shared test fn'), newline="\n")
-        self.cli('test', self.file)
+        self.cli('test', self.file, timeout=180)
         out = self.root/'task-worker'
         self.cli('web', self.file, '--directory', out)
         self.assertTrue((out/'src/nex-task-runtime.ts').is_file())
@@ -122,7 +122,7 @@ assert.equal(value.value,'9007199254741000'); assert.equal(value.label,'Worker ð
         original = self.file.read_text()
         self.cli('test', self.file, '--target', 'web')
         self.file.write_text(original.replace('client fn', 'shared fn').replace('client test fn', 'shared test fn'), newline="\n")
-        self.cli('test', self.file)
+        self.cli('test', self.file, timeout=180)
 
     def test_separate_reachable_closures_and_actual_host_lifecycle(self):
         self.example()
@@ -199,7 +199,7 @@ test fn nested_test()->unit{
  assert(error_code(worker_compute(-1))=="E_APPLICATION");
 }
 ''')
-        self.cli('test',self.file)
+        self.cli('test',self.file,timeout=180)
         self.cli('test',self.file,'--target','web')
         out=self.root/'nested';self.cli('web',self.file,'--directory',out)
         driver=out/'src/check.ts'

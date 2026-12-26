@@ -1966,8 +1966,20 @@ set_tests_properties(fix_command PROPERTIES TIMEOUT 120)
 # semantics. Cold-build, cache invalidation, replay and SDK acceptance keep
 # their original environments, including for any new test registered above.
 if(NEX_CI_SCOPE_RUNTIME_CACHE)
-  # The complete stdlib suite exceeded 800s on a slower hosted Linux runner.
+  # Budget entire suites on slower hosted runners, including cold native builds.
+  # Keep the actual network, cancellation, and task deadlines unchanged.
   set_tests_properties(standard_library PROPERTIES TIMEOUT 1600)
+  if(TEST http_file_transfers)
+    # Two independent release builds (240s each), plus streaming and media tests.
+    set_tests_properties(http_file_transfers PROPERTIES TIMEOUT 720)
+  endif()
+  if(TEST web_workers)
+    set_tests_properties(web_workers PROPERTIES TIMEOUT 1200)
+  endif()
+  set_tests_properties(runtime_value_contracts PROPERTIES TIMEOUT 1800)
+  set_tests_properties(server_workload PROPERTIES TIMEOUT 1350)
+  set_tests_properties(hash_containers PROPERTIES TIMEOUT 900)
+  set_tests_properties(task_foreign PROPERTIES TIMEOUT 2700)
   # Captured/replayed builds must compile without the shared object cache.
   # Reserve CPU capacity for their compiler subprocesses on four-slot CI.
   set_tests_properties(task_foreign tasks task_limits_workflow PROPERTIES PROCESSORS 2)
