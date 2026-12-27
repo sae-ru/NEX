@@ -30,7 +30,14 @@ triggered by pull requests, pushes to `main`/`codex/**`, or a manual request.
 Each job configures its own fresh build. No language model is invoked.
 
 The separate [full Linux workflow](../.github/workflows/full.yml) is manual or
-scheduled nightly at 03:23 UTC on the default branch. Three parallel jobs
+scheduled nightly at 03:23 UTC on the default branch. A scheduled run first
+compares its commit SHA with the last successful `linux-full` job on that
+branch. An unchanged revision skips all builds and SDK tests. A failed run
+on a new revision leaves it eligible for the next night. Diagnostics and
+skipped jobs do not count as full checks. Manual runs bypass this comparison.
+If GitHub cannot return the history, the revision check fails visibly.
+
+Three parallel jobs
 divide the extended groups by CTest registration order, keeping fixtures together.
 A fourth job runs core groups, installs the SDK, runs smoke tests and checks
 the installation in a separate container without a source checkout.
@@ -45,7 +52,7 @@ Optional packaging waits for full acceptance. Local `--tier full` without
 The optional manual `test_group` input selects one exact diagnostic group and
 its actual fixtures on the same pinned Ubuntu Debug toolchain. Its distinct
 `linux-selected` name and receipt do not qualify the full source or installed
-SDK workflow. An empty manual input and nightly runs retain the full workflow.
+SDK workflow. An empty manual input forces a full run.
 See [selected diagnostics](testing.md) for local and Linux wrapper commands.
 
 The [0.246.1 core run](https://github.com/sae-ru/NEX/actions/runs/43717414285) passed on macOS and Linux

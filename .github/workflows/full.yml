@@ -29,7 +29,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  revision:
+    name: Check whether Linux qualification is due
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.history.outputs.run }}
+    steps:
+      - name: Honor an explicit manual run
+        if: github.event_name == 'workflow_dispatch'
+        run: echo "Manual run requested, bypassing the scheduled revision check."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'schedule'
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/ci/nightly_linux.py
+          sparse-checkout-cone-mode: false
+      - name: Compare with last successful full run on this branch
+        if: github.event_name == 'schedule'
+        id: history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B tools/ci/nightly_linux.py
+
   linux:
+    needs: revision
+    if: github.event_name == 'workflow_dispatch' || needs.revision.outputs.run == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -86,7 +111,7 @@ jobs:
 
   linux-full:
     needs: linux
-    if: ${{ !inputs.test_group }}
+    if: ${{ needs.linux.result == 'success' && !inputs.test_group }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
