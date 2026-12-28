@@ -51,6 +51,9 @@ nex run
 | Получить уведомление после фиксации транзакции | [LISTEN и NOTIFY](docs/stdlib-application.md#postgresql-listen-and-notify) на отдельном соединении с отменой и таймаутом | `nex find "postgresql listen notify"` |
 | Проверить Bearer и Cookie в приложении | [Бинарный HTTP](docs/server.md#binary-api-and-application-authentication), повторяющиеся заголовки, ответы 206 и 416 | `nex find "http api headers"` |
 | Получить одинаковые байты JSON для ETag | [Сортировка ключей, экранирование и разделители](docs/external-json.md#deterministic-formatting) | `nex find "json dumps"` |
+| Слушать каналы между запусками задач | [Служба уведомлений PostgreSQL](docs/stdlib-application.md#postgresql-notification-service) | `nex find "postgres service listen"` |
+| Авторизовать WebSocket на том же сервере | [Маршруты и Upgrade](docs/server.md#multiple-routes-and-websocket-admission) | `nex find "http websocket upgrade"` |
+| Передать большой буфер нативной задаче | [Лимит двоичных данных FFI](docs/task-foreign-prototype.md#binary-task-arguments) | `nex find "ffi bytes"` |
 
 Для первого примера нужны libpq и `NEX_POSTGRES_DSN`. Передача авторизации приложению требует явного флага `--api-auth handler`. Обычная проверка учётных данных включена по умолчанию.
 

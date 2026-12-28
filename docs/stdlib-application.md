@@ -311,6 +311,30 @@ After `E_SQL_CONNECT`, open a fresh listener and reconcile durable data.
 [PostgreSQL notifications](https://www.postgresql.org/docs/16/sql-notify.html)
 do not replay messages lost during a disconnect.
 
+### PostgreSQL notification service
+
+Build a standalone native worker with task and SQL support. Set
+`NEX_POSTGRES_DSN` as above, then run the [example](../examples/postgres-service/main.nex).
+
+```sh
+nex build examples/postgres-service/main.nex --profile release -o ./worker
+./worker --nex-pg-listen orders --nex-pg-listen refunds --nex-task-timeout-ms 1500
+```
+
+One dedicated connection listens on up to 32 distinct channels. The service
+waits outside the task deadline. It calls main serially in a fresh bounded
+task per notification. `cli::args()` contains channel, payload and decimal
+sender PID in that order. The handler keeps the usual cancellation and
+cleanup rules. A failed handler stops the worker. SIGINT or SIGTERM
+interrupts idle waiting and the worker closes the listener on shutdown.
+
+Watch stderr for `NEX_PG_READY <count>` and `NEX_PG_DISCONNECTED <code>`.
+The host reconnects and subscribes again after connection loss. Notifications
+missed during downtime are lost. Keep a durable cursor or outbox and reconcile
+from the database after reconnect. The [integration test](../tests/postgres_service.py)
+takes the executable path and a disposable database in `NEX_PG_TEST_DSN`.
+Set `NEX_SERVICE_IDLE_SECONDS=3610` to check an hour of idle operation.
+
 ## Structured I/O
 
 `std/async_io.nex` gives file and HTTP readers the same

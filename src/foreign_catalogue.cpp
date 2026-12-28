@@ -39,6 +39,8 @@ ForeignCatalogueSnapshot inspectForeignCatalogue(const std::string &configuratio
       }
     }
     result.manifest=Object{{"schema","nex.foreign-host/1"},{"module_limit",int64_t(libraries->moduleLimit())},{"resource_limit",int64_t(libraries->resourceLimit())},{"resource_bytes",int64_t(libraries->resourceBytesLimit())},{"libraries",std::move(grants)}};
+    if(libraries->taskByteLimit()!=1048576)
+      (*result.manifest.getAsObject())["task_bytes"]=int64_t(libraries->taskByteLimit());
     result.identity=Object{{"schema","nex.foreign-catalogue/1"},{"platform",result.platform},{"catalogue",result.manifest}};
     result.hash=hash(json(result.identity,false));return result;
   }catch(const nexrt::DataError &error){throw Error(error.code,error.message);}

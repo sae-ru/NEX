@@ -177,6 +177,34 @@ application logs, errors and responses. The literal prefix defaults to `/api`.
   in the application and set Content-Range on 206 or 416. The host will
   not slice the response a second time.
 
+### Multiple routes and WebSocket admission
+
+For a binary API server, repeat literal routes on the same command line.
+A prefix matches its own segment and descendants (`/v1` never matches
+`/v10`). Use `--api-path` for an exact path and `--api-get /` for only
+GET and HEAD at the root. Health and metrics stay with the host.
+
+```sh
+"$APP" --port 8080 --workers 4 --api-auth handler --api-get / \
+  --api-prefix /v1 --api-prefix /files --api-path /status \
+  --api-websocket /ws --api-origin https://example.org
+```
+
+WebSocket admission requires handler authentication and an exact Origin on
+a plain HTTP/1.1 listener on Linux or macOS. Terminate TLS at the reverse
+proxy and forward the Upgrade headers. The host rejects duplicate Origin,
+Authorization or Cookie fields. For method `WS_UPGRADE`, validate credentials
+and return 204 with one `X-NEX-Principal` header (1–256 bytes) to accept.
+Other responses deny access. The host keeps the principal out of the handshake.
+
+Subsequent `WS_OPEN`, `WS_TEXT`, `WS_BINARY` and `WS_CLOSE` requests carry
+`request.user` and a host-generated `X-NEX-Peer`. Return 204 for silence or
+200 with a UTF-8 body or `application/octet-stream` for a binary message.
+Messages are limited to 32 KiB. Release peer state on close.
+See the [executable handler and client](../tests/http_binary_service.py).
+For larger HTTP bodies passed to a task adapter, configure the
+[separate FFI budget](task-foreign-prototype.md#binary-task-arguments).
+
 ## Storage and transactions
 
 ```nex

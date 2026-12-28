@@ -41,14 +41,22 @@ bytes and immutable list/result/nominal/enum data through strict schema-bound
 snapshots. Nominal reconstruction uses checked names, fields and variants.
 The worker reconstructs its own Values and creates fresh call-local C tokens on
 that thread. Those values and tokens are gone before completion publication.
-Only copied octets and bounded diagnostics enter TaskExternalResult.
+### Binary task arguments
 
-The codec bounds one input envelope and one result to1 MiB each; its two schema
-descriptors together use at most1 MiB. Exact foreign signature metadata has the
-existing1 MiB bound. Each admitted call reserves4 MiB of transport capacity in
-the existing8 MiB pool. JSON retains64-depth/10000-item/100000-node checks;
-the argument envelope consumes one structural level. These bounds describe
-transport, rather than all decoded/native/vendor memory. Unit has no result
+In a `nex.foreign-host/1` grant set `"task_bytes": 8388608` to pass up to
+8 MiB of immutable `bytes` per call in each direction. The default is
+1 MiB and the maximum is 64 MiB. Nested buffers count toward the same
+directional limit. The call retains the buffers separately and sends typed
+indices through the JSON envelope. A foreign function returning `result<T>`
+can handle `E_FFI_BYTES` on overflow. The HTTP host checks `--api-body-limit`
+independently. Budget for each active worker, including native allocations.
+See the [release test](../tests/http_binary_service.py) for a grant and handler.
+
+Each JSON envelope is limited to 1 MiB. Both schema descriptors together
+and the foreign signature metadata each have a 1 MiB limit. The transport
+reserves 4 MiB per call in an 8 MiB pool, excluding binary storage.
+JSON retains its depth (64), item (10,000) and node (100,000) limits.
+The argument envelope consumes one structural level. Unit has no result
 token or copied payload. Result decoding and authority checks run again before
 resuming source code. Checked traps, cancellation and canonical host resource
 exhaustion drain physical operations before scope/application completion.

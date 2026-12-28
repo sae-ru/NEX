@@ -3,6 +3,10 @@
 #include "nex_cell_host.h"
 #endif
 #include <limits>
+#ifdef NEX_ASYNC_SQL_ENABLED
+#include "nex_sdk_sql.h"
+#include "nex_sdk_console.h"
+#endif
 
 namespace nexrt {
 namespace {
@@ -212,13 +216,38 @@ static int64_t executeTaskApplicationImpl(const TaskCodeDescriptor &code,const T
 }
 int64_t executeTaskApplication(const TaskCodeDescriptor &code,const TaskExecutionLimits &limits,SourceLocation location){return executeTaskApplicationImpl(code,limits,location,publicSourceExceptionTaskABI(code.abi));}
 int64_t executeSourceExceptionTaskApplication(const TaskCodeDescriptor &code,const TaskExecutionLimits &limits,SourceLocation location){return executeTaskApplicationImpl(code,limits,location,true);}
+static int64_t standalone(const TaskCodeDescriptor &code,const TaskExecutionLimits &limits,
+                          SourceLocation location,int argc,const char *const *argv){
+  std::vector<std::string> channels;
+  for(int i=1;i<argc;++i){
+    std::string_view option(argv[i]);
+    if(option=="--")break;
+    if(option!="--nex-pg-listen")continue;
+    if(++i==argc||channels.size()==32||
+       std::find(channels.begin(),channels.end(),argv[i])!=channels.end())
+      throw DataError("E_OPTION","--nex-pg-listen requires up to 32 distinct channel names");
+    channels.emplace_back(argv[i]);
+  }
+  if(channels.empty())return executeTaskApplication(code,limits,location);
+#ifdef NEX_ASYNC_SQL_ENABLED
+  return runPostgresService(channels,[&](std::string channel,std::string payload,int pid){
+    const sdk_console::NotificationArguments event{std::move(channel),std::move(payload),std::to_string(pid)};
+    struct Reset { ~Reset(){sdk_console::notificationArguments.store(nullptr);} } reset;
+    sdk_console::notificationArguments.store(&event);
+    return executeTaskApplication(code,limits,location);
+  });
+#else
+  throw DataError("E_OPTION","--nex-pg-listen requires a task application linked with std/sql");
+#endif
+}
 }
 extern "C" {
 int64_t nex_task_source_exception_application_execute_limits_at(const nexrt::TaskCodeDescriptor *code,int64_t argc,const char *const *argv,int64_t steps,int64_t timeoutMs,int64_t workers,const nexrt::NativeSite *site){
   return nexrt::hostOperation({0,site},[&]() -> int64_t {
     if(!code||argc<0||argc>std::numeric_limits<int>::max()||steps<=0||timeoutMs<=0||workers<=0||workers>nexrt::maximumTaskExecutionWorkers)throw nexrt::DataError("E_OPTION","invalid private source-task application arguments");
     auto limits=nexrt::parseTaskExecutionArguments({uint64_t(steps),uint64_t(timeoutMs),unsigned(workers)},int(argc),argv);
-    return nexrt::executeSourceExceptionTaskApplication(*code,limits,{0,site});
+    if(!nexrt::publicSourceExceptionTaskABI(code->abi))throw nexrt::DataError("E_TASK_STATE","invalid source task ABI");
+    return nexrt::standalone(*code,limits,{0,site},int(argc),argv);
   });
 }
 int64_t nex_task_application_execute_at(const nexrt::TaskCodeDescriptor *code,const nexrt::NativeSite *site){
@@ -240,7 +269,7 @@ int64_t nex_task_application_execute_limits_at(const nexrt::TaskCodeDescriptor *
     nexrt::taskProfileLimits(configured,limits);
 #endif
     if(!code)throw nexrt::DataError("E_ENTRY","task application descriptor is absent");
-    return nexrt::executeTaskApplication(*code,limits,location);
+    return nexrt::standalone(*code,limits,location,int(argc),argv);
   });
 }
 int64_t nex_task_application_execute_limits(const nexrt::TaskCodeDescriptor *code,int64_t argc,const char *const *argv,int64_t steps,int64_t timeoutMs,int64_t workers){

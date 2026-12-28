@@ -32,6 +32,7 @@ public:
   void check()const;
   ForeignSignature signature(const std::string &)const;
   ForeignFunction bind(const std::string &,std::function<void()> poll={})const;
+  uint64_t taskByteLimit()const;
   ForeignCallLimits callLimits()const;
   ResourceAccess valueAccess()const;
   // The bounded transport reservation survives raw IO-ticket admission. It

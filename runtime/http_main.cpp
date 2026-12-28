@@ -20,6 +20,9 @@
 #ifdef NEX_HTTP_FILES_ENABLED
 #include "nex_files.h"
 #endif
+#if defined(NEX_HTTP_API_HANDLER) && !defined(_WIN32)
+#include "nex_http_realtime.h"
+#endif
 #ifdef NEX_HTTP_FILE_HANDLER
 #include "nex_http_files.h"
 #include "nex_http_forms.h"
@@ -357,7 +360,7 @@ httplib::Headers outgoingHeaders(const nexrt::Value &value){
 
 struct Config {
   bool handlerAuth=false;
-  std::string apiPrefix="/api";
+  std::set<std::string> apiPrefixes,apiPaths,apiGets,apiSockets,apiOrigins;
   size_t apiLimit=1024*1024;
   std::string host="127.0.0.1",auth,database,assets,cert,key,foreign,filesRoot;
   bool filesWritable=false,filesWriteSpecified=false;
@@ -401,11 +404,22 @@ Config config(int argc,char **argv){
       if(c.handlerAuth||value!="handler")throw std::runtime_error("--api-auth requires handler");
       c.handlerAuth=true;continue;
     }
-    if(option=="--api-prefix"){
-      static const std::regex prefix(R"(/([a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+)");
-      if(value.size()>100||value=="/health"||value=="/metrics"||!std::regex_match(value,prefix))
-        throw std::runtime_error("--api-prefix requires a literal path");
-      c.apiPrefix=value;continue;
+    if(option=="--api-prefix"||option=="--api-path"||option=="--api-get"||option=="--api-websocket"){
+      static const std::regex literal(R"(/([a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+)");
+      if(value.size()>100||value=="/health"||value.starts_with("/health/")||
+         value=="/metrics"||value.starts_with("/metrics/")||
+         (!(option=="--api-get"&&value=="/")&&!std::regex_match(value,literal)))
+        throw std::runtime_error(option+" requires a literal application path");
+      auto &paths=option=="--api-prefix"?c.apiPrefixes:option=="--api-path"?c.apiPaths:
+                  option=="--api-get"?c.apiGets:c.apiSockets;
+      if(!paths.insert(value).second||paths.size()>64)
+        throw std::runtime_error("duplicate or excessive API routes");
+      continue;
+    }
+    if(option=="--api-origin"){
+      if(!value.starts_with("http")||!corsOrigin(value)||!c.apiOrigins.insert(value).second||c.apiOrigins.size()>16)
+        throw std::runtime_error("invalid WebSocket origin");
+      continue;
     }
     if(option=="--api-body-limit"){
       size_t limit=0;
@@ -507,6 +521,21 @@ Config config(int argc,char **argv){
   if(c.filesWriteSpecified&&c.filesRoot.empty())throw std::runtime_error("--files-write requires --files-root");
 #ifndef NEX_HTTP_FILES_ENABLED
   if(!c.filesRoot.empty())throw std::runtime_error("server image has no filesystem adapter");
+#endif
+#ifdef NEX_HTTP_API_HANDLER
+  if(c.apiPrefixes.empty()&&c.apiPaths.empty()&&c.apiGets.empty()&&c.apiSockets.empty())
+    c.apiPrefixes.insert("/api");
+  if(c.apiSockets.empty()!=c.apiOrigins.empty()||(!c.apiSockets.empty()&&(!c.handlerAuth||!c.cert.empty())))
+    throw std::runtime_error("--api-websocket requires --api-origin, --api-auth handler and a plaintext backend");
+#ifdef _WIN32
+  if(!c.apiSockets.empty())throw std::runtime_error("WebSocket handoff requires a POSIX target");
+#endif
+  for(const auto &path:c.apiGets)
+    if(c.apiPaths.contains(path))throw std::runtime_error("conflicting exact API routes");
+  for(const auto &path:c.apiSockets)
+    if(c.apiPaths.contains(path)||c.apiGets.contains(path))throw std::runtime_error("conflicting WebSocket route");
+#else
+  c.apiPrefixes.insert("/api");
 #endif
   if(c.handlerAuth&&(!c.auth.empty()||!c.apiProxyKeyFile.empty()||!c.database.empty()))
     throw std::runtime_error("handler authentication cannot use a static principal or its storage");
@@ -1322,13 +1351,22 @@ int main(int argc,char **argv){
     });
 #else
     auto apiPath=[&](const auto &request){
-      return request.path.starts_with(c.apiPrefix+"/")
+      if(c.apiPaths.contains(request.path))return true;
+      if(c.apiGets.contains(request.path))return request.method=="GET"||request.method=="HEAD";
+      for(const auto &prefix:c.apiPrefixes){
 #ifdef NEX_HTTP_API_HANDLER
-        ||request.path==c.apiPrefix
+        if(request.path==prefix)return true;
 #endif
-        ;
+        if(request.path.starts_with(prefix+"/"))return true;
+      }
+      return false;
     };
     server->set_pre_request_handler([&](const auto &request,auto &response){
+      if(c.apiSockets.contains(request.path)||
+         (c.apiGets.contains(request.path)&&!apiPath(request))){
+        error(response,404,"NOT_FOUND");
+        return httplib::Server::HandlerResponse::Handled;
+      }
       if(apiPath(request)&&!c.cors.empty()){
         // Decide before authentication/body buffering. Preflight never enters NEX
         // or a data transaction. A denied Origin cannot perform a mutation.
@@ -1391,9 +1429,10 @@ int main(int argc,char **argv){
         const auto elapsed=nexrt::incidentMicros(nexrt::IncidentClock::now()-active->started);
         response.set_content(HttpDiagnostics::record(*active,active->sample(true),elapsed,"active"),"application/json");
       });
-    auto dispatch=[&](const httplib::Request &request,httplib::Response &response){
+    auto dispatch=[&](const httplib::Request &request,httplib::Response &response,
+                      const std::string &principal=std::string{}){
       auto id=std::to_string(++sequence);response.set_header("X-Request-Id",id);response.set_header("Cache-Control","no-store");
-      auto user=c.handlerAuth?std::optional<std::string>(""):authenticateApi(request,auth,c);if(!user){error(response,401,"UNAUTHORIZED",id);return;}
+      auto user=c.handlerAuth?std::optional<std::string>(principal):authenticateApi(request,auth,c);if(!user){error(response,401,"UNAUTHORIZED",id);return;}
       try{
         HttpDiagnostics::Context incident;
         if(diagnostics.enabled()){
@@ -1486,13 +1525,69 @@ int main(int argc,char **argv){
       catch(const nexrt::DataError &failure){error(response,failure.code=="E_UTF8"?400:503,failure.code,id);}
       catch(const std::exception &){error(response,500,"E_RUNTIME",id);}
     };
+    auto registerRoute=[&](const std::string &route){
+      server->Get(route,dispatch);server->Post(route,dispatch);server->Put(route,dispatch);
+      server->Patch(route,dispatch);server->Delete(route,dispatch);server->Options(route,dispatch);
+    };
 #ifdef NEX_HTTP_API_HANDLER
-    const auto route=c.apiPrefix+"(/.*)?";
-#else
-    const auto route="/api/.*";
+    for(const auto &path:c.apiGets)server->Get(path,dispatch);
+    for(const auto &path:c.apiPaths)registerRoute(path);
+    for(const auto &prefix:c.apiPrefixes)registerRoute(prefix+"(/.*)?");
+#ifndef _WIN32
+    std::unique_ptr<nexrt::http_files::realtime::Hub> sockets;
+    if(!c.apiSockets.empty()){
+      namespace ws=nexrt::http_files::realtime;
+      sockets=std::make_unique<ws::Hub>([&](const ws::Event &event)->std::optional<ws::Reply>{
+        httplib::Request request;
+        request.method=event.kind=="open"?"WS_OPEN":event.kind=="close"?"WS_CLOSE":
+                       event.binary?"WS_BINARY":"WS_TEXT";
+        request.path=request.target=event.path;
+        request.body=event.binary?event.bytes:event.text;
+        request.headers.emplace("X-NEX-Peer",event.peer);
+        request.is_connection_closed=[&]{return event.kind!="close"&&event.cancelled->load();};
+        httplib::Response response;
+        dispatch(request,response,event.user);
+        if(response.status==204||event.kind=="close")return {};
+        if(response.status!=200||response.body.size()>ws::Hub::maxPayload)
+          return ws::Reply{ws::Opcode::Close,{char(3),char(243)}};
+        const bool binary=response.get_header_value("Content-Type")=="application/octet-stream";
+        if(!binary)nexrt::unicodeOffsets(response.body,false);
+        return ws::Reply{binary?ws::Opcode::Binary:ws::Opcode::Text,std::move(response.body)};
+      });
+      server->connection_handoff=[&](const httplib::Request &request,httplib::Response &response,
+                                     httplib::Stream &stream){
+        if(!c.apiSockets.contains(request.path)||!request.has_header("Upgrade"))return false;
+        auto reject=[&](int status){error(response,status,"WEBSOCKET_REJECTED");return false;};
+        if(request.method!="GET"||request.version!="HTTP/1.1"||!httplib::detail::is_websocket_upgrade(request)||
+           request.get_header_value_count("Upgrade")!=1||request.get_header_value_count("Sec-WebSocket-Key")!=1||
+           request.get_header_value_count("Sec-WebSocket-Version")!=1||request.has_header("Transfer-Encoding")||
+           (request.has_header("Content-Length")&&request.get_header_value("Content-Length")!="0"))
+          return reject(400);
+        if(request.get_header_value_count("Origin")!=1||!c.apiOrigins.contains(request.get_header_value("Origin"))||
+           request.get_header_value_count("Authorization")>1||request.get_header_value_count("Cookie")>1)
+          return reject(403);
+        auto upgrade=request;
+        upgrade.method="WS_UPGRADE";
+        httplib::Response decision;
+        dispatch(upgrade,decision);
+        const auto principal=decision.get_header_value("X-NEX-Principal");
+        if(decision.status!=204||decision.get_header_value_count("X-NEX-Principal")!=1||
+           principal.empty()||principal.size()>256)return reject(decision.status==401?401:403);
+        auto handshake="HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n"
+                       "Sec-WebSocket-Accept: "+httplib::detail::websocket_accept_key(
+                         request.get_header_value("Sec-WebSocket-Key"))+"\r\n\r\n";
+        ws::Event event;
+        event.path=request.path;
+        event.user=principal;
+        if(!sockets->subscribe(stream,ws::Transport::WebSocket,std::move(event),{},std::move(handshake),{},
+                               ws::Clock::time_point::max()))return reject(503);
+        return true;
+      };
+    }
 #endif
-    server->Get(route,dispatch);server->Post(route,dispatch);server->Put(route,dispatch);
-    server->Patch(route,dispatch);server->Delete(route,dispatch);server->Options(route,dispatch);
+#else
+    registerRoute("/api/.*");
+#endif
 #endif
     if(!c.assets.empty())server->Get("/.*",[&](const auto &request,auto &response){
       try{
@@ -1541,6 +1636,8 @@ int main(int argc,char **argv){
 #ifdef NEX_HTTP_FILE_HANDLER
     if(durable)durable->stop();
     if(hub)hub->stop();
+#elif defined(NEX_HTTP_API_HANDLER) && !defined(_WIN32)
+    if(sockets)sockets->stop();
 #endif
     nex_runtime_finish();return !controlFailed&&(listened||interrupted)?0:1;
   }catch(const std::exception &e){std::cerr<<"NEX server: "<<e.what()<<'\n';return 1;}

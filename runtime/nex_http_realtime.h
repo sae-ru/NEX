@@ -1,6 +1,7 @@
 #pragma once
 
-#include "nex_http_forms.h"
+#include <fcntl.h>
+#include <openssl/rand.h>
 #include "third_party/httplib.h"
 #include <deque>
 #include <poll.h>
@@ -12,6 +13,15 @@ using httplib::ws::Opcode;
 using namespace std::chrono_literals;
 
 enum class Transport { WebSocket, Events, Poll };
+
+inline std::string peerId() {
+  std::array<unsigned char,16> id{};
+  if(RAND_bytes(id.data(),int(id.size()))!=1)throw std::runtime_error("WebSocket peer ID unavailable");
+  constexpr auto alphabet="0123456789abcdef";
+  std::string text;
+  for(auto b:id){text.push_back(alphabet[b>>4]);text.push_back(alphabet[b&15]);}
+  return text;
+}
 
 inline bool topicName(const std::string &topic) {
   return !topic.empty() && topic.size() <= 80 &&
@@ -61,7 +71,7 @@ private:
   };
 
   Handler handler;
-  const std::string epoch = randomId() + ".";
+  const std::string epoch = peerId() + ".";
   std::mutex mutex;
   std::condition_variable ready;
   size_t admitted = 0;
@@ -427,7 +437,7 @@ public:
     if (buffered && transport != Transport::WebSocket) return false;
     if (::fcntl(fd, F_SETFL, flags | O_NONBLOCK) == -1) return false;
     const auto now = Clock::now();
-    event.peer = randomId();
+    event.peer = peerId();
     event.cancelled = std::make_shared<std::atomic<bool>>(false);
     incoming.push_back({fd, transport, std::move(event), buffered ? std::string(bytes, buffered) : "",
                         std::move(response), std::move(last), "", std::move(headers), false, false, false, Opcode::Text,

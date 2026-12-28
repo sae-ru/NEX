@@ -137,6 +137,7 @@
     "mobile_projects": ["extended", "browser", "platform"],
     "model_tools": ["extended", "sdk", "platform"],
     "postgres_notify": ["extended", "sdk", "platform"],
+    "http_binary_service": ["extended", "sdk", "platform"],
     "extended_http": ["extended", "sdk", "platform"],
     "json_format": ["extended", "sdk", "platform"],
     "external_json": ["extended", "sdk", "platform"],

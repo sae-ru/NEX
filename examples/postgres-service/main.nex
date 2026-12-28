@@ -1,0 +1,18 @@
+module events;
+
+import "std/cli.nex" as cli;
+import "std/sql.nex" as sql;
+
+server fn main() -> unit !{task, db, io} {
+  let event = unwrap(cli::args());
+  assert(len(event) == 3);
+  let channel = event[0];
+  let payload = event[1];
+  let sender = event[2];
+  let params = [sql::Value::Text(channel), sql::Value::Text(payload), sql::Value::Text(sender)];
+  let rows = unwrap(sql::postgres_query_async("SELECT $1::text AS channel, $2::text AS payload, $3::int AS sender", params, 1000));
+  assert(len(rows) == 1);
+  discard: unwrap(cli::write_stdout(utf8_bytes(channel + "\n")));
+  discard: unwrap(cli::write_stdout(utf8_bytes(payload + "\n")));
+  discard: unwrap(cli::write_stdout(utf8_bytes(sender + "\n")));
+}

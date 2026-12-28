@@ -391,6 +391,8 @@
     {
       "title": "Receive PostgreSQL LISTEN/NOTIFY events on a dedicated session",
       "terms": [
+        "postgres service listen",
+        "долгая подписка postgresql",
         "postgres listen notify",
         "postgresql listen notify",
         "postgres notification",
@@ -407,13 +409,16 @@
         "std::sql::close_listener"
       ],
       "source": "module demo;\nimport \"std/sql.nex\" as sql;\nserver test fn event() -> unit !{task, db} {\n  let sub = unwrap(sql::postgres_listen(\"demo_events\", 2000));\n  let tx = unwrap(sql::begin(sql::Database::PostgreSQL(), 2000));\n  assert(unwrap(sql::postgres_notify(tx, \"demo_events\", \"hello\", 2000)));\n  assert(unwrap(sql::commit(tx, 2000)));\n  let event = unwrap(sql::notification_next(sub, 2000));\n  assert(event.channel == \"demo_events\" && event.payload == \"hello\");\n  assert(unwrap(sql::close_listener(sub, 2000)));\n}\n",
-      "requirements": "Install libpq and set NEX_POSTGRES_DSN for a disposable PostgreSQL database with session affinity.",
+      "requirements": "Install libpq and set NEX_POSTGRES_DSN for a disposable PostgreSQL database with session affinity. For a standalone service build examples/postgres-service/main.nex and repeat --nex-pg-listen CHANNEL. Each event starts a fresh task budget.",
       "requires_postgresql": true
     },
     {
       "title": "Read HTTP headers and return a binary response",
       "terms": [
         "http api headers",
+        "http websocket upgrade",
+        "http routes",
+        "ffi bytes",
         "http authorization cookie",
         "http binary response",
         "http headers",
@@ -424,7 +429,7 @@
         "std::http::header_values"
       ],
       "source": "module demo;\nimport \"std/http.nex\" as http;\nserver fn handle(request: http::ApiRequest) -> http::ApiResponse {\n  let trace = http::header_values(request, \"X-Example\");\n  return http::ApiResponse(200, request.body, \"application/octet-stream\", [http::Header(\"X-Count\", str(len(trace)))]);\n}\nserver test fn echo() -> unit {\n  let body = unwrap(bytes([1, 0, 2]));\n  let request = http::ApiRequest(\"POST\", \"/api/echo\", \"\", body, \"\", \"1\", [http::Header(\"x-example\", \"ok\")]);\n  assert(handle(request).headers[0].value == \"1\" && handle(request).body == body);\n}\n",
-      "requirements": "Build with nex build demo.nex --target server --profile release. Use --api-auth handler only when the application owns access control."
+      "requirements": "Build with nex build demo.nex --target server --profile release. Use --api-auth handler only when the application owns access control. Repeat --api-prefix, use --api-get / for the exact root. For --api-websocket and task_bytes see docs/server.md."
     },
     {
       "title": "Serialize JSON deterministically with sorted keys and configurable separators",

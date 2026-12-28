@@ -3,6 +3,8 @@
 #include <cstdio>
 #include <cerrno>
 #include <mutex>
+#include <array>
+#include <atomic>
 #ifdef _WIN32
 #include "nex_platform.h"
 #include <io.h>
@@ -21,9 +23,18 @@ struct Invocation {
   ~Invocation(){current=previous;}
 };
 
+// One standalone service dispatches one event at a time. The dispatcher
+// publishes before starting the group and clears only after all workers join.
+using NotificationArguments = std::array<std::string,3>;
+inline std::atomic<const NotificationArguments*> notificationArguments{nullptr};
+
 inline Value args() {
   try {
     auto values=Data::make(Data::List);
+    if(auto event=notificationArguments.load()){
+      for(const auto &field:*event)values->values.emplace_back(string(field));
+      return success(Value(std::move(values)));
+    }
     if(!Invocation::current)return success(Value(std::move(values)));
     size_t total=0;
     bool leading=true;
@@ -87,7 +98,7 @@ inline Value write(FILE *stream,const ByteBuffer &data) {
   return success(Value(int64_t(written)));
 }
 inline Value call(int64_t operation,int64_t number,const Value &data,bool application) {
-  if(!application)return failure("CAPABILITY","standard streams belong to the CLI application");
+  if(!application&&!(notificationArguments.load()&&operation!=1))return failure("CAPABILITY","standard streams belong to the CLI application");
   switch(operation){
     case 0:return args();
     case 1:return read(number);

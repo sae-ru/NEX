@@ -23,6 +23,8 @@ class PreparedTaskForeignCall {
     std::optional<foreign_detail::TaskForeignSnapshot> ownedArguments,ownedResult;
     std::mutex mutex;
     const bool owned;
+    bool overBudget=false;
+    bool sideTable()const{return owned||codec.binary();}
     bool started=false,completed=false,admitted=false;
     State(CapturedForeignScope scope,ForeignFunction function,foreign_detail::TaskCodec codec,
           std::vector<uint8_t> arguments,bool owned)
@@ -36,13 +38,26 @@ class PreparedTaskForeignCall {
     TaskExternalResult run(const TaskExternalControl &control)override{
       auto poll=[&]{state->scope.check();control.checkpoint();state->scope.check();};
       poll();TaskExternalResult raw;
-      if(state->owned){
+      if(state->sideTable()){
         {std::lock_guard lock(state->mutex);if(std::exchange(state->started,true))throw DataError("E_TASK_STATE","owned foreign operation already started");}
         foreign_detail::TaskForeignSnapshot output;
-        {
+        try{
+          if(state->overBudget)throw DataError("E_FFI_BYTES","task input buffer budget exceeded");
           auto arguments=state->codec.restoreArguments(*state->ownedArguments,state->region,poll);
-          auto result=state->function.invokeInRegion(arguments,state->values,state->region,state->cleanup,poll,state->scope.callLimits());
+          auto limits=state->scope.callLimits();
+          if(state->codec.binary()){
+            limits.binaryTask=true;
+            if(limits.copiedBytes==ForeignCallLimits{}.copiedBytes)
+              limits.copiedBytes=std::max(limits.copiedBytes,state->scope.taskByteLimit());
+          }
+          auto result=state->owned
+              ? state->function.invokeInRegion(arguments,state->values,state->region,state->cleanup,poll,limits)
+              : state->function.invoke(arguments,poll,limits);
           output=state->codec.snapshotResult(result,state->region,poll);
+        }catch(const DataError &error){
+          if(!state->codec.binary()||!state->codec.returnsResult()||
+             (error.code!="E_FFI_BYTES"&&error.code!="E_FFI_COPY_LIMIT"))throw;
+          output=state->codec.snapshotResult(failure("E_FFI_BYTES","task binary transfer limit exceeded"),state->region,poll);
         }
         // The C invocation and its local leases/tokens have physically ended.
         // Cancellation may still discard this result; admission never renews it.
@@ -74,14 +89,31 @@ public:
       if(!region||!cleanup)throw DataError("E_RESOURCE_SCOPE","task resource calls require explicit owner and cleanup executor");
       region.check();transport=scope.reserveTransport();
     }
-    foreign_detail::TaskCodec codec(signature,owned);
+    foreign_detail::TaskCodec codec(signature,owned,scope.taskByteLimit());
+    if(!owned&&codec.binary())transport=scope.reserveTransport();
+    bool overBudget=false;
     std::vector<uint8_t> snapshot;
     std::optional<foreign_detail::TaskForeignSnapshot> ownerSnapshot;
-    if(owned)ownerSnapshot=codec.snapshotArguments(retained,region,poll);
+    if(owned||codec.binary()){
+      try{ownerSnapshot=codec.snapshotArguments(retained,region,poll);}
+      catch(const DataError &error){
+        if(error.code!="E_FFI_BYTES"||!codec.returnsResult())throw;
+        overBudget=true;
+      }
+    }
     else snapshot=codec.encodeArguments(retained,poll);
     auto function=scope.bind(binding,poll);
     state=std::make_shared<State>(scope,std::move(function),std::move(codec),std::move(snapshot),owned);
-    if(owned){state->ownedArguments=std::move(ownerSnapshot);state->region=std::move(region);state->values=scope.valueAccess();state->cleanup=std::move(cleanup);state->transport=std::move(transport);}
+    if(state->sideTable()){
+      state->overBudget=overBudget;
+      state->ownedArguments=std::move(ownerSnapshot);
+      state->transport=std::move(transport);
+    }
+    if(owned){
+      state->region=std::move(region);
+      state->values=scope.valueAccess();
+      state->cleanup=std::move(cleanup);
+    }
     scope.check();
   }
   // Bounded retained input, exact signature and two codec schemas, and output.
@@ -93,7 +125,7 @@ public:
     state->scope.check();
     if(!state->function.isOpen())throw DataError("E_RESOURCE_SCOPE","task foreign module authorization has ended");
     if(!raw.errorCode.empty())throw DataError(raw.errorCode,raw.errorMessage);
-    if(state->owned){
+    if(state->sideTable()){
       if(!raw.bytes.empty())throw DataError("E_TASK_VALUE","owned foreign wakeup cannot contain copied payload");
       std::shared_ptr<void> retiredReservation;
       foreign_detail::TaskForeignSnapshot snapshot;
@@ -104,7 +136,8 @@ public:
         retiredInput=std::exchange(state->ownedArguments,std::nullopt);
         retiredReservation=std::move(state->transport);
       }
-      state->region.check();auto result=state->codec.restoreResult(snapshot,state->region,poll);state->scope.check();
+      if(state->owned)state->region.check();
+      auto result=state->codec.restoreResult(snapshot,state->region,poll);state->scope.check();
       if(!state->function.isOpen())throw DataError("E_RESOURCE_SCOPE","task foreign module authorization has ended");return result;
     }
     auto result=state->codec.decodeResult(raw.bytes,poll);state->scope.check();

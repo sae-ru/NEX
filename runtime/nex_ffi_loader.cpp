@@ -319,7 +319,8 @@ struct ForeignLibraries::Impl {
   std::map<std::pair<const void*,std::string>,std::shared_ptr<AuthSlot>> slots;
   Impl(std::map<std::string,ForeignLibraryGrant> grants,size_t limit,size_t valueLimit,uint64_t bytes):grants(std::move(grants)),limit(limit),valueLimit(valueLimit),resources(limit),values(std::make_shared<ResourceDomain>(valueLimit)),bytes(bytes){}
 };
-ForeignLibraries::ForeignLibraries(std::map<std::string,ForeignLibraryGrant> grants,size_t limit,size_t valueLimit,uint64_t bytes){
+ForeignLibraries::ForeignLibraries(std::map<std::string,ForeignLibraryGrant> grants,size_t limit,size_t valueLimit,uint64_t bytes,uint64_t taskBytes):taskBytes(taskBytes){
+  if(!taskBytes||taskBytes>64*1048576)fail("E_FFI_LIMIT","task_bytes must be 1..67108864");
   if(grants.size()>128)fail("E_FFI_LIMIT","host library catalogue exceeds 128 grants");
   for(const auto &[name,grant]:grants){if(!identifier(name)||grant.directory.empty()||grant.directory.find('\0')!=std::string::npos||!hash(grant.manifestSha256)||grant.exports.empty()||grant.exports.size()>1024)fail("E_FFI_GRANT","invalid host library grant");for(const auto &name:grant.exports)if(!identifier(name))fail("E_FFI_GRANT","invalid host export grant");}
   if(!valueLimit||valueLimit>4096||!bytes||bytes>uint64_t(1024)*1024*1024)fail("E_FFI_LIMIT","invalid foreign resource capacity limits");

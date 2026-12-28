@@ -412,6 +412,8 @@ Value invoke(nex_ffi_callback_v1 callback,std::span<const Value> arguments,void 
     try{status=callback(&api,registration.id,refs,arguments.size(),&out,user);}
     catch(...){if(state->hostTrap)std::rethrow_exception(state->hostTrap);throw DataError("E_FFI_EXCEPTION","foreign callback threw across its C boundary");}
     state->hostPoll();
+    if(status==NEX_FFI_LIMIT&&limits.binaryTask)
+      throw DataError("E_FFI_COPY_LIMIT","foreign callback exceeded its call budget");
     if(status!=NEX_FFI_OK)throw DataError("E_FFI","foreign callback returned status "+std::to_string(status));
     if(state->types&&state->types->unitResult()){if(out)throw DataError("E_FFI_TYPE","unit foreign callback returned a value");return Value();}
     auto result=state->read(out);if(state->types)state->types->result(result,[&]{state->hostPoll();});return result;

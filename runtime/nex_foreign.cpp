@@ -114,7 +114,7 @@ std::shared_ptr<ForeignLibraries> loadForeignLibraries(const std::string &config
 #endif
   auto doc=parse(text,"E_FFI_GRANT");
   if(!doc.is_object()||!doc.contains("schema")||!doc.contains("libraries")||!doc.contains("module_limit"))invalid("E_FFI_GRANT","missing foreign host field");
-  for(auto it=doc.begin();it!=doc.end();++it)if(it.key()!="schema"&&it.key()!="libraries"&&it.key()!="module_limit"&&it.key()!="resource_limit"&&it.key()!="resource_bytes")invalid("E_FFI_GRANT","unknown foreign host field");
+  for(auto it=doc.begin();it!=doc.end();++it)if(it.key()!="schema"&&it.key()!="libraries"&&it.key()!="module_limit"&&it.key()!="resource_limit"&&it.key()!="resource_bytes"&&it.key()!="task_bytes")invalid("E_FFI_GRANT","unknown foreign host field");
   if(doc.at("schema")!="nex.foreign-host/1")invalid("E_FFI_GRANT","unsupported foreign host configuration");auto limit=integer(doc.at("module_limit"),"E_FFI_GRANT");
   if(!limit||limit>4096)invalid("E_FFI_GRANT","foreign module limit must be 1..4096");const auto &libraries=doc.at("libraries");
   if(!libraries.is_object()||libraries.size()>128)invalid("E_FFI_GRANT","foreign host catalogue exceeds 128 libraries");
@@ -132,7 +132,8 @@ std::shared_ptr<ForeignLibraries> loadForeignLibraries(const std::string &config
   auto resources=doc.contains("resource_limit")?integer(doc.at("resource_limit"),"E_FFI_GRANT"):64;
   auto bytes=doc.contains("resource_bytes")?integer(doc.at("resource_bytes"),"E_FFI_GRANT"):64*1048576;
   if(!resources||resources>4096||!bytes||bytes>uint64_t(1024)*1024*1024)invalid("E_FFI_GRANT","foreign resource limits exceed supported bounds");
-  return std::make_shared<ForeignLibraries>(std::move(grants),size_t(limit),size_t(resources),bytes);
+  return std::make_shared<ForeignLibraries>(std::move(grants),size_t(limit),size_t(resources),bytes,
+      doc.contains("task_bytes")?integer(doc.at("task_bytes"),"E_FFI_GRANT"):1048576);
 }
 struct ForeignScope::Impl {std::shared_ptr<State> state;};
 ForeignScope::ForeignScope(std::shared_ptr<ForeignLibraries> libraries,ForeignScopeLimits limits){
@@ -165,6 +166,7 @@ void CapturedForeignScope::check()const{
   if(!impl->state->active.load())invalid("E_FFI_SCOPE","captured foreign scope has ended");
   impl->access.check();impl->values.check();
 }
+uint64_t CapturedForeignScope::taskByteLimit()const{check();return impl->state->libraries->taskByteLimit();}
 ForeignCallLimits CapturedForeignScope::callLimits()const{check();return impl->state->limits.call;}
 ResourceAccess CapturedForeignScope::valueAccess()const{check();return impl->values;}
 std::shared_ptr<void> CapturedForeignScope::reserveTransport()const{

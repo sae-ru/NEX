@@ -31,6 +31,8 @@ public:
 struct TaskForeignSnapshot {
   std::vector<uint8_t> bytes;
   std::vector<ExternalResource> owners;
+  std::vector<ByteBuffer> buffers;
+  size_t byteCount=0;
 };
 // Exact checked nominal layouts. The default copied-data codec continues to
 // reject resources. Its explicit owned mode requires a genuine region on each
@@ -38,7 +40,9 @@ struct TaskForeignSnapshot {
 class TaskCodec {
   struct Impl;std::shared_ptr<const Impl> impl;
 public:
-  explicit TaskCodec(const ForeignSignature &,bool owned=false);
+  explicit TaskCodec(const ForeignSignature &,bool owned=false,size_t binaryLimit=0);
+  bool binary()const;
+  bool returnsResult()const;
   std::vector<uint8_t> encodeArguments(std::span<const Value>,const std::function<void()> &poll={})const;
   std::vector<Value> decodeArguments(std::span<const uint8_t>,const std::function<void()> &poll={})const;
   std::vector<uint8_t> encodeResult(const Value &,const std::function<void()> &poll={})const;

@@ -33,10 +33,12 @@ public:
       std::shared_ptr<ResourceExecutor>,std::function<void()> poll={},ForeignCallLimits limits={})const;
 };
 class ForeignLibraries {
+  const uint64_t taskBytes;
   struct Impl;std::shared_ptr<Impl> impl;
 public:
   explicit ForeignLibraries(std::map<std::string,ForeignLibraryGrant> grants,size_t moduleLimit=64,
-      size_t resourceLimit=64,uint64_t resourceBytes=64*1048576);
+      size_t resourceLimit=64,uint64_t resourceBytes=64*1048576,uint64_t taskBytes=1048576);
+  uint64_t taskByteLimit()const noexcept{return taskBytes;}
   ~ForeignLibraries();
   ForeignLibraries(const ForeignLibraries&)=delete;
   ForeignLibraries &operator=(const ForeignLibraries&)=delete;

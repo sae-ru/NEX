@@ -209,17 +209,21 @@ struct TaskCodec::Impl {
   ForeignSignature signature;
   std::string argumentsSchema,resultSchema;
   bool unit,owned;
-  explicit Impl(const ForeignSignature &value,bool owned):signature(value),unit(false),owned(owned){
+  size_t binaryLimit;
+  explicit Impl(const ForeignSignature &value,bool owned,size_t limit)
+    :signature(value),unit(false),owned(owned),binaryLimit(limit){
     if(!value.layout)schemaError("foreign signature has no layout");
     unit=value.layout->types[value.layout->result].kind==NEX_FFI_UNIT;
     const auto &layout=*value.layout;
+    if(std::none_of(layout.types.begin(),layout.types.end(),[](const auto &t){return t.kind==NEX_FFI_BYTES;}))
+      binaryLimit=0;
     J records=J::object(),enums=J::object();
     std::function<J(size_t,size_t)> type=[&](size_t id,size_t depth)->J{
       if(depth>64)throw DataError("E_FFI_LIMIT","task foreign type nesting exceeds64");
       const auto &shape=layout.types.at(id);
       switch(shape.kind){
       case NEX_FFI_I64:return "i64";case NEX_FFI_F64:return "f64";
-      case NEX_FFI_BOOL:return "bool";case NEX_FFI_STRING:return "str";case NEX_FFI_BYTES:return "bytes";
+      case NEX_FFI_BOOL:return "bool";case NEX_FFI_STRING:return "str";case NEX_FFI_BYTES:return binaryLimit?"i64":"bytes";
       case NEX_FFI_EXTERNAL_RESOURCE:if(owned)return "i64";[[fallthrough]];
       case NEX_FFI_FUNCTION:case NEX_FFI_FILE:throw DataError("E_TASK_VALUE","task foreign snapshots cannot carry this authority");
       case NEX_FFI_LIST:return J{{"list",type(shape.item,depth+1)}};
@@ -271,6 +275,21 @@ struct TaskCodec::Impl {
     if(depth>64||++nodes>100000)throw DataError("E_FFI_LIMIT","owned task snapshot exceeds its depth/node budget");
     if(poll&&(nodes==1||nodes%64==0))poll();
     const auto &shape=signature.layout->types.at(type);
+    if(binaryLimit&&shape.kind==NEX_FFI_BYTES){
+      // Only a private ordinal crosses the JSON envelope. The immutable backing
+      // store remains owned by this call, even if the waiter is cancelled.
+      if(restore){
+        if(value.tag!=Value::Integer||value.scalar<0||uint64_t(value.scalar)>=snapshot.buffers.size())
+          throw DataError("E_FFI_TYPE","invalid binary snapshot index");
+        return Value(nexrt::bytes(snapshot.buffers[size_t(value.scalar)]));
+      }
+      const auto &buffer=byteBuffer(value.object);
+      if(buffer.length()>binaryLimit-snapshot.byteCount)
+        throw DataError("E_FFI_BYTES","task buffer budget exceeded");
+      snapshot.byteCount+=buffer.length();
+      snapshot.buffers.push_back(buffer);
+      return Value(int64_t(snapshot.buffers.size()-1));
+    }
     if(shape.kind==NEX_FFI_EXTERNAL_RESOURCE){
       if(!owned||!region)throw DataError("E_RESOURCE_SCOPE","owned task snapshot requires explicit logical authority");
       if(restore){
@@ -302,6 +321,12 @@ struct TaskCodec::Impl {
     return Value(std::move(data));
   }
   void checkSnapshot(const TaskForeignSnapshot &snapshot)const{
+    size_t length=0;
+    for(const auto &buffer:snapshot.buffers){
+      if(buffer.length()>binaryLimit-length)throw DataError("E_FFI_BYTES","task buffer budget exceeded");
+      length+=buffer.length();
+    }
+    if(length!=snapshot.byteCount)throw DataError("E_FFI_TYPE","invalid binary snapshot length");
     if(snapshot.bytes.size()>byteLimit||snapshot.owners.size()>ownerLimit)
       throw DataError("E_FFI_LIMIT","owned task snapshot exceeds its bounded transport");
     std::set<uint64_t> identities;
@@ -309,7 +334,12 @@ struct TaskCodec::Impl {
       throw DataError("E_FFI_TYPE","owned task snapshot table has absent or duplicate owners");
   }
 };
-TaskCodec::TaskCodec(const ForeignSignature &signature,bool owned):impl(std::make_shared<Impl>(signature,owned)){}
+TaskCodec::TaskCodec(const ForeignSignature &signature,bool owned,size_t limit):impl(std::make_shared<Impl>(signature,owned,limit)){}
+bool TaskCodec::binary()const{return impl->binaryLimit!=0;}
+bool TaskCodec::returnsResult()const{
+  auto &layout=*impl->signature.layout;
+  return layout.types[layout.result].kind==NEX_FFI_RESULT;
+}
 std::vector<uint8_t> TaskCodec::encodeArguments(std::span<const Value> values,const std::function<void()> &poll)const{
   TypedContext typed(impl->signature);typed.arguments(values,poll);
   auto envelope=Data::make(Data::Record);envelope->text="$task_foreign_arguments";
@@ -338,7 +368,7 @@ TaskForeignSnapshot TaskCodec::snapshotArguments(std::span<const Value> values,c
 }
 std::vector<Value> TaskCodec::restoreArguments(const TaskForeignSnapshot &snapshot,const ResourceRegionAuthority &region,const std::function<void()> &poll)const{
   impl->checkSnapshot(snapshot);if(poll)poll();auto envelope=Impl::decoded(snapshot.bytes,impl->argumentsSchema);
-  TaskForeignSnapshot table;table.owners=snapshot.owners;std::vector<Value> result;std::set<size_t> used;size_t nodes=0;
+  TaskForeignSnapshot table;table.owners=snapshot.owners;table.buffers=snapshot.buffers;std::vector<Value> result;std::set<size_t> used;size_t nodes=0;
   for(size_t i=0;i<envelope.object->values.size();++i)result.push_back(impl->convert(envelope.object->values[i],impl->signature.layout->parameters.at(i),table,true,region,poll,used,nodes));
   if(used.size()!=snapshot.owners.size())throw DataError("E_FFI_TYPE","owned task arguments contain an unused owner");
   TypedContext typed(impl->signature);typed.arguments(result,poll);return result;
@@ -351,7 +381,7 @@ TaskForeignSnapshot TaskCodec::snapshotResult(const Value &value,const ResourceR
 Value TaskCodec::restoreResult(const TaskForeignSnapshot &snapshot,const ResourceRegionAuthority &region,const std::function<void()> &poll)const{
   impl->checkSnapshot(snapshot);if(poll)poll();Value result;
   if(impl->unit){if(!snapshot.bytes.empty()||!snapshot.owners.empty())throw DataError("E_FFI_TYPE","unit owned task completion contains a payload");return result;}
-  auto copied=Impl::decoded(snapshot.bytes,impl->resultSchema);TaskForeignSnapshot table;table.owners=snapshot.owners;std::set<size_t> used;size_t nodes=0;
+  auto copied=Impl::decoded(snapshot.bytes,impl->resultSchema);TaskForeignSnapshot table;table.owners=snapshot.owners;table.buffers=snapshot.buffers;std::set<size_t> used;size_t nodes=0;
   result=impl->convert(copied,impl->signature.layout->result,table,true,region,poll,used,nodes);
   if(used.size()!=snapshot.owners.size())throw DataError("E_FFI_TYPE","owned task result contains an unused owner");
   impl->result(result,poll);if(poll)poll();return result;

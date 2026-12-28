@@ -20,6 +20,9 @@
 #include <locale>
 #include <memory>
 #include <condition_variable>
+#include <csignal>
+#include <thread>
+#include <atomic>
 #include <sstream>
 
 namespace nexrt {
@@ -962,6 +965,57 @@ const ExternalResourceType<SqlSession> &sqlType(bool cursor){
   return cursor?stream:transaction;
 }
 
+}
+
+namespace {
+std::atomic_flag stopping = ATOMIC_FLAG_INIT;
+void stopService(int) { stopping.test_and_set(); }
+struct ServiceSignals {
+  using Handler=void(*)(int);
+  Handler interrupt,terminate;
+  ServiceSignals(){
+    stopping.clear();
+    interrupt=std::signal(SIGINT,stopService);
+    terminate=std::signal(SIGTERM,stopService);
+  }
+  ~ServiceSignals(){
+    if(interrupt!=SIG_ERR)std::signal(SIGINT,interrupt);
+    if(terminate!=SIG_ERR)std::signal(SIGTERM,terminate);
+  }
+};
+}
+
+// The subscription belongs to the process, never to an event task. In
+// particular no request deadline, pool lease or task value survives dispatch.
+int64_t runPostgresService(const std::vector<std::string> &channels,
+    const std::function<int64_t(std::string,std::string,int)> &dispatch){
+  for(const auto &channel:channels)validateChannel(channel);
+  ServiceSignals signals;
+  struct Stop {};
+  auto check=[](){if(stopping.test())throw Stop{};};
+  try{
+    while(!stopping.test()){
+      try{
+        Postgres connection(postgresConfiguration(),5000,check);
+        for(const auto &channel:channels)
+          connection.run("LISTEN \""+channel+"\"",{},false,check);
+        std::fprintf(stderr,"NEX_PG_READY %zu\n",channels.size());
+        for(;;){
+          connection.arm(5000);
+          auto note=connection.receiveSlice(check);
+          if(!note)continue;
+          check();
+          auto status=dispatch(note->relname,note->extra,note->be_pid);
+          if(status)return status;
+        }
+      }catch(const DataError &error){
+        if(error.code!="E_SQL_CONNECT"&&error.code!="E_SQL_TIMEOUT")throw;
+        std::fprintf(stderr,"NEX_PG_DISCONNECTED %s\n",error.code.c_str());
+      }
+      for(int i=0;i<25;++i){check();std::this_thread::sleep_for(std::chrono::milliseconds(20));}
+    }
+  }catch(const Stop &){}
+  return 0;
 }
 
 struct PreparedSqlRequest::Work final:TaskExternalOperation {
