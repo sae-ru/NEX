@@ -22,6 +22,9 @@
 #endif
 #if defined(NEX_HTTP_API_HANDLER) && !defined(_WIN32)
 #include "nex_http_realtime.h"
+#ifdef NEX_ASYNC_SQL_ENABLED
+#include "nex_sdk_sql.h"
+#endif
 #endif
 #ifdef NEX_HTTP_FILE_HANDLER
 #include "nex_http_files.h"
@@ -361,6 +364,7 @@ httplib::Headers outgoingHeaders(const nexrt::Value &value){
 struct Config {
   bool handlerAuth=false;
   std::set<std::string> apiPrefixes,apiPaths,apiGets,apiSockets,apiOrigins;
+  std::vector<std::string> apiChannels;
   size_t apiLimit=1024*1024;
   std::string host="127.0.0.1",auth,database,assets,cert,key,foreign,filesRoot;
   bool filesWritable=false,filesWriteSpecified=false;
@@ -400,13 +404,25 @@ Config config(int argc,char **argv){
     if(option.starts_with("--nex-task-"))continue;
 #endif
 #ifdef NEX_HTTP_API_HANDLER
+    if(option=="--api-pg-listen"){
+#if defined(NEX_ASYNC_SQL_ENABLED) && !defined(_WIN32)
+      static const std::regex channel("[a-zA-Z_][a-zA-Z_0-9]{0,62}");
+      if(!std::regex_match(value,channel)||c.apiChannels.size()>=32||
+         std::find(c.apiChannels.begin(),c.apiChannels.end(),value)!=c.apiChannels.end())
+        throw std::runtime_error("--api-pg-listen expects up to 32 distinct PostgreSQL channels");
+      c.apiChannels.push_back(value);
+      continue;
+#else
+      throw std::runtime_error("--api-pg-listen requires a POSIX API handler using asynchronous SQL");
+#endif
+    }
     if(option=="--api-auth"){
       if(c.handlerAuth||value!="handler")throw std::runtime_error("--api-auth requires handler");
       c.handlerAuth=true;continue;
     }
     if(option=="--api-prefix"||option=="--api-path"||option=="--api-get"||option=="--api-websocket"){
-      static const std::regex literal(R"(/([a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+)");
-      if(value.size()>100||value=="/health"||value.starts_with("/health/")||
+      static const std::regex literal(R"(/([a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+/?)");
+      if(value.size()>100||(option=="--api-prefix"&&value.ends_with("/"))||value=="/health"||value.starts_with("/health/")||
          value=="/metrics"||value.starts_with("/metrics/")||
          (!(option=="--api-get"&&value=="/")&&!std::regex_match(value,literal)))
         throw std::runtime_error(option+" requires a literal application path");
@@ -525,6 +541,8 @@ Config config(int argc,char **argv){
 #ifdef NEX_HTTP_API_HANDLER
   if(c.apiPrefixes.empty()&&c.apiPaths.empty()&&c.apiGets.empty()&&c.apiSockets.empty())
     c.apiPrefixes.insert("/api");
+  if(!c.apiChannels.empty()&&c.apiSockets.empty())
+    throw std::runtime_error("--api-pg-listen requires --api-websocket");
   if(c.apiSockets.empty()!=c.apiOrigins.empty()||(!c.apiSockets.empty()&&(!c.handlerAuth||!c.cert.empty())))
     throw std::runtime_error("--api-websocket requires --api-origin, --api-auth handler and a plaintext backend");
 #ifdef _WIN32
@@ -1429,6 +1447,9 @@ int main(int argc,char **argv){
         const auto elapsed=nexrt::incidentMicros(nexrt::IncidentClock::now()-active->started);
         response.set_content(HttpDiagnostics::record(*active,active->sample(true),elapsed,"active"),"application/json");
       });
+#if defined(NEX_HTTP_API_HANDLER) && !defined(_WIN32)
+    std::unique_ptr<nexrt::http_files::realtime::Hub> sockets;
+#endif
     auto dispatch=[&](const httplib::Request &request,httplib::Response &response,
                       const std::string &principal=std::string{}){
       auto id=std::to_string(++sequence);response.set_header("X-Request-Id",id);response.set_header("Cache-Control","no-store");
@@ -1510,6 +1531,26 @@ int main(int argc,char **argv){
           else db->rollback();
         }
 #ifdef NEX_HTTP_API_HANDLER
+        // Only a successful application decision can enqueue a push. Never
+        // forward internal control headers or the push payload to the caller.
+        if(headers.count("X-NEX-Publish")){
+#ifndef _WIN32
+          namespace ws=nexrt::http_files::realtime;
+          auto topic=headers.find("X-NEX-Publish")->second;
+          if(!sockets||status!=202||headers.size()!=1||!ws::topicName(topic)||
+             (request.method!="POST"&&request.method!="PG_NOTIFY"))
+            throw nexrt::Trap("E_RESPONSE","invalid WebSocket publish response",0);
+          if(body.size()>ws::Hub::maxPayload){error(response,413,"E_WS_SIZE",id);return;}
+          nexrt::unicodeOffsets(body,false);
+          if(!sockets->publish(topic,body)){error(response,503,"E_WS_QUEUE",id);return;}
+          response.status=202;
+          return;
+#else
+          throw nexrt::Trap("E_RESPONSE","WebSocket push requires a POSIX target",0);
+#endif
+        }
+        if(request.method!="WS_UPGRADE"&&(headers.count("X-NEX-Principal")||headers.count("X-NEX-Topic")))
+          throw nexrt::Trap("E_RESPONSE","unexpected WebSocket credentials",0);
         if(headers.count("Cache-Control"))response.headers.erase("Cache-Control");
         for(const auto &[name,value]:headers)response.set_header(name,value);
 #endif
@@ -1534,7 +1575,6 @@ int main(int argc,char **argv){
     for(const auto &path:c.apiPaths)registerRoute(path);
     for(const auto &prefix:c.apiPrefixes)registerRoute(prefix+"(/.*)?");
 #ifndef _WIN32
-    std::unique_ptr<nexrt::http_files::realtime::Hub> sockets;
     if(!c.apiSockets.empty()){
       namespace ws=nexrt::http_files::realtime;
       sockets=std::make_unique<ws::Hub>([&](const ws::Event &event)->std::optional<ws::Reply>{
@@ -1579,6 +1619,10 @@ int main(int argc,char **argv){
         ws::Event event;
         event.path=request.path;
         event.user=principal;
+        if(decision.has_header("X-NEX-Topic")){
+          event.topic=decision.get_header_value("X-NEX-Topic");
+          if(decision.get_header_value_count("X-NEX-Topic")!=1||!ws::topicName(event.topic))return reject(403);
+        }
         if(!sockets->subscribe(stream,ws::Transport::WebSocket,std::move(event),{},std::move(handshake),{},
                                ws::Clock::time_point::max()))return reject(503);
         return true;
@@ -1631,8 +1675,38 @@ int main(int argc,char **argv){
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
 #endif
       }if(interrupted)server->stop();});
+#if defined(NEX_HTTP_API_HANDLER) && defined(NEX_ASYNC_SQL_ENABLED) && !defined(_WIN32)
+    std::jthread notifications;
+    if(!c.apiChannels.empty()){
+      notifications=std::jthread([&](std::stop_token stop){
+        try{
+          nexrt::runPostgresService(c.apiChannels,[&](std::string channel,std::string payload,int pid){
+            httplib::Request event;
+            event.method="PG_NOTIFY";
+            event.headers.emplace("X-NEX-Channel",std::move(channel));
+            event.headers.emplace("X-NEX-Sender",std::to_string(pid));
+            event.body=std::move(payload);
+            event.is_connection_closed=[&]{return stop.stop_requested()||interrupted.load();};
+            httplib::Response outcome;
+            dispatch(event,outcome);
+            if(outcome.status<200||outcome.status>=300)
+              std::fprintf(stderr,"NEX_PG_HANDLER_FAILED %d\n",outcome.status);
+            return int64_t{0};
+          },[&]{return stop.stop_requested()||interrupted.load();});
+        }catch(...){
+          std::fputs("NEX_PG_LISTENER_FAILED\n",stderr);
+          controlFailed=true;
+          interrupted=true;
+        }
+      });
+    }
+#endif
     std::cout<<"NEX server "<<(c.cert.empty()?"http":"https")<<"://"<<c.host<<":"<<port<<std::endl;
-    bool listened=server->listen_after_bind();shutdown.request_stop();shutdown.join();server.reset();
+    bool listened=server->listen_after_bind();shutdown.request_stop();shutdown.join();
+#if defined(NEX_HTTP_API_HANDLER) && defined(NEX_ASYNC_SQL_ENABLED) && !defined(_WIN32)
+    if(notifications.joinable()){notifications.request_stop();notifications.join();}
+#endif
+    server.reset();
 #ifdef NEX_HTTP_FILE_HANDLER
     if(durable)durable->stop();
     if(hub)hub->stop();

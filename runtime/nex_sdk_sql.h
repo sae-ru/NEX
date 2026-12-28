@@ -10,7 +10,8 @@ Value sdkSql(SqlOperation operation,const std::string &statement,const Value &in
              const std::function<void()> &poll);
 bool ordinarySqlFailure(const DataError &error);
 int64_t runPostgresService(const std::vector<std::string> &channels,
-    const std::function<int64_t(std::string,std::string,int)> &dispatch);
+    const std::function<int64_t(std::string,std::string,int)> &dispatch,
+    const std::function<bool()> &stopRequested = {});
 struct SqlIncidentOperation;
 class PreparedSqlRequest {
   struct Work;

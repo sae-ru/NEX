@@ -10,8 +10,21 @@ For SDK 2.1 library discovery and bindings run `ctest --test-dir build -R '^(api
 
 ## PostgreSQL notifications, binary HTTP and JSON formatting
 
+For live checks on Linux or macOS, install Python psycopg 3 and libpq.
+Set `NEX_PG_TEST_DSN` to a disposable PostgreSQL database with schema creation
+and permission to terminate its own connections. Use separate test databases
+for parallel runs. The WebSocket test creates and drops a temporary schema.
+
 ```sh
-ctest --test-dir build -R '^(postgres_notify|extended_http|json_format|api_find)$' --output-on-failure
+nex build examples/websocket-push/main.nex --target server --profile release -o ./updates
+python3 -I tests/websocket_push.py ./updates
+nex build examples/postgres-service/main.nex --profile release -o ./worker
+python3 -I tests/postgres_service.py ./worker
+```
+
+
+```sh
+ctest --test-dir build -R '^(postgres_notify|extended_http|http_binary_service|json_format|api_find)$' --output-on-failure
 ```
 
 For live tests export `NEX_PG_TEST_DSN` for a disposable PostgreSQL 15+

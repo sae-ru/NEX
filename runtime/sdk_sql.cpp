@@ -988,13 +988,17 @@ struct ServiceSignals {
 // The subscription belongs to the process, never to an event task. In
 // particular no request deadline, pool lease or task value survives dispatch.
 int64_t runPostgresService(const std::vector<std::string> &channels,
-    const std::function<int64_t(std::string,std::string,int)> &dispatch){
+    const std::function<int64_t(std::string,std::string,int)> &dispatch,
+    const std::function<bool()> &stopRequested){
   for(const auto &channel:channels)validateChannel(channel);
-  ServiceSignals signals;
+  // Embedded listeners share the HTTP host's signal handling.
+  std::optional<ServiceSignals> signals;
+  if(!stopRequested)signals.emplace();
   struct Stop {};
-  auto check=[](){if(stopping.test())throw Stop{};};
+  auto check=[&](){if(stopRequested?stopRequested():stopping.test())throw Stop{};};
   try{
-    while(!stopping.test()){
+    for(;;){
+      check();
       try{
         Postgres connection(postgresConfiguration(),5000,check);
         for(const auto &channel:channels)

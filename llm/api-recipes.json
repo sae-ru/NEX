@@ -432,6 +432,22 @@
       "requirements": "Build with nex build demo.nex --target server --profile release. Use --api-auth handler only when the application owns access control. Repeat --api-prefix, use --api-get / for the exact root. For --api-websocket and task_bytes see docs/server.md."
     },
     {
+      "title": "Push WebSocket messages to an authorized topic",
+      "terms": [
+        "websocket push",
+        "websocket publish",
+        "postgres websocket notifications",
+        "websocket topic",
+        "отправить сообщение websocket"
+      ],
+      "symbols": [
+        "std::http::websocket_publish",
+        "std::http::websocket_accept"
+      ],
+      "source": "module demo;\nimport \"std/http.nex\" as http;\nserver test fn subscription() -> unit {\n  let admit = http::websocket_accept(\"alice\", \"updates\");\n  assert(admit.status == 204 && admit.headers[1].value == \"updates\");\n  let push = http::websocket_publish(\"updates\", \"hello\");\n  assert(push.status == 202 && unwrap(decode_utf8(push.body)) == \"hello\");\n}\n",
+      "requirements": "In an ApiRequest handler return websocket_accept only after authorizing WS_UPGRADE. Return websocket_publish from an authorized POST or PG_NOTIFY. Run examples/websocket-push/main.nex with --api-auth handler --api-websocket /ws/updates/ --api-origin https://example.org --api-path /publish --api-pg-listen demo_updates. See docs/server.md for the database fixture."
+    },
+    {
       "title": "Serialize JSON deterministically with sorted keys and configurable separators",
       "terms": [
         "json dumps",

@@ -77,3 +77,16 @@ pub fn header_values(request: ApiRequest, name: str) -> list<str> {
   }
   return values;
 }
+
+/// Admit a WebSocket principal to one application-selected topic after authorization.
+pub fn websocket_accept(principal: str, topic: str) -> ApiResponse {
+  return ApiResponse(204, utf8_bytes(""), "text/plain", [
+    Header("X-NEX-Principal", principal),
+    Header("X-NEX-Topic", topic)
+  ]);
+}
+
+/// Queue a UTF-8 text message for an authorized topic from POST or PG_NOTIFY.
+pub fn websocket_publish(topic: str, message: str) -> ApiResponse {
+  return ApiResponse(202, utf8_bytes(message), "text/plain", [Header("X-NEX-Publish", topic)]);
+}

@@ -1,0 +1,54 @@
+module updates;
+
+import "std/http.nex" as http;
+import "std/sql.nex" as sql;
+
+fn empty(status: i64) -> http::ApiResponse {
+  return http::ApiResponse(status, utf8_bytes(""), "text/plain", []);
+}
+
+server fn handle(request: http::ApiRequest) -> http::ApiResponse !{task, db} {
+  if request.method == "PG_NOTIFY" {
+    let channels = http::header_values(request, "X-NEX-Channel");
+    if len(channels) == 1 && channels[0] == "demo_updates" {
+      return http::websocket_publish("updates", unwrap(decode_utf8(request.body)));
+    }
+    return empty(204);
+  }
+  let subscribe = request.method == "WS_UPGRADE";
+  let publish = request.method == "POST" && request.path == "/publish";
+  if !subscribe && !publish {
+    return empty(204);
+  }
+
+  let auth = http::header_values(request, "Authorization");
+  if len(auth) != 1 {
+    return empty(401);
+  }
+  let result = sql::postgres_query_async(
+    "SELECT principal, access_role FROM demo_ws_sessions WHERE bearer = $1",
+    [sql::Value::Text(auth[0])], 2000);
+  if !is_ok(result) {
+    return empty(503);
+  }
+  let rows = unwrap(result);
+  if len(rows) != 1 {
+    return empty(403);
+  }
+  let role = unwrap(sql::text(rows[0], "access_role"));
+  if subscribe && (role == "reader" || role == "observer") {
+    let principal = unwrap(sql::text(rows[0], "principal"));
+    if role == "reader" {
+      return http::websocket_accept(principal, "updates");
+    }
+    return http::websocket_accept(principal, "announcements");
+  }
+  if publish && role == "publisher" {
+    let text = decode_utf8(request.body);
+    if !is_ok(text) {
+      return empty(400);
+    }
+    return http::websocket_publish("updates", unwrap(text));
+  }
+  return empty(403);
+}

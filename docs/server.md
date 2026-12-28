@@ -205,6 +205,65 @@ See the [executable handler and client](../tests/http_binary_service.py).
 For larger HTTP bodies passed to a task adapter, configure the
 [separate FFI budget](task-foreign-prototype.md#binary-task-arguments).
 
+### Push to an authorized WebSocket topic
+
+The [push example](../examples/websocket-push/main.nex) serves HTTP,
+WebSocket and a PostgreSQL subscription in the same process. Exact routes
+retain the trailing slash. Only `/ws/updates/` matches this upgrade.
+
+Use a disposable database with libpq and `NEX_POSTGRES_DSN` set. Run this SQL
+once with a database client. These illustrative bearer values are for local
+testing only.
+
+```sql
+CREATE TABLE demo_ws_sessions (
+  bearer text PRIMARY KEY, principal text NOT NULL, access_role text NOT NULL
+);
+INSERT INTO demo_ws_sessions VALUES
+  ('Bearer reader', 'alice', 'reader'),
+  ('Bearer observer', 'bob', 'observer'),
+  ('Bearer publisher', 'carol', 'publisher');
+```
+
+```sh
+nex build examples/websocket-push/main.nex --target server --profile release -o ./updates
+./updates --port 8080 --workers 4 --api-auth handler --api-path /publish \
+  --api-websocket /ws/updates/ --api-origin https://example.org \
+  --api-pg-listen demo_updates
+```
+
+Wait for `NEX_PG_READY 1`. Connect two clients to
+`ws://127.0.0.1:8080/ws/updates/` with Origin `https://example.org` and
+Authorization `Bearer reader` or `Bearer observer`. On `WS_UPGRADE` the
+handler chooses a topic from the database role using
+`http::websocket_accept(principal, topic)`. Clients cannot select a topic.
+Topics are process-wide, including across routes. Use distinct names for
+separate tenants. A topic is 1–80 lowercase ASCII letters, digits, dots,
+underscores or hyphens. The principal-only handshake remains unsubscribed.
+
+Run `SELECT pg_notify('demo_updates', 'hello')` and commit. The reader gets
+one text message, the observer gets none. Alternatively post a message
+without sending anything on either WebSocket.
+
+```sh
+curl -i -H 'Authorization: Bearer publisher' --data-binary 'hello' http://127.0.0.1:8080/publish
+```
+
+* Repeat `--api-pg-listen` for up to 32 distinct channels on a native POSIX
+  handler linked with asynchronous SQL. A dedicated listener dispatches each
+  event as a fresh bounded `PG_NOTIFY` request with empty path and user,
+  payload bytes in `body`, and `X-NEX-Channel` and `X-NEX-Sender` headers.
+  Check the method first. Treat the payload as data supplied by database
+  writers. A failed event logs its status. After connection loss the listener
+  resubscribes without replay. Reconcile durable state separately.
+* Return `http::websocket_publish(topic, message)` from an authorized POST or
+  notification. This queues UTF-8 text, at most 32 KiB. The HTTP caller gets
+  an empty 202 on admission, 413 for oversized messages or 503 for a full
+  128-message queue. Admission does not guarantee delivery. A peer whose
+  pending output exceeds 96 KiB or stalls for five seconds is disconnected.
+  The host reserves response headers `X-NEX-Principal`, `X-NEX-Topic` and
+  `X-NEX-Publish` for handler decisions. Never echo client headers into them.
+
 ## Storage and transactions
 
 ```nex

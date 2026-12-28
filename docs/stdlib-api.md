@@ -3881,6 +3881,26 @@ pub fn text_response(status: i64, body: str) -> Response
 
 [Source `@std/http.nex:20`](../lib/http.nex#L20)
 
+### `std::http::websocket_accept`
+
+```nex
+pub fn websocket_accept(principal: str, topic: str) -> ApiResponse
+```
+
+Admit a WebSocket principal to one application-selected topic after authorization.
+
+[Source `@std/http.nex:82`](../lib/http.nex#L82)
+
+### `std::http::websocket_publish`
+
+```nex
+pub fn websocket_publish(topic: str, message: str) -> ApiResponse
+```
+
+Queue a UTF-8 text message for an authorized topic from POST or PG_NOTIFY.
+
+[Source `@std/http.nex:90`](../lib/http.nex#L90)
+
 ## `std::http_client`
 
 Import from `std/http_client.nex`.
