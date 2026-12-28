@@ -7,14 +7,15 @@ enum class TaskRequestKind:int64_t {
   Yield,WithTasks,Spawn,Wait,ChannelNew,Send,Receive,Close,Cancel,CurrentScope,
   FileReadText,FileReadBytes,Foreign,FileWriteText,FileWriteBytes,
   FileOpenRead,FileOpenWrite,FileOpenAppend,FileRead,FileWrite,FileSeek,FileSize,FileFlush,FileClose,FileIsOpen,SqliteQuery,PostgresQuery,SqliteExecute,PostgresExecute,SqliteMigrate,PostgresMigrate,
-  SqlBegin,SqlTxQuery,SqlTxExecute,SqlCommit,SqlRollback,SqlOpenCursor,SqlReadCursor,SqlCloseCursor
+  SqlBegin,SqlTxQuery,SqlTxExecute,SqlCommit,SqlRollback,SqlOpenCursor,SqlReadCursor,SqlCloseCursor,
+  SqlListen,SqlNextNotification,SqlCloseListener,SqlNotify
 };
 inline bool sqlTaskRequest(TaskRequestKind request) {
-  return request>=TaskRequestKind::SqliteQuery&&request<=TaskRequestKind::SqlCloseCursor;
+  return request>=TaskRequestKind::SqliteQuery&&request<=TaskRequestKind::SqlNotify;
 }
 inline std::size_t sqlTaskOperandCount(TaskRequestKind request) {
-  constexpr std::size_t counts[]={3,3,3,3,3,3,2,4,4,2,2,4,3,2};
-  static_assert(sizeof(counts)/sizeof(counts[0])==int64_t(TaskRequestKind::SqlCloseCursor)-int64_t(TaskRequestKind::SqliteQuery)+1);
+  constexpr std::size_t counts[]={3,3,3,3,3,3,2,4,4,2,2,4,3,2,2,2,2,4};
+  static_assert(sizeof(counts)/sizeof(counts[0])==int64_t(TaskRequestKind::SqlNotify)-int64_t(TaskRequestKind::SqliteQuery)+1);
   return sqlTaskRequest(request)?counts[int64_t(request)-int64_t(TaskRequestKind::SqliteQuery)]:0;
 }
 inline bool sqlSessionRequest(TaskRequestKind request) {return request>=TaskRequestKind::SqlBegin&&sqlTaskRequest(request);}

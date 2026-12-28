@@ -1,4 +1,4 @@
-# External JSON in SDK 2.3
+# External JSON
 
 A publisher may send a numeric ID and add keys over time. The native
 server library projects the fields the consumer declares. The built-in
@@ -55,3 +55,29 @@ base64 representation. Use plain records when interoperating with external tools
 Limits are 1 MiB input or encoded output, depth 64, 10,000 entries per
 collection and 100,000 nodes. These operations run in server functions in
 the interpreter and native backend. The browser wire format is unchanged.
+
+## Deterministic formatting
+
+Use `nex find "json dumps"` for a runnable example. Both
+`json::dumps(text, options)` and `json::dumps_bytes(data, options)` return
+`result<str>` for an arbitrary JSON document. The latter takes UTF-8 bytes.
+
+```nex
+import "std/json.nex" as json;
+
+server test fn stable() -> unit {
+  let input = "{\"z\":1.0,\"a\":true}";
+  let options = json::Format(true, false, ",", ":");
+  assert(unwrap(json::dumps(input, options)) == "{\"a\":true,\"z\":1.0}");
+}
+```
+
+The fields in order are `sort_keys`, `ensure_ascii`, `item_separator` and
+`key_separator`. Sorting compares Unicode scalar values recursively.
+Disabling sorting preserves input order. Arrays keep their order in either
+mode. Integer tokens stay integral and floating-point tokens retain a decimal
+point or exponent. Use `json::Format(true, true, ", ", ": ")` for sorted
+ASCII output with spaces. Each separator accepts its punctuation exactly once
+and optional JSON whitespace, up to 64 bytes. Invalid input, duplicate names,
+invalid separators or exceeding the document limits above return errors.
+Existing typed encoders and their defaults are unchanged.

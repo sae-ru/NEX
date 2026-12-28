@@ -208,7 +208,9 @@ TaskBody executeTaskFrame(TaskGroup &group,NativeTaskFrame frame,TaskStepObserve
       case TaskRequestKind::SqliteMigrate:case TaskRequestKind::PostgresMigrate:
       case TaskRequestKind::SqlBegin:case TaskRequestKind::SqlTxQuery:case TaskRequestKind::SqlTxExecute:
       case TaskRequestKind::SqlCommit:case TaskRequestKind::SqlRollback:case TaskRequestKind::SqlOpenCursor:
-      case TaskRequestKind::SqlReadCursor:case TaskRequestKind::SqlCloseCursor:{
+      case TaskRequestKind::SqlReadCursor:case TaskRequestKind::SqlCloseCursor:
+      case TaskRequestKind::SqlListen:case TaskRequestKind::SqlNextNotification:
+      case TaskRequestKind::SqlCloseListener:case TaskRequestKind::SqlNotify:{
 #ifdef NEX_ASYNC_SQL_ENABLED
         const auto started=currentIncident?IncidentClock::now():IncidentClock::time_point{};
         std::array<const NativeSite *,8> callers{};
@@ -437,7 +439,7 @@ void nex_task_closure_bind_at(nexrt::Handle *closure,void *code,const nexrt::Nat
 void nex_task_frame_pause_at(void *p,int64_t operation,nexrt::Handle *args,int64_t destination,int64_t kind,int64_t line,const nexrt::NativeSite *site){
   nexrt::hostOperation({line,site},[&]{
     auto &current=frame(p);
-    if(current.completed||current.pendingCall||current.pendingRequest||operation<0||operation>int64_t(nexrt::TaskRequestKind::SqlCloseCursor)||kind<0||kind>4||destination < -1||(destination>=0&&size_t(destination)>=current.slots.size()))throw nexrt::DataError("E_TASK_STATE","invalid compiled task request");
+    if(current.completed||current.pendingCall||current.pendingRequest||operation<0||operation>int64_t(nexrt::TaskRequestKind::SqlNotify)||kind<0||kind>4||destination < -1||(destination>=0&&size_t(destination)>=current.slots.size()))throw nexrt::DataError("E_TASK_STATE","invalid compiled task request");
     if(!args)throw nexrt::DataError("E_TASK_STATE","missing compiled request arguments");
     auto values=nexrt::readHandle(args);if(values.tag!=nexrt::Value::Object||!values.object||values.object->kind!=nexrt::Data::List)throw nexrt::DataError("E_TASK_STATE","compiled request arguments are not a list");
     static constexpr size_t counts[]={0,2,2,1,2,2,1,1,1,0,1,1,0,2,2,1,1,1,2,2,2,1,1,1,1};

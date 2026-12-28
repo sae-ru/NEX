@@ -389,6 +389,60 @@
       }
     },
     {
+      "title": "Receive PostgreSQL LISTEN/NOTIFY events on a dedicated session",
+      "terms": [
+        "postgres listen notify",
+        "postgresql listen notify",
+        "postgres notification",
+        "listen notify",
+        "pg_notify",
+        "postgresql уведомления",
+        "подписка postgresql",
+        "notification_next"
+      ],
+      "symbols": [
+        "std::sql::postgres_listen",
+        "std::sql::notification_next",
+        "std::sql::postgres_notify",
+        "std::sql::close_listener"
+      ],
+      "source": "module demo;\nimport \"std/sql.nex\" as sql;\nserver test fn event() -> unit !{task, db} {\n  let sub = unwrap(sql::postgres_listen(\"demo_events\", 2000));\n  let tx = unwrap(sql::begin(sql::Database::PostgreSQL(), 2000));\n  assert(unwrap(sql::postgres_notify(tx, \"demo_events\", \"hello\", 2000)));\n  assert(unwrap(sql::commit(tx, 2000)));\n  let event = unwrap(sql::notification_next(sub, 2000));\n  assert(event.channel == \"demo_events\" && event.payload == \"hello\");\n  assert(unwrap(sql::close_listener(sub, 2000)));\n}\n",
+      "requirements": "Install libpq and set NEX_POSTGRES_DSN for a disposable PostgreSQL database with session affinity.",
+      "requires_postgresql": true
+    },
+    {
+      "title": "Read HTTP headers and return a binary response",
+      "terms": [
+        "http api headers",
+        "http authorization cookie",
+        "http binary response",
+        "http headers",
+        "http заголовки",
+        "бинарный ответ http"
+      ],
+      "symbols": [
+        "std::http::header_values"
+      ],
+      "source": "module demo;\nimport \"std/http.nex\" as http;\nserver fn handle(request: http::ApiRequest) -> http::ApiResponse {\n  let trace = http::header_values(request, \"X-Example\");\n  return http::ApiResponse(200, request.body, \"application/octet-stream\", [http::Header(\"X-Count\", str(len(trace)))]);\n}\nserver test fn echo() -> unit {\n  let body = unwrap(bytes([1, 0, 2]));\n  let request = http::ApiRequest(\"POST\", \"/api/echo\", \"\", body, \"\", \"1\", [http::Header(\"x-example\", \"ok\")]);\n  assert(handle(request).headers[0].value == \"1\" && handle(request).body == body);\n}\n",
+      "requirements": "Build with nex build demo.nex --target server --profile release. Use --api-auth handler only when the application owns access control."
+    },
+    {
+      "title": "Serialize JSON deterministically with sorted keys and configurable separators",
+      "terms": [
+        "json dumps",
+        "json sort keys",
+        "deterministic json",
+        "json ensure_ascii",
+        "сортировка ключей json",
+        "детерминированный json"
+      ],
+      "symbols": [
+        "std::json::dumps",
+        "std::json::dumps_bytes"
+      ],
+      "source": "module demo;\nimport \"std/json.nex\" as json;\nserver test fn stable() -> unit {\n  let options = json::Format(true, false, \",\", \":\");\n  let input = \"{\\\"z\\\":1.0,\\\"a\\\":true}\";\n  let output = unwrap(json::dumps(input, options));\n  assert(output == \"{\\\"a\\\":true,\\\"z\\\":1.0}\");\n  assert(unwrap(json::dumps_bytes(utf8_bytes(input), options)) == output);\n}\n"
+    },
+    {
       "title": "Read a PostgreSQL cursor in batches",
       "terms": [
         "postgres cursor",

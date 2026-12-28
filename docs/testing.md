@@ -8,6 +8,21 @@ affected observable-semantics and rejected-program checks.
 
 For SDK 2.1 library discovery and bindings run `ctest --test-dir build -R '^(api_find|native_packages|package_registry_https)$' --output-on-failure`. The registry fixture uses a local HTTPS listener. See [platform coverage and external prerequisites](sdk-2.1-checks.md) for the separate package checks.
 
+## PostgreSQL notifications, binary HTTP and JSON formatting
+
+```sh
+ctest --test-dir build -R '^(postgres_notify|extended_http|json_format|api_find)$' --output-on-failure
+```
+
+For live tests export `NEX_PG_TEST_DSN` for a disposable PostgreSQL 15+
+database owned by the test role and make libpq available. The disconnect
+test terminates only the listener on its randomly named test channel.
+The HTTP test runs four transactions concurrently. Without this variable
+the suite checks notification programs and invalid arguments, and exercises
+HTTP with a local session fixture. Set `NEX_POSTGRES_DSN` for live SQL
+recipes in `api_find`. The JSON test compares interpreter and release output
+with Python byte for byte.
+
 ## Fast compiler loop
 
 Configure the source build using the [README dependencies](../README.md#build-and-use),

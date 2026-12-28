@@ -1,0 +1,31 @@
+module application;
+import "std/http.nex" as http;
+import "std/sql.nex" as sql;
+
+fn answer(status: i64, text: str) -> http::ApiResponse {
+  return http::ApiResponse(status, utf8_bytes(text), "text/plain; charset=utf-8", []);
+}
+
+server fn handle(request: http::ApiRequest) -> http::ApiResponse !{task, db} {
+  if request.path == "/v1/public" {
+    return answer(200, "ready");
+  }
+  let auth = http::header_values(request, "Authorization");
+  let cookies = http::header_values(request, "Cookie");
+  if len(auth) != 1 || len(cookies) != 1 {
+    return answer(401, "credentials required");
+  }
+  let query = sql::postgres_query_async("SELECT principal FROM demo_sessions WHERE bearer=$1 AND cookie=$2", [sql::Value::Text(auth[0]), sql::Value::Text(cookies[0])], 2000);
+  if !is_ok(query) {
+    return answer(503, "session store unavailable");
+  }
+  let rows = unwrap(query);
+  if len(rows) != 1 {
+    return answer(403, "access denied");
+  }
+  let user = unwrap(sql::text(rows[0], "principal"));
+  if request.path == "/v1/echo" {
+    return http::ApiResponse(200, request.body, "application/octet-stream", [http::Header("X-User", user), http::Header("Cache-Control", "private, no-store")]);
+  }
+  return answer(404, "not found");
+}

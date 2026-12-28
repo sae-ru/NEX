@@ -480,8 +480,11 @@ NativeImageResults buildNativeImages(const std::string &directory,const std::vec
         // entry only configures foreign authority when its own closure needs it.
         auto args=flags(tools,projection,profile,stage.build.getObject("runtime_requirements")->getBoolean("foreign").value_or(false),false);
         if(!windows)args.insert(args.end(),{"-I",tools.opensslInclude});
+        const auto &handler=input.program->function(input.options.entry);
+        if(handler.params.size()==1&&handler.params[0].type==Type::record("std::http::ApiRequest"))
+          args.push_back("-DNEX_HTTP_API_HANDLER");
         args.push_back("-pthread");auto object=folder/"http_main.o";compile(tools,projection/"http_main.cpp",object,args);linkInputs.push_back(object.string());
-        auto bridge=folder/"server-bridge.cpp";auto symbol=nativeSymbol(input.program->function(input.options.entry).name);
+        auto bridge=folder/"server-bridge.cpp";auto symbol=nativeSymbol(handler.name);
         writeFile(bridge.string(),"#include \"nex_host.h\"\nextern \"C\" nexrt::Handle *"+symbol+"(nexrt::Handle*);extern \"C\" nexrt::Handle *nex_server_dispatch(nexrt::Handle *p){return "+symbol+"(p);}\n");compile(tools,bridge,folder/"server-bridge.o",compileFlags);linkInputs.push_back((folder/"server-bridge.o").string());linkInputs.insert(linkInputs.end(),{tools.opensslSSL,tools.opensslCrypto,"-pthread"});
       }
       if(!shared){

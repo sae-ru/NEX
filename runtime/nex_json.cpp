@@ -2,6 +2,8 @@
 #include "third_party/json.hpp"
 #include <functional>
 #include <set>
+#include <map>
+#include <charconv>
 
 namespace nexrt {
 namespace {
@@ -29,6 +31,103 @@ JSON parse(std::string_view text,bool details=false,bool external=false){
   catch(const JSON::exception &){reject("invalid JSON text or wire schema");}
   return nullptr;
 }
+// Keep integer tokens (including integers outside uint64_t) intact. The parser
+// validates the document before this pass, and ordered_json retains input order.
+class DocumentWriter {
+  const bool sorted, ascii;
+  const std::string &items, &keys;
+  std::string output;
+  std::string_view source;
+  std::map<const JSON *,std::string_view> integers;
+
+  void capture(const JSON &value){
+    if(value.is_structured()){
+      for(const auto &child:value)capture(child);
+    }else if(value.is_number()){
+      while(!source.empty()){
+        const char c=source.front();
+        if(c=='-'||(c>='0'&&c<='9'))break;
+        source.remove_prefix(1);
+        if(c=='"'){
+          while(!source.empty()){
+            const char ch=source.front();
+            source.remove_prefix(1);
+            if(ch=='"')break;
+            if(ch=='\\'&&!source.empty())source.remove_prefix(1);
+          }
+        }
+      }
+      const auto length=std::min(source.size(),source.find_first_not_of("-+.0123456789eE"));
+      const auto token=source.substr(0,length);
+      source.remove_prefix(length);
+      if(token.find_first_of(".eE")==token.npos)integers.emplace(&value,token=="-0"?"0":token);
+    }
+  }
+  static void separator(std::string_view value,char punctuation){
+    if(value.size()>64||std::count(value.begin(),value.end(),punctuation)!=1||
+       std::any_of(value.begin(),value.end(),[&](char c){
+         return c!=punctuation&&c!=' '&&c!='\t'&&c!='\r'&&c!='\n';
+       }))reject("invalid JSON separator");
+  }
+  void add(std::string_view part){
+    if(part.size()>maxBytes-output.size())reject("JSON output exceeds byte limit");
+    output.append(part);
+  }
+  void number(double value){
+    // Shortest round-trip digits with Python's fixed/scientific cutovers.
+    char buf[64];
+    const auto result=std::to_chars(buf,buf+sizeof(buf),value,std::chars_format::scientific);
+    if(result.ec!=std::errc{})reject("invalid JSON number");
+    std::string_view repr(buf,result.ptr-buf);
+    const auto e=repr.find('e');
+    if(e==repr.npos)reject("invalid JSON number");
+    int exponent=0;
+    auto begin=buf+e+1;
+    if(*begin=='+')++begin;
+    if(std::from_chars(begin,result.ptr,exponent).ec!=std::errc{})reject("invalid JSON exponent");
+    if(exponent < -4||exponent >= 16){add(repr);return;}
+    std::string digits(repr.substr(0,e));
+    if(digits.front()=='-'){add("-");digits.erase(0,1);}
+    if(digits.size()>1)digits.erase(1,1);
+    if(exponent<0){add("0.");add(std::string(-1-exponent,'0'));add(digits);}
+    else if(size_t(exponent+1)>=digits.size()){
+      add(digits);add(std::string(exponent+1-digits.size(),'0'));add(".0");
+    }else{digits.insert(exponent+1,".");add(digits);}
+  }
+  void write(const JSON &value){
+    if(value.is_object()){
+      std::vector<JSON::const_iterator> fields;
+      for(auto it=value.cbegin();it!=value.cend();++it)fields.push_back(it);
+      // For validated UTF-8, unsigned byte order equals scalar value order.
+      if(sorted)std::sort(fields.begin(),fields.end(),[](auto a,auto b){return a.key()<b.key();});
+      add("{");
+      bool first=true;
+      for(auto it:fields){
+        if(!first)add(items);
+        first=false;
+        add(JSON(it.key()).dump(-1,' ',ascii));add(keys);write(it.value());
+      }
+      add("}");
+    }else if(value.is_array()){
+      add("[");
+      for(size_t i=0;i<value.size();++i){if(i)add(items);write(value[i]);}
+      add("]");
+    }else if(auto it=integers.find(&value);it!=integers.end())add(it->second);
+    else if(value.is_number_float())number(value.get<double>());
+    else add(value.dump(-1,' ',ascii));
+  }
+public:
+  DocumentWriter(const std::vector<Value> &options,std::string_view text)
+    :sorted(options.at(0).scalar),ascii(options.at(1).scalar),
+     items(options.at(2).object->text),keys(options.at(3).object->text),source(text){}
+  std::string format(const JSON &document){
+    separator(items,',');separator(keys,':');
+    capture(document);
+    write(document);
+    return std::move(output);
+  }
+};
+
 std::string encode(const Value &value,size_t depth,size_t &nodes,bool external=false){
   if(depth>maxDepth||++nodes>maxNodes)reject("JSON value exceeds depth/node limit");
   if(value.tag==Value::Integer)return external?std::to_string(value.scalar):nexrt::quoted(std::to_string(value.scalar));
@@ -154,6 +253,7 @@ Value externalJSON(int64_t op,const Value &input,const std::string &pointer,cons
       text={reinterpret_cast<const char *>(bytes.data()),bytes.size()};
     }
     auto document=parse(text,true,true);
+    if(op==4)return success(Value(string(DocumentWriter(arg.object->values,text).format(document))));
     if(pointer.size()>maxBytes||std::count(pointer.begin(),pointer.end(),'/')>int(maxDepth))
       reject("JSON pointer exceeds limit");
     const auto *current=&document;

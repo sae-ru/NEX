@@ -1,0 +1,39 @@
+module parallel_notify;
+import "std/sql.nex" as sql;
+server fn wait_for_event(ready: channel<bool>) -> str !{task, db, throw} {
+  let subscription = unwrap(sql::postgres_listen("parallel_test", 1500));
+  assert(task_send(ready, true));
+  return unwrap(sql::notification_next(subscription, 3000)).payload;
+}
+server fn main() -> unit !{task, db, io, throw} {
+  with_tasks(3, server fn(scope: task_scope) -> unit !{task, db, throw} {
+      let ready: channel<bool> = channel_new<bool>(scope, 2);
+      let left = task_spawn(scope, server fn() -> str !{task, db, throw} {
+          return wait_for_event(ready);
+        });
+      let right = task_spawn(scope, server fn() -> str !{task, db, throw} {
+          return wait_for_event(ready);
+        });
+      assert(unwrap(task_recv(ready)));
+      assert(unwrap(task_recv(ready)));
+      let rows = unwrap(sql::postgres_query_async("SELECT $1::bigint AS value", [sql::Value::Integer(42)], 750));
+      assert(unwrap(sql::integer(rows[0], "value")) == 42);
+      let tx = unwrap(sql::begin(sql::Database::PostgreSQL(), 1000));
+      assert(unwrap(sql::postgres_notify(tx, "parallel_test", "both", 1000)));
+      assert(unwrap(sql::commit(tx, 1000)));
+      assert(task_wait(left) == "both");
+      assert(task_wait(right) == "both");
+    });
+  // Both child resources have left scope. Allow the server to observe EOF.
+  var attempts = 0;
+  while attempts < 20 {
+    let sessions = unwrap(sql::postgres_query_async("SELECT pid FROM pg_stat_activity WHERE datname=current_database() AND usename=current_user AND query=$1", [sql::Value::Text("LISTEN \"parallel_test\"")], 1000));
+    if len(sessions) == 0 {
+      print("parallel");
+      return;
+    }
+    discard: unwrap(sql::postgres_query_async("SELECT pg_sleep(0.05)", [], 1000));
+    attempts = attempts + 1;
+  }
+  assert(false);
+}

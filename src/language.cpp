@@ -76,7 +76,7 @@ const std::set<std::string> &builtinNames(bool tasks,bool resources){
   static const std::set<std::string> names=[] {
     std::set<std::string> result={"as_f64","as_i64","print","assert","len","str","push","set","slice","contains","ok","err","is_ok","unwrap","error_code","error_message","encode_json","decode_json","read_env","store_get","store_put","store_remove","store_keys","file_read_text","file_write_text","bytes","utf8_bytes","decode_utf8","encode_base64","decode_base64","file_read_bytes","file_write_bytes","file"};
     result.insert({"$cast_i32","$cast_u8","$cast_f32","$cast_i64","$cast_f64"});
-    result.insert({"$read_external_json","$write_external_json","$select_external_json"});
+    result.insert({"$read_external_json","$write_external_json","$select_external_json","$format_external_json"});
     result.insert("parallel_map");result.insert({"list","$list_start","$list_append","$list_finish","$text_join","$bytes_finish","$read_utc_millis","$read_monotonic_nanos","$scan_files","$map_readonly","$http_public_query","$os_random_bytes","$run_process"});result.insert(streamFileBuiltins().begin(),streamFileBuiltins().end());
     for(const auto &builtin:nexrt::dense::signatures)result.insert("$"+std::string(builtin.name));
     for(const auto &builtin:icuIntrinsics)result.insert("$"+std::string(builtin.name));
@@ -1741,6 +1741,14 @@ class Checker {
       }
       if(f->unit=="@std/json.nex"&&f->owner=="std::json"){
         const auto op=e->text.starts_with('$')?e->text.substr(1):e->text;
+        if(op=="format_external_json"){
+          arity(2);
+          if(f->realm!="server")throw Error("E_REALM","native JSON requires a server function",e->span);
+          auto input=expr(e->args[0]);
+          if(input!=Type::Str&&input!=Type::Bytes)throw Error("E_TYPE","expected text or bytes",e->span);
+          same(expr(e->args[1]),Type::record("std::json::Format"),e->span);
+          e->text="$"+op;e->type=Type::result(Type::Str);break;
+        }
         if(op=="read_external_json"||op=="write_external_json"||op=="select_external_json"){
           if(f->realm!="server"||f->result.kind!=Type::Result)throw Error("E_REALM","native JSON requires a server result",e->span);
           const auto target=*f->result.element;

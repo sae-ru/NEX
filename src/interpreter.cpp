@@ -270,6 +270,7 @@ class Interpreter {
       if(e->text=="unwrap")return watch?watch->unwrap(args[0]):nexrt::unwrap(args[0]);
       if(e->text=="error_code")return watch?watch->error(args[0],true):V(nexrt::string(nexrt::isSuccess(args[0])?"":args[0].object->text));
       if(e->text=="error_message")return watch?watch->error(args[0],false):V(nexrt::string(nexrt::isSuccess(args[0])?"":args[0].object->values[0].object->text));
+      if(e->text=="$format_external_json")return nexrt::externalJSON(4,full(args[0]),{},full(args[1]),{});
       if(e->text=="$read_external_json"||e->text=="$write_external_json"||e->text=="$select_external_json"){
         bool write=e->text=="$write_external_json",select=e->text=="$select_external_json";
         return nexrt::externalJSON(write?1:select?2:args.size()==3?3:0,write?V{}:full(args[0]),

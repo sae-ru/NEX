@@ -208,7 +208,7 @@ class StandardLibrary(h.ToolchainCase):
         for module in cap['modules'].values():
             names=re.findall(r'\bpub\s+(?:server\s+)?fn\s+(\w+)',(h.REPO/module['resource']).read_text())
             self.assertEqual(set(names),set(module['functions']));total+=len(names)
-        self.assertEqual(total,504)
+        self.assertEqual(total,510)
         self.assertIn('postgres_returning',cap['modules']['sql']['functions'])
         self.assertFalse(cap['source_language_changed'])
         self.assertEqual(cap['modules']['time_format']['functions'], ['normalize_iso8601_utc'])

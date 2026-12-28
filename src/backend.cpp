@@ -89,12 +89,16 @@ bool taskFileReadOperation(const std::string &name){return name=="file_read_text
 bool fileHttpHandler(const Function &handler){
   return handler.params.size()==1&&handler.params[0].type==Type::record("std::http_files::Request");
 }
+bool apiHttpHandler(const Function &handler){
+  return handler.params.size()==1&&handler.params[0].type==Type::record("std::http::ApiRequest");
+}
 void validateNativeHttpHandler(const Program &p,const std::string &entry,bool taskRequired=false){
   const auto &handler=p.function(entry);
+  const bool api=apiHttpHandler(handler);
   const bool fileHttp=!taskRequired&&fileHttpHandler(handler);
   const std::string module=fileHttp?"std::http_files::":"std::http::";
   if(handler.realm!="server"||handler.test||handler.params.size()!=1||
-     handler.params[0].type!=Type::record(module+"Request")||handler.result!=Type::record(module+"Response"))
+     handler.params[0].type!=Type::record(module+(api?"ApiRequest":"Request"))||handler.result!=Type::record(module+(api?"ApiResponse":"Response")))
     throw Error("E_HTTP_SIGNATURE","server entry needs matching Request and Response from std/http.nex or std/http_files.nex",handler.span);
   auto layout=[&](const std::string &name,const std::vector<std::pair<std::string,Type>> &fields){
     const auto &record=p.structure(name);bool valid=record.fields.size()==fields.size();if(valid)for(size_t i=0;i<fields.size();++i)if(record.fields[i].name!=fields[i].first||record.fields[i].type!=fields[i].second)valid=false;
@@ -126,8 +130,16 @@ void validateNativeHttpHandler(const Program &p,const std::string &entry,bool ta
                               {"data",Type::Bytes},{"job_key",Type::Str}});
     return;
   }
-  layout("std::http::Request",{{"method",Type::Str},{"path",Type::Str},{"query",Type::Str},{"body",Type::Str},{"user",Type::Str},{"request_id",Type::Str}});
-  layout("std::http::Response",{{"status",Type::I64},{"body",Type::Str},{"content_type",Type::Str}});
+  if(api){
+    const auto headers=Type::list(Type::record(module+"Header"));
+    layout(module+"Header",{{"name",Type::Str},{"value",Type::Str}});
+    layout(module+"ApiRequest",{{"method",Type::Str},{"path",Type::Str},{"query",Type::Str},{"body",Type::Bytes},
+                                {"user",Type::Str},{"request_id",Type::Str},{"headers",headers}});
+    layout(module+"ApiResponse",{{"status",Type::I64},{"body",Type::Bytes},{"content_type",Type::Str},{"headers",headers}});
+  }else{
+    layout("std::http::Request",{{"method",Type::Str},{"path",Type::Str},{"query",Type::Str},{"body",Type::Str},{"user",Type::Str},{"request_id",Type::Str}});
+    layout("std::http::Response",{{"status",Type::I64},{"body",Type::Str},{"content_type",Type::Str}});
+  }
   if(taskRequired&&!handler.effects.contains("task"))throw Error("E_HTTP_SIGNATURE","private task HTTP entry must declare task",handler.span);
 }
 struct TaskFileRequirements {
@@ -2770,6 +2782,10 @@ class Emitter {
         result=fromScalar(result,e->type,e->span);
       }
       else if(e->text=="error_code"||e->text=="error_message")result=call("nex_error_text",{args[0],c(e->text=="error_message")},Type::Str,e->span);
+      else if(e->text=="$format_external_json"){
+        auto missing=null(Type::Str,e->span);
+        result=call("nex_external_json",{c(4),args[0],missing,args[1],c(0),c(0),rawBytes("{}",e->span),c(2),c(e->span.line)},e->type,e->span);
+      }
       else if(e->text=="$read_external_json"||e->text=="$write_external_json"||e->text=="$select_external_json"){
         bool write=e->text=="$write_external_json",select=e->text=="$select_external_json";
         auto missing=null(Type::Str,e->span);
@@ -5755,6 +5771,7 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
         arguments.push_back("-pthread");
       }
       if(component=="http_main.cpp"&&files)arguments.push_back("-DNEX_HTTP_FILES_ENABLED");
+      if(component=="http_main.cpp"&&server&&apiHttpHandler(p.function(options.entry)))arguments.push_back("-DNEX_HTTP_API_HANDLER");
       if(component=="http_main.cpp"&&fileHttp)arguments.push_back("-DNEX_HTTP_FILE_HANDLER");
       if(component=="http_main.cpp"&&options.taskDebug)arguments.push_back("-DNEX_PUBLIC_HTTP_TASK_DEBUG");
       if(options.profile=="profile")arguments.push_back("-fno-omit-frame-pointer");

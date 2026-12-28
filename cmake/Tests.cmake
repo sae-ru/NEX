@@ -269,6 +269,15 @@ set(NEX_MODEL_TEST_PYTHON "${Python3_EXECUTABLE}" CACHE FILEPATH "Python with th
 add_test(NAME model_tools COMMAND "${NEX_MODEL_TEST_PYTHON}" -IB
   ${CMAKE_CURRENT_SOURCE_DIR}/tests/model_tools.py $<TARGET_FILE:nex>)
 set_tests_properties(model_tools PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+add_test(NAME postgres_notify COMMAND ${Python3_EXECUTABLE} -B
+  ${CMAKE_CURRENT_SOURCE_DIR}/tests/postgres_notify.py $<TARGET_FILE:nex>)
+set_tests_properties(postgres_notify PROPERTIES TIMEOUT 900)
+add_test(NAME extended_http COMMAND ${Python3_EXECUTABLE} -B
+  ${CMAKE_CURRENT_SOURCE_DIR}/tests/extended_http.py $<TARGET_FILE:nex>)
+set_tests_properties(extended_http PROPERTIES TIMEOUT 900)
+add_test(NAME json_format COMMAND ${Python3_EXECUTABLE} -B
+  ${CMAKE_CURRENT_SOURCE_DIR}/tests/json_format.py $<TARGET_FILE:nex>)
+set_tests_properties(json_format PROPERTIES TIMEOUT 900)
 add_test(NAME external_json COMMAND ${Python3_EXECUTABLE} -B
   ${CMAKE_CURRENT_SOURCE_DIR}/tests/sdk23.py $<TARGET_FILE:nex>)
 set_tests_properties(external_json PROPERTIES TIMEOUT 300)

@@ -40,3 +40,21 @@ pub server fn get<T: wire>(text: str, pointer: str) -> result<T> {
 pub server fn get_or<T: wire>(text: str, pointer: str, fallback: T) -> result<T> {
   return read_external_json(text, pointer, fallback);
 }
+
+/// Formatting options for an untyped JSON document. Separators contain a comma or colon and JSON whitespace.
+pub struct Format {
+  sort_keys: bool;
+  ensure_ascii: bool;
+  item_separator: str;
+  key_separator: str;
+}
+
+/// Serialize an external document recursively without changing the typed wire protocol.
+pub server fn dumps(text: str, options: Format) -> result<str> {
+  return format_external_json(text, options);
+}
+
+/// Parse UTF-8 bytes and serialize the document with the same options as dumps.
+pub server fn dumps_bytes(data: bytes, options: Format) -> result<str> {
+  return format_external_json(data, options);
+}

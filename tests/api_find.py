@@ -85,6 +85,9 @@ def main():
         for query, symbol in [
             ("write the entire text to a file", "file_write_text"),
             ("сохранить текст в файл", "file_write_text"),
+            ("postgresql listen notify", "std::sql::postgres_listen"),
+            ("http api headers", "std::http::header_values"),
+            ("json dumps", "std::json::dumps"),
             ("read text from a file", "file_read_text"),
             ("прочитать текст из файла", "file_read_text"),
             ("write csv", "std::csv::write_row"),

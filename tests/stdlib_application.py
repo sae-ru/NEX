@@ -283,10 +283,13 @@ server fn main() -> unit !{task,db,throw} {
   assert(error_code(sql::postgres_query("SELECT 'Infinity'::double precision", [])) == "E_SQL_TYPE");
 }
 """
-        for version, mode in enumerate(["eval", "run"], 1):
-            source = template.replace("@SCHEMA@", "test_" + mode).replace("@VERSION@", str(version))
+        # Other SDK examples may already have applied migrations 1 and 2.
+        # Use fresh names and increasing versions as in sql_resource_workload.
+        for version, mode in enumerate(["eval", "run"], time.time_ns()):
+            source = template.replace("@SCHEMA@", f"test_{mode}_{version}").replace("@VERSION@", str(version))
             self.write("main.nex", source)
-            self.run_program(mode, "--json", env={"NEX_POSTGRES_DSN": configuration})
+            self.run_program(mode, "--json", env={"NEX_POSTGRES_DSN": configuration,
+                                                  "NEX_POSTGRES_POOL_SIZE": "2"})
 
     def sql_resource_workload(self, postgres):
         dsn = os.environ.get("NEX_PG_TEST_DSN")

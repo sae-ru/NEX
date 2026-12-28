@@ -25,3 +25,55 @@ test fn response_values_test() -> unit {
   assert(text_response(200, "ready").status == 200);
   assert(json_response(400, "{}").content_type == "application/json; charset=utf-8");
 }
+
+/// A single field. Incoming names are lowercase ASCII and duplicates retain their order.
+pub struct Header {
+  name: str;
+  value: str;
+}
+
+/// Opt-in native API handler input. The body contains unmodified bytes.
+pub struct ApiRequest {
+  method: str;
+  path: str;
+  query: str;
+  body: bytes;
+  user: str;
+  request_id: str;
+  headers: list<Header>;
+}
+
+/// An explicit response with binary content and repeatable headers.
+pub struct ApiResponse {
+  status: i64;
+  body: bytes;
+  content_type: str;
+  headers: list<Header>;
+}
+
+/// Return all matching values. Check their count before trusting singleton credentials.
+pub fn header_values(request: ApiRequest, name: str) -> list<str> {
+  let data: bytes = utf8_bytes(name);
+  var codes: list<i64> = [];
+  var i: i64 = 0;
+  while i < len(data) {
+    let ch: i64 = data[i];
+    if ch >= 65 && ch <= 90 {
+      codes = push(codes, ch + 32);
+    } else {
+      codes = push(codes, ch);
+    }
+    i = i + 1;
+  }
+  let key: str = unwrap(decode_utf8(unwrap(bytes(codes))));
+  var values: list<str> = [];
+  i = 0;
+  while i < len(request.headers) {
+    let field: Header = request.headers[i];
+    if field.name == key {
+      values = push(values, field.value);
+    }
+    i = i + 1;
+  }
+  return values;
+}

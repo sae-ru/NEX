@@ -287,6 +287,16 @@ Value sqliteOperation(SqlOperation operation,const std::string &statement,const 
 
 struct pg_conn;
 struct pg_result;
+// Public libpq PGnotify layout. As with PGconn we load the ABI at runtime.
+struct PgNotice {char *relname; int be_pid; char *extra; PgNotice *next;};
+
+void validateChannel(std::string_view name){
+  auto alpha=[](char c){return (c>='a'&&c<='z')||(c>='A'&&c<='Z')||c=='_';};
+  if(name.empty()||name.size()>63||!alpha(name.front())||
+     !std::all_of(name.begin(),name.end(),[&](char c){return alpha(c)||(c>='0'&&c<='9');}))
+    throw DataError("E_SQL_CHANNEL","expected a PostgreSQL channel matching [A-Za-z_][A-Za-z_0-9]{0,62}");
+}
+
 using Oid=unsigned int;
 using Connection=pg_conn;
 using Result=pg_result;
@@ -311,6 +321,8 @@ struct PostgresDriver {
   int (*socket)(const Connection *)=library.load<decltype(socket)>("PQsocket");
   int (*flush)(Connection *)=library.load<decltype(flush)>("PQflush");
   int (*consume)(Connection *)=library.load<decltype(consume)>("PQconsumeInput");
+  PgNotice *(*notifies)(Connection *)=library.load<decltype(notifies)>("PQnotifies");
+  void (*freeMem)(void *)=library.load<decltype(freeMem)>("PQfreemem");
   int (*busy)(Connection *)=library.load<decltype(busy)>("PQisBusy");
   int (*status)(const Connection *)=library.load<decltype(status)>("PQstatus");
   int (*transaction)(const Connection *)=library.load<decltype(transaction)>("PQtransactionStatus");
@@ -383,7 +395,7 @@ class Postgres {
     if(poll)poll();
     if(Clock::now()>=deadline)throw DataError("E_SQL_TIMEOUT","PostgreSQL query deadline elapsed");
   }
-  short waitSocket(short events,const Poll &poll) const {
+  short waitSocket(short events,const Poll &poll,bool once=false) const {
     const auto socket=api.socket(connection.get());
     if(socket<0)throw DataError("E_SQL_CONNECT","PostgreSQL connection socket is unavailable");
     for(;;){
@@ -400,6 +412,7 @@ class Postgres {
       if(count<0&&errno!=EINTR)throw DataError("E_SQL_CONNECT","PostgreSQL socket wait failed");
 #endif
       if(count>0)return ready.revents;
+      if(once&&count==0)return 0;
     }
   }
   Result *next(const Poll &poll) const {
@@ -472,6 +485,17 @@ public:
 
   }
   void arm(int64_t timeout){deadline=Clock::now()+std::chrono::milliseconds(timeout);}
+  using Notice=std::unique_ptr<PgNotice,void(*)(void *)>;
+  Notice receiveSlice(const Poll &poll) const {
+    auto *conn=connection.get();
+    checkpoint(poll);
+    if(auto *queued=api.notifies(conn))return Notice(queued,api.freeMem);
+    const auto events=waitSocket(POLLIN,poll,true);
+    if(!events)return Notice(nullptr,api.freeMem);
+    if((events&(POLLERR|POLLHUP|POLLNVAL))||!api.consume(conn)||api.status(conn)!=0)
+      throw DataError("E_SQL_CONNECT","PostgreSQL notification connection was interrupted");
+    return Notice(api.notifies(conn),api.freeMem);
+  }
   void commit(const Poll &poll) const {
     checkpoint(poll);
     try{run("COMMIT",{},false,poll);}
@@ -631,12 +655,17 @@ public:
   }
 };
 
-PgPool &postgresPool(){
+std::string postgresConfiguration(){
   auto configuration=platform::environment("NEX_POSTGRES_DSN");
   if(!configuration||configuration->empty())throw DataError("CAPABILITY","PostgreSQL database is not configured");
+  return *configuration;
+}
+
+PgPool &postgresPool(){
+  auto configuration=postgresConfiguration();
   // Idle connections are destroyed before libpq at shutdown.
   (void)postgresDriver();
-  static PgPool pool(*configuration,[]{
+  static PgPool pool(configuration,[]{
     const auto value=platform::environment("NEX_POSTGRES_POOL_SIZE").value_or("8");
     int size=0;
     const auto parsed=std::from_chars(value.data(),value.data()+value.size(),size);
@@ -644,7 +673,7 @@ PgPool &postgresPool(){
       throw DataError("E_SQL_POOL","NEX_POSTGRES_POOL_SIZE must be in 1..64");
     return size_t(size);
   }());
-  if(!pool.matches(*configuration))throw DataError("E_SQL_POOL","PostgreSQL DSN changed after pool initialization");
+  if(!pool.matches(configuration))throw DataError("E_SQL_POOL","PostgreSQL DSN changed after pool initialization");
   return pool;
 }
 
@@ -856,6 +885,11 @@ public:
       return remote->db().run(statement,params,query,poll);
     }catch(...){discard();throw;}
   }
+  void notify(const std::string &name,const std::string &payload,int64_t timeout,const Poll &poll){
+    if(!remote)throw DataError("E_SQL_STATEMENT","postgres_notify requires an active PostgreSQL transaction");
+    command("SELECT pg_catalog.pg_notify($1,$2)",
+      {field(Text,Value(string(name))),field(Text,Value(string(payload)))},true,timeout,poll);
+  }
   void finish(bool commit,int64_t timeout,const Poll &poll){
     if(!local&&!remote)throw DataError("E_SQL_CLOSED","transaction is closed");
     try{
@@ -907,6 +941,21 @@ public:
   void abort() noexcept{discard();}
 };
 
+struct PgListener {
+  std::mutex mutex;
+  std::weak_ptr<int> reader;
+  std::unique_ptr<Postgres> connection;
+  PgListener(const std::string &name,int64_t timeout,const Poll &poll)
+    :connection(std::make_unique<Postgres>(postgresConfiguration(),timeout,poll)){
+    // Identifier validated before submission. Quoting preserves case.
+    connection->run("LISTEN \"" + name + "\"",{},false,poll);
+  }
+};
+const ExternalResourceType<PgListener> &listenerType(){
+  static const ExternalResourceType<PgListener> type("std::sql::Listener","3f8da425eb298536cf0d7a68f093f67dd7a447992e7fd128b4d8030811dae170");
+  return type;
+}
+
 const ExternalResourceType<SqlSession> &sqlType(bool cursor){
   static const ExternalResourceType<SqlSession> transaction("std::sql::Transaction","85f9b2c3326e6608305d2d0c685e906e5b2d4006390c06e232ff0966967afdcf");
   static const ExternalResourceType<SqlSession> stream("std::sql::Cursor","ff89fe9673ffad9fb268758e63511147d51428d1eebfeeafe2e2d5b745d7e7ba");
@@ -926,6 +975,42 @@ struct PreparedSqlRequest::Work final:TaskExternalOperation {
   std::vector<std::string> statements;
   ExternalResourceBorrow session;
   std::unique_ptr<SqlSession> opened;
+  std::unique_ptr<PgListener> listener;
+  std::shared_ptr<int> reader;
+  std::string payload;
+
+  TaskExternalResult listen(const Poll &poll){
+    if(request==TaskRequestKind::SqlListen){
+      listener=std::make_unique<PgListener>(statement,timeout,poll);
+      return {};
+    }
+    auto &subscription=session.value(listenerType());
+    std::unique_lock lock(subscription.mutex,std::try_to_lock);
+    if(!lock.owns_lock())throw DataError("E_SQL_BUSY","listener is in use");
+    if(request==TaskRequestKind::SqlCloseListener){
+      subscription.connection.reset();
+      return {};
+    }
+    if(!subscription.connection)throw DataError("E_SQL_CLOSED","listener is closed");
+    if(!reader){
+      if(!subscription.reader.expired())throw DataError("E_SQL_BUSY","listener already has a reader");
+      reader=std::make_shared<int>(0);
+      subscription.reader=reader;
+      subscription.connection->arm(timeout);
+    }
+    try{
+      auto event=subscription.connection->receiveSlice(poll);
+      if(!event)return {{},{},{},true};
+      SqlPacket packet;
+      packet.putText(event->relname);
+      packet.putText(event->extra);
+      packet.put(event->be_pid);
+      return {std::move(packet.data),{},{}};
+    }catch(const DataError &error){
+      if(error.code=="E_SQL_CONNECT")subscription.connection.reset();
+      throw;
+    }
+  }
 
   Work(TaskRequestKind request,std::shared_ptr<SqlIncidentOperation> timing)
     :request(request),timing(std::move(timing)){}
@@ -976,11 +1061,12 @@ struct PreparedSqlRequest::Work final:TaskExternalOperation {
         opened=std::make_unique<SqlSession>(postgres,stream(),timeout,poll);
         if(stream())opened->start(statement,parameters(),poll);
         return {};
-      case SqlTxQuery:case SqlTxExecute:case SqlCommit:case SqlRollback:case SqlReadCursor:case SqlCloseCursor:{
+      case SqlTxQuery:case SqlTxExecute:case SqlNotify:case SqlCommit:case SqlRollback:case SqlReadCursor:case SqlCloseCursor:{
         auto &active=session.value(sqlType(stream()));
         lock=std::unique_lock(active.mutex,std::try_to_lock);
         if(!lock.owns_lock())throw DataError("E_SQL_BUSY","SQL resource already has an active operation");
         activeSession=&active;
+        if(request==SqlNotify){active.notify(statement,payload,timeout,poll);return Value(1,true);}
         if(request==SqlCloseCursor){active.abort();return Value(1,true);}
         if(request==SqlCommit||request==SqlRollback){
           active.finish(request==SqlCommit,timeout,poll);
@@ -1018,10 +1104,15 @@ struct PreparedSqlRequest::Work final:TaskExternalOperation {
     try{
       const Poll poll=[&]{
         control.checkpoint();
-        if(active)session.check();
+        if(active||request==TaskRequestKind::SqlNextNotification||request==TaskRequestKind::SqlCloseListener)session.check();
         if(Clock::now()>=deadline)throw DataError("E_SQL_TIMEOUT","SQL operation deadline elapsed");
       };
       poll();
+      if(request==TaskRequestKind::SqlListen||request==TaskRequestKind::SqlNextNotification||
+         request==TaskRequestKind::SqlCloseListener){
+        MeasureSqlPhase execution(SqlPhase::Execute);
+        return listen(poll);
+      }
       const auto result=[&]{
         MeasureSqlPhase execution(SqlPhase::Execute);
         return execute(poll,lock,active);
@@ -1058,7 +1149,14 @@ PreparedSqlRequest::PreparedSqlRequest(TaskRequestKind request,std::span<const V
     validateStatement(work->statement);
     work->copyParams(operands[offset+1]);
   };
-  if(request==SqlBegin||request==SqlOpenCursor){
+  if(request==SqlListen){
+    if(!region)throw DataError("E_TASK_STATE","missing subscription task scope");
+    validateChannel(stringAt(0));
+    work->statement=stringAt(0);
+  }else if(request==SqlNextNotification||request==SqlCloseListener){
+    owner=externalResource(operands[0].object);
+    work->session=owner.borrowInRegion(region,listenerType());
+  }else if(request==SqlBegin||request==SqlOpenCursor){
     if(!region||!operands[0].object||operands[0].object->kind!=Data::Enum)
       throw DataError("E_TASK_STATE","invalid SQL resource creation request");
     work->postgres=operands[0].object->ordinal==1;
@@ -1066,6 +1164,14 @@ PreparedSqlRequest::PreparedSqlRequest(TaskRequestKind request,std::span<const V
   }else if(sqlSessionRequest(request)){
     owner=externalResource(operands[0].object);
     work->session=owner.borrowInRegion(region,sqlType(work->stream()));
+    if(request==SqlNotify){
+      validateChannel(stringAt(1));
+      const auto &payload=stringAt(2);
+      if(payload.size()>=8000||payload.find('\0')!=std::string::npos)
+        throw DataError("E_SQL_PARAM","PostgreSQL payload must be below 8000 bytes without NUL");
+      work->statement=stringAt(1);
+      work->payload=payload;
+    }
     if(request==SqlTxQuery||request==SqlTxExecute)statement(1);
     if(request==SqlReadCursor){
       work->batch=operands[1].scalar;
@@ -1088,6 +1194,15 @@ Value PreparedSqlRequest::admit(TaskExternalResult result) const {
   using enum TaskRequestKind;
   const auto request=work->request;
   if(!result.errorCode.empty())return failure(result.errorCode,result.errorMessage);
+  if(work->listener){
+    static const ResourceDomain listeners(64);
+    static const ResourceByteBudget capacity(64*maxBytes);
+    static const auto pin=std::make_shared<int>(0);
+    auto resource=ExternalResource::makeInRegion(listeners.access(),region,listenerType(),std::span(&capacity,1),maxBytes,pin,{},
+      [&](const ResourcePermit &){return std::move(work->listener);});
+    return success(Value(externalValue(std::move(resource))));
+  }
+  if(request==SqlCloseListener){owner.close();return success(Value(1,true));}
   if(work->opened){
     static const ResourceDomain physical(128);
     static const ResourceByteBudget capacity(128*maxBytes);
@@ -1097,10 +1212,17 @@ Value PreparedSqlRequest::admit(TaskExternalResult result) const {
     return success(Value(externalValue(std::move(resource))));
   }
   SqlPacket packet{std::move(result.bytes)};
+  if(request==SqlNextNotification){
+    auto data=Data::make(Data::Record);
+    data->text="std::sql::Notification";
+    data->names={"channel","payload","pid"};
+    data->values={Value(string(packet.getText())),Value(string(packet.getText())),Value(int64_t(packet.get()))};
+    return success(Value(std::move(data)));
+  }
   if(work->returnsRows())return success(deserialize(packet));
   if(request==SqlCommit||request==SqlRollback||request==SqlCloseCursor)owner.close();
   const auto scalar=std::bit_cast<int64_t>(packet.get());
-  const bool boolean=request==SqliteMigrate||request==PostgresMigrate||
+  const bool boolean=request==SqlNotify||request==SqliteMigrate||request==PostgresMigrate||
     request==SqlCommit||request==SqlRollback||request==SqlCloseCursor;
   return success(Value(scalar,boolean));
 }

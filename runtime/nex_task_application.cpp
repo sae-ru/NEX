@@ -63,7 +63,24 @@ bool httpRecord(const Value &value,std::string_view type,const std::vector<std::
   return value.tag==Value::Object&&value.object&&value.object->kind==Data::Record&&
          value.object->text==type&&value.object->names==names&&value.object->values.size()==names.size();
 }
-void httpRequestValue(const Value &value,bool fileHttp){
+bool httpHeaders(const Value &value){
+  if(!value.object||value.object->kind!=Data::List)return false;
+  for(const auto &field:value.object->values){
+    if(!httpRecord(field,"std::http::Header",{"name","value"})||
+       !httpString(field.object->values[0])||!httpString(field.object->values[1]))return false;
+  }
+  return true;
+}
+void httpRequestValue(const Value &value,bool fileHttp,bool api){
+  if(api){
+    if(!httpRecord(value,"std::http::ApiRequest",{"method","path","query","body","user","request_id","headers"}))
+      throw DataError("E_TASK_HTTP_REQUEST","invalid API request");
+    const auto &fields=value.object->values;
+    for(size_t i:{0,1,2,4,5})if(!httpString(fields[i]))throw DataError("E_TASK_HTTP_REQUEST","invalid API text");
+    if(!fields[3].object||fields[3].object->kind!=Data::Bytes||!httpHeaders(fields[6]))
+      throw DataError("E_TASK_HTTP_REQUEST","invalid API body or headers");
+    return;
+  }
   static const std::vector<std::string> names={"method","path","query","body","user","request_id"};
   static const std::vector<std::string> fileNames={"method","path","query","user","request_id",
     "content_type","parts","headers","cookies","fields","csrf","objects","jobs","event"};
@@ -72,7 +89,16 @@ void httpRequestValue(const Value &value,bool fileHttp){
   for(size_t i=0;i<6;++i)if(!httpString(value.object->values[i]))
     throw DataError("E_TASK_HTTP_REQUEST","HTTP task Request requires string fields");
 }
-void httpResponseValue(const Value &value,bool fileHttp){
+void httpResponseValue(const Value &value,bool fileHttp,bool api){
+  if(api){
+    if(!httpRecord(value,"std::http::ApiResponse",{"status","body","content_type","headers"}))
+      throw DataError("E_TASK_HTTP_RESPONSE","invalid API response");
+    const auto &fields=value.object->values;
+    if(fields[0].tag!=Value::Integer||!fields[1].object||fields[1].object->kind!=Data::Bytes||
+       !httpString(fields[2])||!httpHeaders(fields[3]))
+      throw DataError("E_TASK_HTTP_RESPONSE","invalid API body or headers");
+    return;
+  }
   static const std::vector<std::string> names={"status","body","content_type"};
   static const std::vector<std::string> fileNames={"status","body","content_type",
     "action","object","location","cookies","data","job_key"};
@@ -91,7 +117,9 @@ static Handle *executeTaskHttpRequestImpl(const TaskCodeDescriptor &code,Handle 
        code.parameterCount!=1||code.captureCount||code.resultKind!=3)
       throw DataError("E_TASK_HTTP_ABI",sourceErrors?"private source HTTP task requires a private025 server/task Request-to-Response descriptor":"HTTP task requires a server/task ABI5 Request-to-Response descriptor");
     if(!request)throw DataError("E_TASK_HTTP_REQUEST","HTTP task Request handle is absent");
-    auto input=readHandle(request);httpRequestValue(input,fileHttp);
+    auto input=readHandle(request);
+    const bool api=!fileHttp&&input.object&&input.object->text=="std::http::ApiRequest";
+    httpRequestValue(input,fileHttp,api);
     const auto operations=code.requirements&(taskCodeImageFileRead|taskCodeImageFileWrite|taskCodeImageForeign|taskCodeImageFileStream);
     if(operations&&!host)throw DataError("E_TASK_HOST","HTTP task IO requires an explicit captured host context");
 #ifndef NEX_FOREIGN_ENABLED
@@ -113,7 +141,7 @@ static Handle *executeTaskHttpRequestImpl(const TaskCodeDescriptor &code,Handle 
     if(usesResourceRegions(code))
       group.enableResourceRegions({},true,bool(code.requirements&taskCodeImageFileStream));
     auto root=group.spawnWithContext(httpRequestTask,&invocation,std::move(input),{});
-    auto result=group.join(root);group.finish();httpResponseValue(result,fileHttp);
+    auto result=group.join(root);group.finish();httpResponseValue(result,fileHttp,api);
     return result;
   });
 }

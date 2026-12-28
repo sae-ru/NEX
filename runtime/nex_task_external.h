@@ -13,6 +13,8 @@ namespace nexrt {
 struct TaskExternalResult {
   std::vector<uint8_t> bytes;
   std::string errorCode,errorMessage;
+  // A bounded I/O slice can yield its worker without retiring the ticket.
+  bool pending=false;
 };
 inline constexpr size_t taskExternalErrorCodeCapacity=128,taskExternalErrorMessageCapacity=4096;
 // Classify raw storage/protocol failures before a later cancellation checkpoint

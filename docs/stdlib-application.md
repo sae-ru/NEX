@@ -272,6 +272,45 @@ operations at driver checkpoints and retire their physical work.
 A cancellation that overlaps a commit can arrive after the database
 has committed.
 
+### PostgreSQL LISTEN and NOTIFY
+
+Run `nex find "postgresql listen notify"` for a self-contained test or
+[run the two-listener example](../examples/postgres-notifications/main.nex)
+with `nex run examples/postgres-notifications/main.nex --profile release`.
+Set `NEX_POSTGRES_DSN` to a test database with session affinity and install
+libpq. Each listener owns a dedicated connection outside the SQL query pool.
+Allow for these additional connections when sizing the database. Transaction
+pooling cannot preserve a LISTEN session.
+
+```nex
+import "std/sql.nex" as sql;
+
+server fn send_and_receive() -> str !{task, db} {
+  let sub = unwrap(sql::postgres_listen("demo_events", 2000));
+  let tx = unwrap(sql::begin(sql::Database::PostgreSQL(), 2000));
+  assert(unwrap(sql::postgres_notify(tx, "demo_events", "hello", 2000)));
+  assert(unwrap(sql::commit(tx, 2000)));
+  let event = unwrap(sql::notification_next(sub, 2000));
+  assert(unwrap(sql::close_listener(sub, 2000)));
+  return event.payload;
+}
+```
+
+The subscription is active when `postgres_listen` succeeds. Channel names are
+case-sensitive and must match `[A-Za-z_][A-Za-z_0-9]{0,62}`. The payload
+must be shorter than 8,000 UTF-8 bytes and contain no NUL. PostgreSQL delivers
+notifications on commit and discards them on rollback. Each `Notification`
+has `channel`, `payload` and the sender's backend `pid`. Do not send credentials.
+
+All four calls return a result and accept deadlines of 1–30,000 ms.
+Handle `E_SQL_TIMEOUT` from `notification_next` by waiting again on the
+same listener. One wait is allowed per listener (`E_SQL_BUSY`). Waiting
+yields the worker between bounded socket polls and respects task cancellation.
+Use `close_listener` for early release or let the owning scope close it.
+After `E_SQL_CONNECT`, open a fresh listener and reconcile durable data.
+[PostgreSQL notifications](https://www.postgresql.org/docs/16/sql-notify.html)
+do not replay messages lost during a disconnect.
+
 ## Structured I/O
 
 `std/async_io.nex` gives file and HTTP readers the same

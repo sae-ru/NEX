@@ -221,3 +221,33 @@ pub server fn cursor_next(cursor: Cursor, maximum: i64, timeout_ms: i64) -> resu
 pub server fn close_cursor(cursor: Cursor, timeout_ms: i64) -> result<bool> !{task, db} {
   return sql_close_cursor(cursor, timeout_ms);
 }
+
+/// A dedicated PostgreSQL session owned by the current task scope, outside the query pool.
+pub server resource Listener;
+
+/// One PostgreSQL notification. The PID identifies the sending backend.
+pub struct Notification {
+  channel: str;
+  payload: str;
+  pid: i64;
+}
+
+/// Subscribe to a case-sensitive ASCII channel. Returns after LISTEN takes effect.
+pub server fn postgres_listen(name: str, timeout_ms: i64) -> result<Listener> !{task, db} {
+  return sql_listen(name, timeout_ms);
+}
+
+/// Wait for one notification. E_SQL_TIMEOUT leaves the subscription usable.
+pub server fn notification_next(listener: Listener, timeout_ms: i64) -> result<Notification> !{task, db} {
+  return sql_next_notification(listener, timeout_ms);
+}
+
+/// Close a subscription early. The owning task scope also releases it on exit.
+pub server fn close_listener(listener: Listener, timeout_ms: i64) -> result<bool> !{task, db} {
+  return sql_close_listener(listener, timeout_ms);
+}
+
+/// Send a notification when the given PostgreSQL transaction commits.
+pub server fn postgres_notify(transaction: Transaction, name: str, payload: str, timeout_ms: i64) -> result<bool> !{task, db} {
+  return sql_notify(transaction, name, payload, timeout_ms);
+}

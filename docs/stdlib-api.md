@@ -3633,6 +3633,140 @@ pub fn validate<T>(heap: Heap<T>) -> bool
 
 Import from `std/http.nex`.
 
+### `std::http::ApiRequest`
+
+```nex
+pub struct ApiRequest
+```
+
+Opt-in native API handler input. The body contains unmodified bytes.
+
+[Source `@std/http.nex:36`](../lib/http.nex#L36)
+
+#### `std::http::ApiRequest::method`
+
+```nex
+method: str
+```
+
+[Source `@std/http.nex:37`](../lib/http.nex#L37)
+
+#### `std::http::ApiRequest::path`
+
+```nex
+path: str
+```
+
+[Source `@std/http.nex:38`](../lib/http.nex#L38)
+
+#### `std::http::ApiRequest::query`
+
+```nex
+query: str
+```
+
+[Source `@std/http.nex:39`](../lib/http.nex#L39)
+
+#### `std::http::ApiRequest::body`
+
+```nex
+body: bytes
+```
+
+[Source `@std/http.nex:40`](../lib/http.nex#L40)
+
+#### `std::http::ApiRequest::user`
+
+```nex
+user: str
+```
+
+[Source `@std/http.nex:41`](../lib/http.nex#L41)
+
+#### `std::http::ApiRequest::request_id`
+
+```nex
+request_id: str
+```
+
+[Source `@std/http.nex:42`](../lib/http.nex#L42)
+
+#### `std::http::ApiRequest::headers`
+
+```nex
+headers: list<std::http::Header>
+```
+
+[Source `@std/http.nex:43`](../lib/http.nex#L43)
+
+### `std::http::ApiResponse`
+
+```nex
+pub struct ApiResponse
+```
+
+An explicit response with binary content and repeatable headers.
+
+[Source `@std/http.nex:47`](../lib/http.nex#L47)
+
+#### `std::http::ApiResponse::status`
+
+```nex
+status: i64
+```
+
+[Source `@std/http.nex:48`](../lib/http.nex#L48)
+
+#### `std::http::ApiResponse::body`
+
+```nex
+body: bytes
+```
+
+[Source `@std/http.nex:49`](../lib/http.nex#L49)
+
+#### `std::http::ApiResponse::content_type`
+
+```nex
+content_type: str
+```
+
+[Source `@std/http.nex:50`](../lib/http.nex#L50)
+
+#### `std::http::ApiResponse::headers`
+
+```nex
+headers: list<std::http::Header>
+```
+
+[Source `@std/http.nex:51`](../lib/http.nex#L51)
+
+### `std::http::Header`
+
+```nex
+pub struct Header
+```
+
+A single field. Incoming names are lowercase ASCII and duplicates retain their order.
+
+[Source `@std/http.nex:30`](../lib/http.nex#L30)
+
+#### `std::http::Header::name`
+
+```nex
+name: str
+```
+
+[Source `@std/http.nex:31`](../lib/http.nex#L31)
+
+#### `std::http::Header::value`
+
+```nex
+value: str
+```
+
+[Source `@std/http.nex:32`](../lib/http.nex#L32)
+
 ### `std::http::Request`
 
 ```nex
@@ -3720,6 +3854,16 @@ content_type: str
 ```
 
 [Source `@std/http.nex:14`](../lib/http.nex#L14)
+
+### `std::http::header_values`
+
+```nex
+pub fn header_values(request: ApiRequest, name: str) -> list<str>
+```
+
+Return all matching values. Check their count before trusting singleton credentials.
+
+[Source `@std/http.nex:55`](../lib/http.nex#L55)
 
 ### `std::http::json_response`
 
@@ -5795,6 +5939,48 @@ External JSON for service and file boundaries. NEX wire encoding is unchanged.
 
 Import from `std/json.nex`.
 
+### `std::json::Format`
+
+```nex
+pub struct Format
+```
+
+Formatting options for an untyped JSON document. Separators contain a comma or colon and JSON whitespace.
+
+[Source `@std/json.nex:45`](../lib/json.nex#L45)
+
+#### `std::json::Format::sort_keys`
+
+```nex
+sort_keys: bool
+```
+
+[Source `@std/json.nex:46`](../lib/json.nex#L46)
+
+#### `std::json::Format::ensure_ascii`
+
+```nex
+ensure_ascii: bool
+```
+
+[Source `@std/json.nex:47`](../lib/json.nex#L47)
+
+#### `std::json::Format::item_separator`
+
+```nex
+item_separator: str
+```
+
+[Source `@std/json.nex:48`](../lib/json.nex#L48)
+
+#### `std::json::Format::key_separator`
+
+```nex
+key_separator: str
+```
+
+[Source `@std/json.nex:49`](../lib/json.nex#L49)
+
 ### `std::json::decode`
 
 ```nex
@@ -5814,6 +6000,26 @@ pub server fn decode_bytes<T: wire>(data: bytes) -> result<T>
 Parse directly from the UTF-8 input buffer.
 
 [Source `@std/json.nex:10`](../lib/json.nex#L10)
+
+### `std::json::dumps`
+
+```nex
+pub server fn dumps(text: str, options: Format) -> result<str>
+```
+
+Serialize an external document recursively without changing the typed wire protocol.
+
+[Source `@std/json.nex:53`](../lib/json.nex#L53)
+
+### `std::json::dumps_bytes`
+
+```nex
+pub server fn dumps_bytes(data: bytes, options: Format) -> result<str>
+```
+
+Parse UTF-8 bytes and serialize the document with the same options as dumps.
+
+[Source `@std/json.nex:58`](../lib/json.nex#L58)
 
 ### `std::json::encode`
 
@@ -8786,6 +8992,50 @@ PostgreSQL()
 
 [Source `@std/sql.nex:150`](../lib/sql.nex#L150)
 
+### `std::sql::Listener`
+
+```nex
+pub server resource Listener
+```
+
+A dedicated PostgreSQL session owned by the current task scope, outside the query pool.
+
+[Source `@std/sql.nex:226`](../lib/sql.nex#L226)
+
+### `std::sql::Notification`
+
+```nex
+pub struct Notification
+```
+
+One PostgreSQL notification. The PID identifies the sending backend.
+
+[Source `@std/sql.nex:229`](../lib/sql.nex#L229)
+
+#### `std::sql::Notification::channel`
+
+```nex
+channel: str
+```
+
+[Source `@std/sql.nex:230`](../lib/sql.nex#L230)
+
+#### `std::sql::Notification::payload`
+
+```nex
+payload: str
+```
+
+[Source `@std/sql.nex:231`](../lib/sql.nex#L231)
+
+#### `std::sql::Notification::pid`
+
+```nex
+pid: i64
+```
+
+[Source `@std/sql.nex:232`](../lib/sql.nex#L232)
+
 ### `std::sql::Transaction`
 
 ```nex
@@ -8894,6 +9144,16 @@ Release a cursor early. Its task scope also releases abandoned cursors.
 
 [Source `@std/sql.nex:221`](../lib/sql.nex#L221)
 
+### `std::sql::close_listener`
+
+```nex
+pub server fn close_listener(listener: Listener, timeout_ms: i64) -> result<bool> !{task, db}
+```
+
+Close a subscription early. The owning task scope also releases it on exit.
+
+[Source `@std/sql.nex:246`](../lib/sql.nex#L246)
+
 ### `std::sql::column`
 
 ```nex
@@ -8954,6 +9214,16 @@ Test whether the named column is SQL NULL.
 
 [Source `@std/sql.nex:87`](../lib/sql.nex#L87)
 
+### `std::sql::notification_next`
+
+```nex
+pub server fn notification_next(listener: Listener, timeout_ms: i64) -> result<Notification> !{task, db}
+```
+
+Wait for one notification. E_SQL_TIMEOUT leaves the subscription usable.
+
+[Source `@std/sql.nex:241`](../lib/sql.nex#L241)
+
 ### `std::sql::open_cursor`
 
 ```nex
@@ -8984,6 +9254,16 @@ Execute one PostgreSQL write outside the scheduler thread.
 
 [Source `@std/sql.nex:165`](../lib/sql.nex#L165)
 
+### `std::sql::postgres_listen`
+
+```nex
+pub server fn postgres_listen(name: str, timeout_ms: i64) -> result<Listener> !{task, db}
+```
+
+Subscribe to a case-sensitive ASCII channel. Returns after LISTEN takes effect.
+
+[Source `@std/sql.nex:236`](../lib/sql.nex#L236)
+
 ### `std::sql::postgres_migrate`
 
 ```nex
@@ -9003,6 +9283,16 @@ pub server fn postgres_migrate_async(version: i64, statements: list<str>, timeou
 Apply an atomic PostgreSQL migration outside the scheduler thread.
 
 [Source `@std/sql.nex:175`](../lib/sql.nex#L175)
+
+### `std::sql::postgres_notify`
+
+```nex
+pub server fn postgres_notify(transaction: Transaction, name: str, payload: str, timeout_ms: i64) -> result<bool> !{task, db}
+```
+
+Send a notification when the given PostgreSQL transaction commits.
+
+[Source `@std/sql.nex:251`](../lib/sql.nex#L251)
 
 ### `std::sql::postgres_query`
 

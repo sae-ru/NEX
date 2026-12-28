@@ -1,0 +1,28 @@
+module notify;
+import "std/sql.nex" as sql;
+server fn main() -> unit !{task, db, io} {
+  assert(error_code(sql::postgres_listen("bad channel", 500)) == "E_SQL_CHANNEL");
+  let a = unwrap(sql::postgres_listen("Demo_events", 2000));
+  let b = unwrap(sql::postgres_listen("Demo_events", 2000));
+  let tx = unwrap(sql::begin(sql::Database::PostgreSQL(), 2000));
+  let sender = unwrap(sql::tx_query(tx, "SELECT pg_backend_pid() AS pid, pg_notify($1,$2)", [sql::Value::Text("Demo_events"), sql::Value::Text("hello")], 2000));
+  assert(error_code(sql::notification_next(a, 50)) == "E_SQL_TIMEOUT");
+  assert(unwrap(sql::commit(tx, 2000)));
+  let note = unwrap(sql::notification_next(a, 1500));
+  assert(note.channel == "Demo_events" && note.payload == "hello");
+  assert(note.pid == unwrap(sql::integer(sender[0], "pid")));
+  assert(unwrap(sql::notification_next(b, 1500)) == note);
+  let undo = unwrap(sql::begin(sql::Database::PostgreSQL(), 2000));
+  assert(unwrap(sql::postgres_notify(undo, "Demo_events", "rollback", 1000)));
+  assert(unwrap(sql::rollback(undo, 1000)));
+  assert(error_code(sql::notification_next(a, 80)) == "E_SQL_TIMEOUT");
+  assert(unwrap(sql::close_listener(a, 1000)));
+  assert(!is_ok(sql::notification_next(a, 100)));
+  assert(unwrap(sql::close_listener(b, 1000)));
+  let c = unwrap(sql::postgres_listen("Demo_events", 2000));
+  let send = unwrap(sql::begin(sql::Database::PostgreSQL(), 2000));
+  assert(unwrap(sql::postgres_notify(send, "Demo_events", "Привет 🌍", 1000)));
+  assert(unwrap(sql::commit(send, 1000)));
+  assert(unwrap(sql::notification_next(c, 1000)).payload == "Привет 🌍");
+  print("notified");
+}

@@ -119,6 +119,16 @@ struct TaskReferenceExternalMailbox::Impl {
       if(result.errorCode.capacity()>nexrt::taskExternalErrorCodeCapacity||
          result.errorMessage.capacity()>nexrt::taskExternalErrorMessageCapacity)
         boundedFailure(result,"E_LIMIT","reference external diagnostic capacity exceeds its bound");
+      if(result.pending&&result.errorCode.empty()){
+        try{
+          std::lock_guard lock(mutex);
+          queue.push_back(pending);
+          pending->operation=std::move(operation);
+          --counts.running;
+          changed.notify_one();
+          continue;
+        }catch(const std::bad_alloc &){result={{},"E_MEMORY","reference external queue allocation failed"};}
+      }
       // Retirement is a physical fence: even the operation/lease destructor
       // finishes before publication, admission or reservation release.
       operation.reset();

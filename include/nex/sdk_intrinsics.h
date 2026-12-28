@@ -124,13 +124,19 @@ inline constexpr std::array sqlAsyncIntrinsics{
   SqlAsyncIntrinsic{"sql_rollback","ti",'b'},
   SqlAsyncIntrinsic{"sql_open_cursor","dspi",'c'},
   SqlAsyncIntrinsic{"sql_read_cursor","cii",'r'},
-  SqlAsyncIntrinsic{"sql_close_cursor","ci",'b'}
+  SqlAsyncIntrinsic{"sql_close_cursor","ci",'b'},
+  SqlAsyncIntrinsic{"sql_listen","si",'l'},
+  SqlAsyncIntrinsic{"sql_next_notification","li",'n'},
+  SqlAsyncIntrinsic{"sql_close_listener","li",'b'},
+  SqlAsyncIntrinsic{"sql_notify","tssi",'b'}
 };
 inline Type sqlAsyncType(char kind){
   switch(kind){
     case 'a':return Type::list(Type::Str);
     case 'b':return Type::Bool;
     case 'c':return Type::record("std::sql::Cursor");
+    case 'l':return Type::record("std::sql::Listener");
+    case 'n':return Type::record("std::sql::Notification");
     case 'd':return Type::record("std::sql::Database");
     case 'i':return Type::I64;
     case 'p':return Type::list(Type::record("std::sql::Value"));

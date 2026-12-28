@@ -130,6 +130,53 @@ Each request borrows a database capability and executes in a bounded runtime sco
 
 The defaults are 8 workers, a queue of 64, a 1 MiB request/response body limit, one million function/loop polls and a 5-second handler deadline. Options are `--workers`, `--queue`, `--budget` and `--timeout-ms` within bounded ranges. HTTP read/write inactivity timeouts are separately five seconds; SQLite busy waits are bounded to one second. The URI limit is 2048 bytes, and regex-routed path length retains the upstream 256-byte limit. Function/loop polling checks deadline/budget and periodically checks disconnect/shutdown, with a forced cancellation check before commit. Cancellation is cooperative; a response lost after a successful commit does not imply rollback. Automatic mutation retries/idempotency are not implemented.
 
+### Binary API and application authentication
+
+Run `nex find "http api headers"` for an echo handler. Choose
+`server fn handle(request: http::ApiRequest) -> http::ApiResponse` from
+`std/http.nex` for byte bodies and repeated headers. The existing
+`Request` and `Response` contract keeps its authentication and body limits.
+The binary handler also requires the normal credentials and database unless
+the operator explicitly passes `--api-auth handler`.
+
+Build the [PostgreSQL example](../examples/http-api/main.nex) on Linux or macOS.
+Set `NEX_POSTGRES_DSN` for a test database and provide libpq. The example
+expects a table `demo_sessions(bearer text, cookie text, principal text)`
+containing the full test Authorization and Cookie field values and a display
+name. Use disposable credentials for this demo. Production applications
+should validate against their own session store.
+
+```sh
+nex build examples/http-api/main.nex --target server --profile release --json
+# Set APP to the executable path reported by the build.
+"$APP" --port 8080 --api-prefix /v1 --api-auth handler \
+  --api-body-limit 2097152 --workers 4 --queue 8
+curl http://127.0.0.1:8080/v1/public
+```
+
+With this flag the application controls **every route** under the prefix.
+The public endpoint returns `ready`. The example requires a single Authorization
+and Cookie field on `/v1/echo`, looks them up with bound SQL parameters and
+returns the request bytes only for a matching session. The host supplies an
+empty `user` and no principal-scoped key/value storage. Do not combine this
+mode with `--auth`, `--database` or `--api-proxy-key`. Keep credentials out of
+application logs, errors and responses. The literal prefix defaults to `/api`.
+
+* `http::header_values(request, "Range")` returns every matching value,
+  ignoring ASCII case. Incoming header names are lowercase. The runtime
+  withholds the proxy key. Check counts before using singleton fields.
+* Construct `http::ApiResponse(status, body, content_type, headers)`. Use
+  separate `http::Header` entries for repeated Set-Cookie. The host rejects
+  control characters, framing overrides such as Content-Length, and conflicts
+  with its content type, CORS and trace headers. The list is limited to
+  128 fields and 64 KiB.
+* The host buffers request and response bytes separately, with a default
+  limit of 1 MiB each. Set `--api-body-limit` in bytes up to 64 MiB. Budget
+  memory per worker. Use the file handler for streaming. HEAD suppresses
+  the body on the wire. Supply empty bytes for 204 and 304. Handle Range
+  in the application and set Content-Range on 206 or 416. The host will
+  not slice the response a second time.
+
 ## Storage and transactions
 
 ```nex

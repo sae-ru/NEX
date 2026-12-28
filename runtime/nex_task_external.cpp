@@ -69,13 +69,30 @@ TaskExternalPool::TaskExternalPool(TaskExternalLimits limits,Notification notifi
         }
         TaskExternalResult result;std::exception_ptr failure;
         try{
-          TaskExternalControl control([base=std::move(base),stopped]{
+          TaskExternalControl control([base,stopped]{
             if(stopped->load())throw DataError("E_CANCELLED","external operation was cancelled");
             base.checkpoint();
           });
           control.checkpoint();result=operation->run(control);
           validateTaskExternalResult(result,reservation,owned->limits.maximumResultBytes);
           control.checkpoint();
+          if(result.pending){
+            // Keep cancellation, reservation and ticket identity across slices.
+            // A running slot always has space to rejoin the FIFO at its tail.
+            {
+              std::lock_guard lock(owned->mutex);
+              auto &slot=owned->slots[index];
+              slot.operation=std::move(operation);
+              slot.control=std::move(base);
+              slot.phase=task_external_detail::State::Queued;
+              owned->queue[(owned->start+owned->count)%owned->queue.size()]=index;
+              ++owned->count;
+              --owned->ledger.running;
+              ++owned->ledger.queued;
+            }
+            owned->changed.notify_one();
+            continue;
+          }
         }catch(...){
           failure=task_external_detail::checkedFailure();
           TaskExternalResult rejected;result.bytes.swap(rejected.bytes);result.errorCode.swap(rejected.errorCode);result.errorMessage.swap(rejected.errorMessage);

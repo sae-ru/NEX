@@ -309,7 +309,56 @@ bool corsHeaders(const httplib::Request &request){
     begin=end+1;
   }while(begin<=value.size());return true;
 }
+#ifdef NEX_HTTP_API_HANDLER
+std::string lowerHeader(std::string name){
+  for(auto &c:name)if(c>='A'&&c<='Z')c=char(c+32);
+  return name;
+}
+
+nexrt::Value incomingHeaders(const httplib::Request &request){
+  auto headers=nexrt::Data::make(nexrt::Data::List);
+  for(const auto &[name,value]:request.headers){
+    auto lower=lowerHeader(name);
+    if(lower=="x-nex-proxy-key")continue;
+    auto field=nexrt::Data::make(nexrt::Data::Record);
+    field->text="std::http::Header";
+    field->names={"name","value"};
+    field->values={nexrt::Value(nexrt::string(lower)),nexrt::Value(nexrt::string(value))};
+    headers->values.emplace_back(std::move(field));
+  }
+  return nexrt::Value(std::move(headers));
+}
+
+// Validate the complete list before publishing even one application header.
+httplib::Headers outgoingHeaders(const nexrt::Value &value){
+  static const std::set<std::string> reserved={
+    "connection","content-length","content-type","keep-alive","proxy-connection","te",
+    "trailer","transfer-encoding","upgrade","x-request-id","x-trace-id","x-content-type-options"};
+  static const std::regex token("[a-zA-Z0-9!#$%&'*+.^_`|~-]+");
+  httplib::Headers headers;
+  size_t size=0;
+  if(value.object->values.size()>128)throw nexrt::Trap("E_RESPONSE","too many headers",0);
+  for(const auto &field:value.object->values){
+    const auto &name=field.object->values.at(0).object->text;
+    const auto &text=field.object->values.at(1).object->text;
+    size+=name.size()+text.size()+4;
+    if(name.size()>128||size>65536||!std::regex_match(name,token)||
+       !std::all_of(text.begin(),text.end(),[](unsigned char c){return c>=32&&c!=127;}))
+      throw nexrt::Trap("E_RESPONSE","invalid response header",0);
+    auto key=lowerHeader(name);
+    if(reserved.contains(key)||key.starts_with("access-control-")||
+       ((key=="location"||key=="content-range")&&headers.count(key)))
+      throw nexrt::Trap("E_RESPONSE","conflicting response header",0);
+    headers.emplace(name,text);
+  }
+  return headers;
+}
+#endif
+
 struct Config {
+  bool handlerAuth=false;
+  std::string apiPrefix="/api";
+  size_t apiLimit=1024*1024;
   std::string host="127.0.0.1",auth,database,assets,cert,key,foreign,filesRoot;
   bool filesWritable=false,filesWriteSpecified=false;
   std::string apiProxyKeyFile;
@@ -346,6 +395,26 @@ Config config(int argc,char **argv){
     // The shared parser above validates the reserved namespace, duplicate
     // arguments and immutable ceilings before the server opens any resources.
     if(option.starts_with("--nex-task-"))continue;
+#endif
+#ifdef NEX_HTTP_API_HANDLER
+    if(option=="--api-auth"){
+      if(c.handlerAuth||value!="handler")throw std::runtime_error("--api-auth requires handler");
+      c.handlerAuth=true;continue;
+    }
+    if(option=="--api-prefix"){
+      static const std::regex prefix(R"(/([a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+)");
+      if(value.size()>100||value=="/health"||value=="/metrics"||!std::regex_match(value,prefix))
+        throw std::runtime_error("--api-prefix requires a literal path");
+      c.apiPrefix=value;continue;
+    }
+    if(option=="--api-body-limit"){
+      size_t limit=0;
+      const auto end=value.data()+value.size();
+      auto parsed=std::from_chars(value.data(),end,limit);
+      if(parsed.ec!=std::errc{}||parsed.ptr!=end||!limit||limit>64*1024*1024)
+        throw std::runtime_error("--api-body-limit must be 1..67108864");
+      c.apiLimit=limit;continue;
+    }
 #endif
 #ifdef NEX_HTTP_FILE_HANDLER
     if(option=="--http-realtime"){
@@ -439,7 +508,9 @@ Config config(int argc,char **argv){
 #ifndef NEX_HTTP_FILES_ENABLED
   if(!c.filesRoot.empty())throw std::runtime_error("server image has no filesystem adapter");
 #endif
-  if(c.auth.empty()||c.database.empty())throw std::runtime_error("server requires --auth FILE and --database FILE");
+  if(c.handlerAuth&&(!c.auth.empty()||!c.apiProxyKeyFile.empty()||!c.database.empty()))
+    throw std::runtime_error("handler authentication cannot use a static principal or its storage");
+  if(!c.handlerAuth&&(c.auth.empty()||c.database.empty()))throw std::runtime_error("server requires --auth FILE and --database FILE");
   if(c.cert.empty()!=c.key.empty())throw std::runtime_error("TLS requires both --cert FILE and --key FILE");
   if(!c.apiProxyKeyFile.empty()){
 #ifdef NEX_HTTP_FILE_HANDLER
@@ -1072,7 +1143,8 @@ int main(int argc,char **argv){
 #else
     if(!c.foreign.empty())throw std::runtime_error("server has no external calls");
 #endif
-    auto auth=credentials(c.auth);nexrt::Database::initialize(c.database);
+    std::vector<Credential> auth;
+    if(!c.handlerAuth){auth=credentials(c.auth);nexrt::Database::initialize(c.database);}
 #ifdef NEX_HTTP_FILE_HANDLER
     transfer::Store fileStore(*configuredFiles,c.database);
     FileSessions sessions;
@@ -1091,7 +1163,11 @@ int main(int argc,char **argv){
 #endif
       return new httplib::ThreadPool(c.workers,c.workers,c.queue);
     };
-    server->set_payload_max_length(1024*1024);server->set_read_timeout(5);server->set_write_timeout(5);server->set_keep_alive_timeout(2);server->set_keep_alive_max_count(100);
+#ifdef NEX_HTTP_API_HANDLER
+    // The application interprets Range and supplies its own 206/416 response.
+    server->set_range_requests_enabled(false);
+#endif
+    server->set_payload_max_length(c.apiLimit);server->set_read_timeout(5);server->set_write_timeout(5);server->set_keep_alive_timeout(2);server->set_keep_alive_max_count(100);
     server->set_default_headers({{"X-Content-Type-Options","nosniff"}});
     server->Get("/health",[](const auto &,auto &response){response.set_content("{\"ok\":true}","application/json");response.set_header("Cache-Control","no-store");});
 #ifdef NEX_HTTP_FILE_HANDLER
@@ -1245,8 +1321,15 @@ int main(int argc,char **argv){
       fileDispatch(request,response,nullptr);
     });
 #else
+    auto apiPath=[&](const auto &request){
+      return request.path.starts_with(c.apiPrefix+"/")
+#ifdef NEX_HTTP_API_HANDLER
+        ||request.path==c.apiPrefix
+#endif
+        ;
+    };
     server->set_pre_request_handler([&](const auto &request,auto &response){
-      if(request.path.starts_with("/api/")&&!c.cors.empty()){
+      if(apiPath(request)&&!c.cors.empty()){
         // Decide before authentication/body buffering. Preflight never enters NEX
         // or a data transaction. A denied Origin cannot perform a mutation.
         response.set_header("Cache-Control","no-store");
@@ -1269,10 +1352,10 @@ int main(int argc,char **argv){
           return httplib::Server::HandlerResponse::Handled;
         }
       }
-      if(request.path.starts_with("/api/")&&!authenticateApi(request,auth,c)){error(response,401,"UNAUTHORIZED");response.set_header("WWW-Authenticate","Bearer");response.set_header("Connection","close");return httplib::Server::HandlerResponse::Handled;}
-      if(request.path.starts_with("/api/")&&request.has_header("Content-Length")){
+      if(apiPath(request)&&!c.handlerAuth&&!authenticateApi(request,auth,c)){error(response,401,"UNAUTHORIZED");response.set_header("WWW-Authenticate","Bearer");response.set_header("Connection","close");return httplib::Server::HandlerResponse::Handled;}
+      if(apiPath(request)&&request.has_header("Content-Length")){
         auto text=request.get_header_value("Content-Length");uint64_t size=0;auto parsed=std::from_chars(text.data(),text.data()+text.size(),size);
-        if(parsed.ec!=std::errc()||parsed.ptr!=text.data()+text.size()||size>1024*1024){error(response,size>1024*1024?413:400,"INVALID_BODY_LENGTH");response.set_header("Connection","close");return httplib::Server::HandlerResponse::Handled;}
+        if(parsed.ec!=std::errc()||parsed.ptr!=text.data()+text.size()||size>c.apiLimit){error(response,size>c.apiLimit?413:400,"INVALID_BODY_LENGTH");response.set_header("Connection","close");return httplib::Server::HandlerResponse::Handled;}
       }
       return httplib::Server::HandlerResponse::Unhandled;
     });
@@ -1280,7 +1363,7 @@ int main(int argc,char **argv){
     std::array<std::atomic<uint64_t>,6> responses{};
     if(diagnostics.metrics){
       server->set_logger([&](const httplib::Request &request,const httplib::Response &response){
-        if(request.path.starts_with("/api/")&&response.status>=100&&response.status<600)
+        if(apiPath(request)&&response.status>=100&&response.status<600)
           responses[size_t(response.status/100)].fetch_add(1,std::memory_order_relaxed);
       });
       server->Get("/metrics",[&](const httplib::Request &request,httplib::Response &response){
@@ -1310,7 +1393,7 @@ int main(int argc,char **argv){
       });
     auto dispatch=[&](const httplib::Request &request,httplib::Response &response){
       auto id=std::to_string(++sequence);response.set_header("X-Request-Id",id);response.set_header("Cache-Control","no-store");
-      auto user=authenticateApi(request,auth,c);if(!user){error(response,401,"UNAUTHORIZED",id);return;}
+      auto user=c.handlerAuth?std::optional<std::string>(""):authenticateApi(request,auth,c);if(!user){error(response,401,"UNAUTHORIZED",id);return;}
       try{
         HttpDiagnostics::Context incident;
         if(diagnostics.enabled()){
@@ -1335,11 +1418,30 @@ int main(int argc,char **argv){
         std::unique_ptr<nexrt::ForeignScope> foreignScope;if(foreign)foreignScope=std::make_unique<nexrt::ForeignScope>(foreign);
 #endif
         bool writable=request.method!="GET"&&request.method!="HEAD"&&request.method!="OPTIONS";
-        nexrt::Database db(c.database,*user,writable,nexrt::Database::TransactionStart::OnFirstOperation);nexrt::StorageScope capability(db);
-        auto input=nexrt::Data::make(nexrt::Data::Record);input->text="std::http::Request";
+        std::optional<nexrt::Database> db;
+        std::optional<nexrt::StorageScope> capability;
+        if(!c.handlerAuth){
+          db.emplace(c.database,*user,writable,nexrt::Database::TransactionStart::OnFirstOperation);
+          capability.emplace(*db);
+        }
+        auto input=nexrt::Data::make(nexrt::Data::Record);
+#ifdef NEX_HTTP_API_HANDLER
+        input->text="std::http::ApiRequest";
+        input->names={"method","path","query","body","user","request_id","headers"};
+        auto query=request.target.find('?');
+        for(const auto &text:{request.method,request.path,query==std::string::npos?std::string():request.target.substr(query+1)})
+          input->values.emplace_back(nexrt::string(text));
+        auto raw=reinterpret_cast<const uint8_t *>(request.body.data());
+        input->values.emplace_back(nexrt::bytes(nexrt::ByteBuffer::copy({raw,request.body.size()})));
+        input->values.emplace_back(nexrt::string(*user));
+        input->values.emplace_back(nexrt::string(id));
+        input->values.push_back(incomingHeaders(request));
+#else
+        input->text="std::http::Request";
         input->names={"method","path","query","body","user","request_id"};
         auto query=request.target.find('?');
         for(const auto &text:{request.method,request.path,query==std::string::npos?std::string():request.target.substr(query+1),request.body,*user,id})input->values.emplace_back(nexrt::string(text));
+#endif
         auto argument=nexrt::makeHandle(nexrt::Value(input));
 #ifdef NEX_ASYNC_TASKS
         auto returned=nex_server_task_dispatch(argument,c.taskLimits.workers);
@@ -1347,21 +1449,50 @@ int main(int argc,char **argv){
         auto returned=nex_server_dispatch(argument);
 #endif
         auto result=nexrt::readHandle(returned).object;
+#ifdef NEX_HTTP_API_HANDLER
+        if(result->kind!=nexrt::Data::Record||result->text!="std::http::ApiResponse"||result->values.size()!=4)
+          throw nexrt::Trap("E_RESPONSE","invalid API response",0);
+        auto status=result->values[0].scalar;
+        const auto bytes=nexrt::byteBuffer(result->values[1].object).view();
+        if(bytes.size()>c.apiLimit||((status==204||status==304)&&!bytes.empty()))
+          throw nexrt::Trap("E_RESPONSE","invalid response length",0);
+        std::string body;
+        if(!bytes.empty())body.assign(reinterpret_cast<const char *>(bytes.data()),bytes.size());
+        auto contentType=result->values[2].object->text;
+        auto headers=outgoingHeaders(result->values[3]);
+#else
         if(result->kind!=nexrt::Data::Record||result->text!="std::http::Response"||result->values.size()!=3)throw nexrt::Trap("E_RESPONSE","invalid response ABI",0);
         auto status=result->values[0].scalar;auto body=result->values[1].object->text,contentType=result->values[2].object->text;
-        if(status<200||status>599||body.size()>1024*1024||contentType.empty()||contentType.size()>256||!std::all_of(contentType.begin(),contentType.end(),[](unsigned char c){return c>=32&&c<127;}))throw nexrt::Trap("E_RESPONSE","invalid response value",0);
+#endif
+        if(status<200||status>599||body.size()>c.apiLimit||contentType.empty()||contentType.size()>256||!std::all_of(contentType.begin(),contentType.end(),[](unsigned char c){return c>=32&&c<127;}))throw nexrt::Trap("E_RESPONSE","invalid response value",0);
         nex_release(returned);nex_release(argument);scope.poll();
-        if(status<300){auto committed=db.commit();if(!nexrt::isSuccess(committed)){error(response,503,committed.object->text,id);return;}}
-        else db.rollback();
+        if(db){
+          if(status<300){auto committed=db->commit();if(!nexrt::isSuccess(committed)){error(response,503,committed.object->text,id);return;}}
+          else db->rollback();
+        }
+#ifdef NEX_HTTP_API_HANDLER
+        if(headers.count("Cache-Control"))response.headers.erase("Cache-Control");
+        for(const auto &[name,value]:headers)response.set_header(name,value);
+#endif
         response.status=int(status);response.set_content(std::move(body),contentType);
       }
+#ifdef NEX_HTTP_API_HANDLER
+      catch(const nexrt::NativeSourceException &){error(response,500,"E_SOURCE_EXCEPTION",id);}
+      catch(const nexrt::Trap &trap){error(response,500,trap.code,id);}
+#else
       catch(const nexrt::NativeSourceException &failure){error(response,500,"E_SOURCE_EXCEPTION",id);nexrt::printNativeSourceException(failure,id.c_str());}
       catch(const nexrt::Trap &trap){error(response,trap.code=="E_TIMEOUT"?504:trap.code=="E_CANCELLED"?499:trap.code=="E_LIMIT"?429:500,trap.code,id);std::fprintf(stderr,"request %s: %s at NEX line %lld\n",id.c_str(),trap.code.c_str(),static_cast<long long>(trap.line));if(auto located=dynamic_cast<const nexrt::LocatedTrap*>(&trap))nexrt::printNativeTrapText(trap.code,nexrt::trapMessage(trap),trap.line,located->source,id.c_str());}
+#endif
       catch(const nexrt::DataError &failure){error(response,failure.code=="E_UTF8"?400:503,failure.code,id);}
       catch(const std::exception &){error(response,500,"E_RUNTIME",id);}
     };
-    server->Get("/api/.*",dispatch);server->Post("/api/.*",dispatch);server->Put("/api/.*",dispatch);
-    server->Patch("/api/.*",dispatch);server->Delete("/api/.*",dispatch);server->Options("/api/.*",dispatch);
+#ifdef NEX_HTTP_API_HANDLER
+    const auto route=c.apiPrefix+"(/.*)?";
+#else
+    const auto route="/api/.*";
+#endif
+    server->Get(route,dispatch);server->Post(route,dispatch);server->Put(route,dispatch);
+    server->Patch(route,dispatch);server->Delete(route,dispatch);server->Options(route,dispatch);
 #endif
     if(!c.assets.empty())server->Get("/.*",[&](const auto &request,auto &response){
       try{
@@ -1375,7 +1506,11 @@ int main(int argc,char **argv){
         response.set_file_content(path.string(),mime(path));
       }catch(const std::exception &){error(response,404,"NOT_FOUND");}
     });
-    server->set_error_handler([](const auto &,auto &response){if(response.body.empty())error(response,response.status,"HTTP_ERROR");});
+    server->set_error_handler([](const auto &,auto &response){if(response.body.empty()
+#ifdef NEX_HTTP_API_HANDLER
+        &&!response.has_header("Content-Type")
+#endif
+      )error(response,response.status,"HTTP_ERROR");});
     if(!server->is_valid())throw std::runtime_error("invalid HTTP route registration");
     int port=c.port;
     if(port){if(!server->bind_to_port(c.host,port))throw std::runtime_error("cannot bind HTTP server");}
