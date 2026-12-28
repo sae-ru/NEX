@@ -1078,6 +1078,15 @@ explicit history-preserving migration are in
 [task-file-writes-prototype.md](task-file-writes-prototype.md). It is not public
 language enablement or completed SDK/platform/provider delivery.
 
+## Scoped files in tasks (0.30)
+
+In a server function declaring both `task` and `fs`, direct calls to the
+bundled `std/fs.nex` metadata helpers use the task's captured FileScope.
+The same helpers remain callable from synchronous `fs` code. User-defined
+filesystem helpers called by a task still need both effects. The task-only
+`fs::publish(path, data)` operation replaces a regular file atomically.
+See [limits and cancellation](files.md#publishing-binary-data-from-a-task).
+
 ## Text-file effects (0.12)
 
 `file_read_text(str) -> result<str>` and `file_write_text(str,str) -> result<bool>`

@@ -190,7 +190,7 @@ class Lowering {
         (supportsManagedReferences(program)&&managedReferenceBuiltins().contains(original->text));
     if(original->kind==Expr::Name){auto id=lookup(original->text,original->span);atom->text=taskSlotName(id);atom->localName.clear();op.inputs={id};}
     else for(auto argument:original->args){auto id=expr(argument);op.inputs.push_back(id);atom->args.push_back(reference(id,argument->span));}
-    if(original->kind==Expr::Call&&(taskBuiltins().contains(original->text)||isAsyncSql(original->text)||(fileReads&&(original->text=="file_read_text"||original->text=="file_read_bytes"))||(fileWrites&&taskFileWriteOperation(original->text))||(fileStreams&&streamFileBuiltins().contains(original->text)))){op.kind=TaskInstruction::Pause;op.operation=original->text;}
+    if(original->kind==Expr::Call&&(taskBuiltins().contains(original->text)||isAsyncSql(original->text)||(fileReads&&(original->text=="file_read_text"||original->text=="file_read_bytes"))||(fileWrites&&taskFileWriteOperation(original->text))||(fileStreams&&taskFileStreamOperation(original->text)))){op.kind=TaskInstruction::Pause;op.operation=original->text;}
     else if(supportsTaskForeignCalls(program)&&original->kind==Expr::Call&&
         !checkedBuiltin&&!program.hasStructure(original->text)&&!program.variant(original->text)&&program.function(original->text).foreign){
       op.kind=TaskInstruction::Pause;op.foreign=true;op.operation=original->text;
@@ -307,7 +307,7 @@ class Lowering {
   }
 public:
   Lowering(const Program &program,const Function &function,bool debugMetadata):program(program){
-    fileReads=supportsTaskFileReads(program)&&function.realm=="server"&&function.effects.contains("task")&&function.effects.contains("fs");
+    fileReads=supportsTaskFileReads(program)&&function.realm=="server"&&(function.effects.contains("task")||taskFsHelper(program,function))&&function.effects.contains("fs");
     fileWrites=fileReads&&supportsTaskFileWrites(program);
     fileStreams=fileReads&&supportsTaskFileStreams(program);
     result.name=function.name;result.result=function.result;if(debugMetadata)result.debug.emplace();enter();
@@ -356,9 +356,15 @@ void validateTaskIR(const TaskFunctionIR &function){
         for(size_t i=0;i<op.inputs.size();++i)
           if(function.slots[op.inputs[i]].type!=sqlAsyncType(operation.operands[i]))
             throw Error("E_TASK_STATE","invalid SQL continuation operand",op.span);
-      }else if(streamFileBuiltins().contains(op.operation)){
+      }else if(taskFileStreamOperation(op.operation)){
         std::vector<Type> parameters;Type result;
-        if(op.operation.starts_with("file_open_")){parameters={Type::Str};result=Type::result(Type::File);}
+        if(op.operation=="$scan_files"){parameters={Type::Str,Type::I64,Type::I64};result=Type::result(Type::list(Type::Str));}
+        else if(fileUtility(utilityIntrinsicIndex(op.operation))){
+          parameters={Type::Str};
+          if(op.operation=="$fs_rename_entry")parameters.push_back(Type::Str);
+          result=Type::result(op.operation=="$fs_temp_file"?Type(Type::Str):Type(Type::Bool));
+        }
+        else if(op.operation.starts_with("file_open_")){parameters={Type::Str};result=Type::result(Type::File);}
         else if(op.operation=="file_read"){parameters={Type::File,Type::I64};result=Type::result(Type::Bytes);}
         else if(op.operation=="file_write"){parameters={Type::File,Type::Bytes};result=Type::result(Type::I64);}
         else if(op.operation=="file_seek"){parameters={Type::File,Type::I64};result=Type::result(Type::I64);}

@@ -675,7 +675,7 @@ struct Reference {
     if(isAsyncSql(operation))return true;
     if(supportsTaskFileReads(program)&&taskFileReadOperation(operation))return true;
     if(supportsTaskFileWrites(program)&&taskFileWriteOperation(operation))return true;
-    if(supportsTaskFileStreams(program)&&streamFileBuiltins().contains(operation))return true;
+    if(supportsTaskFileStreams(program)&&taskFileStreamOperation(operation))return true;
     return supportsTaskForeignCalls(program)&&!operation.empty()&&!taskBuiltins().contains(operation)&&!taskFileBuiltin(operation)&&program.function(operation).foreign.has_value();
   }
   void dispatch(size_t i){
@@ -708,9 +708,9 @@ struct Reference {
       if(j.externalScope!=none)++regions.at(j.externalScope).external;
       return;
     }
-    if(supportsTaskFileStreams(program)&&streamFileBuiltins().contains(r.operation)){
+    if(supportsTaskFileStreams(program)&&taskFileStreamOperation(r.operation)){
       try{
-        auto prepared=std::make_unique<nexrt::PreparedSourceTaskFile>(r.operation,r.arguments,fileGrant,writeGrant,resourceAuthority(j),foreignCleanup);
+        auto prepared=std::make_unique<nexrt::PreparedSourceTaskFile>(r.operation,r.arguments,fileGrant,writeGrant,resourceAuthority(j),foreignCleanup,[&]{checkControl(r.span);});
         checkControl(r.span);
         if(!prepared->external()){auto value=prepared->admit({},[&]{checkControl(r.span);});answer(i,std::move(value));return;}
         if(!external)external=std::make_unique<TaskReferenceExternalMailbox>(deadline,externalHost?externalHost->cancellation:std::stop_token{},externalHost?externalHost->limits:nexrt::TaskExternalLimits{});
@@ -732,7 +732,7 @@ struct Reference {
       try{
         const auto &content=r.arguments[1].object;
         auto bytes=text?std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(content->text.data()),content->text.size()):nexrt::byteBuffer(content).view();
-        auto prepared=std::make_unique<nexrt::PreparedTaskFileWrite>(writeGrant,r.arguments[0].object->text,bytes,text);
+        auto prepared=std::make_unique<nexrt::PreparedTaskFileWrite>(writeGrant,r.arguments[0].object->text,bytes,text,r.operation=="$fs_publish_bytes");
         auto operation=prepared->operation();checkControl(r.span);
         if(!external)external=std::make_unique<TaskReferenceExternalMailbox>(deadline,externalHost?externalHost->cancellation:std::stop_token{},externalHost?externalHost->limits:nexrt::TaskExternalLimits{});
         auto ticket=external->submit(i,std::move(operation),prepared->reservation());
@@ -896,7 +896,7 @@ struct Reference {
       if(ticket->owner>=jobs.size()||!jobs[ticket->owner]->external||*jobs[ticket->owner]->external!=*ticket)
         throw Error("E_TASK_STATE","reference external completion has no matching source owner");
       auto i=ticket->owner;auto &job=*jobs[i];auto span=job.request.span;
-      const bool fileCompletion=taskFileReadOperation(job.request.operation)||taskFileWriteOperation(job.request.operation)||(supportsTaskFileStreams(program)&&streamFileBuiltins().contains(job.request.operation));
+      const bool fileCompletion=taskFileReadOperation(job.request.operation)||taskFileWriteOperation(job.request.operation)||(supportsTaskFileStreams(program)&&taskFileStreamOperation(job.request.operation));
       auto raw=external->take(*ticket);job.external.reset();
       auto foreignPrepared=std::move(job.foreignCall);job.foreignCall.reset();
       auto sql=std::exchange(job.sql,std::nullopt);
@@ -1022,17 +1022,17 @@ struct Reference {
       auto name=std::move(pending.back());pending.pop_back();if(!seen.insert(name).second)continue;
       const auto &function=program.function(name);
       const bool reads=supportsTaskFileReads(program)&&function.realm=="server"&&
-        function.effects.contains("task")&&function.effects.contains("fs");
+        (function.effects.contains("task")||taskFsHelper(program,function))&&function.effects.contains("fs");
       const bool foreign=supportsTaskForeignCalls(program)&&function.realm=="server"&&function.effects.contains("ffi")&&
         (function.effects.contains("task")||function.foreign);
-      if(supportsTaskFileReads(program)&&function.effects.contains("fs")&&!function.effects.contains("task"))
+      if(supportsTaskFileReads(program)&&function.effects.contains("fs")&&!function.effects.contains("task")&&!taskFsHelper(program,function))
         throw Error("E_EFFECT","reference task calls require an explicitly resumable task/fs helper",function.span);
       const bool storage=supportsTaskStorage(program)&&function.realm=="server";
       for(const auto &effect:function.effects)if(effect!="task"&&effect!="io"&&!(cells&&effect=="state")&&!(supportsSourceExceptionTasks(program)&&effect=="throw")&&!(reads&&effect=="fs")&&!(foreign&&effect=="ffi")&&!(storage&&effect=="db"))
         throw Error("E_TASK_UNIMPLEMENTED","reference task execution has no bridge for effect "+effect,function.span);
       std::function<void(E)> expression=[&](E e){if(!e)return;
         if(e->kind==Expr::Call&&taskFileBuiltin(e->text)){
-          if(!reads||!(taskFileReadOperation(e->text)||(supportsTaskFileWrites(program)&&taskFileWriteOperation(e->text))||(supportsTaskFileStreams(program)&&streamFileBuiltins().contains(e->text))))throw Error("E_TASK_UNIMPLEMENTED","reference tasks support only020 whole-file text/bytes reads",e->span);
+          if(!reads||!(taskFileReadOperation(e->text)||(supportsTaskFileWrites(program)&&taskFileWriteOperation(e->text))||(supportsTaskFileStreams(program)&&taskFileStreamOperation(e->text))))throw Error("E_TASK_UNIMPLEMENTED","reference tasks support only020 whole-file text/bytes reads",e->span);
         }
         for(auto argument:e->args)expression(argument);
       };

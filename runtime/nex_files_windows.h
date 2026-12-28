@@ -167,8 +167,8 @@ struct TextFiles::Impl {
     for(;;){check(poll);auto count=winRead(file.get(),buffer.data(),buffer.size());if(!count)break;if(count>byteLimit-content.size())throw DataError("LIMIT","file exceeds byte limit");content.insert(content.end(),buffer.data(),buffer.data()+count);}
     return content;
   }
-  template<class Validate> void write(const std::string &relative,std::span<const uint8_t> content,const Poll &poll,Validate validate)const{
-    if(!writable)throw DataError("CAPABILITY","file capability does not permit writes");check(poll);auto parts=components(relative);if(content.size()>byteLimit)throw DataError("LIMIT","file value exceeds byte limit");validate();auto directory=parent(root.get(),parts,poll);
+  template<class Validate> void write(const std::string &relative,std::span<const uint8_t> content,const Poll &poll,Validate validate,size_t limit=byteLimit)const{
+    if(!writable)throw DataError("CAPABILITY","file capability does not permit writes");check(poll);auto parts=components(relative);if(content.size()>limit)throw DataError("LIMIT","file value exceeds byte limit");validate();auto directory=parent(root.get(),parts,poll);
     // Recheck cancellation after acquiring the pinned parent and before any
     // mutation. A host may replace its pathname here; every subsequent open
     // and publication must continue to use this same admitted handle.
@@ -409,7 +409,7 @@ FileResource FileOpenLease::openInRegion(const ResourceRegionAuthority &region,c
   auto result=TextFiles(retained->files).openInAccess(retained->resources,std::string(retained->relative.get(),retained->length),retained->mode,checkpoint,region,executor);
   retained->resources.check();return result;
 }
-void FileWriteLease::write(std::span<const uint8_t> content,const TextFiles::Poll &poll)const {
+void FileWriteLease::write(std::span<const uint8_t> content,const TextFiles::Poll &poll,bool publish)const {
   auto retained=physical.state;
   if(!retained)throw DataError("E_RESOURCE_CLOSED","file write lease is unavailable");
   auto lease=retained->physical;
@@ -417,7 +417,7 @@ void FileWriteLease::write(std::span<const uint8_t> content,const TextFiles::Pol
   auto checkpoint=[lease,callback](){lease.check();if(callback)callback();lease.check();};
   // The existing fsync+rename implementation is the commit boundary. There is
   // deliberately no post-commit poll promising rollback after publication.
-  pin.files->write(std::string(pin.relative.get(),pin.length),content,checkpoint,[]{});
+  pin.files->write(std::string(pin.relative.get(),pin.length),content,checkpoint,[]{},publish?TextFiles::publishLimit:TextFiles::byteLimit);
 }
 Value TextFiles::read(const std::string &relative,const Poll &poll) const {
   auto retained=impl;auto path=relative;auto callback=poll;

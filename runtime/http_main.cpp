@@ -1293,6 +1293,7 @@ int main(int argc,char **argv){
 #ifdef NEX_HTTP_API_HANDLER
     // The application interprets Range and supplies its own 206/416 response.
     server->set_range_requests_enabled(false);
+    server->set_raw_multipart_body(true);
 #endif
     server->set_payload_max_length(c.apiLimit);server->set_read_timeout(5);server->set_write_timeout(5);server->set_keep_alive_timeout(2);server->set_keep_alive_max_count(100);
     server->set_default_headers({{"X-Content-Type-Options","nosniff"}});
@@ -1556,6 +1557,11 @@ int main(int argc,char **argv){
 #ifdef NEX_HTTP_FILES_ENABLED
         std::unique_ptr<nexrt::FileScope> filesScope;
         if(configuredFiles)filesScope=std::make_unique<nexrt::FileScope>(*configuredFiles);
+#ifdef NEX_HTTP_API_HANDLER
+        // An API worker may only use the server grant, even when launched
+        // from a CLI session with NEX_FILES_ROOT/NEX_FILES_WRITE set.
+        else filesScope=std::make_unique<nexrt::FileScope>(false);
+#endif
 #endif
 #ifdef NEX_FOREIGN_ENABLED
         std::unique_ptr<nexrt::ForeignScope> foreignScope;if(foreign)foreignScope=std::make_unique<nexrt::ForeignScope>(foreign);

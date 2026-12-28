@@ -1,5 +1,6 @@
 #pragma once
 #include "nex/language.h"
+#include "nex/task_frontend.h"
 #include "nex_value.h"
 #include <functional>
 
@@ -27,7 +28,7 @@ inline bool taskFileReadOperation(const std::string &operation){
   return operation=="file_read_text"||operation=="file_read_bytes";
 }
 inline bool taskFileBuiltin(const std::string &operation){
-  return taskFileReadOperation(operation)||operation=="file_write_text"||
-    operation=="file_write_bytes"||operation=="file"||streamFileBuiltins().contains(operation);
+  return taskFileReadOperation(operation)||taskFileWriteOperation(operation)||
+    operation=="file"||taskFileStreamOperation(operation);
 }
 }

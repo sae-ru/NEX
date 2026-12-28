@@ -150,10 +150,10 @@ struct TaskFileRequirements {
       if(op.kind!=TaskInstruction::Pause)continue;
       reads|=supportsTaskFileReads(p)&&taskFileReadOperation(op.operation);
       writes|=supportsTaskFileWrites(p)&&taskFileWriteOperation(op.operation);
-      if(!supportsTaskFileStreams(p)||!streamFileBuiltins().contains(op.operation))continue;
+      if(!supportsTaskFileStreams(p)||!taskFileStreamOperation(op.operation))continue;
       streams=true;
-      reads|=op.operation=="file_open_read"||op.operation=="file_read";
-      writes|=op.operation=="file_open_write"||op.operation=="file_open_append"||
+      reads|=op.operation=="$scan_files"||op.operation=="file_open_read"||op.operation=="file_read";
+      writes|=fileUtility(utilityIntrinsicIndex(op.operation))||op.operation=="file_open_write"||op.operation=="file_open_append"||
         op.operation=="file_write"||op.operation=="file_flush";
       // Seek, size, close and is_open use the original opened owner's grant.
       // They neither request a fresh root read grant nor upgrade a write grant.
@@ -186,7 +186,7 @@ int64_t sourceErrorHeapKind(const Program &p,const Type &t,Span span){
   }
 }
 void validateNativeTaskFunction(const Program &p,const Function &function,bool managedTasks=false){
-  const bool reads=supportsTaskFileReads(p)&&function.realm=="server"&&function.effects.contains("task")&&function.effects.contains("fs");
+  const bool reads=supportsTaskFileReads(p)&&function.realm=="server"&&(function.effects.contains("task")||taskFsHelper(p,function))&&function.effects.contains("fs");
   const bool foreign=supportsTaskForeignCalls(p)&&function.realm=="server"&&function.effects.contains("ffi")&&(function.effects.contains("task")||function.foreign);
   const bool storage=managedTasks&&supportsTaskStorage(p)&&function.realm=="server";
   for(const auto &effect:function.effects)if(effect!="task"&&effect!="io"&&!(effect=="state"&&managedTasks)&&!(effect=="throw"&&supportsSourceExceptionTasks(p))&&!(effect=="fs"&&reads)&&!(effect=="ffi"&&foreign)&&!(effect=="db"&&storage)){
@@ -3394,6 +3394,10 @@ class Emitter {
         static const std::map<std::string,nexrt::TaskRequestKind> requests={
           {"task_yield",nexrt::TaskRequestKind::Yield},{"with_tasks",nexrt::TaskRequestKind::WithTasks},{"task_spawn",nexrt::TaskRequestKind::Spawn},{"task_wait",nexrt::TaskRequestKind::Wait},
           {"channel_new",nexrt::TaskRequestKind::ChannelNew},{"task_send",nexrt::TaskRequestKind::Send},{"task_recv",nexrt::TaskRequestKind::Receive},{"task_close",nexrt::TaskRequestKind::Close},{"task_cancel",nexrt::TaskRequestKind::Cancel},{"current_task_scope",nexrt::TaskRequestKind::CurrentScope},
+          {"$scan_files",nexrt::TaskRequestKind::FileScan},{"$fs_create_dir",nexrt::TaskRequestKind::FileMkdir},
+          {"$fs_rename_entry",nexrt::TaskRequestKind::FileRename},{"$fs_remove_file",nexrt::TaskRequestKind::FileRemove},
+          {"$fs_remove_dir",nexrt::TaskRequestKind::FileRmdir},{"$fs_temp_file",nexrt::TaskRequestKind::FileTemp},
+          {"$fs_publish_bytes",nexrt::TaskRequestKind::FilePublish},
           {"file_read_text",nexrt::TaskRequestKind::FileReadText},{"file_read_bytes",nexrt::TaskRequestKind::FileReadBytes},
           {"file_write_text",nexrt::TaskRequestKind::FileWriteText},{"file_write_bytes",nexrt::TaskRequestKind::FileWriteBytes},{"file_open_read",nexrt::TaskRequestKind::FileOpenRead},{"file_open_write",nexrt::TaskRequestKind::FileOpenWrite},{"file_open_append",nexrt::TaskRequestKind::FileOpenAppend},{"file_read",nexrt::TaskRequestKind::FileRead},{"file_write",nexrt::TaskRequestKind::FileWrite},{"file_seek",nexrt::TaskRequestKind::FileSeek},{"file_size",nexrt::TaskRequestKind::FileSize},{"file_flush",nexrt::TaskRequestKind::FileFlush},{"file_close",nexrt::TaskRequestKind::FileClose},{"file_is_open",nexrt::TaskRequestKind::FileIsOpen}};
         auto arguments=call("nex_list_new",{},Type::list(Type::I64),op.span);
@@ -3615,7 +3619,7 @@ public:
         std::vector<int64_t> kinds,parameters(ir.parameters.begin(),ir.parameters.end()),captures(ir.captures.begin(),ir.captures.end());
         for(const auto &slot:ir.slots)kinds.push_back(slot.type.heap()?3:scalarTag(slot.type));
         const auto &source=p.function(ir.name);int64_t requirements=0;
-        if(source.effects.contains("task"))requirements|=nexrt::taskCodeDeclaredTask;
+        if(source.effects.contains("task")||taskFsHelper(p,source))requirements|=nexrt::taskCodeDeclaredTask;
         if(nexrt::managedReferenceTaskABI(exceptionABI)&&source.effects.contains("state"))requirements|=nexrt::taskCodeDeclaredState;
         if(supportsSourceExceptionTasks(p)&&source.effects.contains("throw"))requirements|=nexrt::taskCodeDeclaredThrow;
         if(source.realm=="server")requirements|=nexrt::taskCodeServer;
@@ -4962,7 +4966,7 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
       if(e->text=="$os_random_bytes"||e->text=="$run_process")sdkSystemRuntime=true;
       if(e->text=="encode_json"||e->text=="decode_json"||e->text.ends_with("_external_json"))wire=true;
       if(e->text.starts_with("store_")||e->text=="$http_public_query")storage=true;
-      if(e->text=="$scan_files"||e->text=="$map_readonly"||e->text=="file_read_text"||e->text=="file_write_text"||
+      if(e->text=="$fs_publish_bytes"||e->text=="$scan_files"||e->text=="$map_readonly"||e->text=="file_read_text"||e->text=="file_write_text"||
          e->text=="file_read_bytes"||e->text=="file_write_bytes"||streamFileBuiltins().contains(e->text))files=true;
     }
     for(auto arg:e->args)inspect(arg);

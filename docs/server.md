@@ -170,6 +170,14 @@ application logs, errors and responses. The literal prefix defaults to `/api`.
   control characters, framing overrides such as Content-Length, and conflicts
   with its content type, CORS and trace headers. The list is limited to
   128 fields and 64 KiB.
+* For `multipart/form-data`, `ApiRequest.body` contains the complete binary
+  envelope after HTTP transfer decoding. Read the boundary from
+  `http::header_values(request, "Content-Type")`. Part headers, filenames,
+  repeated fields in wire order and arbitrary binary bytes are preserved.
+  The request limit includes all delimiters, headers and fields. Missing or
+  mismatched boundaries and incomplete forms return 400 before dispatch.
+  Exceeding the request limit returns 413. Use the streaming file handler
+  when the application needs parsed file parts instead of a buffered envelope.
 * The host buffers request and response bytes separately, with a default
   limit of 1 MiB each. Set `--api-body-limit` in bytes up to 64 MiB. Budget
   memory per worker. Use the file handler for streaming. HEAD suppresses

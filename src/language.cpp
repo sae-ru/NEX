@@ -77,7 +77,7 @@ const std::set<std::string> &builtinNames(bool tasks,bool resources){
     std::set<std::string> result={"as_f64","as_i64","print","assert","len","str","push","set","slice","contains","ok","err","is_ok","unwrap","error_code","error_message","encode_json","decode_json","read_env","store_get","store_put","store_remove","store_keys","file_read_text","file_write_text","bytes","utf8_bytes","decode_utf8","encode_base64","decode_base64","file_read_bytes","file_write_bytes","file"};
     result.insert({"$cast_i32","$cast_u8","$cast_f32","$cast_i64","$cast_f64"});
     result.insert({"$read_external_json","$write_external_json","$select_external_json","$format_external_json"});
-    result.insert("parallel_map");result.insert({"list","$list_start","$list_append","$list_finish","$text_join","$bytes_finish","$read_utc_millis","$read_monotonic_nanos","$scan_files","$map_readonly","$http_public_query","$os_random_bytes","$run_process"});result.insert(streamFileBuiltins().begin(),streamFileBuiltins().end());
+    result.insert("parallel_map");result.insert({"list","$list_start","$list_append","$list_finish","$text_join","$bytes_finish","$read_utc_millis","$read_monotonic_nanos","$scan_files","$fs_publish_bytes","$map_readonly","$http_public_query","$os_random_bytes","$run_process"});result.insert(streamFileBuiltins().begin(),streamFileBuiltins().end());
     for(const auto &builtin:nexrt::dense::signatures)result.insert("$"+std::string(builtin.name));
     for(const auto &builtin:icuIntrinsics)result.insert("$"+std::string(builtin.name));
     for(const auto &builtin:dataIntrinsics)result.insert("$"+std::string(builtin.name));
@@ -1812,6 +1812,15 @@ class Checker {
         e->type=Type::result(Type::list(Type::record("std::http_files::PublicObject")));
         break;
       }
+      if(taskFsHelper(p,*f)&&f->effects.contains("task")&&
+         (e->text=="fs_publish_bytes"||e->text=="$fs_publish_bytes")){
+        arity(2);
+        if(!e->typeArguments.empty()||!e->effectArguments.empty())
+          throw Error("E_GENERIC_ARITY","file publication takes no generic arguments",e->span);
+        same(expr(e->args[0],Type::Str),Type::Str,e->span);
+        same(expr(e->args[1],Type::Bytes),Type::Bytes,e->span);
+        e->text="$fs_publish_bytes";e->type=Type::result(Type::Bool);break;
+      }
       const bool mapping=f->unit=="@std/mapped.nex"&&f->owner=="std::mapped"&&
                          (e->text=="map_readonly"||e->text=="$map_readonly");
       if(mapping || (f->unit=="@std/fs.nex" && f->owner=="std::fs" && (e->text=="scan_files"||e->text=="$scan_files"))){
@@ -2030,7 +2039,7 @@ class Checker {
       if(callee.params.size()!=e->args.size())throw Error("E_ARITY","incorrect number of arguments to '"+e->text+"'",e->span);
       for(size_t j=0;j<e->args.size();++j)same(expr(e->args[j],callee.params[j].type),callee.params[j].type,e->args[j]->span);
       for(const auto &effect:callee.effects)if(!allowsEffect(effect))throw Error("E_EFFECT","call requires declared effect "+effect,e->span);
-      taskFileCall(callee.effects,e->span,callee.foreign.has_value());
+      if(!taskFsHelper(p,callee))taskFileCall(callee.effects,e->span,callee.foreign.has_value());
       if(supportsTaskForeignCalls(p)&&f->effects.contains("task")&&callee.foreign&&
           (containsFile(p,callee.result)||std::any_of(callee.params.begin(),callee.params.end(),[&](const auto &parameter){return containsFile(p,parameter.type);})))
         throw Error("E_TASK_TYPE","task foreign calls cannot transport file authority",e->span);
@@ -2991,6 +3000,9 @@ llvm::json::Value describe() {
     }
     auto &windowsTasks=*result.getObject("structured_tasks_runtime")->getObject("windows_cpu_tasks");
     windowsTasks["source_provider_images"]=true;windowsTasks["debugging"]=true;
+    auto &fileTasks=*result.getObject("task_file_streams");
+    fileTasks["scoped_metadata"]=llvm::json::Array{"stat","list_dir","walk","glob","mkdir","temp_file","rename","remove_file","remove_dir"};
+    fileTasks["atomic_publish_bytes"]=int64_t(8*1024*1024);
     // Keep platform lists consistent with the enabled Windows runtime paths.
     // Physical execution receipts remain distinct from SDK delivery acceptance.
     for(const auto *name:{"source_concurrency","task_file_reads","task_profiling","task_debugging","task_providers","task_shared_providers","task_provider_profiling","task_provider_debugging","task_file_writes_host"})

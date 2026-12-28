@@ -29,6 +29,7 @@ class TextFiles {
   friend class FileScope;
   friend class FileReadLease;
   friend class FileReadGrant;
+  friend class FileWriteGrant;
   friend FileReadLease captureFileReadLease(const std::string &,bool);
   friend FileReadGrant captureFileReadGrant(bool);
   friend class FileOpenLease;
@@ -38,6 +39,7 @@ class TextFiles {
   FileResource openInAccess(const ResourceAccess &,const std::string &,FileMode,const std::function<void()> &,ResourceRegionAuthority region={},const std::shared_ptr<ResourceExecutor> &cleanup={})const;
 public:
   static constexpr size_t byteLimit = 1024 * 1024;
+  static constexpr size_t publishLimit = 8 * byteLimit;
   static constexpr size_t textLimit = byteLimit;
   static constexpr size_t pathLimit = 4096;
   using Poll = std::function<void()>;
@@ -95,6 +97,7 @@ public:
   FileReadGrant()=default;
   void check()const;
   FileReadLease lease(const std::string &relative)const;
+  Value scan(const std::string &,int64_t,int64_t,const TextFiles::Poll &)const;
   FileOpenLease openRead(const std::string &relative)const;
 };
 FileReadGrant captureFileReadGrant(bool environmentAllowed=true);
@@ -110,7 +113,7 @@ public:
   uint64_t identity()const noexcept{return physical.identity();}
   size_t retainedPathBytes()const noexcept{return physical.retainedPathBytes();}
   void check()const{physical.check();}
-  void write(std::span<const uint8_t>,const TextFiles::Poll &poll={})const;
+  void write(std::span<const uint8_t>,const TextFiles::Poll &poll={},bool publish=false)const;
 };
 class FileWriteGrant {
   FileReadGrant physical;
@@ -120,6 +123,7 @@ public:
   FileWriteGrant()=default;
   void check()const;
   FileWriteLease lease(const std::string &relative)const;
+  Value mutate(FileMutation,const std::string &,const std::string &,const TextFiles::Poll &)const;
   FileOpenLease openWrite(const std::string &relative,FileMode mode=FileMode::WriteTruncate)const;
 };
 FileWriteGrant captureFileWriteGrant(bool environmentAllowed=true);

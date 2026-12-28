@@ -275,6 +275,9 @@ set_tests_properties(postgres_notify PROPERTIES TIMEOUT 900)
 add_test(NAME extended_http COMMAND ${Python3_EXECUTABLE} -B
   ${CMAKE_CURRENT_SOURCE_DIR}/tests/extended_http.py $<TARGET_FILE:nex>)
 set_tests_properties(extended_http PROPERTIES TIMEOUT 900)
+add_test(NAME task_fs_api COMMAND ${Python3_EXECUTABLE} -B
+  ${CMAKE_CURRENT_SOURCE_DIR}/tests/task_fs_api.py $<TARGET_FILE:nex>)
+set_tests_properties(task_fs_api PROPERTIES TIMEOUT 1200)
 if(UNIX)
   add_test(NAME http_binary_service COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/tests/http_binary_service.py $<TARGET_FILE:nex>)

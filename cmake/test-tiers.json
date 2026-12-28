@@ -139,6 +139,7 @@
     "postgres_notify": ["extended", "sdk", "platform"],
     "http_binary_service": ["extended", "sdk", "platform"],
     "extended_http": ["extended", "sdk", "platform"],
+    "task_fs_api": ["extended", "sdk", "platform"],
     "json_format": ["extended", "sdk", "platform"],
     "external_json": ["extended", "sdk", "platform"],
     "jetstream_catalogue": ["extended", "sdk"],

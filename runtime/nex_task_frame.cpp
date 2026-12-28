@@ -267,6 +267,8 @@ TaskBody executeTaskFrame(TaskGroup &group,NativeTaskFrame frame,TaskStepObserve
         }catch(...){group.failHostOperation(std::current_exception());throw;}
         break;
       }
+      case TaskRequestKind::FileScan:case TaskRequestKind::FileMkdir:case TaskRequestKind::FileRename:
+      case TaskRequestKind::FileRemove:case TaskRequestKind::FileRmdir:case TaskRequestKind::FileTemp:
       case TaskRequestKind::FileOpenRead:case TaskRequestKind::FileOpenWrite:case TaskRequestKind::FileOpenAppend:
       case TaskRequestKind::FileRead:case TaskRequestKind::FileWrite:case TaskRequestKind::FileSeek:
       case TaskRequestKind::FileSize:case TaskRequestKind::FileFlush:case TaskRequestKind::FileClose:case TaskRequestKind::FileIsOpen:{
@@ -275,8 +277,11 @@ TaskBody executeTaskFrame(TaskGroup &group,NativeTaskFrame frame,TaskStepObserve
         checked([&]{
           if(!current.host||!fileStreamTaskABI(current.abi)||!(current.requirements&taskCodeFileStream))throw DataError("E_TASK_STATE","file stream has no checked source descriptor/host");
           static const char *names[]={"file_open_read","file_open_write","file_open_append","file_read","file_write","file_seek","file_size","file_flush","file_close","file_is_open"};
-          auto name=names[int64_t(request.operation)-int64_t(TaskRequestKind::FileOpenRead)];
-          try{prepared.emplace(name,request.arguments,current.host->fileReads,current.host->fileWrites,group.resourceAuthority(),current.host->fileCleanup);}
+          static const char *metadata[]={"$scan_files","$fs_create_dir","$fs_rename_entry","$fs_remove_file","$fs_remove_dir","$fs_temp_file"};
+          auto name=request.operation>=TaskRequestKind::FileScan?
+            metadata[int64_t(request.operation)-int64_t(TaskRequestKind::FileScan)]:
+            names[int64_t(request.operation)-int64_t(TaskRequestKind::FileOpenRead)];
+          try{prepared.emplace(name,request.arguments,current.host->fileReads,current.host->fileWrites,group.resourceAuthority(),current.host->fileCleanup,[&]{pollHostOperation(request.location);});}
           catch(const DataError &error){if(!task_file_stream_detail::ordinary(error.code))throw;result=failure(error.code,error.message);}
         });
         if(prepared){
@@ -290,7 +295,7 @@ TaskBody executeTaskFrame(TaskGroup &group,NativeTaskFrame frame,TaskStepObserve
         }catch(...){group.failHostOperation(std::current_exception());throw;}
         break;
       }
-      case TaskRequestKind::FileWriteText:case TaskRequestKind::FileWriteBytes:{
+      case TaskRequestKind::FilePublish:case TaskRequestKind::FileWriteText:case TaskRequestKind::FileWriteBytes:{
         try{
         std::optional<PreparedTaskFileWrite> prepared;
         checked([&]{
@@ -300,7 +305,7 @@ TaskBody executeTaskFrame(TaskGroup &group,NativeTaskFrame frame,TaskStepObserve
           if(path.tag!=Value::Object||!path.object||path.object->kind!=Data::String||content.tag!=Value::Object||!content.object||content.object->kind!=(text?Data::String:Data::Bytes))
             throw DataError("E_TASK_STATE","compiled file write arguments have invalid concrete types");
           auto bytes=text?std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(content.object->text.data()),content.object->text.size()):byteBuffer(content.object).view();
-          try{prepared.emplace(current.host->fileWrites,path.object->text,bytes,text);}
+          try{prepared.emplace(current.host->fileWrites,path.object->text,bytes,text,request.operation==TaskRequestKind::FilePublish);}
           catch(const DataError &error){
             if(!PreparedTaskFileWrite::ordinaryError(error.code))throw;result=failure(error.code,error.message);
             try{current.host->fileWrites.check();}catch(const DataError &grantError){if(grantError.code!="CAPABILITY")throw;}
@@ -439,13 +444,20 @@ void nex_task_closure_bind_at(nexrt::Handle *closure,void *code,const nexrt::Nat
 void nex_task_frame_pause_at(void *p,int64_t operation,nexrt::Handle *args,int64_t destination,int64_t kind,int64_t line,const nexrt::NativeSite *site){
   nexrt::hostOperation({line,site},[&]{
     auto &current=frame(p);
-    if(current.completed||current.pendingCall||current.pendingRequest||operation<0||operation>int64_t(nexrt::TaskRequestKind::SqlNotify)||kind<0||kind>4||destination < -1||(destination>=0&&size_t(destination)>=current.slots.size()))throw nexrt::DataError("E_TASK_STATE","invalid compiled task request");
+    if(current.completed||current.pendingCall||current.pendingRequest||operation<0||operation>int64_t(nexrt::TaskRequestKind::FilePublish)||kind<0||kind>4||destination < -1||(destination>=0&&size_t(destination)>=current.slots.size()))throw nexrt::DataError("E_TASK_STATE","invalid compiled task request");
     if(!args)throw nexrt::DataError("E_TASK_STATE","missing compiled request arguments");
     auto values=nexrt::readHandle(args);if(values.tag!=nexrt::Value::Object||!values.object||values.object->kind!=nexrt::Data::List)throw nexrt::DataError("E_TASK_STATE","compiled request arguments are not a list");
     static constexpr size_t counts[]={0,2,2,1,2,2,1,1,1,0,1,1,0,2,2,1,1,1,2,2,2,1,1,1,1};
     static_assert(std::size(counts)==size_t(nexrt::TaskRequestKind::SqliteQuery));
     const auto request=nexrt::TaskRequestKind(operation);
-    if(operation==int64_t(nexrt::TaskRequestKind::Foreign)){
+    if(request>=nexrt::TaskRequestKind::FileScan){
+      constexpr size_t metadataCounts[]={3,1,2,1,1,1,2};
+      static_assert(std::size(metadataCounts)==size_t(nexrt::TaskRequestKind::FilePublish)-size_t(nexrt::TaskRequestKind::FileScan)+1);
+      if(!nexrt::typedSourceTaskABI(current.abi)||!(current.requirements&nexrt::taskCodeFileStream)||
+         values.object->values.size()!=metadataCounts[operation-int64_t(nexrt::TaskRequestKind::FileScan)]||
+         kind!=3||destination<0||current.kinds[destination]!=kind)
+        throw nexrt::DataError("E_TASK_STATE","invalid SDK task filesystem request");
+    }else if(operation==int64_t(nexrt::TaskRequestKind::Foreign)){
       if(!(current.requirements&nexrt::taskCodeForeign)||values.object->values.empty()||values.object->values.size()>4097||
           (kind==4?destination!=-1:destination<0||current.kinds[destination]!=kind))
         throw nexrt::DataError("E_TASK_STATE","compiled foreign request requires a server task/ffi descriptor and typed result slot");
@@ -463,7 +475,7 @@ void nex_task_frame_pause_at(void *p,int64_t operation,nexrt::Handle *args,int64
       if(path.tag!=nexrt::Value::Object||!path.object||path.object->kind!=nexrt::Data::String||content.tag!=nexrt::Value::Object||!content.object||content.object->kind!=(operation==int64_t(nexrt::TaskRequestKind::FileWriteText)?nexrt::Data::String:nexrt::Data::Bytes))
         throw nexrt::DataError("E_TASK_STATE","compiled file write arguments have invalid concrete types");
     }
-    if(operation>=int64_t(nexrt::TaskRequestKind::SqliteQuery)){
+    if(nexrt::sqlTaskRequest(request)){
       if(!nexrt::managedReferenceTaskABI(current.abi)||!(current.requirements&nexrt::taskCodeServer)||kind!=3||
          destination<0||current.kinds[destination]!=kind)
         throw nexrt::DataError("E_TASK_STATE","SQL requires a checked source 0.30 server task result slot");

@@ -7,6 +7,40 @@ fs-only functions retain the synchronous contract below. See task-file-reads.md,
 task-file-streams.md and server.md for their separate execution and grant rules.
 Browser filesystem remains unsupported.
 
+## Publishing binary data from a task
+
+On language 0.30, import `std/fs.nex` and declare both `task` and `fs`.
+
+```nex
+module snapshots;
+import "std/fs.nex" as fs;
+
+server fn save(data: bytes) -> result<i64> !{task, fs} {
+  discard: fs::publish("result.bin", data)?;
+  let info = fs::stat("result.bin")?;
+  return ok(info.size);
+}
+```
+
+Use `--files-root /absolute/directory --files-write 1` for a writable HTTP
+server. The binary API does not inherit a CLI grant. Each request retains
+the selected root. Calls to `stat`, `list_dir`, `walk`, `glob`, `mkdir`,
+`temp_file`, `rename`, `remove_file` and `remove_dir` run synchronously at a
+task checkpoint. A scan visits at most 4096 entries and descends at most
+32 levels. Ordinary helper functions still require both effects in a task.
+
+`publish` accepts up to 8 MiB per call and returns `LIMIT` above it.
+The I/O worker owns a snapshot, writes a temporary sibling in chunks of
+up to 64 KiB, handles short writes, flushes and atomically replaces the
+destination. The snapshot counts against the 8 MiB task I/O budget. Its
+lease holds a separately bounded relative path of at most 4096 bytes.
+Concurrent successful publications leave one complete version. Cancellation
+before rename removes the staged file and preserves the old version. Once
+rename completes, cancellation cannot undo the change. For larger data or
+exclusive publication, use `temp_file`, write with a stream, flush, close,
+then `rename` to an unused name. The caller owns cleanup of explicit temporary
+files. Normal reads and writes retain their 1 MiB limit per call.
+
 ## Direct file windows
 
 SDK 2.1 provides `std/mapped.nex` for synchronous native server functions.

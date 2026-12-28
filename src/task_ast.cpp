@@ -97,10 +97,10 @@ struct TaskAstMachine::Impl {
     for(auto i=body.rbegin();i!=body.rend();++i)add({Action::Statement,{},*i});
   }
   void push(const Function &function,const std::vector<AV> &args,const AV *closure=nullptr){
-    if(supportsTaskFileReads(program)&&function.effects.contains("fs")&&!function.effects.contains("task"))
+    if(supportsTaskFileReads(program)&&function.effects.contains("fs")&&!function.effects.contains("task")&&!taskFsHelper(program,function))
       throw Error("E_EFFECT","AST task calls require an explicitly resumable task/fs helper",function.span);
     const bool files=supportsTaskFileReads(program)&&function.realm=="server"&&
-      function.effects.contains("task")&&function.effects.contains("fs");
+      (function.effects.contains("task")||taskFsHelper(program,function))&&function.effects.contains("fs");
     const bool foreign=supportsTaskForeignCalls(program)&&function.realm=="server"&&function.effects.contains("task")&&function.effects.contains("ffi");
     const bool storage=supportsTaskStorage(program)&&function.realm=="server";
     for(const auto &effect:function.effects)if(effect!="task"&&effect!="io"&&!(borrowedCells&&effect=="state")&&!(supportsSourceExceptionTasks(program)&&effect=="throw")&&!(files&&effect=="fs")&&!(foreign&&effect=="ffi")&&!(storage&&effect=="db"))
@@ -265,9 +265,9 @@ struct TaskAstMachine::Impl {
               throw Error("E_FUNCTION","AST callable target differs from its checked signature",e->span);
             push(target,args,&closure);break;
           }
-          const bool read=e->kind==Expr::Call&&(taskFileReadOperation(e->text)||(supportsTaskFileWrites(program)&&taskFileWriteOperation(e->text))||(supportsTaskFileStreams(program)&&streamFileBuiltins().contains(e->text)));
+          const bool read=e->kind==Expr::Call&&(taskFileReadOperation(e->text)||(supportsTaskFileWrites(program)&&taskFileWriteOperation(e->text))||(supportsTaskFileStreams(program)&&taskFileStreamOperation(e->text)));
           if(read&&(!supportsTaskFileReads(program)||frame.function->realm!="server"||
-             !frame.function->effects.contains("task")||!frame.function->effects.contains("fs")))
+             (!frame.function->effects.contains("task")&&!taskFsHelper(program,*frame.function))||!frame.function->effects.contains("fs")))
             throw Error("E_TASK_UNIMPLEMENTED","AST file reads require a language020 server task/fs function",e->span);
           if(e->kind==Expr::Call&&(taskBuiltins().contains(e->text)||read||isAsyncSql(e->text))){
             waiting=true;ticket=++sequence;response=e->type;

@@ -41,9 +41,12 @@ An embedded or HTTP application uses its existing FileScope grant.
   returns its root-relative path. Use `"."` for the scope root. The caller
   deletes the file or publishes it with `rename`.
 
-All four operations use the same scope-relative paths as reads and writes.
-These are synchronous metadata operations. File content uses the existing
-[stream API](task-file-streams.md) for asynchronous bulk I/O.
+All operations use the same scope-relative paths as reads and writes.
+Direct calls from server functions with `!{task, fs}` also support these
+metadata operations, `stat`, `list_dir`, `walk` and `glob`. Use
+[`publish(path, data)`](files.md#publishing-binary-data-from-a-task)
+for atomic binary replacement through 8 MiB or the
+[stream API](task-file-streams.md) for larger data.
 
 ## Linux peripherals
 

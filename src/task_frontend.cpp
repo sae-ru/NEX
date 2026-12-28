@@ -1,5 +1,6 @@
 #include "nex/task_frontend.h"
 #include <functional>
+#include "nex/sdk_intrinsics.h"
 
 namespace nex {
 const char *programLanguage(SourceLanguage language){
@@ -32,7 +33,15 @@ bool isPublicTaskLanguage(const Program &program){
 bool supportsTaskFileReads(const Program &program){return supportsSourceExceptionTasks(program)||program.sourceLanguage==SourceLanguage::TaskFiles020||program.sourceLanguage==SourceLanguage::OwnedResources021||program.sourceLanguage==SourceLanguage::TaskForeign022||program.sourceLanguage==SourceLanguage::TaskWrites023||program.sourceLanguage==SourceLanguage::TaskStreams024||isPublicSourceExceptionLanguage(program.sourceLanguage);}
 bool supportsTaskFileWrites(const Program &program){return supportsSourceExceptionTasks(program)||program.sourceLanguage==SourceLanguage::TaskWrites023||program.sourceLanguage==SourceLanguage::TaskStreams024||isPublicSourceExceptionLanguage(program.sourceLanguage);}
 bool supportsTaskFileStreams(const Program &program){return supportsSourceExceptionTasks(program)||program.sourceLanguage==SourceLanguage::TaskStreams024||isPublicSourceExceptionLanguage(program.sourceLanguage);}
-bool taskFileWriteOperation(const std::string &operation){return operation=="file_write_text"||operation=="file_write_bytes";}
+bool taskFsHelper(const Program &program,const Function &fn){
+  return program.sourceLanguage==SourceLanguage::References030&&fn.unit=="@std/fs.nex"&&
+    fn.owner=="std::fs"&&fn.realm=="server"&&fn.effects.contains("fs");
+}
+bool taskFileStreamOperation(const std::string &op){
+  return streamFileBuiltins().contains(op)||op=="$scan_files"||
+         (op.starts_with('$')&&fileUtility(utilityIntrinsicIndex(op)));
+}
+bool taskFileWriteOperation(const std::string &operation){return operation=="file_write_text"||operation=="file_write_bytes"||operation=="$fs_publish_bytes";}
 bool supportsTaskForeignCalls(const Program &program){return supportsSourceExceptionTasks(program)||program.sourceLanguage==SourceLanguage::TaskForeign022||program.sourceLanguage==SourceLanguage::TaskWrites023||program.sourceLanguage==SourceLanguage::TaskStreams024||isPublicSourceExceptionLanguage(program.sourceLanguage);}
 bool supportsTaskStorage(const Program &program){return program.sourceLanguage==SourceLanguage::References030;}
 bool usesTaskEffects(const Program &program,const std::string &entry){

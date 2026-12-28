@@ -29,7 +29,7 @@ llvm::json::Object standardLibraryCapability(){
       {"time_zone",module("time_zone",NEX_STDLIB_TIME_ZONE_SHA256,{"utc","fixed_offset","parse_tzif","offset_at","local_time","format_iso8601","load_tzif","iana_offset","iana_local","format_iana"},"portable TZif; server file and ICU operations",{"Transition","Zone"})},
       {"path",module("path",NEX_STDLIB_PATH_SHA256,{"is_absolute","normalize","join","basename","dirname","extension"},"native and TypeScript")},
       {"glob",module("glob",NEX_STDLIB_GLOB_SHA256,{"matches"},"native and TypeScript")},
-      {"fs",module("fs",NEX_STDLIB_FS_SHA256,{"stat","list_dir","walk","glob","mkdir","rename","remove_file","remove_dir","temp_file"},"server FileScope",{"Entry"})},
+      {"fs",module("fs",NEX_STDLIB_FS_SHA256,{"stat","list_dir","walk","glob","mkdir","rename","remove_file","remove_dir","temp_file","publish"},"server FileScope",{"Entry"})},
       {"cli",module("cli",NEX_STDLIB_CLI_SHA256,{"args","read_stdin","write_stdout","write_stderr","parse"},"native CLI and portable flag parsing",{"Mode","Flag","Argument","Parsed"})},
       {"buffer",module("buffer",NEX_STDLIB_BUFFER_SHA256,{"allocate","at","put","freeze","close"},"language 0.30 owner context, native and TypeScript",{"Buffer"})},
       {"option",module("option",NEX_STDLIB_OPTION_SHA256,{"is_some","value_or","map","and_then","to_result"},"native and TypeScript",{"Option<T>"})},

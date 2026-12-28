@@ -2951,7 +2951,20 @@ pub server fn mkdir(path: str) -> result<bool> !{fs}
 
 Create one directory under FileScope. An existing directory returns false.
 
-[Source `@std/fs.nex:62`](../lib/fs.nex#L62)
+[Source `@std/fs.nex:69`](../lib/fs.nex#L69)
+
+### `std::fs::publish`
+
+```nex
+pub server fn publish(path: str, data: bytes) -> result<bool> !{task, fs}
+```
+
+Atomically replace a regular file with up to 8 MiB of binary data in a task.
+The host writes a private sibling in chunks and flushes it before rename.
+
+**Error `LIMIT`** The input exceeds 8 MiB.
+
+[Source `@std/fs.nex:64`](../lib/fs.nex#L64)
 
 ### `std::fs::remove_dir`
 
@@ -2961,7 +2974,7 @@ pub server fn remove_dir(path: str) -> result<bool> !{fs}
 
 Remove one empty directory. A missing directory returns false.
 
-[Source `@std/fs.nex:77`](../lib/fs.nex#L77)
+[Source `@std/fs.nex:84`](../lib/fs.nex#L84)
 
 ### `std::fs::remove_file`
 
@@ -2971,7 +2984,7 @@ pub server fn remove_file(path: str) -> result<bool> !{fs}
 
 Remove an ordinary file. A missing file returns false.
 
-[Source `@std/fs.nex:72`](../lib/fs.nex#L72)
+[Source `@std/fs.nex:79`](../lib/fs.nex#L79)
 
 ### `std::fs::rename`
 
@@ -2981,7 +2994,7 @@ pub server fn rename(source: str, destination: str) -> result<bool> !{fs}
 
 Move an entry within FileScope. An existing destination produces an error.
 
-[Source `@std/fs.nex:67`](../lib/fs.nex#L67)
+[Source `@std/fs.nex:74`](../lib/fs.nex#L74)
 
 ### `std::fs::stat`
 
@@ -3001,7 +3014,7 @@ pub server fn temp_file(directory: str) -> result<str> !{fs}
 
 Exclusively reserve an empty temporary file and return its root-relative path.
 
-[Source `@std/fs.nex:82`](../lib/fs.nex#L82)
+[Source `@std/fs.nex:89`](../lib/fs.nex#L89)
 
 ### `std::fs::walk`
 

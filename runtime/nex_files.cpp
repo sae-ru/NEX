@@ -115,7 +115,7 @@ struct TextFiles::Impl {
     if(root.get()<0)throw DataError("CAPABILITY","configured file root is unavailable");
   }
   template<class Content> Content read(const std::string &relative,const Poll &poll,size_t reservedBytes=0) const;
-  template<class Validate> void write(const std::string &relative,std::span<const uint8_t> content,const Poll &poll,Validate validate) const;
+  template<class Validate> void write(const std::string &relative,std::span<const uint8_t> content,const Poll &poll,Validate validate,size_t limit=byteLimit) const;
 };
 TextFiles::TextFiles(const std::string &root,bool writable):impl(std::make_shared<Impl>(root,writable)){}
 TextFiles::TextFiles(const std::string &root,bool writable,FileIOObserver observer):impl(std::make_shared<Impl>(root,writable,std::move(observer))){}
@@ -406,10 +406,10 @@ FileResource FileOpenLease::openInRegion(const ResourceRegionAuthority &region,c
   auto result=TextFiles(retained->files).openInAccess(retained->resources,std::string(retained->relative.get(),retained->length),retained->mode,checkpoint,region,executor);
   retained->resources.check();return result;
 }
-template<class Validate> void TextFiles::Impl::write(const std::string &relative,std::span<const uint8_t> content,const Poll &poll,Validate validate) const {
+template<class Validate> void TextFiles::Impl::write(const std::string &relative,std::span<const uint8_t> content,const Poll &poll,Validate validate,size_t limit) const {
   if(!writable)throw DataError("CAPABILITY","file capability does not permit writes");
   check(poll);auto parts=components(relative);
-  if(content.size()>byteLimit)throw DataError("LIMIT","file value exceeds byte limit");
+  if(content.size()>limit)throw DataError("LIMIT","file value exceeds byte limit");
   validate();
   auto directory=parent(root.get(),parts,poll);struct stat existing{};
   if(!::fstatat(directory.get(),parts.back().c_str(),&existing,AT_SYMLINK_NOFOLLOW)){
@@ -429,7 +429,7 @@ template<class Validate> void TextFiles::Impl::write(const std::string &relative
   if(::renameat(directory.get(),temporary.name.c_str(),directory.get(),parts.back().c_str()))ioError(errno);
   temporary.published=true;
 }
-void FileWriteLease::write(std::span<const uint8_t> content,const TextFiles::Poll &poll)const {
+void FileWriteLease::write(std::span<const uint8_t> content,const TextFiles::Poll &poll,bool publish)const {
   auto retained=physical.state;
   if(!retained)throw DataError("E_RESOURCE_CLOSED","file write lease is unavailable");
   auto lease=retained->physical;
@@ -437,7 +437,7 @@ void FileWriteLease::write(std::span<const uint8_t> content,const TextFiles::Pol
   auto checkpoint=[lease,callback](){lease.check();if(callback)callback();lease.check();};
   // The existing fsync+rename implementation is the commit boundary. There is
   // deliberately no post-commit poll promising rollback after publication.
-  pin.files->write(std::string(pin.relative.get(),pin.length),content,checkpoint,[]{});
+  pin.files->write(std::string(pin.relative.get(),pin.length),content,checkpoint,[]{},publish?TextFiles::publishLimit:TextFiles::byteLimit);
 }
 Value TextFiles::read(const std::string &relative,const Poll &poll) const {
   auto retained=impl;auto path=relative;auto callback=poll;
@@ -849,3 +849,18 @@ FileResource fileOpen(const std::string &relative,FileMode mode,bool environment
 }
 
 #endif
+
+namespace nexrt {
+// Task metadata never consults the executing worker's environment or TLS.
+Value FileReadGrant::scan(const std::string &path,int64_t depth,int64_t limit,const TextFiles::Poll &poll)const{
+  check();
+  auto checkpoint=[&]{check();if(poll)poll();check();};
+  auto value=TextFiles(state->files).scan(path,depth,limit,checkpoint);
+  checkpoint();return value;
+}
+Value FileWriteGrant::mutate(FileMutation op,const std::string &path,const std::string &destination,const TextFiles::Poll &poll)const{
+  check();
+  auto checkpoint=[&]{check();if(poll)poll();check();};
+  return TextFiles(physical.state->files).mutate(op,path,destination,checkpoint);
+}
+}

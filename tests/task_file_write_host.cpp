@@ -174,6 +174,19 @@ void tests(){
     require(!pool.ready(ticket)&&pool.stats().reservedBytes==prepared.reservation(),"cancel pretended physical completion");release.now();waitReady(pool,ticket);
     rejects("E_CANCELLED",[&]{(void)pool.take(ticket);});require(pool.stats().tickets==0&&pool.stats().reservedBytes==0,"cancelled ticket leaked");require(read(root/"cancel")==old,"cancelled precommit destination was partial");noTemporary(root);
   });
+  scenario("atomic_publish_cancel_during_large_write",[&]{
+    FileScope scope(writable);
+    write(root/"large",old);
+    PreparedTaskFileWrite prepared(captureFileWriteGrant(false),"large",raw(std::string(TextFiles::publishLimit,'p')),false,true);
+    auto gate=std::make_shared<Gate>([&]{return temporaryExists(root);});
+    Release release{gate};TaskExternalPool pool;
+    auto ticket=pool.submit(1,std::make_shared<GatedOperation>(prepared.operation(),gate),prepared.reservation());
+    require(gate->began.wait_for(5s)==std::future_status::ready,"large publication did not stage");
+    pool.cancel(ticket);release.now();waitReady(pool,ticket);
+    rejects("E_CANCELLED",[&]{(void)pool.take(ticket);});
+    require(!pool.stats().reservedBytes&&read(root/"large")==old,"cancelled publication changed destination");
+    noTemporary(root);
+  });
   scenario("deadline_before_commit_keeps_old_destination",[&]{
     FileScope scope(writable);write(root/"deadline",old);PreparedTaskFileWrite prepared(captureFileWriteGrant(false),"deadline",raw(next));TaskExternalPool pool;
     auto ticket=pool.submit(1,prepared.operation(),prepared.reservation(),TaskExternalControl([&]{if(temporaryExists(root))throw DataError("E_TIMEOUT","controlled deadline");}));

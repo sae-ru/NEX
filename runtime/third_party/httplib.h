@@ -2304,6 +2304,12 @@ public:
   Server &set_idle_interval(const std::chrono::duration<Rep, Period> &duration);
 
   Server &set_payload_max_length(size_t length);
+  // NEX binary API handlers need the original multipart envelope. Keep the
+  // streaming reader and ordinary form handlers on their normal paths.
+  Server &set_raw_multipart_body(bool enabled) {
+    raw_multipart_body_ = enabled;
+    return *this;
+  }
 
   Server &set_static_file_compression(bool on);
   Server &set_static_file_compression_min_length(size_t length);
@@ -2383,6 +2389,7 @@ protected:
   time_t idle_interval_sec_ = CPPHTTPLIB_IDLE_INTERVAL_SECOND;
   time_t idle_interval_usec_ = CPPHTTPLIB_IDLE_INTERVAL_USECOND;
   size_t payload_max_length_ = CPPHTTPLIB_PAYLOAD_MAX_LENGTH;
+  bool raw_multipart_body_ = false;
   bool range_requests_enabled_ = true;
   bool static_file_compression_ = false;
   size_t static_file_compression_min_length_ =
@@ -2471,7 +2478,8 @@ private:
   bool read_content_core(Stream &strm, Request &req, Response &res,
                          ContentReceiver receiver,
                          FormDataHeader multipart_header,
-                         ContentReceiver multipart_receiver) const;
+                         ContentReceiver multipart_receiver,
+                         bool raw_multipart = false) const;
 
   virtual bool process_and_close_socket(socket_t sock);
 
@@ -13721,6 +13729,7 @@ inline bool Server::read_content(Stream &strm, Request &req, Response &res) {
               output_error_log(Error::TooManyFormDataFiles, &req);
               return false;
             }
+            if (raw_multipart_body_) { return true; }
 
             if (file.filename.empty()) {
               cur_field = req.form.fields.emplace(
@@ -13733,6 +13742,7 @@ inline bool Server::read_content(Stream &strm, Request &req, Response &res) {
             return true;
           },
           [&](const char *buf, size_t n) {
+            if (raw_multipart_body_) { return true; }
             if (is_text_field) {
               auto &content = cur_field->second.content;
               if (content.size() + n > content.max_size()) { return false; }
@@ -13743,7 +13753,7 @@ inline bool Server::read_content(Stream &strm, Request &req, Response &res) {
               content.append(buf, n);
             }
             return true;
-          })) {
+          }, raw_multipart_body_)) {
     const auto &content_type = req.get_header_value("Content-Type");
     if (detail::extract_media_type(content_type) ==
         "application/x-www-form-urlencoded") {
@@ -13769,7 +13779,8 @@ inline bool Server::read_content_with_content_receiver(
 
 inline bool Server::read_content_core(
     Stream &strm, Request &req, Response &res, ContentReceiver receiver,
-    FormDataHeader multipart_header, ContentReceiver multipart_receiver) const {
+    FormDataHeader multipart_header, ContentReceiver multipart_receiver,
+    bool raw_multipart) const {
   detail::FormDataParser multipart_form_data_parser;
   ContentReceiverWithProgress out;
 
@@ -13784,6 +13795,9 @@ inline bool Server::read_content_core(
 
     multipart_form_data_parser.set_boundary(std::move(boundary));
     out = [&](const char *buf, size_t n, size_t /*off*/, size_t /*len*/) {
+      // Reuse the bounded body receiver, validating framing in parallel.
+      // Re-serializing fields would lose order, repeated names and part headers.
+      if (raw_multipart && !receiver(buf, n)) { return false; }
       return multipart_form_data_parser.parse(buf, n, multipart_header,
                                               multipart_receiver);
     };

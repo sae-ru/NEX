@@ -7,10 +7,11 @@ namespace nexrt {
 // version/backend admission and authority remain explicit separate contracts.
 class PreparedTaskFileWrite {
   struct Payload {
+    const bool publish;
     const size_t length;
     const std::unique_ptr<uint8_t[]> storage;
-    explicit Payload(std::span<const uint8_t> input)
-      :length(input.size()),storage(std::make_unique<uint8_t[]>(length)){
+    explicit Payload(std::span<const uint8_t> input,bool publishing)
+      :publish(publishing),length(input.size()),storage(std::make_unique<uint8_t[]>(length)){
       std::copy(input.begin(),input.end(),storage.get());
     }
     std::span<const uint8_t> view()const{return {storage.get(),length};}
@@ -25,7 +26,7 @@ class PreparedTaskFileWrite {
       :lease(std::move(lease)),payload(std::move(payload)){}
     TaskExternalResult run(const TaskExternalControl &control)override {
       control.checkpoint();TaskExternalResult result;
-      try{lease.write(payload->view(),[&]{control.checkpoint();});}
+      try{lease.write(payload->view(),[&]{control.checkpoint();},payload->publish);}
       catch(const DataError &error){
         if(!ordinaryError(error.code))throw;
         result.errorCode=error.code;result.errorMessage=error.message;
@@ -41,15 +42,17 @@ public:
       code=="VALIDATION"||code=="LIMIT"||code=="E_FILE"||code=="E_UTF8";
   }
   PreparedTaskFileWrite(const FileWriteGrant &grant,const std::string &relative,
-      std::span<const uint8_t> input,bool text=false):lease(grant.lease(relative)){
-    if(input.size()>TextFiles::byteLimit)
+      std::span<const uint8_t> input,bool text=false,bool publish=false):lease(grant.lease(relative)){
+    if(input.size()>(publish?TextFiles::publishLimit:TextFiles::byteLimit))
       throw DataError("LIMIT","file value exceeds byte limit");
     if(text)unicodeOffsets(std::string(input.begin(),input.end()),false);
     // Copy only the visible bytes. A tiny source slice must not retain its
     // potentially much larger immutable backing allocation on the IO worker.
-    payload=std::make_shared<const Payload>(input);
+    payload=std::make_shared<const Payload>(input,publish);
   }
-  size_t reservation()const noexcept{return lease.retainedPathBytes()+payload->length;}
+  // Publication reserves the entire snapshot. Its bounded path is held by
+  // the lease (at most pathLimit additional bytes per admitted ticket).
+  size_t reservation()const noexcept{return (payload->publish?0:lease.retainedPathBytes())+payload->length;}
   std::shared_ptr<TaskExternalOperation> operation()const{
     return std::make_shared<Operation>(lease,payload);
   }

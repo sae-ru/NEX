@@ -15,6 +15,10 @@ SDK = Path(sys.argv[1]).resolve()
 ROOT = Path(__file__).resolve().parents[1]
 PG = os.environ.get("NEX_PG_TEST_DSN")
 EXTRA = r'''
+  if request.path == "/v1/upload" {
+    let types = http::header_values(request, "Content-Type");
+    return http::ApiResponse(200, request.body, "application/octet-stream", [http::Header("X-Upload-Type", types[0])]);
+  }
   if request.path == "/v1/none" { return answer(204, ""); }
   if request.path == "/v1/bad" {
     return http::ApiResponse(200, request.body, "text/plain", [http::Header("X-Test", "a\r\nb")]);
@@ -46,18 +50,58 @@ SQL = '''
 '''
 
 
-def request(path, body=b'', fields=(), method="GET"):
+def request(path, body=b'', fields=(), method="GET", chunked=False):
     conn = http.client.HTTPConnection('127.0.0.1', port, timeout=8)
     try:
         conn.putrequest(method, '/v1/' + path)
         for name, value in fields:
             conn.putheader(name, value)
-        conn.putheader("Content-Length", str(len(body)))
-        conn.endheaders(body)
+        if chunked:
+            conn.putheader("Transfer-Encoding", "chunked")
+            conn.endheaders((body[i:i+17] for i in range(0, len(body), 17)), encode_chunked=True)
+        else:
+            conn.putheader("Content-Length", str(len(body)))
+            conn.endheaders(body)
         response = conn.getresponse()
         return response.status, response.headers, response.read()
     finally:
         conn.close()
+
+
+def form(data):
+    return (b'--abc123\r\nContent-Disposition: form-data; name="tag"\r\n\r\nfirst\r\n'
+            b'--abc123\r\nContent-Disposition: form-data; name="file"; filename="a.bin"\r\n'
+            b'Content-Type: application/octet-stream\r\n\r\n' + data +
+            b'\r\n--abc123\r\nContent-Disposition: form-data; name="tag"\r\n\r\nsecond\r\n'
+            b'--abc123\r\nContent-Disposition: form-data; name="file"; filename="b.txt"\r\n'
+            b'Content-Type: text/plain\r\n\r\nhello\r\n--abc123--\r\n')
+
+
+LIMIT = len(form(b'')) + 8 * 1024 * 1024
+
+
+def upload(data, method, chunked=False):
+    mime = 'multipart/form-data; boundary="abc123"'
+    body = form(data)
+    status, headers, received = request('upload', body, [('Content-Type', mime)], method, chunked)
+    assert status == 200 and headers['X-Upload-Type'] == mime and received == body, (
+        method, status, len(body), len(received))
+
+
+def check_multipart():
+    upload(bytes(range(256)) * 32768, 'PUT')
+    upload(b'\0\xff\xfe\x01', 'POST', chunked=True)
+    with ThreadPoolExecutor(4) as pool:
+        jobs = [pool.submit(upload, bytes([i, 255, 0]) * 20000, 'PUT' if i % 2 else 'POST')
+                for i in range(12)]
+        for job in jobs:
+            job.result()
+    valid = 'multipart/form-data; boundary=abc123'
+    for mime, body in [('multipart/form-data', form(b'x')),
+                       (valid + 'wrong', form(b'x')), (valid, form(b'x')[:-10])]:
+        status, _, _ = request('upload', body, [('Content-Type', mime)], 'POST')
+        assert status == 400, (mime, status)
+    print('HTTP multipart passed, including 8 MiB, chunked and concurrent uploads')
 
 
 def echo(user, body):
@@ -91,7 +135,7 @@ with tempfile.TemporaryDirectory(prefix='nex-extended-http-') as tmp:
     if PG:
         env.update(NEX_POSTGRES_DSN=PG, NEX_POSTGRES_POOL_SIZE="4")
     proc = subprocess.Popen([executable, '--port', '0', '--workers', '4', '--queue', '8',
-                             '--api-prefix', '/v1', '--api-auth', 'handler', '--api-body-limit', '2097152'],
+                             '--api-prefix', '/v1', '--api-auth', 'handler', '--api-body-limit', str(LIMIT)],
                             cwd=tmp, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     try:
         line = proc.stdout.readline()
@@ -116,8 +160,11 @@ with tempfile.TemporaryDirectory(prefix='nex-extended-http-') as tmp:
         for path in ['bad','conflict']:
             assert request(path)[0] == 500, path
         echo('large', b'\0\xff'*600000)
+        check_multipart()
         with socket.create_connection(('127.0.0.1',port),timeout=3) as sock:
-            sock.sendall(b'POST /v1/echo HTTP/1.1\r\nHost: localhost\r\nContent-Length: 2097153\r\n\r\n')
+            sock.sendall(b'POST /v1/upload HTTP/1.1\r\nHost: localhost\r\n'
+                         b'Content-Type: multipart/form-data; boundary=abc123\r\n'
+                         b'Content-Length: %d\r\n\r\n' % (LIMIT + 1))
             assert b'413' in sock.recv(250)
         with socket.create_connection(('127.0.0.1',port),timeout=3) as sock:
             sock.sendall(b'POST /v1/echo HTTP/1.1\r\nHost: localhost\r\nContent-Length: 2000000\r\n\r\nx')

@@ -8,7 +8,8 @@ enum class TaskRequestKind:int64_t {
   FileReadText,FileReadBytes,Foreign,FileWriteText,FileWriteBytes,
   FileOpenRead,FileOpenWrite,FileOpenAppend,FileRead,FileWrite,FileSeek,FileSize,FileFlush,FileClose,FileIsOpen,SqliteQuery,PostgresQuery,SqliteExecute,PostgresExecute,SqliteMigrate,PostgresMigrate,
   SqlBegin,SqlTxQuery,SqlTxExecute,SqlCommit,SqlRollback,SqlOpenCursor,SqlReadCursor,SqlCloseCursor,
-  SqlListen,SqlNextNotification,SqlCloseListener,SqlNotify
+  SqlListen,SqlNextNotification,SqlCloseListener,SqlNotify,
+  FileScan,FileMkdir,FileRename,FileRemove,FileRmdir,FileTemp,FilePublish
 };
 inline bool sqlTaskRequest(TaskRequestKind request) {
   return request>=TaskRequestKind::SqliteQuery&&request<=TaskRequestKind::SqlNotify;

@@ -3052,6 +3052,8 @@
   },
   "task_file_streams": {
     "atomic_mixed_resource_transfer": true,
+    "atomic_publish_bytes": 8388608,
+    "scoped_metadata": ["stat", "list_dir", "walk", "glob", "mkdir", "temp_file", "rename", "remove_file", "remove_dir"],
     "execution_ABI": 7,
     "explicit_physical_grants": true,
     "file_cleanup": {
@@ -5793,7 +5795,8 @@
           "rename",
           "remove_file",
           "remove_dir",
-          "temp_file"
+          "temp_file",
+          "publish"
         ],
         "types": [
           "Entry"
@@ -5802,7 +5805,7 @@
         "import": "std/fs.nex",
         "module": "std::fs",
         "resource": "lib/fs.nex",
-        "sha256": "6a0533bfc31d55ca3043e9a0e1d505dcaa5b6575360b09a1c48971ee329cdd42"
+        "sha256": "ad6bc633cf609b8cbe90242f692bfff5721e52e567bbbad3c3f93c130b234cfe"
       },
       "glob": {
         "execution": "native and TypeScript",

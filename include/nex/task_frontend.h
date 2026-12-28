@@ -20,6 +20,9 @@ bool supportsTaskFileReads(const Program &program);
 bool supportsTaskFileWrites(const Program &program);
 // Explicit private024 source integration; ordinary CLI stays023.
 bool supportsTaskFileStreams(const Program &program);
+// The bundled 0.30 metadata helpers have both synchronous and task lowering.
+bool taskFsHelper(const Program &,const Function &);
+bool taskFileStreamOperation(const std::string &);
 bool taskFileWriteOperation(const std::string &operation);
 // Private022 source prototype; current public language021 remains unchanged.
 bool supportsTaskForeignCalls(const Program &program);

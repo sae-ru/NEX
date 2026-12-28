@@ -75,7 +75,12 @@ def check():
         assert second.result() == (200, "finished")
         assert db.execute("SELECT owner_id FROM demo_jobs").fetchall() == [("account-b",)]
         print("owner isolation and rollback passed", flush=True)
-        group = [pool.submit(send, "a", str(i)) for i in range(3)]
+        # The pending socket queue has two slots. Wait for a worker to take
+        # the first request before submitting the other two. All three must
+        # still be in their transactions when the group is cancelled.
+        group = [pool.submit(send, "a", "0")]
+        wait_busy(1)
+        group.extend(pool.submit(send, "a", str(i)) for i in (1, 2))
         wait_busy(3)
         assert send("a", "overflow")[0] == 409
         assert send("b", "", "/cancel-group") == (200, "0")

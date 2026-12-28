@@ -58,6 +58,13 @@ pub server fn glob(value: str, depth: i64, scan_limit: i64) -> result<list<Entry
   return ok(result);
 }
 
+/// Atomically replace a regular file with up to 8 MiB of binary data in a task.
+/// The host writes a private sibling in chunks and flushes it before rename.
+/// @error LIMIT The input exceeds 8 MiB.
+pub server fn publish(path: str, data: bytes) -> result<bool> !{task, fs} {
+  return fs_publish_bytes(path, data);
+}
+
 /// Create one directory under FileScope. An existing directory returns false.
 pub server fn mkdir(path: str) -> result<bool> !{fs} {
   return fs_create_dir(path);
