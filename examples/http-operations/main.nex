@@ -49,8 +49,8 @@ server fn handle(request: http::ApiRequest) -> http::ApiResponse !{io, task, db}
   }
   let tx = unwrap(sql::begin(sql::Database::PostgreSQL(), 1500));
   discard: unwrap(sql::tx_execute(tx,
-    "INSERT INTO demo_jobs(owner_id, job_id, backend) VALUES ($1, $2, pg_backend_pid())",
-    [sql::Value::Text(owner), sql::Value::Text(key)], 1000));
+      "INSERT INTO demo_jobs(owner_id, job_id, backend) VALUES ($1, $2, pg_backend_pid())",
+      [sql::Value::Text(owner), sql::Value::Text(key)], 1000));
   var i = 0;
   while i < 20 && !unwrap(http::operation_cancelled()) {
     discard: unwrap(sql::tx_query(tx, "SELECT 1 AS step FROM pg_sleep(0.04)", [], 1000));

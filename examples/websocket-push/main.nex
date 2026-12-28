@@ -36,7 +36,7 @@ server fn handle(request: http::ApiRequest) -> http::ApiResponse !{task, db} {
     return empty(403);
   }
   let role = unwrap(sql::text(rows[0], "access_role"));
-  if subscribe && (role == "reader" || role == "observer") {
+  if subscribe &&(role == "reader" || role == "observer") {
     let principal = unwrap(sql::text(rows[0], "principal"));
     if role == "reader" {
       return http::websocket_accept(principal, "updates");
