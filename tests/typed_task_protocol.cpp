@@ -5,6 +5,8 @@
 #include <stdexcept>
 
 using namespace nexrt;
+extern "C" int64_t nex_task_source_exception_application_execute_limits_at(
+    const TaskCodeDescriptor *,int64_t,const char *const *,int64_t,int64_t,int64_t,const NativeSite *);
 namespace {
 std::mutex allocationMutex;
 std::map<const void *, int> allocations;
@@ -101,6 +103,11 @@ int main(int argc,char **argv){try{
     }empty();
     require(executeSourceExceptionTaskApplication(experimental,{10000,10000,1},{})==42,
         "explicit retained experimental entry changed");empty();
+    const char *arguments[]={"typed-task-protocol"};
+    require(nex_task_source_exception_application_execute_limits_at(
+                &experimental,1,arguments,10000,10000,1,nullptr)==42,
+            "compiled private source-error entry rejected a retained descriptor");
+    empty();
   }
   for(auto other:{taskCodeABI,taskCodeWriteABI,taskCodeStreamABI,taskCodeSourceExceptionABI,
                  taskCodeExceptionPrototypeABI,taskCodeExceptionHostPrototypeABI,
@@ -132,6 +139,6 @@ int main(int argc,char **argv){try{
   for(auto invalid:{INT64_C(0),INT64_C(-1),taskCodeManagedReferencesABI+1}){
     require(!validTaskCodeRequirements(invalid,0),"unknown task cohort accepted");
   }
-  std::cout<<"{\"ok\":true,\"checks\":"<<checks<<",\"descriptor_abi\":7,\"resumed_calls\":4,\"compiled_C_entry_runs\":2,\"cross_cohort_rejections\":20,\"private_entry_rejections\":4,\"private_entry_retained_runs\":4,\"physical_cleanup\":true}\n";
+  std::cout<<"{\"ok\":true,\"checks\":"<<checks<<",\"descriptor_abi\":7,\"resumed_calls\":4,\"compiled_C_entry_runs\":2,\"cross_cohort_rejections\":20,\"private_entry_rejections\":4,\"private_entry_retained_runs\":4,\"private_C_entry_runs\":4,\"physical_cleanup\":true}\n";
   return 0;
 }catch(const std::exception &e){std::cerr<<e.what()<<'\n';return 1;}}

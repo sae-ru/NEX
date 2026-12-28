@@ -246,7 +246,10 @@ int64_t nex_task_source_exception_application_execute_limits_at(const nexrt::Tas
   return nexrt::hostOperation({0,site},[&]() -> int64_t {
     if(!code||argc<0||argc>std::numeric_limits<int>::max()||steps<=0||timeoutMs<=0||workers<=0||workers>nexrt::maximumTaskExecutionWorkers)throw nexrt::DataError("E_OPTION","invalid private source-task application arguments");
     auto limits=nexrt::parseTaskExecutionArguments({uint64_t(steps),uint64_t(timeoutMs),unsigned(workers)},int(argc),argv);
-    if(!nexrt::publicSourceExceptionTaskABI(code->abi))throw nexrt::DataError("E_TASK_STATE","invalid source task ABI");
+    // Archived and experimental descriptors use the dedicated source-error
+    // entry. Only public task descriptors participate in service dispatch.
+    if(!nexrt::publicSourceExceptionTaskABI(code->abi))
+      return nexrt::executeSourceExceptionTaskApplication(*code,limits,{0,site});
     return nexrt::standalone(*code,limits,{0,site},int(argc),argv);
   });
 }
