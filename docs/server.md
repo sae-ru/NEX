@@ -173,7 +173,11 @@ application logs, errors and responses. The literal prefix defaults to `/api`.
 * The host buffers request and response bytes separately, with a default
   limit of 1 MiB each. Set `--api-body-limit` in bytes up to 64 MiB. Budget
   memory per worker. Use the file handler for streaming. HEAD suppresses
-  the body on the wire. Supply empty bytes for 204 and 304. Handle Range
+  the body on the wire. Supply empty bytes for 204 and 304. Only these two
+  statuses allow an empty media type. For example,
+  `http::ApiResponse(204, utf8_bytes(""), "", [http::Header("Cache-Control", "private")])`
+  omits Content-Type and preserves Cache-Control. A nonempty media type is
+  validated and sent as usual. Handle Range
   in the application and set Content-Range on 206 or 416. The host will
   not slice the response a second time.
 

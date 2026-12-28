@@ -1607,12 +1607,14 @@ int main(int argc,char **argv){
         std::string body;
         if(!bytes.empty())body.assign(reinterpret_cast<const char *>(bytes.data()),bytes.size());
         auto contentType=result->values[2].object->text;
+        const bool mayOmitType=status==204||status==304;
         auto headers=outgoingHeaders(result->values[3]);
 #else
+        constexpr bool mayOmitType=false;
         if(result->kind!=nexrt::Data::Record||result->text!="std::http::Response"||result->values.size()!=3)throw nexrt::Trap("E_RESPONSE","invalid response ABI",0);
         auto status=result->values[0].scalar;auto body=result->values[1].object->text,contentType=result->values[2].object->text;
 #endif
-        if(status<200||status>599||body.size()>c.apiLimit||contentType.empty()||contentType.size()>256||!std::all_of(contentType.begin(),contentType.end(),[](unsigned char c){return c>=32&&c<127;}))throw nexrt::Trap("E_RESPONSE","invalid response value",0);
+        if(status<200||status>599||body.size()>c.apiLimit||(contentType.empty()&&!mayOmitType)||contentType.size()>256||!std::all_of(contentType.begin(),contentType.end(),[](unsigned char c){return c>=32&&c<127;}))throw nexrt::Trap("E_RESPONSE","invalid response value",0);
         nex_release(returned);nex_release(argument);scope.poll();
         if(db){
           if(status<300){auto committed=db->commit();if(!nexrt::isSuccess(committed)){error(response,503,committed.object->text,id);return;}}
@@ -1642,7 +1644,8 @@ int main(int argc,char **argv){
         if(headers.count("Cache-Control"))response.headers.erase("Cache-Control");
         for(const auto &[name,value]:headers)response.set_header(name,value);
 #endif
-        response.status=int(status);response.set_content(std::move(body),contentType);
+        response.status=int(status);
+        if(!contentType.empty())response.set_content(std::move(body),contentType);
       }
 #ifdef NEX_HTTP_API_HANDLER
       catch(const nexrt::NativeSourceException &){error(response,500,"E_SOURCE_EXCEPTION",id);}

@@ -44,6 +44,33 @@ server fn handle(request: http::ApiRequest) -> http::ApiResponse !{task, ffi} {
     }
     return answer(204, "");
   }
+  if request.path == "/v1/empty" && request.method == "DELETE" {
+    return http::ApiResponse(204, utf8_bytes(""), "", [http::Header("Cache-Control", "private"), http::Header("X-Deleted", "yes")]);
+  }
+  if request.path == "/v1/cached" {
+    return http::ApiResponse(304, utf8_bytes(""), "", [http::Header("Cache-Control", "max-age=12")]);
+  }
+  if request.path == "/v1/typed" {
+    return answer(204, "");
+  }
+  if request.path == "/v1/invalid204" {
+    return answer(204, "body");
+  }
+  if request.path == "/v1/invalid304" {
+    return http::ApiResponse(304, utf8_bytes("body"), "", []);
+  }
+  if request.path == "/v1/invalid200" {
+    return http::ApiResponse(200, utf8_bytes(""), "", []);
+  }
+  if request.path == "/v1/conflict" {
+    return http::ApiResponse(204, utf8_bytes(""), "", [http::Header("Content-Type", "text/plain")]);
+  }
+  if request.path == "/v1/json" {
+    return http::ApiResponse(200, utf8_bytes("{}"), "application/json", []);
+  }
+  if request.path == "/v1/binary" {
+    return http::ApiResponse(200, unwrap(bytes([0, 255])), "application/octet-stream", []);
+  }
   if request.method == "POST" {
     let result_bytes = echo(request.body, http::header_values(request, "content-type"));
     if !is_ok(result_bytes) {
@@ -119,12 +146,14 @@ def verify(d,exe):
         match=re.search(rb'127\.0\.0\.1:(\d+)',line)
         assert match,(line,(d/'server.log').read_text()[-900:])
         port=int(match[1])
-        def request(path,body=None,method=None):
+        def request(path,body=None,method=None,headers=None):
             client=http.client.HTTPConnection('127.0.0.1',port,timeout=15)
             try:
                 client.request(method or ('POST' if body is not None else 'GET'),path,body,
                                {'Content-Type':'application/octet-stream'})
                 resp=client.getresponse()
+                if headers is not None:
+                    headers.update((k.lower(), v) for k,v in resp.getheaders())
                 return resp.status,resp.read()
             finally:
                 client.close()
@@ -134,6 +163,21 @@ def verify(d,exe):
             assert request(path)[0]==404,path
         assert request('/',b'')[0]==404
         assert request('/health')[0]==200
+        for route,method,status,media,body in (
+            ('empty','DELETE',204,None,b''), ('cached','GET',304,None,b''),
+            ('typed','DELETE',204,'text/plain',b''), ('json','GET',200,'application/json',b'{}'),
+            ('binary','GET',200,'application/octet-stream',bytes([0,255]))):
+            headers={}
+            assert request('/v1/'+route,method=method,headers=headers)==(status,body),route
+            assert headers.get('content-type')==media,headers
+            if route=='empty':
+                assert headers['cache-control']=='private' and headers['x-deleted']=='yes'
+            if route=='cached':
+                assert headers['cache-control']=='max-age=12'
+        for route in ('invalid204','invalid304','invalid200','conflict'):
+            status,body=request('/v1/'+route)
+            assert status==500 and b'E_RESPONSE' in body,(route,status,body)
+        print('204, 304 and ordinary content types passed',flush=True)
         print('routes passed',flush=True)
 
         def connect(extra='',origin='https://example.org',auth='Bearer test',expected=101):
