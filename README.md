@@ -4,13 +4,13 @@
 
 **A language and SDK for building software with a coding agent.** A fresh agent can open an unfamiliar repository, follow a failing test to a source function and build a checked native binary. The application runs independently of the model.
 
-[Download SDK 2.4.0](https://github.com/sae-ru/NEX/releases/tag/v2.4.0) · [Quickstart](#run-your-first-nex-program) · [VS Code](#develop-in-vs-code) · [Coding agents](#develop-with-an-agent) · [Русский](README.ru.md)
+[Download SDK 2.5.0](https://github.com/sae-ru/NEX/releases/tag/v2.5.0) · [Quickstart](#run-your-first-nex-program) · [VS Code](#develop-in-vs-code) · [Coding agents](#develop-with-an-agent) · [Русский](README.ru.md)
 
 [![Core CI](https://github.com/sae-ru/NEX/actions/workflows/core.yml/badge.svg?branch=main)](https://github.com/sae-ru/NEX/actions/workflows/core.yml) · [Request a feature](https://github.com/sae-ru/NEX/issues) · [MIT](LICENSE) · [Language 0.30](docs/language.md)
 
-[What changed in SDK 2.4.0](#what-changed-in-sdk-240) · [Transfer example](examples/source-syntax/README.md) · [Local repair experiment](docs/local-repair-030-2026-12-12.ru.md)
+[What changed in SDK 2.5.0](#what-changed-in-sdk-250) · [Transfer example](examples/source-syntax/README.md) · [Local repair experiment](docs/local-repair-030-2026-12-12.ru.md)
 
-**Stable SDK 2.4.0 · language 0.30 · [NEX Developer Tools 0.1.22](https://github.com/sae-ru/NEX/releases/tag/codex-plugin-v0.1.22).** Decode a batch of frames in a single FFmpeg session. [Video API](docs/video.md) · [50-frame benchmark](docs/sdk-2.4-checks.md) · [Platform checks](https://github.com/sae-ru/NEX/releases/download/v2.4.0/qualification.json)
+**Stable SDK 2.5.0 · language 0.30 · [NEX Developer Tools 0.1.22](https://github.com/sae-ru/NEX/releases/tag/codex-plugin-v0.1.22).** Listen for PostgreSQL events, handle HTTP headers and produce repeatable JSON bytes · [Platform checks](https://github.com/sae-ru/NEX/releases/download/v2.5.0/qualification.json)
 
 [Packages and OpenAPI](docs/native-packages.md) · [External JSON](docs/external-json.md) · [JetStream without Python](docs/dependency-clients.md#jetstream) · [Model import and verification](docs/model-tools.md) · [Native tensors, ONNX Runtime, OpenCV, GPU and NPU](docs/tensor.md) · [Tensor measurements](docs/sdk-2.2-checks.md)
 
@@ -18,11 +18,11 @@
 
 ## Run your first NEX program
 
-**Download SDK 2.4.0** to try `nex find`, `nex prompt` and `nex sample`. [Windows x64](https://github.com/sae-ru/NEX/releases/download/v2.4.0/nex-sdk-2.4.0-windows-x86_64.tar.gz) · [macOS 27.2+ ARM64](https://github.com/sae-ru/NEX/releases/download/v2.4.0/nex-sdk-2.4.0-macos-arm64.tar.gz) · [Linux x86-64](https://github.com/sae-ru/NEX/releases/download/v2.4.0/nex-sdk-2.4.0-linux-x86_64.tar.gz) · [Linux ARM64](https://github.com/sae-ru/NEX/releases/download/v2.4.0/nex-sdk-2.4.0-linux-arm64.tar.gz)
+**Download SDK 2.5.0** to try `nex find`, `nex prompt` and `nex sample`. [Windows x64](https://github.com/sae-ru/NEX/releases/download/v2.5.0/nex-sdk-2.5.0-windows-x86_64.tar.gz) · [macOS 27.2+ ARM64](https://github.com/sae-ru/NEX/releases/download/v2.5.0/nex-sdk-2.5.0-macos-arm64.tar.gz) · [Linux x86-64](https://github.com/sae-ru/NEX/releases/download/v2.5.0/nex-sdk-2.5.0-linux-x86_64.tar.gz) · [Linux ARM64](https://github.com/sae-ru/NEX/releases/download/v2.5.0/nex-sdk-2.5.0-linux-arm64.tar.gz)
 
-Linux also has archives tested on older glibc hosts. [Astra Linux x86-64, glibc 2.28](https://github.com/sae-ru/NEX/releases/download/v2.4.0/nex-sdk-2.4.0-linux-x86_64-glibc2.28.tar.gz) · [Debian 12 ARM64, glibc 2.36](https://github.com/sae-ru/NEX/releases/download/v2.4.0/nex-sdk-2.4.0-linux-arm64-glibc2.36.tar.gz) · [Choose a Linux archive](docs/getting-started.en.md#install-a-linux-or-windows-sdk-from-a-release)
+Linux also has archives tested on older glibc hosts. [Astra Linux x86-64, glibc 2.28](https://github.com/sae-ru/NEX/releases/download/v2.5.0/nex-sdk-2.5.0-linux-x86_64-glibc2.28.tar.gz) · [Debian 12 ARM64, glibc 2.36](https://github.com/sae-ru/NEX/releases/download/v2.5.0/nex-sdk-2.5.0-linux-arm64-glibc2.36.tar.gz) · [Choose a Linux archive](docs/getting-started.en.md#install-a-linux-or-windows-sdk-from-a-release)
 
-Verify the archive, extract it and add its `bin` directory to your PATH. Then run the commands below. [SHA256SUMS](https://github.com/sae-ru/NEX/releases/download/v2.4.0/SHA256SUMS) · [Host prerequisites](https://github.com/sae-ru/NEX/releases/tag/v2.4.0)
+Verify the archive, extract it and add its `bin` directory to your PATH. Then run the commands below. [SHA256SUMS](https://github.com/sae-ru/NEX/releases/download/v2.5.0/SHA256SUMS) · [Host prerequisites](https://github.com/sae-ru/NEX/releases/tag/v2.5.0)
 
 ```sh
 nex doctor --json
@@ -38,11 +38,17 @@ see the failing assertion. For a larger example, Workboard combines a browser
 UI, native HTTP server and SQLite.
 [Workboard sources and setup](examples/workboard/README.md)
 
-## What changed in SDK 2.4.0
+## What changed in SDK 2.5.0
 
-For a contact sheet, ask for several timestamps at once. The [native FFmpeg adapter](docs/video.md) keeps the decoder open and returns frames in memory. Use `frames_at` for image tensors or `frames_at_jpeg` for encoded JPEGs. To see a complete example, run `nex find frames_at_jpeg --limit 1`. Building the adapter requires FFmpeg development libraries.
+A service can now wait for a database event, check a session from HTTP headers and return the exact JSON format a client expects. Run any command below in a project for imports, signatures and an example.
 
-The SDK also adds [external JSON decoding](docs/external-json.md), [native JetStream](docs/dependency-clients.md#jetstream) and [native tensors and OpenCV](docs/tensor.md). Each guide lists the additional libraries needed to run its examples.
+| Task | API | Example |
+| --- | --- | --- |
+| Receive a notification after commit | [LISTEN and NOTIFY](docs/stdlib-application.md#postgresql-listen-and-notify) on a dedicated connection with cancellation and timeouts | `nex find "postgresql listen notify"` |
+| Check Bearer and Cookie in an application | [Binary HTTP](docs/server.md#binary-api-and-application-authentication), repeated headers, 206 and 416 responses | `nex find "http api headers"` |
+| Generate reproducible JSON bytes for an ETag | [Key sorting, escaping and separators](docs/external-json.md#deterministic-formatting) | `nex find "json dumps"` |
+
+The first example requires libpq and `NEX_POSTGRES_DSN`. Application authentication requires the explicit `--api-auth handler` flag. Host authentication remains the default.
 
 ### Find and pin a package
 
@@ -50,7 +56,7 @@ The SDK also adds [external JSON decoding](docs/external-json.md), [native JetSt
 
 ```sh
 nex find "opencv" --limit 1
-nex dep add nex_adapters@0.1.0 --registry https://raw.githubusercontent.com/sae-ru/NEX/v2.4.0/registry
+nex dep add nex_adapters@0.1.0 --registry https://raw.githubusercontent.com/sae-ru/NEX/v2.5.0/registry
 nex dep verify --json
 ```
 
@@ -124,7 +130,7 @@ The SDK can show a function’s source, its callees and related tests. To hand o
 Install the NEX SDK and the **NEX Language Tools** extension. In VS Code,
 choose **Extensions → Install from VSIX…** and select the extension's
 `.vsix` file. Set `nex.compilerPath` to the SDK executable if `nex` is
-outside the editor's PATH. [Download VSIX 0.10.0](https://github.com/sae-ru/NEX/releases/download/v2.4.0/nex-language-tools-0.10.0.vsix) · [Build or install the VS Code extension](editor/vscode/README.md#install-the-extension)
+outside the editor's PATH. [Download VSIX 0.10.0](https://github.com/sae-ru/NEX/releases/download/v2.5.0/nex-language-tools-0.10.0.vsix) · [Build or install the VS Code extension](editor/vscode/README.md#install-the-extension)
 
 Open `examples/workboard`, run **NEX: Build Project** and select **Server and Web**.
 Then run **NEX: Run Project** to start the server and open the app in a browser.
@@ -133,7 +139,7 @@ stop the server. [Workboard guide](examples/workboard/README.md#build-run-and-te
 
 ## Develop with an agent
 
-Install [NEX Developer Tools 0.1.22](https://github.com/sae-ru/NEX/releases/tag/codex-plugin-v0.1.22) separately. The [prebuilt SDK 2.4.0 archives](docs/sdk-build.md#agent-tools-in-the-installed-sdk) include 0.1.21. You can keep your compiler. For a query such as `decimal.parse_i64`, the skill reads only the `std::decimal` module documentation. Set `nex.compilerPath` in VS Code to the same executable you use in the shell.
+Install [NEX Developer Tools 0.1.22](https://github.com/sae-ru/NEX/releases/tag/codex-plugin-v0.1.22) separately. The [prebuilt SDK 2.5.0 archives](docs/sdk-build.md#agent-tools-in-the-installed-sdk) include the matching skill. For a query such as `decimal.parse_i64`, the skill reads only the `std::decimal` module documentation. Set `nex.compilerPath` in VS Code to the same executable you use in the shell.
 
 **Codex.** Add the GitHub marketplace and install the plugin. In a new chat, invoke `$nex-developer-tools:nex-programming`.
 
@@ -143,11 +149,11 @@ codex plugin add nex-developer-tools@nex-plugins
 codex plugin list --marketplace nex-plugins --json
 ```
 
-[Download Codex plugin 0.1.22](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.22/nex-developer-tools-0.1.22-codex.zip) · [SHA-256](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.22/nex-developer-tools-0.1.22-codex.sha256)
+[Download Codex plugin 0.1.22](https://github.com/sae-ru/NEX/releases/download/v2.5.0/nex-developer-tools-0.1.22-codex.zip) · [SHA-256](https://github.com/sae-ru/NEX/releases/download/v2.5.0/nex-developer-tools-0.1.22-codex.sha256)
 
 **Claude Code.** Install the shared NEX plugin from a checkout or a freshly built SDK. Invoke `/nex-developer-tools:nex-programming` from your application. [Claude Code setup](docs/getting-started.en.md#claude-code)
 
-**Hermes and DeepSeek Harness.** Extract `nex-programming` into `~/.hermes/skills/` for Hermes, or into `~/.dsh/skills/` or the project’s `.agents/skills/` for DeepSeek Harness. Invoke `/nex-programming` in the agent. [Download the skill 0.1.22](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.22/nex-programming-0.1.22.zip) · [SHA-256](https://github.com/sae-ru/NEX/releases/download/codex-plugin-v0.1.22/nex-programming-0.1.22.sha256)
+**Hermes and DeepSeek Harness.** Extract `nex-programming` into `~/.hermes/skills/` for Hermes, or into `~/.dsh/skills/` or the project’s `.agents/skills/` for DeepSeek Harness. Invoke `/nex-programming` in the agent. [Download the skill 0.1.22](https://github.com/sae-ru/NEX/releases/download/v2.5.0/nex-programming-0.1.22.zip) · [SHA-256](https://github.com/sae-ru/NEX/releases/download/v2.5.0/nex-programming-0.1.22.sha256)
 
 `nex prompt` adds selected API signatures, available entry source and an edit-and-test command to an assignment. Pass the resulting text to any agent as its first message. [Example invocation](docs/cli.md#prepare-a-coding-task-before-starting-the-agent) · [Agent instructions](llms.txt) · [Offline installation](docs/codex-plugin-install.md#installation)
 
@@ -209,10 +215,10 @@ platform acceptance.
 
 ## Development status
 
-The stable SDK reports **toolchain 2.4.0 / language 0.30 / task ABIs 7/8**.
+The stable SDK reports **toolchain 2.5.0 / language 0.30 / task ABIs 7/8**.
 All ordinary projects use 0.30. Retained 0.28 and 0.29 graphs can be inspected
-and explicitly migrated. **SDK 2.4.0** is available for macOS ARM64, Windows x64,
-Linux x86-64 and Linux ARM64. [Download the SDK](https://github.com/sae-ru/NEX/releases/tag/v2.4.0) · [Migration guide](docs/compatibility.md#archived-source-and-the-physical-projection)
+and explicitly migrated. **SDK 2.5.0** is available for macOS ARM64, Windows x64,
+Linux x86-64 and Linux ARM64. [Download the SDK](https://github.com/sae-ru/NEX/releases/tag/v2.5.0) · [Migration guide](docs/compatibility.md#archived-source-and-the-physical-projection)
 
 The SDK includes [streaming CSV, decimal parsing and complete file writes](docs/stdlib.md#streaming-csv-and-file-io).
 It includes [PostgreSQL pools and cursors](docs/stdlib-application.md#sqlite-and-postgresql),
@@ -220,11 +226,11 @@ It includes [PostgreSQL pools and cursors](docs/stdlib-application.md#sqlite-and
 [HTTP/SQL latency diagnostics](docs/server.md#sql-incident-traces-for-native-task-handlers).
 [PLAN.md](PLAN.md) tracks future work.
 
-The upgrade check from SDK 2.1.0 covers documented 0.30 source behavior, public
+The upgrade check from SDK 2.4.0 covers documented 0.30 source behavior, public
 standard-library declarations, specified CLI fields and project history. The four
-standard SDK archives were compared with the previous stable SDK 2.1.0. The two
+standard SDK archives were compared with the previous stable SDK 2.4.0. The two
 older-glibc archives passed separate native installation and execution checks.
-[Compatibility contract](docs/compatibility.md#compatibility-target-for-10) · [Results by host](https://github.com/sae-ru/NEX/releases/download/v2.4.0/compatibility.json) · [Older Linux installation results](https://github.com/sae-ru/NEX/releases/download/v2.4.0/qualification-legacy-linux.json)
+[Compatibility contract](docs/compatibility.md#compatibility-target-for-10) · [Results by host](https://github.com/sae-ru/NEX/releases/download/v2.5.0/compatibility.json) · [Older Linux installation results](https://github.com/sae-ru/NEX/releases/download/v2.5.0/qualification-legacy-linux.json)
 
 Language 0.30 supports typed cells, [structured reference tasks](docs/reference-tasks.md),
 [persistent UI](docs/persistent-ui.md), native libraries and
@@ -297,7 +303,7 @@ To build the SDK, Codex plugin and standalone skill from one clean checkout,
 run `python3 -B tools/sdk_build.py run --with-plugins` with a host configuration and a
 fresh output directory. [SDK and plugin build guide](docs/sdk-build.md)
 The published release includes the acceptance results for each portable archive.
-[SDK 2.4.0 qualification results](https://github.com/sae-ru/NEX/releases/download/v2.4.0/qualification.json)
+[SDK 2.5.0 qualification results](https://github.com/sae-ru/NEX/releases/download/v2.5.0/qualification.json)
 
 Use the complete workflow below at the agreed milestone:
 
