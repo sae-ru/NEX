@@ -112,6 +112,158 @@ def echo(user, body):
     assert headers['X-User'] == token and headers.get_all('Cache-Control') == ['private, no-store']
 
 
+
+def keep_alive(executable, directory):
+    """Admission, per-request isolation, pipelining and idle shutdown (#24)."""
+    from contextlib import contextmanager
+    auth_file = Path(directory) / 'metrics.json'
+    token = json.loads(subprocess.check_output(
+        [SDK, 'token', '--user', 'observer', '--auth', auth_file, '--json'],
+        cwd=directory, timeout=20))['token']
+
+    @contextmanager
+    def server(workers, *options, backlog=64):
+        proc = subprocess.Popen(
+            [executable, '--port', '0', '--workers', str(workers), '--queue', str(backlog),
+             '--api-prefix', '/v1', '--api-auth', 'handler', '--metrics-auth', auth_file,
+             *options], cwd=directory, env=dict(os.environ, NEX_HTTP_METRICS='1'),
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            line = proc.stdout.readline()
+            found = re.search(rb'127\.0\.0\.1:(\d+)', line)
+            assert found, (line, proc.poll())
+            yield int(found[1])
+        finally:
+            proc.terminate()
+            try:
+                proc.communicate(timeout=4)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.communicate()
+                raise
+            if os.name != 'nt':
+                assert proc.returncode == 0, proc.returncode
+
+    def connect():
+        conn = http.client.HTTPConnection('127.0.0.1', port, timeout=5)
+        conn.connect()
+        return conn
+
+    def get(conn, path='/v1/public', headers=None, status=200):
+        conn.request('GET', path, headers=headers or {})
+        response = conn.getresponse()
+        data = response.read()
+        assert response.status == status, (path, response.status, data[:80])
+        if path == '/v1/public':
+            assert data == b'ready'
+        return data
+
+    def stats():
+        c = connect()
+        data = get(c, '/metrics', {'Authorization': 'Bearer '+token, 'Connection':'close'})
+        return {name.decode(): int(value) for name, value in
+                re.findall(rb'^nex_http_(\w+) (\d+)$', data, re.M)}
+
+    def probe():
+        c = connect()
+        start = time.monotonic()
+        get(c, headers={'Connection':'close'})
+        return time.monotonic() - start
+
+    for workers in (4, 8):
+        with server(workers) as port:
+            idle = []
+            for _ in range(workers-1):
+                c = connect()
+                get(c)
+                idle.append(c)
+            before = probe()
+            c = connect()
+            get(c)
+            idle.append(c)
+            after = probe()
+            print('idle HTTP/1.1', workers, 'control/full ms', round(before*1000,3),
+                  round(after*1000,3), flush=True)
+            assert after < 1 and after < before*8 + .5, (workers, before, after)
+            m = stats()
+            assert m['connections_idle'] >= workers and m['workers_active'] == 1, m
+            assert not m['requests_ready'], m
+            for c in idle:
+                original = c.sock
+                get(c)
+                assert original is not None and c.sock is original
+                c.close()
+
+            # Both requests fit in one stream read. The first has credentials,
+            # the second must get its own, unauthenticated request scope.
+            with socket.create_connection(('127.0.0.1',port), timeout=4) as sock:
+                sock.sendall(b'GET /v1/public HTTP/1.1\r\nHost: localhost\r\n'
+                             b'Authorization: Bearer test\r\nCookie: session=Bearer test\r\n\r\n'
+                             b'GET /v1/echo HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n')
+                data = b''.join(iter(lambda: sock.recv(4096), b''))
+                assert re.findall(rb'HTTP/1.1 (\d+)', data) == [b'200', b'401'], data[:480]
+            get(connect(), '/metrics', status=401)
+
+    # One worker reading an incomplete header, one ready slot. At least
+    # one more connection must be refused before any handler can complete.
+    with server(1, '--max-connections','12', backlog=1) as port:
+        import select
+        peers = [socket.create_connection(('127.0.0.1',port),timeout=3) for _ in range(5)]
+        try:
+            for peer in peers:
+                peer.sendall(b'GET /v1/public HTTP/1.1\r\nHost: localhost\r\n')
+            readable, _, _ = select.select(peers, [], [], 2)
+            assert readable, 'ready queue grew beyond the configured bound'
+            try:
+                assert readable[0].recv(1) == b''
+            except (ConnectionResetError, ConnectionAbortedError):
+                pass
+        finally:
+            for peer in peers:
+                peer.close()
+        # Wait for the worker to retire the unfinished requests.
+        deadline = time.monotonic() + 3
+        while True:
+            try:
+                m = stats()
+                break
+            except (ConnectionError, http.client.RemoteDisconnected):
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(.02)
+        assert m['queue_overflows_total'] and not m['connections_refused_total'], m
+
+    with server(2, '--max-connections','2','--keep-alive-seconds','1') as port:
+        idle = [connect(), connect()]
+        for c in idle:
+            get(c)
+        try:
+            probe()
+        except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError,
+                http.client.RemoteDisconnected):
+            pass
+        else:
+            raise AssertionError('exceeded open connection limit')
+        for c in idle:
+            c.sock.settimeout(3)
+            assert not c.sock.recv(1)
+            c.close()
+        m = stats()
+        assert m['connections_refused_total'] >= 1 and m['idle_timeouts_total'] >= 2, m
+
+    for option, value, count in [('--keep-alive-seconds', '0', 1), ('--keep-alive-requests', '2', 2)]:
+        with server(1, option, value) as port:
+            c = connect()
+            for n in range(count):
+                get(c)
+                assert (c.sock is None) == (n+1 == count)
+    with server(1, '--keep-alive-seconds','60') as port:
+        c = connect()
+        get(c)
+    c.close()
+    print('HTTP keep-alive poll, limits, metrics, request isolation and stop passed', flush=True)
+
+
 with tempfile.TemporaryDirectory(prefix='nex-extended-http-') as tmp:
     app = Path(tmp)
     program = (ROOT/'examples/http-api/main.nex').read_text()
@@ -129,6 +281,7 @@ with tempfile.TemporaryDirectory(prefix='nex-extended-http-') as tmp:
                             '--json'], cwd=tmp, text=True, capture_output=True, timeout=600)
     assert built.returncode == 0, (built.stdout[-1300:], built.stderr[-900:])
     executable = json.loads(built.stdout)['executable']
+    keep_alive(executable, tmp)
     locked = subprocess.run([executable, '--port', '0'], cwd=tmp, capture_output=True, timeout=10)
     assert locked.returncode and b'--auth' in locked.stderr, locked.stderr
     env = dict(os.environ)

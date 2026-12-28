@@ -1999,6 +1999,10 @@ public:
   virtual ~TaskQueue() = default;
 
   virtual bool enqueue(std::function<void()> fn) = 0;
+  // NEX can defer a socket until readable. Other queues keep their normal job.
+  virtual bool enqueue_socket(socket_t, std::function<void()> fn) {
+    return enqueue(std::move(fn));
+  }
   virtual void shutdown() = 0;
 
   virtual void on_idle() {}
@@ -14170,7 +14174,7 @@ inline bool Server::listen_internal() {
 
       if (tcp_nodelay_) { set_socket_opt(sock, IPPROTO_TCP, TCP_NODELAY, 1); }
 
-      if (!task_queue->enqueue(
+      if (!task_queue->enqueue_socket(sock,
               [this, sock]() { process_and_close_socket(sock); })) {
         output_error_log(Error::ResourceExhaustion, nullptr);
         detail::shutdown_socket(sock);

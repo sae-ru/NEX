@@ -14,6 +14,7 @@
 #include "nex_json.h"
 #include "nex_auth.h"
 #include "nex_incident.h"
+#include "nex_http_queue.h"
 #ifdef _WIN32
 #include "nex_host_windows.h"
 #endif
@@ -102,22 +103,6 @@ uint64_t slowRequestMicros(){
     throw std::runtime_error("NEX_HTTP_SLOW_MS must be in 0..300000");
   return uint64_t(milliseconds)*1000;
 }
-
-thread_local uint64_t connectionQueueMicros=0;
-class TimedConnectionQueue final:public httplib::TaskQueue {
-  httplib::ThreadPool workers;
-public:
-  TimedConnectionQueue(size_t count,size_t limit):workers(count,count,limit){}
-  bool enqueue(std::function<void()> run) override {
-    const auto queued=nexrt::IncidentClock::now();
-    return workers.enqueue([queued,run=std::move(run)]{
-      connectionQueueMicros=nexrt::incidentMicros(nexrt::IncidentClock::now()-queued);
-      run();
-      connectionQueueMicros=0;
-    });
-  }
-  void shutdown() override {workers.shutdown();}
-};
 
 struct HttpLatency {
   static constexpr std::array<uint64_t,10> bounds{1000,5000,10000,25000,50000,100000,250000,500000,1000000,5000000};
@@ -436,6 +421,7 @@ httplib::Headers outgoingHeaders(const nexrt::Value &value){
 #endif
 
 struct Config {
+  std::string metricsAuth;
   bool handlerAuth=false;
   std::set<std::string> apiPrefixes,apiPaths,apiGets,apiSockets,apiOrigins;
   std::vector<std::string> apiChannels;
@@ -446,6 +432,7 @@ struct Config {
   std::string apiProxyKeyFile;
   std::optional<std::array<unsigned char,32>> apiProxyKey;
   std::set<std::string> cors;
+  int maxConnections=512,keepAliveSeconds=2,keepAliveRequests=100;
   int port=8080,workers=8,queue=64;uint64_t budget=1000000,timeout=5000;
 #ifdef NEX_HTTP_FILE_HANDLER
   std::string fileHttpPrefix,fileHttpOrigin;
@@ -479,6 +466,11 @@ Config config(int argc,char **argv){
     if(option.starts_with("--nex-task-"))continue;
 #endif
 #ifdef NEX_HTTP_API_HANDLER
+    if(option=="--metrics-auth"){
+      if(!c.metricsAuth.empty()||value.empty())throw std::runtime_error("--metrics-auth requires one credential file");
+      c.metricsAuth=value;
+      continue;
+    }
     if(option=="--api-pg-listen"){
 #if defined(NEX_ASYNC_SQL_ENABLED) && !defined(_WIN32)
       static const std::regex channel("[a-zA-Z_][a-zA-Z_0-9]{0,62}");
@@ -602,6 +594,9 @@ Config config(int argc,char **argv){
 #ifdef NEX_HTTP_API_HANDLER
       else if(option=="--api-operations"&&number>=1&&number<64&&!c.apiOperations)c.apiOperations=size_t(number);
 #endif
+      else if(option=="--max-connections"&&number>=1&&number<=16384)c.maxConnections=int(number);
+      else if(option=="--keep-alive-seconds"&&number<=300)c.keepAliveSeconds=int(number);
+      else if(option=="--keep-alive-requests"&&number>=1&&number<=10000)c.keepAliveRequests=int(number);
       else if(option=="--queue"&&number>=1&&number<=1024)c.queue=int(number);
       else if(option=="--budget"&&number>=1&&number<=100000000)c.budget=number;
       else if(option=="--timeout-ms"&&number>=1&&number<=60000)c.timeout=number;
@@ -696,7 +691,7 @@ Config config(int argc,char **argv){
 #endif
   if(!c.assets.empty()){
     auto root=fs::weakly_canonical(c.assets);if(!fs::is_regular_file(root/"index.html"))throw std::runtime_error("static root must contain built index.html");
-    for(const auto &privateFile:{c.auth,c.database,c.cert,c.key,c.apiProxyKeyFile})if(!privateFile.empty()&&inside(fs::weakly_canonical(privateFile),root))throw std::runtime_error("server credentials and database must be outside the static root");
+    for(const auto &privateFile:{c.auth,c.database,c.cert,c.key,c.apiProxyKeyFile,c.metricsAuth})if(!privateFile.empty()&&inside(fs::weakly_canonical(privateFile),root))throw std::runtime_error("server credentials and database must be outside the static root");
     c.assets=root.string();
   }
   return c;
@@ -1278,24 +1273,25 @@ int main(int argc,char **argv){
     std::unique_ptr<transfer::Media> media;
     if(!c.fileHttpFfmpeg.empty())media=std::make_unique<transfer::Media>(fileStore,c.fileHttpFfmpeg,c.mediaTimeout);
 #endif
+    nexrt::http_queue::Stats httpStats;
     std::unique_ptr<httplib::Server> server;
-    if(c.cert.empty())server=std::make_unique<httplib::Server>();else server=std::make_unique<httplib::SSLServer>(c.cert.c_str(),c.key.c_str());
+    if(c.cert.empty())
+      server=std::make_unique<nexrt::http_queue::Server<httplib::Server>>(
+          httpStats,c.maxConnections,c.workers,c.queue,c.keepAliveSeconds);
+    else
+      server=std::make_unique<nexrt::http_queue::Server<httplib::SSLServer>>(
+          httpStats,c.maxConnections,c.workers,c.queue,c.keepAliveSeconds,c.cert.c_str(),c.key.c_str());
     if(!server->is_valid())throw std::runtime_error("HTTP/TLS server configuration is invalid");
 #ifndef NEX_HTTP_FILE_HANDLER
     HttpDiagnostics diagnostics;
+    const auto metricsAuth=c.metricsAuth.empty()?auth:credentials(c.metricsAuth);
 #endif
-    server->new_task_queue=[&]() -> httplib::TaskQueue* {
-#ifndef NEX_HTTP_FILE_HANDLER
-      if(diagnostics.enabled())return new TimedConnectionQueue(c.workers,c.queue);
-#endif
-      return new httplib::ThreadPool(c.workers,c.workers,c.queue);
-    };
 #ifdef NEX_HTTP_API_HANDLER
     // The application interprets Range and supplies its own 206/416 response.
     server->set_range_requests_enabled(false);
     server->set_raw_multipart_body(true);
 #endif
-    server->set_payload_max_length(c.apiLimit);server->set_read_timeout(5);server->set_write_timeout(5);server->set_keep_alive_timeout(2);server->set_keep_alive_max_count(100);
+    server->set_payload_max_length(c.apiLimit);server->set_read_timeout(5);server->set_write_timeout(5);server->set_keep_alive_timeout(c.keepAliveSeconds);server->set_keep_alive_max_count(c.keepAliveSeconds?c.keepAliveRequests:1);
     server->set_default_headers({{"X-Content-Type-Options","nosniff"}});
     server->Get("/health",[](const auto &,auto &response){response.set_content("{\"ok\":true}","application/json");response.set_header("Cache-Control","no-store");});
 #ifdef NEX_HTTP_FILE_HANDLER
@@ -1507,11 +1503,12 @@ int main(int argc,char **argv){
           responses[size_t(response.status/100)].fetch_add(1,std::memory_order_relaxed);
       });
       server->Get("/metrics",[&](const httplib::Request &request,httplib::Response &response){
-        if(!authenticate(request,auth)){error(response,401,"UNAUTHORIZED");return;}
+        if(!authenticate(request,metricsAuth)){error(response,401,"UNAUTHORIZED");return;}
         std::string body="# TYPE nex_http_responses_total counter\n";
         for(size_t family=1;family<responses.size();++family)
           body+="nex_http_responses_total{status_class=\""+std::to_string(family)+"xx\"} "+
             std::to_string(responses[family].load(std::memory_order_relaxed))+"\n";
+        httpStats.append(body);
         diagnostics.append(body);
         response.set_content(std::move(body),"text/plain; version=0.0.4; charset=utf-8");
       });
@@ -1545,7 +1542,7 @@ int main(int argc,char **argv){
           auto trace=diagnostics.traces?incidentTraceId(parent):std::string{};
           if(!trace.empty())response.set_header("X-Trace-Id",trace);
           // A keep-alive connection entered the worker queue once.
-          incident=std::make_shared<const nexrt::IncidentContext>(std::move(trace),id,std::exchange(connectionQueueMicros,0));
+          incident=std::make_shared<const nexrt::IncidentContext>(std::move(trace),id,std::exchange(nexrt::http_queue::queueMicros,0));
         }
         HttpDiagnostics::Request observation(diagnostics,std::move(incident));
         nexrt::IncidentBinding trace(observation.context);

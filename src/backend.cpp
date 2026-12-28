@@ -5048,7 +5048,7 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
     if(tasks||files||taskProviders)headers.push_back("nex_files_windows.h");
     if(foreign||server||tasks||files||taskProviders)headers.push_back("nex_host_windows.h");
   }
-  if(server){components.push_back("http_main.cpp");headers.insert(headers.end(),{"third_party/httplib.h","nex_auth.h"});}
+  if(server){components.push_back("http_main.cpp");headers.insert(headers.end(),{"third_party/httplib.h","nex_auth.h","nex_http_queue.h"});}
   headers.push_back("nex_incident.h");
   if(server&&apiHttpHandler(p.function(options.entry)))headers.push_back("nex_http_realtime.h");
   if(fileHttp)headers.insert(headers.end(),{"nex_http_files.h","nex_http_catalog.h","nex_http_forms.h","nex_http_media.h","nex_http_media_probe.h","nex_http_realtime.h","nex_http_jobs.h"});
