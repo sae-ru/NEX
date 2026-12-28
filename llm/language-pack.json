@@ -5970,19 +5970,25 @@
           "rollback",
           "open_cursor",
           "cursor_next",
-          "close_cursor"
+          "close_cursor",
+          "postgres_listen",
+          "notification_next",
+          "close_listener",
+          "postgres_notify"
         ],
         "guide": "docs/stdlib-everyday.md",
         "import": "std/sql.nex",
         "module": "std::sql",
         "resource": "lib/sql.nex",
-        "sha256": "1531f51d6c8676c1879449a9519f52d729c6fc35a5602ebe527a81b004d46ec0",
+        "sha256": "91ab013c5572dd32f0a9794c0fb619a28af9850427928a49355c0b9e9c0d86ff",
         "types": [
           "Value",
           "Column",
           "Database",
           "Transaction",
-          "Cursor"
+          "Cursor",
+          "Listener",
+          "Notification"
         ]
       },
       "time": {
@@ -6305,13 +6311,18 @@
           "kind",
           "keys",
           "get",
-          "get_or"
+          "get_or",
+          "dumps",
+          "dumps_bytes"
         ],
         "guide": "docs/external-json.md",
         "import": "std/json.nex",
         "module": "std::json",
         "resource": "lib/json.nex",
-        "sha256": "f594980bf2197e31fc63b39472067610f82a3bf7c609cef621e5917f7534b7a2"
+        "sha256": "a0ed9ef125642c3d724fe86d7de7b91b61421fb1b67caebacb851700f105a63a",
+        "types": [
+          "Format"
+        ]
       }
     },
     "pending": [
