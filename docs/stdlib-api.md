@@ -3855,6 +3855,36 @@ content_type: str
 
 [Source `@std/http.nex:14`](../lib/http.nex#L14)
 
+### `std::http::cancel_group`
+
+```nex
+pub server fn cancel_group(owner: str, group: str) -> result<i64> !{io}
+```
+
+Mark the owner's active group, counting each operation only on the first mark.
+
+[Source `@std/http.nex:112`](../lib/http.nex#L112)
+
+### `std::http::cancel_operation`
+
+```nex
+pub server fn cancel_operation(owner: str, key: str) -> result<i64> !{io}
+```
+
+Mark a matching active operation from an authorized POST, returning the new count.
+
+[Source `@std/http.nex:107`](../lib/http.nex#L107)
+
+### `std::http::finish_operation`
+
+```nex
+pub server fn finish_operation() -> result<bool> !{io}
+```
+
+Remove the registration and return the final flag atomically before commit.
+
+[Source `@std/http.nex:117`](../lib/http.nex#L117)
+
 ### `std::http::header_values`
 
 ```nex
@@ -3872,6 +3902,26 @@ pub fn json_response(status: i64, encoded_body: str) -> Response
 ```
 
 [Source `@std/http.nex:17`](../lib/http.nex#L17)
+
+### `std::http::operation_cancelled`
+
+```nex
+pub server fn operation_cancelled() -> result<bool> !{io}
+```
+
+Poll the cooperative flag without interrupting the handler or its transaction.
+
+[Source `@std/http.nex:101`](../lib/http.nex#L101)
+
+### `std::http::register_operation`
+
+```nex
+pub server fn register_operation(owner: str, key: str, group: str) -> result<bool> !{io}
+```
+
+Register one operation on the current API request. An empty group disables grouping.
+
+[Source `@std/http.nex:95`](../lib/http.nex#L95)
 
 ### `std::http::text_response`
 

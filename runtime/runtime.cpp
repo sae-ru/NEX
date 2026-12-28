@@ -791,6 +791,18 @@ Handle *nex_sdk_float_at(int64_t operation,double value,int64_t line,const nexrt
 Handle *nex_sdk_float(int64_t operation,double value,int64_t line){
   return nex_sdk_float_at(operation,value,line,nullptr);
 }
+Handle *nex_http_operation_at(int64_t action,Handle *owner,Handle *key,Handle *group,
+                              int64_t line,const nexrt::NativeSite *site){
+  return nexrt::hostValue({line,site},[&]{
+    auto *access=nexrt::HttpOperationControl::current;
+    if(!access)return nexrt::failure("E_HTTP_CONTEXT","HTTP operation registry is unavailable");
+    return access->apply(action,nexrt::readHandle(owner).object->text,
+                         nexrt::readHandle(key).object->text,nexrt::readHandle(group).object->text);
+  });
+}
+Handle *nex_http_operation(int64_t action,Handle *owner,Handle *key,Handle *group,int64_t line){
+  return nex_http_operation_at(action,owner,key,group,line,nullptr);
+}
 Handle *nex_sdk_console_at(int64_t operation,int64_t number,Handle *value,int64_t line,const nexrt::NativeSite *site){
   return nexrt::hostValue({line,site},[&]{
     return nexrt::sdk_console::call(operation,number,value?nexrt::readHandle(value):nexrt::Value{},!nexrt::inRequestScope());

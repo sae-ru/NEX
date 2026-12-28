@@ -316,6 +316,80 @@ bool corsHeaders(const httplib::Request &request){
   }while(begin<=value.size());return true;
 }
 #ifdef NEX_HTTP_API_HANDLER
+// A registration never leaves the request that owns it. The mutex serializes
+// admission, the first cancellation mark, and the final decision to commit.
+// No database operation, socket access or NEX callback runs under the lock.
+class OperationRegistry {
+  struct Entry {
+    std::string owner,key,group;
+    std::atomic<bool> marked{false};
+  };
+  std::mutex mutex;
+  std::vector<Entry *> active;
+  const size_t limit;
+public:
+  explicit OperationRegistry(size_t capacity):limit(capacity){active.reserve(capacity);}
+
+  class Request final : public nexrt::HttpOperationControl {
+    OperationRegistry &registry;
+    const bool mayCancel;
+    Entry entry;
+    bool registered=false;
+    static nexrt::Value number(int64_t value){return nexrt::success(nexrt::Value(value));}
+    bool finish(){
+      std::lock_guard lock(registry.mutex);
+      std::erase(registry.active,&entry);
+      registered=false;
+      return entry.marked.load();
+    }
+  public:
+    Request(OperationRegistry &host,bool post):registry(host),mayCancel(post){
+      if(current)throw std::logic_error("nested HTTP operation context");
+      current=this;
+    }
+    Request(const Request &)=delete;
+    ~Request(){
+      current=nullptr;
+      if(registered)finish();
+    }
+    nexrt::Value apply(int64_t action,const std::string &owner,const std::string &key,
+                       const std::string &group) override {
+      if(action==1||action==4){
+        if(!registered)return nexrt::failure("E_HTTP_OPERATION","no active operation");
+        return number(action==1?entry.marked.load():finish());
+      }
+      if(owner.empty()||owner.size()>256||key.empty()||key.size()>256||group.size()>256)
+        return nexrt::failure("E_HTTP_KEY","invalid operation key length");
+      if(action==0){
+        if(registered)return nexrt::failure("E_HTTP_DUPLICATE","request already registered");
+        entry.owner=owner;
+        entry.key=key;
+        entry.group=group;
+        entry.marked=false;
+        std::lock_guard lock(registry.mutex);
+        for(auto *item:registry.active)
+          if(item->owner==owner&&item->key==key)
+            return nexrt::failure("E_HTTP_DUPLICATE","operation already active");
+        if(registry.active.size()>=registry.limit)
+          return nexrt::failure("E_HTTP_BUSY","operation registry is full");
+        registry.active.push_back(&entry);
+        registered=true;
+        return number(1);
+      }
+      if(!mayCancel||(action!=2&&action!=3))
+        return nexrt::failure("E_HTTP_METHOD","cancellation requires POST");
+      int64_t changed=0;
+      {
+        std::lock_guard lock(registry.mutex);
+        for(auto *item:registry.active)
+          if(item->owner==owner&&(action==2?item->key:item->group)==key&&!item->marked.exchange(true))
+            ++changed;
+      }
+      return number(changed);
+    }
+  };
+};
+
 std::string lowerHeader(std::string name){
   for(auto &c:name)if(c>='A'&&c<='Z')c=char(c+32);
   return name;
@@ -365,6 +439,7 @@ struct Config {
   bool handlerAuth=false;
   std::set<std::string> apiPrefixes,apiPaths,apiGets,apiSockets,apiOrigins;
   std::vector<std::string> apiChannels;
+  size_t apiOperations=0;
   size_t apiLimit=1024*1024;
   std::string host="127.0.0.1",auth,database,assets,cert,key,foreign,filesRoot;
   bool filesWritable=false,filesWriteSpecified=false;
@@ -524,6 +599,9 @@ Config config(int argc,char **argv){
       uint64_t number=0;auto parsed=std::from_chars(value.data(),value.data()+value.size(),number);if(parsed.ec!=std::errc()||parsed.ptr!=value.data()+value.size())throw std::runtime_error("invalid numeric server option");
       if(option=="--port"&&number<=65535)c.port=int(number);
       else if(option=="--workers"&&number>=1&&number<=64)c.workers=int(number);
+#ifdef NEX_HTTP_API_HANDLER
+      else if(option=="--api-operations"&&number>=1&&number<64&&!c.apiOperations)c.apiOperations=size_t(number);
+#endif
       else if(option=="--queue"&&number>=1&&number<=1024)c.queue=int(number);
       else if(option=="--budget"&&number>=1&&number<=100000000)c.budget=number;
       else if(option=="--timeout-ms"&&number>=1&&number<=60000)c.timeout=number;
@@ -541,6 +619,8 @@ Config config(int argc,char **argv){
 #ifdef NEX_HTTP_API_HANDLER
   if(c.apiPrefixes.empty()&&c.apiPaths.empty()&&c.apiGets.empty()&&c.apiSockets.empty())
     c.apiPrefixes.insert("/api");
+  if(c.apiOperations>=size_t(c.workers))
+    throw std::runtime_error("--api-operations must leave at least one worker for control requests");
   if(!c.apiChannels.empty()&&c.apiSockets.empty())
     throw std::runtime_error("--api-pg-listen requires --api-websocket");
   if(c.apiSockets.empty()!=c.apiOrigins.empty()||(!c.apiSockets.empty()&&(!c.handlerAuth||!c.cert.empty())))
@@ -1368,6 +1448,9 @@ int main(int argc,char **argv){
       fileDispatch(request,response,nullptr);
     });
 #else
+#ifdef NEX_HTTP_API_HANDLER
+    OperationRegistry operations(c.apiOperations);
+#endif
     auto apiPath=[&](const auto &request){
       if(c.apiPaths.contains(request.path))return true;
       if(c.apiGets.contains(request.path))return request.method=="GET"||request.method=="HEAD";
@@ -1501,6 +1584,11 @@ int main(int argc,char **argv){
         input->names={"method","path","query","body","user","request_id"};
         auto query=request.target.find('?');
         for(const auto &text:{request.method,request.path,query==std::string::npos?std::string():request.target.substr(query+1),request.body,*user,id})input->values.emplace_back(nexrt::string(text));
+#endif
+#ifdef NEX_HTTP_API_HANDLER
+        std::optional<OperationRegistry::Request> operation;
+        if(c.apiOperations&&!request.method.starts_with("WS_")&&request.method!="PG_NOTIFY")
+          operation.emplace(operations,request.method=="POST");
 #endif
         auto argument=nexrt::makeHandle(nexrt::Value(input));
 #ifdef NEX_ASYNC_TASKS

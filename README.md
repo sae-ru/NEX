@@ -50,6 +50,7 @@ A service can now wait for a database event, check a session from HTTP headers a
 | Keep a worker listening between tasks | [PostgreSQL notification service](docs/stdlib-application.md#postgresql-notification-service) | `nex find "postgres service listen"` |
 | Authorize a WebSocket on the same server | [Routes and Upgrade](docs/server.md#multiple-routes-and-websocket-admission) | `nex find "http websocket upgrade"` |
 | Push PostgreSQL notifications to authorized WebSocket clients | [Topics and delivery](docs/server.md#push-to-an-authorized-websocket-topic) | `nex find "websocket push"` |
+| Stop a running request from a second POST | [Cooperative cancellation](docs/server.md#cooperative-cancellation-between-requests) | `nex find "http cancel operation"` |
 | Pass large buffers to native tasks | [Binary FFI budget](docs/task-foreign-prototype.md#binary-task-arguments) | `nex find "ffi bytes"` |
 
 The first example requires libpq and `NEX_POSTGRES_DSN`. Application authentication requires the explicit `--api-auth handler` flag. Host authentication remains the default.

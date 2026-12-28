@@ -1,4 +1,5 @@
 (* Shared NEX grammar. ASCII identifiers, decimal numbers, strict UTF-8 source.
+   SDK 2.5 HTTP cancellation uses ordinary server calls with the io effect.
    SDK 2.0 adds checked i32, u8, f32 and Array<T,N> for source 0.30.
    N is a nonnegative decimal literal. Scalar casts use call syntax.
    Toolchain0.280.1 control-outcome correction adds no source production.

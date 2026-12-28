@@ -19,7 +19,7 @@ install(FILES tests/fixtures/java-int32/Oracle.java tests/fixtures/java-int32/or
 install(FILES tests/fixtures/java-long/Oracle.java tests/fixtures/java-long/oracle.json DESTINATION share/nex/tests/fixtures/java-long)
 install(FILES tests/java_long.py tests/java_long_cases.py tests/support.py tests/standard_library.py
   tests/stdlib_csv_streams.py tests/stdlib_everyday.py tests/stdlib_application.py tests/process_streaming.py
-  tests/postgres_notify.py tests/postgres_service.py tests/extended_http.py tests/http_binary_service.py tests/websocket_push.py tests/json_format.py
+  tests/postgres_notify.py tests/postgres_service.py tests/extended_http.py tests/http_binary_service.py tests/websocket_push.py tests/http_operations.py tests/json_format.py
   tests/model_tools.py tests/sdk23.py tests/video_batches.py tests/video_colors.cpp tests/native_tensor.py tests/nexdoc.py tests/api_find.py tests/native_packages.py tests/registry_search.py DESTINATION share/nex/tests)
 install(FILES tests/ieee_numeric.cpp tests/ieee_numeric.py tests/ieee_numeric_cases.py
   tests/ieee_numeric_build.py tests/numeric_release.py DESTINATION share/nex/tests)

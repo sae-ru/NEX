@@ -87,6 +87,7 @@ def main():
             ("сохранить текст в файл", "file_write_text"),
             ("postgresql listen notify", "std::sql::postgres_listen"),
             ("websocket push", "std::http::websocket_publish"),
+            ("http cancel operation", "std::http::cancel_operation"),
             ("http api headers", "std::http::header_values"),
             ("json dumps", "std::json::dumps"),
             ("read text from a file", "file_read_text"),
@@ -109,6 +110,15 @@ def main():
         assert described[0]["imports"] == ["std/archive.nex"], described
         assert not invoke(nex, root, "find", "zxqv nonexistent")["results"]
         assert not invoke(nex, root, "find", "UTC", "--limit", "5", success=False)["ok"]
+        denied = scratch / "denied"
+        denied.mkdir()
+        manifest(denied)
+        for realm, effects, code in (("server", "", "E_EFFECT"), ("client", " !{io}", "E_REALM")):
+            (denied / "demo.nex").write_text(
+                'module denied; import "std/http.nex" as http; ' +
+                realm + ' fn check_flag() -> result<bool>' + effects +
+                ' { return http::operation_cancelled(); }', encoding="utf8")
+            assert invoke(nex, denied, "check", success=False)["code"] == code
         manifest(root, "0.28")
         assert invoke(nex, root, "find", "UTC", success=False)["code"] == "E_LANGUAGE_VERSION"
         manifest(root, "0.30")

@@ -264,6 +264,58 @@ curl -i -H 'Authorization: Bearer publisher' --data-binary 'hello' http://127.0.
   The host reserves response headers `X-NEX-Principal`, `X-NEX-Topic` and
   `X-NEX-Publish` for handler decisions. Never echo client headers into them.
 
+### Cooperative cancellation between requests
+
+The [operations example](../examples/http-operations/main.nex) lets an
+authenticated caller stop a search and still receive its original response.
+Create a table in a disposable PostgreSQL database with
+`CREATE TABLE demo_jobs(owner_id text, job_id text, backend integer)`.
+Set `NEX_POSTGRES_DSN` and make libpq available.
+
+```sh
+nex build examples/http-operations/main.nex --target server --profile release -o ./jobs
+./jobs --port 8080 --workers 4 --api-operations 3 --api-auth handler \
+  --api-path /search --api-path /cancel --api-path /cancel-group
+```
+
+From a second shell, start a search and stop it while it is running.
+
+```sh
+curl -sS -H 'Authorization: Bearer demo-a' -d 42 http://127.0.0.1:8080/search &
+sleep 0.2
+curl -sS -H 'Authorization: Bearer demo-a' -d 42 http://127.0.0.1:8080/cancel
+wait
+```
+
+The control request returns `1` and the search returns `cancelled` after
+rollback. The demo maps test tokens to two accounts. Replace that lookup
+with session verification in production. Derive the same trusted owner in
+both handlers. Treat IDs and client headers as untrusted input. The runtime
+does not read credentials or write owner, operation or group keys to logs.
+
+* The registry is off by default. Set `--api-operations N` from 1 to
+  `workers - 1` (up to 63). This bounds registered requests in one server
+  process and leaves room for control work. Other traffic can still occupy
+  workers. At queue saturation the HTTP host closes new connections before
+  dispatch. Route related requests to the same process.
+* The server-only `std/http` functions require `io`.
+  `register_operation(owner, key, group)` allows one live registration per
+  request and per (owner, key). Each key is an opaque UTF-8 string up to
+  256 bytes. Only the group may be empty, disabling grouping. Check for
+  `E_HTTP_KEY`, `E_HTTP_DUPLICATE`, `E_HTTP_BUSY` or `E_HTTP_CONTEXT`
+  (no registry). Treat failed admission as a reason to stop before starting work.
+* From an authorized POST, `cancel_operation(owner, key)` or
+  `cancel_group(owner, group)` returns the number of newly marked requests.
+  Repeating a mark returns zero. Poll `operation_cancelled()` between bounded
+  operations. An in-flight SQL or external call keeps its own deadline.
+* Before committing, call `finish_operation()` to atomically remove the
+  registration and read the final flag. If cancellation won, roll back.
+  If completion won, subsequent cancellation sees no active operation.
+  Scope exit also unregisters on errors, deadlines and disconnects. A reused
+  key starts unmarked. The flag is independent of automatic deadline and
+  disconnect cancellation. For an idempotent retry policy, store outcomes
+  separately.
+
 ## Storage and transactions
 
 ```nex

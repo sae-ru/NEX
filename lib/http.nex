@@ -90,3 +90,31 @@ pub fn websocket_accept(principal: str, topic: str) -> ApiResponse {
 pub fn websocket_publish(topic: str, message: str) -> ApiResponse {
   return ApiResponse(202, utf8_bytes(message), "text/plain", [Header("X-NEX-Publish", topic)]);
 }
+
+/// Register one operation on the current API request. An empty group disables grouping.
+pub server fn register_operation(owner: str, key: str, group: str) -> result<bool> !{io} {
+  let registered: i64 = http_operation(0, owner, key, group)?;
+  return ok(registered == 1);
+}
+
+/// Poll the cooperative flag without interrupting the handler or its transaction.
+pub server fn operation_cancelled() -> result<bool> !{io} {
+  let marked: i64 = http_operation(1, "", "", "")?;
+  return ok(marked == 1);
+}
+
+/// Mark a matching active operation from an authorized POST, returning the new count.
+pub server fn cancel_operation(owner: str, key: str) -> result<i64> !{io} {
+  return http_operation(2, owner, key, "");
+}
+
+/// Mark the owner's active group, counting each operation only on the first mark.
+pub server fn cancel_group(owner: str, group: str) -> result<i64> !{io} {
+  return http_operation(3, owner, group, "");
+}
+
+/// Remove the registration and return the final flag atomically before commit.
+pub server fn finish_operation() -> result<bool> !{io} {
+  let marked: i64 = http_operation(4, "", "", "")?;
+  return ok(marked == 1);
+}

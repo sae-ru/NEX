@@ -10,6 +10,13 @@
 
 namespace nexrt {
 struct Handle;
+// Only the HTTP host binds this interface, for the lifetime of a single
+// handler on its owner thread. Worker and standalone contexts have no grant.
+struct HttpOperationControl {
+  static inline thread_local HttpOperationControl *current=nullptr;
+  virtual Value apply(int64_t action,const std::string &owner,const std::string &key,
+                      const std::string &group)=0;
+};
 // One invocation may keep two reusable output blocks. The only time a block
 // is writable is when no published immutable value (including a slice) owns it.
 class ByteWorkspace {

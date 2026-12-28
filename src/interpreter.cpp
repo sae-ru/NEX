@@ -324,6 +324,8 @@ class Interpreter {
             numbers[0],numbers[1],numbers[2],[&]{step(e->span);});
       }
       if(const auto utility=utilityIntrinsicIndex(e->text);e->text.starts_with('$')&&utility>=0){
+        if(utility==httpOperationUtility)
+          return nexrt::failure("E_HTTP_CONTEXT","HTTP operation registry is unavailable");
         if(utility>=firstFloatUtility)return nexrt::sdkFloat(utility-firstFloatUtility,full(args[0]).floating());
         if(fileUtility(utility))return nexrt::fileMutate(static_cast<nexrt::FileMutation>(utility-firstFileUtility),
             full(args[0]).object->text,args.size()==2?full(args[1]).object->text:std::string{},true,[&]{step(e->span);});

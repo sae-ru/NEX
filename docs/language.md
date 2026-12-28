@@ -1,5 +1,12 @@
 # NEX language specification
 
+SDK 2.5 adds server-only `std/http` operations for [cooperative request
+cancellation](server.md#cooperative-cancellation-between-requests).
+These are ordinary calls with the `io` effect in language 0.30. They return
+`E_HTTP_CONTEXT` outside an opted-in native API request, including in the
+reference interpreter. Browser code cannot import server capabilities into
+a client call chain. No new source production or graph migration is required.
+
 The compiler in `main` uses source language 0.30 for ordinary projects, including
 those without a declared version. The grammar below provides the shared syntax.
 The 0.29 additions are inherited by 0.30 along with its reference grammar.

@@ -1432,6 +1432,7 @@
         "release"
       ],
       "public_enabled": true,
+      "operation_registry": "--api-operations 1..workers-1; std/http server io; request-owned, cooperative, owner scoped",
       "request_control": "one inherited parent budget/deadline/cancellation; joined completion",
       "target": "server",
       "task_profiling": false,

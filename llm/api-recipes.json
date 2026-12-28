@@ -448,6 +448,25 @@
       "requirements": "In an ApiRequest handler return websocket_accept only after authorizing WS_UPGRADE. Return websocket_publish from an authorized POST or PG_NOTIFY. Run examples/websocket-push/main.nex with --api-auth handler --api-websocket /ws/updates/ --api-origin https://example.org --api-path /publish --api-pg-listen demo_updates. See docs/server.md for the database fixture."
     },
     {
+      "title": "Cooperatively cancel an owner's HTTP operation",
+      "terms": [
+        "http cancel operation",
+        "cancel group",
+        "http operation registry",
+        "отмена запроса",
+        "отменить группу операций"
+      ],
+      "symbols": [
+        "std::http::register_operation",
+        "std::http::operation_cancelled",
+        "std::http::finish_operation",
+        "std::http::cancel_operation",
+        "std::http::cancel_group"
+      ],
+      "source": "module demo;\nimport \"std/http.nex\" as http;\nserver fn work(owner: str, key: str) -> result<bool> !{io} {\n  let started = http::register_operation(owner, key, \"searches\")?;\n  let stop = http::operation_cancelled()?;\n  let final_stop = http::finish_operation()?;\n  return ok(started && !stop && !final_stop);\n}\nserver fn stop(owner: str, key: str) -> result<i64> !{io} {\n  return http::cancel_operation(owner, key);\n}\nserver test fn outside_http() -> unit !{io} {\n  assert(!is_ok(work(\"alice\", \"x\")));\n}\n",
+      "requirements": "Run examples/http-operations/main.nex with --workers 4 --api-operations 3. Authenticate each request before deriving the owner. Only POST may signal cancellation. Roll back if finish_operation returns true. See docs/server.md."
+    },
+    {
       "title": "Serialize JSON deterministically with sorted keys and configurable separators",
       "terms": [
         "json dumps",

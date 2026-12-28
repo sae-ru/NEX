@@ -18,6 +18,8 @@ for parallel runs. The WebSocket test creates and drops a temporary schema.
 ```sh
 nex build examples/websocket-push/main.nex --target server --profile release -o ./updates
 python3 -I tests/websocket_push.py ./updates
+nex build examples/http-operations/main.nex --target server --profile release -o ./jobs
+python3 -I tests/http_operations.py ./jobs
 nex build examples/postgres-service/main.nex --profile release -o ./worker
 python3 -I tests/postgres_service.py ./worker
 ```

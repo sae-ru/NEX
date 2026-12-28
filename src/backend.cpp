@@ -2837,7 +2837,9 @@ class Emitter {
       }
       else if(const auto utility=utilityIntrinsicIndex(e->text);e->text.starts_with('$')&&utility>=0){
         const auto line=c(e->span.line);
-        if(utility>=firstFloatUtility)
+        if(utility==httpOperationUtility)
+          result=call("nex_http_operation",{args[0],args[1],args[2],args[3],line},e->type,e->span);
+        else if(utility>=firstFloatUtility)
           result=call("nex_sdk_float",{c(utility-firstFloatUtility),args[0],line},e->type,e->span);
         else if(fileUtility(utility))
           result=call("nex_fs_mutate",{c(utility-firstFileUtility),args[0],args.size()==2?args[1]:null(Type::Str,e->span),line},e->type,e->span);
@@ -3563,6 +3565,7 @@ public:
     declaration("nex_sdk_process","!llvm.ptr, !llvm.ptr, i64, i64, i64","!llvm.ptr");
     declaration("nex_sdk_data","i64, !llvm.ptr, !llvm.ptr, i64, i64","!llvm.ptr");
     declaration("nex_sdk_icu","i64, !llvm.ptr, !llvm.ptr, !llvm.ptr, i64, i64","!llvm.ptr");
+    declaration("nex_http_operation","i64, !llvm.ptr, !llvm.ptr, !llvm.ptr, i64","!llvm.ptr");
     declaration("nex_sdk_console","i64, i64, !llvm.ptr, i64","!llvm.ptr");
     declaration("nex_sdk_sql","i64, !llvm.ptr, !llvm.ptr, i64, i64","!llvm.ptr");
     if(kernels && kernels->directAffine)

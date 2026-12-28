@@ -88,7 +88,8 @@ inline constexpr std::array utilityIntrinsics{
   SdkIntrinsic{"float_log","@std/float_math.nex","std::float_math","f"},
   SdkIntrinsic{"float_sin","@std/float_math.nex","std::float_math","f"},
   SdkIntrinsic{"float_cos","@std/float_math.nex","std::float_math","f"},
-  SdkIntrinsic{"float_exp","@std/float_math.nex","std::float_math","f"}
+  SdkIntrinsic{"float_exp","@std/float_math.nex","std::float_math","f"},
+  SdkIntrinsic{"http_operation","@std/http.nex","std::http","isss"}
 };
 inline constexpr std::array bufferIntrinsics{
   SdkIntrinsic{"buffer_allocate","@std/buffer.nex","std::buffer","ci"},
@@ -149,7 +150,7 @@ inline Type sqlAsyncType(char kind){
 inline int64_t sqlAsyncIntrinsicIndex(std::string_view name){return sdkIntrinsicIndex(name,sqlAsyncIntrinsics);}
 inline bool isAsyncSql(std::string_view name){return name.starts_with('$')&&sqlAsyncIntrinsicIndex(name)>=0;}
 
-inline constexpr int64_t firstFileUtility=4, firstFloatUtility=9;
+inline constexpr int64_t firstFileUtility=4, firstFloatUtility=9, httpOperationUtility=15;
 inline int64_t utilityIntrinsicIndex(std::string_view name){return sdkIntrinsicIndex(name,utilityIntrinsics);}
 inline bool fileUtility(int64_t index){return index>=firstFileUtility&&index<firstFloatUtility;}
 }
