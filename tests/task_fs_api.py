@@ -106,8 +106,17 @@ def request(method, body=b"", path="/api/data"):
         conn.close()
 
 
-with tempfile.TemporaryDirectory() as tmp:
+@contextmanager
+def working_directory(tmp):
+    previous = Path.cwd()
     os.chdir(tmp)
+    try:
+        yield
+    finally:
+        os.chdir(previous)
+
+
+with tempfile.TemporaryDirectory() as tmp, working_directory(tmp):
     root = Path(tmp).resolve() / "files"
     root.mkdir()
     (root/"example.jpg").write_bytes(b"x")
@@ -145,7 +154,7 @@ server fn main() -> i64 !{task, fs} { return unwrap(local_helper()).size; }
             for job in jobs:
                 assert job.result() == (201, b"ok")
         assert request("GET")[1] in versions
-        assert request("DELETE") == (200, b"0")
+        deleted = request("DELETE")
+        assert deleted == (200, b"0"), (deleted, list(root.iterdir()))
     assert not list(root.iterdir())
-    os.chdir(Path(tmp).parent)
     print("4 workers, grants, 8 MiB, stream readback, atomic replacement and cleanup passed")

@@ -240,11 +240,10 @@ Value TextFiles::scan(const std::string &relative,int64_t depth,int64_t limit,co
        !GetFileInformationByHandleEx(handle,FileStandardInfo,&standard,sizeof(standard)))ioError(GetLastError());
     file_scan::append(entries,scanInfo(relative,basic.FileAttributes,standard.EndOfFile.QuadPart,basic.LastWriteTime.QuadPart),limit);
   } else {
-    auto subdir=relative=="."?
-      Descriptor(ReOpenFile(base.get(),FILE_LIST_DIRECTORY|FILE_TRAVERSE|SYNCHRONIZE,
-        FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,FILE_FLAG_BACKUP_SEMANTICS)):
-      openRelative(base.get(),parts.back(),FILE_LIST_DIRECTORY|FILE_TRAVERSE,FILE_OPEN,FILE_DIRECTORY_FILE);
-    if(subdir.get()==INVALID_HANDLE_VALUE)ioError(GetLastError());
+    // An empty NT relative name opens the pinned directory itself with an
+    // independent scan cursor. ReOpenFile can deny access for directories.
+    auto subdir=openRelative(base.get(),relative=="."?"":parts.back(),
+                             FILE_LIST_DIRECTORY|FILE_TRAVERSE,FILE_OPEN,FILE_DIRECTORY_FILE);
     kind(subdir.get(),true);
     scanDirectory(subdir.get(),relative=="."?"":relative,depth,limit,entries,poll);
   }
