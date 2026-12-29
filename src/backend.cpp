@@ -15,6 +15,7 @@
 #include "nex/native_images.h"
 #include "nex/native_file.h"
 #include "nex/native_toolchain.h"
+#include "standalone.h"
 #include "nex/incremental.h"
 #include "nex/operations.h"
 #include "llvm/IR/LLVMContext.h"
@@ -4951,12 +4952,20 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
   for(const auto &entry:options.libraryExports){auto more=reachable(p,entry);names.insert(more.begin(),more.end());}
   auto callableTargets=nativeFunctionBridges(p,names);
   if(options.projectLibraryABI)for(const auto &name:names)if(!p.function(name).closure)callableTargets.insert(name);
+  std::string standaloneExternal;
   bool sdkDenseRuntime=false,sdkDataRuntime=false,sdkSystemRuntime=false,sdkIcuRuntime=false,sdkSqlRuntime=false;
   std::function<void(const std::vector<S>&)> inspectBlock;
   std::function<void(E)> inspect=[&](E e){
     if(!e)return;
     if(e->kind==Expr::Call){
       if(e->text.starts_with('$')){
+        // Optional SDK operations use dlopen/LoadLibrary. A successful static
+        // link alone cannot certify that these work on a clean machine.
+        if(options.standalone && (icuIntrinsicIndex(e->text)>=0 ||
+           (dataIntrinsicIndex(e->text)>=0 && e->text!="$parse_toml") ||
+           e->text.starts_with("$postgres_") || e->text.starts_with("$sql_") ||
+           e->text=="$run_process"))
+          standaloneExternal=e->text.substr(1);
         sdkDenseRuntime|=denseIntrinsicIndex(e->text)>=0;
         sdkDataRuntime|=dataIntrinsicIndex(e->text)>=0;
         sdkIcuRuntime|=icuIntrinsicIndex(e->text)>=0;
@@ -4996,9 +5005,20 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
     throw Error("E_TARGET","iOS source foreign-library loading is not configured");
   if(parallel&&!configuredABI.isMacOSX()&&!configuredABI.isOSLinux()&&!windows)
     throw Error("E_TARGET","native parallel_map requires macOS, Linux or Windows GNU/UCRT");
+  storage|=sdkSqlRuntime;
+  if(options.standalone){
+    if(options.profile!="release"||objectArchive||options.testEntry||options.projectLibraryABI||
+       options.taskDebug||options.functionsOnly||!options.libraries.empty()||
+       !(driverABI.isMacOSX()||driverABI.isOSLinux()||windows))
+      throw Error("E_OPTION","--standalone requires a final release executable for macOS, Linux or Windows");
+    if(foreign||!standaloneExternal.empty())
+      throw Error("E_STANDALONE","--standalone cannot bundle external runtime dependencies for "+
+                  (foreign?std::string("foreign calls"):standaloneExternal));
+  }
   if(storage&&(toolchain.sqliteInclude.empty()||toolchain.sqliteLibrary.empty()))throw Error("E_TARGET_LIBRARY","target storage requires sqlite include/library paths in --toolchain FILE; host libraries cannot be used for another architecture");
   if(server&&(toolchain.opensslInclude.empty()||toolchain.opensslSSL.empty()||toolchain.opensslCrypto.empty()))throw Error("E_TARGET_LIBRARY","target server requires openssl include/ssl/crypto paths in --toolchain FILE");
   if(foreign&&(toolchain.opensslInclude.empty()||toolchain.opensslCrypto.empty()))throw Error("E_TARGET_LIBRARY","foreign calls require target OpenSSL Crypto include/library paths");
+  if(options.standalone)selectStandaloneLibraries(toolchain,options,storage,server);
   bool profiling=options.profile=="profile";
   const bool managedCells=p.sourceLanguage==SourceLanguage::References030&&(options.managedTaskABI||usesManagedReferences(p,names)||usesOwnerThreadTasks(p,names));
   std::vector<std::string> components={"runtime.cpp"},headers={"nex_clocks.h","nex_sdk_console.h","nex_sdk_float.h","nex_nms.h","nex_value.h","nex_value_owner.h","nex_bytes.h","nex_file_resource.h","nex_resource.h","nex_external_resource.h","nex_resource_executor.h","nex_resource_region.h","nex_error.h","nex_float.h","nex_host.h","nex_source_error.h","nex_io.h","nex_platform.h","nex_profile.h","third_party/dragonbox/dragonbox.h","third_party/dragonbox/manifest.json","third_party/dragonbox/LICENSE-Apache2-LLVM"};
@@ -5030,7 +5050,6 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
     if(options.taskDebug){components.push_back("nex_task_debug.cpp");headers.insert(headers.end(),{"nex_task_debug.h","nex_task_debug_site.h"});}
   }
   if(wire){components.insert(components.end(),{"nex_json.cpp","wire_runtime.cpp"});headers.insert(headers.end(),{"nex_json.h","third_party/json.hpp"});}
-  storage|=sdkSqlRuntime;
   if(sdkSqlRuntime){
     components.insert(components.end(),{"sdk_sql.cpp","nex_external_resource.cpp","nex_resource_region.cpp","nex_resource_executor.cpp"});
     headers.insert(headers.end(),{"nex_sdk_sql.h","nex_sdk_library.h","nex_task_external.h","nex_task_protocol.h"});
@@ -5074,6 +5093,7 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
   if(sdkDataRuntime)license("toml++ 3.4.0","tomlplusplus/LICENSE");
   if(wire||sdkDataRuntime)license("nlohmann/json 3.12.0", "JSON-LICENSE.MIT");
   if(server)license("cpp-httplib 0.61.0", "HTTPLIB-LICENSE");
+  if(options.standalone&&server)license("OpenSSL (Apache-2.0)", "OPENSSL-LICENSE.txt");
   if(profiling){
     license("Tracy 0.14.1 (client and embedded dependencies)","TRACY-NOTICES.txt");
     auto manifest=readFile(resourceFile("runtime/third_party/tracy/manifest.json"));runtimeFiles["third_party/tracy/manifest.json"]=manifest;
@@ -5098,6 +5118,7 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
   if(!options.foreignCatalogue.empty()&&(!foreign||options.libraryEntry||options.foreignCatalogue!="../foreign/host.json"))
     throw Error("E_PACKAGE","invalid packaged foreign catalogue build configuration");
   std::string runtimeIdentity=options.foreignCatalogue+":files="+std::to_string(files)+":parallel="+std::to_string(parallel)+":tasks="+std::to_string(tasks)+":managed_tasks="+std::to_string(managedTasks)+":task_debug="+std::to_string(options.taskDebug);for(const auto &[file,source]:runtimeFiles)runtimeIdentity+=file+source;
+  if(options.standalone)runtimeIdentity+=":standalone/1";
   std::string windowsResources,windowsResourceConverter;
   if(windows&&!options.libraryEntry&&!options.deferredLink){
 #ifdef _WIN32
@@ -5211,6 +5232,8 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
   // profiling/debug builds and cross compilation retain their selected settings.
   const auto lto=environment("NEX_NATIVE_LTO");
   const auto pgo=environment("NEX_NATIVE_PGO");
+  if(options.standalone&&pgo=="generate")
+    throw Error("E_OPTION","--standalone cannot generate external profiling data");
   const auto cpu=environment("NEX_NATIVE_CPU");
   const auto level=environment("NEX_NATIVE_OPT");
   const bool tuned=!lto.empty() || !pgo.empty() || !cpu.empty() || !level.empty();
@@ -5275,7 +5298,7 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
   if(taskProviders&&profiling)for(size_t i=0;i<libraryInputs.size();++i){auto &input=*libraryInputs[i].getAsObject();auto prefix=folder/"libraries"/std::to_string(i);input["path"]=prefix.string()+".a";input["task_provider_path"]=prefix.string()+".task-provider.json";input["task_profile_catalog_path"]=prefix.string()+".task-profile-catalog.json";}
   if(taskProviders&&options.taskDebug)for(size_t i=0;i<libraryInputs.size();++i){auto &input=*libraryInputs[i].getAsObject();auto prefix=folder/"libraries"/std::to_string(i);input["path"]=prefix.string()+".a";input["task_provider_path"]=prefix.string()+".task-provider.json";input["task_debug_catalog_path"]=prefix.string()+".task-debug-catalog.json";input["task_debug_sources_path"]=prefix.string()+".task-debug-sources.json";}
   auto plan=std::move(checkedPlan);
-  BuildResult result{(folder/(options.deferredLink?"objects.a":options.libraryEntry?"libnex.a":windows?"app.exe":"app")).string(),(folder/"program.mlir").string(),(folder/"program.ll").string(),key,false,notices.empty()?"":(folder/"THIRD_PARTY_NOTICES.txt").string(),(folder/"compilation.json").string(),0,0,target,compilerTarget,toolchain.hostCompatible,0,0,false,{},{}};
+  BuildResult result{(folder/(options.deferredLink?"objects.a":options.libraryEntry?"libnex.a":windows?"app.exe":"app")).string(),(folder/"program.mlir").string(),(folder/"program.ll").string(),key,false,(options.standalone||notices.empty())?"":(folder/"THIRD_PARTY_NOTICES.txt").string(),(folder/"compilation.json").string(),0,0,target,compilerTarget,toolchain.hostCompatible,0,0,false,{},{}};
   result.profileCatalog=std::move(pendingProfileCatalog);result.debugCatalog=std::move(pendingDebugCatalog);result.debugSources=std::move(pendingDebugSources);result.debugSourceBundles=std::move(pendingDebugBundles);
   result.foreignCalls=foreign;
   result.parallelCalls=parallel;
@@ -5321,6 +5344,7 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
     {"position_independent",options.positionIndependent},{"parallel_call_scopes",parallel||options.projectLibraryABI||tasks},{"task_continuations",tasks},{"task_profiling",tasks&&profiling},{"task_debug",options.taskDebug},{"task_debug_metadata_hash",taskDebugHash},{"task_debug_abi",options.taskDebug?int64_t(taskProviders?nexrt::taskDebugProviderCatalogABI:nexrt::taskDebugCatalogABI):0},{"task_limits",taskLimitsJSON(options.taskLimits,tasks)},{"task_file_reads",taskFileReads},{"task_file_writes",taskFileWrites},{"task_execution_abi",tasks?taskExecutionABI:0},{"toolchain_fingerprint",toolchainFingerprint},{"compiler",compiler},{"compiler_identity",identity.output},{"compiler_target",compilerTarget},{"data_layout",dataLayout},{"profile",options.profile},{"target",target},{"host",host},{"host_compatible",toolchain.hostCompatible},{"toolchain_inputs",toolchain.identity},
     {"sdkroot",environment("SDKROOT")},{"deployment",environment("MACOSX_DEPLOYMENT_TARGET")}},false);
   if(tuned)nativeSeed+=tuning;
+  if(options.standalone)nativeSeed+=":standalone/1";
   std::string coreABI;for(const auto &file:{"runtime.cpp","nex_clocks.h","nex_sdk_console.h","nex_sdk_float.h","nex_nms.h","nex_host.h","nex_source_error.h","nex_value.h","nex_value_owner.h","nex_bytes.h","nex_file_resource.h","nex_resource.h","nex_external_resource.h","nex_resource_executor.h","nex_resource_region.h","nex_error.h","nex_float.h","nex_io.h","nex_platform.h","nex_profile.h"})coreABI+=file+hash(runtimeFiles.at(file));
   // Contracts028 is an independently versioned source cohort, even though
   // its lowered checks reuse the typed source/task ABI7 packet representation.
@@ -5632,7 +5656,7 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
       if(!std::filesystem::is_regular_file(unit.path)||readFile(unit.path)!=unit.source||!std::filesystem::is_regular_file(mirror)||readFile(mirror.string())!=unit.source)return false;
     }
     if(snapshot.units.empty()&&(!std::filesystem::is_regular_file(snapshot.path)||readFile(snapshot.path)!=snapshot.source))return false;
-    if(!objectArchive&&driverABI.isOSDarwin()){
+    if(!objectArchive&&!options.standalone&&driverABI.isOSDarwin()){
       auto symbols=result.executable+".dSYM/Contents/Resources/DWARF/app";auto marker=folder/"debug-symbols.complete";
       if(!std::filesystem::is_regular_file(symbols)||!std::filesystem::is_regular_file(marker)||readFile(marker.string())!=hash(readFile(symbols))+"\n")return false;
     }
@@ -5688,6 +5712,10 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
       (ltoOutput/(lto=="thin"?"":"linked.o")).string()});
   }
   auto link=toolchain.driver;llvm::json::Array compiledUnits;
+  if(options.standalone){
+    compileTuning.push_back("-g0");
+    compileTuning.push_back("-ffile-prefix-map="+runtimeProjection.string()+"=runtime");
+  }
   link.insert(link.end(),linkTuning.begin(),linkTuning.end());
   for(size_t i=0;i<plan.units.size();++i){
     const auto &unit=plan.units[i];auto &artifact=unitArtifacts[i];
@@ -5763,6 +5791,10 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
     std::filesystem::create_directories(destination.parent_path());
     auto runtimeFlags=[&](std::vector<std::string> arguments){
       arguments.insert(arguments.end(),compileTuning.begin(),compileTuning.end());
+      if(options.standalone){
+        arguments.push_back("-DNEX_STANDALONE");
+        if(!sharedRuntime.empty())arguments.push_back("-ffile-prefix-map="+compileProjection.string()+"=runtime");
+      }
       if(foreign){
         if(!windows)arguments.insert(arguments.end(),{"-I",toolchain.opensslInclude});
         arguments.insert(arguments.end(),{"-pthread","-DNEX_FOREIGN_ENABLED"});
@@ -5837,7 +5869,13 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
     auto identity=json(llvm::json::Object{{"schema","nex.native-application/1"},{"toolchain",NEX_VERSION},{"language",programLanguage(p)},
       {"revision",revision(p)},{"source_hash",hash(json(sourceBundle(p),false))},{"build_key",key},{"compiler_build",NEX_BUILD_ID},{"task_limits",taskLimitsJSON(options.taskLimits,tasks)},{"task_file_reads",taskFileReads},{"task_file_writes",taskFileWrites},{"task_execution_abi",tasks?taskExecutionABI:0}},false);
     auto source=(folder/"application-identity.cpp").string(),object=(folder/"application-identity.o").string();
-    writeFile(source,"extern \"C\" const char *nex_application_identity()noexcept{return "+json(identity,false)+";}\n");
+    std::string code="extern \"C\" const char *nex_application_identity()noexcept{return "+json(identity,false)+";}\n";
+    if(options.standalone){
+      code+="extern \"C\" const char nex_embedded_notices[]="+
+            json("BEGIN NEX THIRD PARTY NOTICES\n"+notices+"END NEX THIRD PARTY NOTICES\n",false)+";\n";
+      link.push_back(driverABI.isMacOSX()?"-Wl,-u,_nex_embedded_notices":"-Wl,-u,nex_embedded_notices");
+    }
+    writeFile(source,code);
     if(executeNativeBuildTool(command({"-std=c++20","-c",source,"-o",object,optimization}))!=0)throw Error("E_LINK","application identity compilation failed");link.push_back(object);
   }
   if(profiling&&!options.codeOnlyLibrary&&!options.deferredLink){
@@ -5900,21 +5938,28 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
     // A Clang distribution need not request an ELF build ID by default.
     if(driverABI.isOSLinux())link.push_back("-Wl,--build-id=sha1");
     if(storage)link.push_back(toolchain.sqliteLibrary);
-    if(driverABI.isOSDarwin()||driverABI.isOSLinux()) {
+    if(options.standalone){
+      if(driverABI.isMacOSX())link.push_back("-Wl,-S,-x,-dead_strip");
+      else{
+        if(driverABI.isOSLinux())link.insert(link.end(),{"-static","-pthread","-ldl","-lm"});
+        link.push_back("-Wl,-s");
+      }
+    }else if(driverABI.isOSDarwin()||driverABI.isOSLinux()) {
       // Select configured dynamic dependencies at execution time as well as
       // link time. Separate arguments keep commas/Unicode literal.
       for(const auto &path:nativeRuntimeSearchPaths(toolchain,storage,foreign,server)){
         link.insert(link.end(),{"-Xlinker","-rpath","-Xlinker",path});
       }
     }
-    link.insert(link.end(),{"-o",linkOutput,"-g"});
+    link.insert(link.end(),{"-o",linkOutput,options.standalone?"-g0":"-g"});
   }
   if(executeNativeBuildTool(link)!=0)throw Error("E_LINK","native linker failed; intermediate files retained at "+folder.string()+(linkStage.empty()?"":"; link output at "+linkStage.string()));
   if(!linkStage.empty()){
     try{copyFile(linkOutput,result.executable,true);std::filesystem::remove_all(linkStage);}
     catch(const Error &e){throw Error(e.code,e.message+"; link output retained at "+linkStage.string(),e.span);}
   }
-  if(!objectArchive&&driverABI.isOSDarwin()) {
+  if(options.standalone)verifyStandalone(result.executable,toolchain,p.path,notices);
+  if(!objectArchive&&!options.standalone&&driverABI.isOSDarwin()) {
     auto dsym=toolchain.debugPackager;
     if(executeNativeBuildTool({dsym,result.executable,"-o",result.executable+".dSYM"})!=0)throw Error("E_DEBUG","debug-symbol packaging failed");
     writeFile((folder/"debug-symbols.complete").string(),hash(readFile(result.executable+".dSYM/Contents/Resources/DWARF/app"))+"\n");
@@ -5935,7 +5980,11 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
   if(taskProviders){abiRecord["task_provider"]=nativeTaskProviderJSON(result.taskProvider);abiRecord["task_provider_hash"]=result.taskProviderDigest;}
   writeFile((folder/"library-abi.json").string(),json(llvm::json::Value(std::move(abiRecord)))+"\n");
   auto buildRecord=llvm::json::Object{{"schema","nex.build/1"},{"task_limits",taskLimitsJSON(options.taskLimits,tasks)},{"task_file_reads",taskFileReads},{"task_file_writes",taskFileWrites},{"task_execution_abi",tasks?taskExecutionABI:0},{"task_debug",options.taskDebug},{"task_debug_metadata_hash",taskDebugHash},{"task_limits_specified",options.taskLimitsSpecified},{"revision",revision(p)},{"key",key},{"compiler_build",NEX_BUILD_ID},{"profile",options.profile},{"target",target},{"host",host},{"host_compatible",toolchain.hostCompatible},{"toolchain_inputs",toolchain.identity},{"compiler_target",compilerTarget},{"data_layout",dataLayout},{"linker",toolchain.linker},{"kind",options.deferredLink?"object_archive":server?"http_server":options.libraryEntry?"static_library":"executable"},{"final_kind",server?"http_server":options.libraryEntry?"static_library":"executable"},{"position_independent",options.positionIndependent},{"deferred_link",options.deferredLink},{"entry",options.entry},{"foreign_catalogue",options.foreignCatalogue},{"compiler",compiler},{"compiler_identity",identity.output},{"llvm",LLVM_VERSION_STRING},{"source_projection",snapshot.path},{"runtime_source_projection",runtimeProjection.string()},{"toolchain_fingerprint",toolchainFingerprint},{"runtime_components",std::move(runtimeComponents)},{"runtime_inputs",std::move(runtimeInputs)},{"runtime_requirements",llvm::json::Object{{"wire",wire},{"storage",storage},{"files",files},{"foreign",foreign},{"profiling",profiling},{"parallel",parallel},{"tasks",tasks},{"task_file_reads",taskFileReads},{"task_file_writes",taskFileWrites},{"task_execution_abi",tasks?taskExecutionABI:0},{"task_debug",options.taskDebug}}},{"notices",result.notices},{"compilation",result.compilation},{"compiled_modules",result.compiledModules},{"reused_modules",result.reusedModules},{"completion_schema",taskProviders?"nex.native-completion/4":"nex.native-completion/2"},{"completion_inputs",llvm::json::Array(completionInputs)}};
-  buildRecord["static_link_inputs"]=nativeStaticLinkInputs(toolchain,!options.deferredLink&&storage,!options.deferredLink&&foreign,!options.deferredLink&&server);
+  buildRecord["static_link_inputs"]=nativeStaticLinkInputs(toolchain,!options.deferredLink&&storage,!options.deferredLink&&foreign,!options.deferredLink&&server,options.standalone);
+  if(options.standalone){
+    buildRecord["standalone"]=true;
+    buildRecord["notices_embedded"]=true;
+  }
   if(tuned)buildRecord["native_tuning"]=std::move(*llvm::json::parse(tuning));
   buildRecord["numeric_application"]=numericApplication;
   buildRecord["scoped_numeric_functions"]=int64_t(scoped.arithmetic.size());

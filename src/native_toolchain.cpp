@@ -266,8 +266,8 @@ NativeToolchain configureNative(const BuildOptions &options) {
     {"windows_runtime",result.windowsRuntime},{"windows_notices",result.windowsNotices},{"windows_notices_hash",result.windowsNotices.empty()?"":hash(readFile(result.windowsNotices))}},false);
   return result;
 }
-llvm::json::Array nativeStaticLinkInputs(const NativeToolchain &tools,bool storage,bool foreign,bool server){
-  llvm::json::Array result;if(!llvm::Triple(tools.target).isOSWindows())return result;
+llvm::json::Array nativeStaticLinkInputs(const NativeToolchain &tools,bool storage,bool foreign,bool server,bool standalone){
+  llvm::json::Array result;if(!standalone&&!llvm::Triple(tools.target).isOSWindows())return result;
   std::set<std::filesystem::path> paths;
   if(storage)paths.insert(tools.sqliteLibrary);
   if(foreign||server)paths.insert(tools.opensslCrypto);

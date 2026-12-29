@@ -158,6 +158,8 @@
     "native_request_resources": ["extended", "platform"],
     "native_runtime_loader": ["extended", "platform"],
     "native_runtime_paths": ["extended", "platform"],
+    "native_standalone": ["extended", "platform", "sdk"],
+    "native_standalone_server": ["extended", "platform", "sdk"],
     "native_sites_runtime": ["extended", "platform"],
     "native_staging": ["extended", "platform", "scale"],
     "native_targets": ["extended", "browser", "platform"],

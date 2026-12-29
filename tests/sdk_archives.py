@@ -253,6 +253,34 @@ class LinuxLinkLibraries(unittest.TestCase):
         self.assertEqual({source for source, _ in self.bundle.host_images(resources)}, expected)
         self.assertEqual(len(self.bundle.origins), 3)
 
+    def test_standalone_archives_and_headers_survive_relocation(self):
+        prefix = self.inputs / 'portable ssl'
+        (prefix / 'lib').mkdir(parents=True)
+        (prefix / 'include/openssl').mkdir(parents=True)
+        (prefix / 'include/openssl/ssl.h').write_text('/* standalone header */')
+        shared = self.inputs / 'libsqlite3.so.0'
+        shared.write_bytes(b'ordinary runtime')
+        archives = [self.inputs / 'libsqlite3.a', prefix / 'lib/libssl.a', prefix / 'lib/libcrypto.a']
+        for archive in archives:
+            self.run_command([self.archiver, 'crs', archive, self.object])
+        doctor = dict(standalone_openssl_root=str(prefix), native_archiver=self.archiver,
+                      native_sqlite_library=str(shared))
+        self.bundle.copy_standalone_libraries(doctor)
+        for relative in ('host/libsqlite3.a', 'standalone/lib/libcrypto.a', 'standalone/lib/libssl.a',
+                         'standalone/include/openssl/ssl.h'):
+            filename = 'lib/nex/' + relative
+            copied = self.output / filename
+            self.assertEqual(self.bundle.origins[filename]['source_sha256'],
+                             hashlib.sha256(copied.read_bytes()).hexdigest())
+        shutil.rmtree(self.inputs)
+        moved = self.root / 'relocated'
+        self.output.rename(moved)
+        self.assertEqual((moved / 'lib/nex/standalone/include/openssl/ssl.h').read_text(),
+                         '/* standalone header */')
+        for archive in archives:
+            folder = 'host' if archive.parent == self.inputs else 'standalone/lib'
+            self.run_command([self.archiver, 't', moved / 'lib/nex' / folder / archive.name])
+
     def test_regular_archive_links_after_original_objects_and_archive_are_deleted(self):
         original = self.inputs/'libanswer.a'
         self.run_command([self.archiver,'crs',original,self.object])

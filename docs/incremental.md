@@ -1,5 +1,7 @@
 # Native compilation and toolchains
 
+[Build a single executable](standalone.md) with `nex build --standalone`.
+
 This cache design dates to language 0.18. The native compiler produces a separate object
 for each reachable concrete function, including lifted closures and generic
 specializations. It can

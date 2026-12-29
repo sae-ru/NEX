@@ -155,6 +155,8 @@ struct BuildOptions {
   // Propagated across a checked connected provider cohort, including pure
   // images. Every continuation then borrows the application's030 heap.
   bool managedTaskABI=false;
+  // Release application only. Keep ordinary, debuggable link products separate.
+  bool standalone=false;
 };
 NativeTaskLinkageMode effectiveNativeTaskLinkage(const BuildOptions &);
 struct BuildResult {

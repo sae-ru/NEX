@@ -16,6 +16,7 @@
 #include "nex/editor.h"
 #include "nex/native_diagnostics.h"
 #include "nex/native_toolchain.h"
+#include "standalone.h"
 #include "nex/project.h"
 #include "nex/project_build.h"
 #include "nex/graph_snapshot.h"
@@ -340,6 +341,10 @@ int run(const Options &o) {
     if(o.has("--json"))print(std::move(help));else std::cout<<cliHelpText(help);
     return 0;
   }
+  if(o.has("--standalone")&&(o.command!="build"||o.has("--library")||
+     o.get("--profile","release")!="release"||o.get("--target")=="wasm"||
+     o.get("--target")=="web"||o.has("--interpreter-only")||!o.get("--foreign").empty()))
+    throw Error("E_OPTION","--standalone requires a native or server executable built with the release profile");
   if(o.command=="complete"||o.command=="completion"){
     if(!o.positional.empty()||std::any_of(o.flags.begin(),o.flags.end(),[](const auto &flag){return flag!="--json";})||
        std::any_of(o.values.begin(),o.values.end(),[&](const auto &item){return o.command!="completion"||item.first!="--kind";}))
@@ -866,7 +871,7 @@ int run(const Options &o) {
     BuildOptions nativeOptions;nativeOptions.toolchain=o.get("--toolchain");
     auto runtime=resourceFile("runtime/runtime.cpp");auto native=configureNative(nativeOptions);
     auto selected=programLanguage(projectBuildLanguage(projectRoot(fs::current_path()).string()));
-    print(llvm::json::Object{{"schema","nex.doctor/1"},{"version",NEX_VERSION},{"language",languageVersion},{"project_language",selected},{"llvm",LLVM_VERSION_STRING},{"host",llvm::sys::getDefaultTargetTriple()},{"cpu",llvm::sys::getHostCPUName().str()},{"native_compiler",native.compiler},{"wasm_linker",native.wasmLinker},{"wasm_compiler",configureWasm().compiler},{"native_archiver",native.archiver},{"native_debug_packager",native.debugPackager},{"native_linker",native.linker},{"native_sysroot",native.sysroot},{"native_windows_runtime",native.windowsRuntime},{"native_windows_notices",native.windowsNotices},{"sdk_manifest",native.sdkManifest},{"native_sqlite_include",native.sqliteInclude},{"native_sqlite_library",native.sqliteLibrary},{"native_openssl_include",native.opensslInclude},{"native_openssl_ssl",native.opensslSSL},{"native_openssl_crypto",native.opensslCrypto},{"runtime",runtime},{"runtime_available",fs::exists(runtime)},{"verifier","Z3"},{"verifier_version",verifierVersion()}});return 0;
+    print(llvm::json::Object{{"schema","nex.doctor/1"},{"version",NEX_VERSION},{"language",languageVersion},{"project_language",selected},{"llvm",LLVM_VERSION_STRING},{"host",llvm::sys::getDefaultTargetTriple()},{"cpu",llvm::sys::getHostCPUName().str()},{"native_compiler",native.compiler},{"wasm_linker",native.wasmLinker},{"wasm_compiler",configureWasm().compiler},{"native_archiver",native.archiver},{"native_debug_packager",native.debugPackager},{"native_linker",native.linker},{"native_sysroot",native.sysroot},{"native_windows_runtime",native.windowsRuntime},{"native_windows_notices",native.windowsNotices},{"sdk_manifest",native.sdkManifest},{"native_sqlite_include",native.sqliteInclude},{"native_sqlite_library",native.sqliteLibrary},{"native_openssl_include",native.opensslInclude},{"native_openssl_ssl",native.opensslSSL},{"native_openssl_crypto",native.opensslCrypto},{"standalone_openssl_root",o.get("--toolchain").empty()?standaloneOpenSSLRoot(native):""},{"runtime",runtime},{"runtime_available",fs::exists(runtime)},{"verifier","Z3"},{"verifier_version",verifierVersion()}});return 0;
   }
   if(o.command=="init") {
     fs::path root=fs::absolute(o.positional.empty()?".":o.positional[0]);
@@ -1337,6 +1342,8 @@ int run(const Options &o) {
   std::vector<std::string> foreignArguments;if(!o.get("--foreign").empty()){foreignArguments={o.get("--target")=="server"?"--foreign":"--nex-foreign",fs::absolute(o.get("--foreign")).string()};}
   auto executionArguments=[&](const std::string &executable){std::vector<std::string> result{executable};result.insert(result.end(),foreignArguments.begin(),foreignArguments.end());return result;};
   BuildOptions buildOptions{o.get("--profile",o.command=="package"?"release":"debug"),o.get("--target"),o.get("--entry",o.get("--target")=="server"?"handle":"main"),false,o.has("--library"),o.get("--toolchain")};
+  buildOptions.standalone=o.has("--standalone");
+  if(buildOptions.standalone)buildOptions.profile="release";
   buildOptions.taskLimits=taskLimits;buildOptions.taskLimitsSpecified=taskLimitsSpecified;
   if(o.command=="debug"&&taskLimitsSpecified&&!usesTaskEffects(p,buildOptions.entry))throw Error("E_OPTION","task limits require an entry with the task effect",p.function(buildOptions.entry).span);
   auto supervisorTimeout=[&](const nexrt::TaskExecutionLimits &limits){
@@ -1512,7 +1519,12 @@ int run(const Options &o) {
   auto output=o.get("--output");if(!output.empty()){copyFile(result.executable,output,true);if(!buildOptions.libraryEntry)fs::permissions(output,fs::perms::owner_exec|fs::perms::group_exec|fs::perms::others_exec,fs::perm_options::add);}
   auto notices=result.notices;
   if(!output.empty()&&!notices.empty()){notices=fs::absolute(output).string()+".THIRD_PARTY_NOTICES.txt";copyFile(result.notices,notices,true);}
-  if(o.has("--json")){llvm::json::Object observed{{"ok",true},{"executable",output.empty()?result.executable:fs::absolute(output).string()},{"kind",buildOptions.target=="server"?"http_server":buildOptions.libraryEntry?"static_library":"executable"},{"cached",result.cached},{"target",result.target},{"compiler_target",result.compilerTarget},{"host_compatible",result.hostCompatible},{"revision",revision(p)},{"build_key",result.key},{"mlir",result.mlir},{"llvm",result.llvm},{"notices",notices},{"metadata",(fs::path(result.executable).parent_path()/"build.json").string()},{"debug_manifest",(fs::path(result.executable).parent_path()/"debug.json").string()},{"compilation",result.compilation},{"compiled_modules",result.compiledModules},{"reused_modules",result.reusedModules},{ "compiled_functions",result.compiledFunctions},{"reused_functions",result.reusedFunctions}};if(!buildOptions.libraryEntry){auto bytes=readFile((output.empty()?fs::path(result.executable):fs::absolute(output)).string());observed["binary_sha256"]=llvm::toHex(llvm::SHA256::hash(llvm::arrayRefFromStringRef(bytes)),true);}if(!result.nativeEntryABI.empty()){auto abi=llvm::json::parse(result.nativeEntryABI);if(!abi)throw Error("E_NATIVE_ABI","invalid native entry ABI record");observed["native_entry_abi"]=std::move(*abi);}if(usesTaskEffects(p,buildOptions.entry))observed["task_limits"]=taskLimitsJSON(taskLimits);print(std::move(observed));}
+  if(o.has("--json")){llvm::json::Object observed{{"ok",true},{"executable",output.empty()?result.executable:fs::absolute(output).string()},{"kind",buildOptions.target=="server"?"http_server":buildOptions.libraryEntry?"static_library":"executable"},{"cached",result.cached},{"target",result.target},{"compiler_target",result.compilerTarget},{"host_compatible",result.hostCompatible},{"revision",revision(p)},{"build_key",result.key},{"mlir",result.mlir},{"llvm",result.llvm},{"notices",notices},{"metadata",(fs::path(result.executable).parent_path()/"build.json").string()},{"debug_manifest",(fs::path(result.executable).parent_path()/"debug.json").string()},{"compilation",result.compilation},{"compiled_modules",result.compiledModules},{"reused_modules",result.reusedModules},{ "compiled_functions",result.compiledFunctions},{"reused_functions",result.reusedFunctions}};
+    if(buildOptions.standalone){
+      observed["standalone"]=true;
+      observed["notices_embedded"]=true;
+    }
+    if(!buildOptions.libraryEntry){auto bytes=readFile((output.empty()?fs::path(result.executable):fs::absolute(output)).string());observed["binary_sha256"]=llvm::toHex(llvm::SHA256::hash(llvm::arrayRefFromStringRef(bytes)),true);}if(!result.nativeEntryABI.empty()){auto abi=llvm::json::parse(result.nativeEntryABI);if(!abi)throw Error("E_NATIVE_ABI","invalid native entry ABI record");observed["native_entry_abi"]=std::move(*abi);}if(usesTaskEffects(p,buildOptions.entry))observed["task_limits"]=taskLimitsJSON(taskLimits);print(std::move(observed));}
   else std::cout<<(result.cached?"Cached ":"Built ")<<(output.empty()?result.executable:output)<<'\n';return 0;
 }
 }

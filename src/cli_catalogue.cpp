@@ -140,6 +140,7 @@ const std::vector<CliOption> &cliOptions(){
     add("--show-values","","Include bounded assertion values in test JSON. May reveal application data.");
     add("--repair-context","","Include bounded function source and direct callees in a JSON test assertion failure.");
     add("--library","","Build/emit a native library entry.");
+    add("--standalone","","Build one release executable with static dependencies and embedded notices (native or server).");
     add("--dpkg-notices","","Include selected system package notices when packaging.");
     add("--task-debug","","Prepare task debugging for project plan/build/package.");
     add("--check","","Check formatting without writing; exit 1 if it differs.");
@@ -279,7 +280,7 @@ const std::vector<CliCommand> &cliCommands(){
     add("toolchain","FILE","Inspect a native toolchain configuration.","build","");
     add("check","[FILE]","Check current source and synchronize the semantic graph.","language","--revision --note --actor --strict");
     add("eval","[FILE]","Evaluate with the reference engine; preserve source stdout.","language","--revision --entry --steps --task-steps --task-timeout-ms --task-workers --foreign");
-    add("build","[FILE]","Build a native application/library or a supported adapter target.","build",native+" --output --directory --library");
+    add("build","[FILE]","Build a native application/library or a supported adapter target.","build",native+" --output --directory --library --standalone");
     add("run","[FILE] [-- PROGRAM_ARGS...]","Compile and run a native program.","build",native+" --foreign");
     add("prompt","[TASK] [--input PATH --output PATH] [-- SDK_SELECTORS...] | --from-trace FILE [--manifest FILE]","Prepare an agent task with project context and its first edit and check. Reads omitted task from stdin for ordinary tasks.","cli","--input --output --from-trace --manifest");
     add("bindgen","CONFIG.json --directory REGISTRY","Build a native package from selected C or C++ functions with Clang.","cli","--directory --output");

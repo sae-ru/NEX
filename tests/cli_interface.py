@@ -140,7 +140,7 @@ class CLI(h.ToolchainCase):
         for name in ['--profile','--entry','--output','--target','--toolchain','--task-workers']:
             self.assertTrue(options[name]['takes_value'])
         self.assertEqual(options['--output']['aliases'],['-o'])
-        for name in ['--help','--json','--quiet','--library']:
+        for name in ['--help','--json','--quiet','--library','--standalone']:
             self.assertFalse(options[name]['takes_value'])
         self.assertNotIn('--interpreter-only',options)
         test_options={x['name']:x for x in self.cli('help','test')['options']}

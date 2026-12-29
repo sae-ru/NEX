@@ -197,6 +197,38 @@ class Bundle:
             visited.remove(real)
         copy(source, destination)
 
+    def copy_standalone_libraries(self, doctor):
+        """Include regular archives alongside the normal application link inputs.
+
+        Use the normal component and notice inventory for every added file.
+        Never copy thin archive indexes that point back into the host build.
+        """
+        def copy_archive(source, target):
+            with source.open('rb') as archive:
+                if archive.read(8) != b'!<arch>\n':
+                    raise ValueError('standalone requires a regular static archive: ' + str(source))
+            run([doctor['native_archiver'], 't', source], timeout=30)
+            self.external(source, target)
+
+        prefix = doctor.get('standalone_openssl_root')
+        if prefix:
+            original = Path(prefix).resolve(strict=True)
+            dest = self.output / 'lib/nex/standalone'
+            for library in ('libssl.a', 'libcrypto.a'):
+                copy_archive(original / 'lib' / library, dest / 'lib' / library)
+            self.external_tree(original / 'include/openssl', dest / 'include/openssl')
+        for key, name in (('native_sqlite_library', 'libsqlite3.a'),
+                          ('native_openssl_ssl', 'libssl.a'),
+                          ('native_openssl_crypto', 'libcrypto.a')):
+            if prefix and key.startswith('native_openssl_'):
+                continue
+            selected = Path(doctor[key]).resolve(strict=True)
+            sibling = selected.with_name(name)
+            # Some targets ship only shared libraries. The SDK still supports
+            # ordinary builds and diagnoses a missing archive when requested.
+            if selected.suffix != '.a' and sibling.is_file():
+                copy_archive(sibling, self.output / 'lib/nex/host' / name)
+
     def image_info(self, source):
         commands = run(['/usr/bin/otool', '-l', source]).splitlines()
         rpaths, identifier = [], None
@@ -311,6 +343,7 @@ class Bundle:
         configuration['openssl'] = {'include': includes.relative_to(self.output).as_posix(),
                                     **{name: str(self.destinations[Path(doctor[field]).resolve()].relative_to(self.output))
                                        for name, field in [('ssl', 'native_openssl_ssl'), ('crypto', 'native_openssl_crypto')]}}
+        self.copy_standalone_libraries(doctor)
         self.relocate_macho()
         # Darwin can resolve a clang -> clang++ symlink before driver dispatch,
         # which makes -std=c11 fail. Keep distinct names for the signed image
@@ -748,6 +781,7 @@ class LinuxBundle(Bundle):
         configuration['openssl'] = {'include': includes.relative_to(self.output).as_posix(),
                                     **{key: str(self.destinations[Path(doctor[field]).resolve()].relative_to(self.output))
                                        for key, field in [('ssl', 'native_openssl_ssl'), ('crypto', 'native_openssl_crypto')]}}
+        self.copy_standalone_libraries(doctor)
         required_glibc, required_glibcxx = self.relocate_elf(patchelf)
         return self.finish(configuration, doctor, {
             'platform': 'linux', 'tested_build_distribution': Path('/etc/os-release').read_text(),

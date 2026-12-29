@@ -17,6 +17,16 @@ if(WIN32 AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
 endif()
 
 set(NEX_DEFAULT_TOOLCHAIN "" CACHE FILEPATH "Explicit default target toolchain for this local compiler installation")
+set(NEX_STANDALONE_OPENSSL_ROOT "" CACHE PATH "Optional portable OpenSSL prefix for standalone server links")
+if(NEX_STANDALONE_OPENSSL_ROOT)
+  foreach(part include/openssl/ssl.h lib/libssl.a lib/libcrypto.a)
+    if(NOT EXISTS "${NEX_STANDALONE_OPENSSL_ROOT}/${part}")
+      message(FATAL_ERROR "Incomplete NEX_STANDALONE_OPENSSL_ROOT: missing ${part}")
+    endif()
+  endforeach()
+  set_property(SOURCE src/standalone.cpp APPEND PROPERTY COMPILE_DEFINITIONS
+    NEX_STANDALONE_OPENSSL_ROOT="${NEX_STANDALONE_OPENSSL_ROOT}")
+endif()
 # Source package fixtures must receive explicit provenance for private native
 # dependencies, including the early private project-protocol fixture below.
 set(NEX_PACKAGE_NOTICES_FILE "" CACHE FILEPATH "Operator-selected native dependency notices for source package tests")
@@ -211,7 +221,7 @@ if(WIN32)
 endif()
 target_compile_definitions(nex_frontend PRIVATE NEX_RESOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_options(nex_frontend PRIVATE -Wall -Wextra -Wpedantic)
-add_library(nex_native_backend STATIC src/backend.cpp src/private_task_modules.cpp src/native_toolchain.cpp
+add_library(nex_native_backend STATIC src/backend.cpp src/private_task_modules.cpp src/native_toolchain.cpp src/standalone.cpp
   src/native_image_identity.cpp src/incremental.cpp src/task_debug_manifest.cpp src/native_runtime_paths.cpp)
 target_link_libraries(nex_native_backend PUBLIC nex_frontend MLIR)
 if(WIN32)

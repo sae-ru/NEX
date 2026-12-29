@@ -78,6 +78,8 @@ For subscriptions, background jobs and a browser behind Apache, see
 
 ## Build and launch
 
+For a single executable use `nex build examples/server/main.nex --target server --standalone -o dist/backend` with an empty `dist` directory. [Static libraries and deployment inputs](standalone.md)
+
 ```sh
 ./build/nex token --user alice --auth /private/tmp/nex-auth.json --json
 ./build/nex build examples/server/main.nex --target server --profile release --json

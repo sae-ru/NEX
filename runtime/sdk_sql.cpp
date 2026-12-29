@@ -311,7 +311,10 @@ std::string explicitLibpq(){
   return path;
 }
 struct PostgresDriver {
-#ifdef _WIN32
+#if defined(NEX_STANDALONE)
+  // Only SQLite operations are reachable in a standalone executable.
+  SdkLibrary library{{}};
+#elif defined(_WIN32)
   SdkLibrary library{{"libpq.dll"},explicitLibpq()};
 #elif defined(__APPLE__)
   SdkLibrary library{{"libpq.5.dylib","/opt/homebrew/opt/libpq/lib/libpq.5.dylib","/opt/local/lib/postgresql16/libpq.5.dylib","libpq.dylib"},explicitLibpq()};

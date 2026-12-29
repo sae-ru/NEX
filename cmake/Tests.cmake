@@ -1944,6 +1944,16 @@ set_tests_properties(fmt_width PROPERTIES TIMEOUT 120)
 add_test(NAME cli_interface COMMAND ${Python3_EXECUTABLE} -B
   ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_interface.py $<TARGET_FILE:nex>)
 set_tests_properties(cli_interface PROPERTIES TIMEOUT 240)
+add_test(NAME native_standalone COMMAND ${Python3_EXECUTABLE} -B
+  ${CMAKE_CURRENT_SOURCE_DIR}/tests/standalone.py $<TARGET_FILE:nex>)
+set_tests_properties(native_standalone PROPERTIES TIMEOUT 420)
+# A stock Homebrew OpenSSL archive embeds Cellar and configuration paths.
+# Exercise the full TLS export when the portable prefix is selected on macOS.
+if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux" OR (APPLE AND NEX_STANDALONE_OPENSSL_ROOT))
+  add_test(NAME native_standalone_server COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/standalone.py $<TARGET_FILE:nex> --server StandaloneServer)
+  set_tests_properties(native_standalone_server PROPERTIES TIMEOUT 480)
+endif()
 add_test(NAME list_construction COMMAND ${Python3_EXECUTABLE} -B
   ${CMAKE_CURRENT_SOURCE_DIR}/tests/list_construction.py $<TARGET_FILE:nex>)
 set_tests_properties(list_construction PROPERTIES TIMEOUT 600)

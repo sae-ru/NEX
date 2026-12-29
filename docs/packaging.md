@@ -1,5 +1,7 @@
 # Native application packages
 
+For a single native file with embedded notices see [standalone builds](standalone.md).
+
 ```sh
 nex package main.nex --directory /new/my-app --json
 nex package server.nex --target server --directory /new/my-server --json

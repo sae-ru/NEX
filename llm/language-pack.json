@@ -57,6 +57,7 @@
       "native_debug_session",
       "native_entry_abi",
       "native_runtime_search",
+      "native_standalone",
       "native_tool_arguments",
       "opencl_codegen",
       "patch_entities",
@@ -186,6 +187,14 @@
     "task_error_mailbox_message_bytes": 4096,
     "foreign_raise_trap_contract_unchanged": true,
     "guide": "docs/native-diagnostics.md"
+  },
+  "native_standalone": {
+    "command": "nex build --standalone",
+    "profile": "release",
+    "targets": ["native", "server"],
+    "embedded_notices": true,
+    "external_providers": false,
+    "guide": "docs/standalone.md"
   },
   "native_runtime_search": {
     "status": "development",
@@ -4909,13 +4918,13 @@
   },
   "diagnostic_catalogue": {
     "automatic_fix": false,
-    "catalogue_hash": "2b2295669c8d9e6d30bca4ef523035a1d500f38721263ffef59b6598b3d7da84",
+    "catalogue_hash": "66f037364d6e5221e0580248dcff6bdc865ccf2970801259d0a67be6d1839560",
     "catalogue_hash_algorithm": "BLAKE3/256",
     "checked_example_pairs": 9,
     "code_bytes_max": 128,
     "command": "nex explain CODE [--json]",
     "complete_code_registry": false,
-    "covered_codes": 110,
+    "covered_codes": 111,
     "graph_store_opened": false,
     "guide": "docs/diagnostics.md",
     "index_command": "nex explain --kind index [--json]",

@@ -15,8 +15,8 @@ NativeToolchain configureNative(const BuildOptions &options);
 // Wasm uses the host SDK's all-target LLVM tools, independently of an explicit
 // native target compiler/sysroot. NEX_WASM_CLANG is the dedicated override.
 NativeToolchain configureWasm();
-// Completed Windows links retain hashes for statically linked vendor notices.
-llvm::json::Array nativeStaticLinkInputs(const NativeToolchain &tools,bool storage,bool foreign,bool server);
+// Completed Windows and standalone links retain hashes for statically linked inputs.
+llvm::json::Array nativeStaticLinkInputs(const NativeToolchain &tools,bool storage,bool foreign,bool server,bool standalone=false);
 // Keep configured ELF runtime libraries ahead of conflicting SONAME aliases in
 // other selected directories. Reject configurations with no consistent order.
 std::vector<std::string> nativeRuntimeSearchPaths(const NativeToolchain &tools,bool storage,bool foreign,bool server);
