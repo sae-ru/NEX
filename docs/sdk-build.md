@@ -23,7 +23,7 @@ codex plugin add nex-developer-tools@nex-plugins
 ```
 
 For DeepSeek Harness or Hermes, copy the installed `nex-programming` folder
-into the harness's skills directory. The [standalone 0.1.22 ZIP](https://github.com/sae-ru/NEX/releases/download/v2.5.0/nex-programming-0.1.22.zip)
+into the harness's skills directory. The [standalone 0.1.22 ZIP](https://github.com/sae-ru/NEX/releases/download/v2.5.0%2Bstandalone.1/nex-programming-0.1.22.zip)
 contains the same skill as the prebuilt SDK 2.5.0. With multiple SDKs installed,
 use the same executable for `nex prompt`, `scripts/api.py --nex PATH` and the
 VS Code setting `nex.compilerPath`. Check `nex describe --field source_syntax --json`
@@ -57,7 +57,7 @@ SDK 2.5.0 publishes separate archives for macOS ARM64, Windows x64, standard
 Linux x86-64 and ARM64, Astra Linux x86-64 and Debian 12 ARM64. Each release
 record ties the tested archive and its compiler to the source commit. The
 older-glibc builds were compiled on their native hosts and have their own
-installation results. [Standard archives](https://github.com/sae-ru/NEX/releases/download/v2.5.0/qualification.json) · [Older Linux archives](https://github.com/sae-ru/NEX/releases/download/v2.5.0/qualification-legacy-linux.json)
+installation results. [Standard archives](https://github.com/sae-ru/NEX/releases/download/v2.5.0%2Bstandalone.1/qualification.json) · [Older Linux archives](https://github.com/sae-ru/NEX/releases/download/v2.5.0%2Bstandalone.1/qualification-legacy-linux.json)
 
 For a stable release, use `tools/sdk_build.py release` with the same
 build options as `run` and these additional inputs.

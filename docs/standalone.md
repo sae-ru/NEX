@@ -1,7 +1,9 @@
 # Ship one executable
 
 Use `nex help build` to check that your compiler supports `--standalone`.
-This feature is in the development SDK. It does not change language 0.30.
+Use [SDK 2.5.0, standalone build 1](https://github.com/sae-ru/NEX/releases/tag/v2.5.0%2Bstandalone.1)
+or a later SDK that lists the flag. Both the original 2.5.0 archive and this
+build report language 0.30. Only the newer build supports this option.
 
 ```sh
 mkdir -p dist

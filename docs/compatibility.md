@@ -12,7 +12,7 @@ schema is 4. See [the language specification](language.md) for the formats.
 
 ## Upgrading from SDK 2.4.0 to 2.5.0
 
-Keep `"language": "0.30"`. Start with `nex doctor --json` and `nex dep verify --json` in the existing project. Run its tests before changing dependency pins. Rebuild native artifacts and check the target and ABI of each external module before granting it. Compiler optimizations and native libraries can affect timing and binary layout. The [comparison report](https://github.com/sae-ru/NEX/releases/download/v2.5.0/compatibility.json) records the checked projects and APIs for each standard host. The historical 1.x contract below applies to that release series.
+Keep `"language": "0.30"`. Start with `nex doctor --json` and `nex dep verify --json` in the existing project. Run its tests before changing dependency pins. Rebuild native artifacts and check the target and ABI of each external module before granting it. Compiler optimizations and native libraries can affect timing and binary layout. The [comparison report](https://github.com/sae-ru/NEX/releases/download/v2.5.0%2Bstandalone.1/compatibility.json) records the checked projects and APIs for each standard host. The historical 1.x contract below applies to that release series.
 
 ## Physical projects and libraries
 

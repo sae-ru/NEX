@@ -84,7 +84,7 @@ project and archived languages and toolchain by the same script.
 | [Сколько стоит исправление одного счёта на NEX, C++ и Python](codex-billing-languages-2026-11-23.ru.md) | language 0.30; toolchain 0.281.0 | repository |
 | [Стоимость трёх правок NEX в Codex, 22 ноября 2026 года](codex-maintenance-2026-11-22.ru.md) | language 0.30; toolchain 0.281.0 | repository |
 
-## Reference and history (188)
+## Reference and history (189)
 
 | Document | Applies to | Owner |
 |---|---|---|
@@ -237,6 +237,7 @@ project and archived languages and toolchain by the same script.
 | [Server runtime design](server-runtime-design.md) | — | — |
 | [Server workload acceptance tasks](task-workloads.md) | — | — |
 | [Shared native images: implementation work](shared-runtime-design.md) | — | — |
+| [Ship one executable](standalone.md) | — | — |
 | [Snapshot-bound scalar verification](verification.md) | — | — |
 | [Source contracts](source-contracts.md) | — | — |
 | [Source publication update](external-resources-design.md) | — | — |
@@ -279,4 +280,4 @@ project and archived languages and toolchain by the same script.
 
 ## Totals
 
-251 documents: 51 current, 1 deferred, 7 historical, 188 reference/unclassified.
+252 documents: 51 current, 1 deferred, 7 historical, 189 reference/unclassified.
