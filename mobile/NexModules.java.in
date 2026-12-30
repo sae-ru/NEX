@@ -1,0 +1,190 @@
+import android.app.Activity;
+import android.content.Context;
+import android.content.SharedPreferences;
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/** One private bounded inbox per application. No references to a saved WebView. */
+@CapacitorPlugin(name = "NexModules")
+public final class NexModules extends Plugin {
+    public interface Adapter {
+        void start(Activity activity, String action, String id, Completion reply);
+    }
+
+    public interface Completion {
+        void finish(String status, Object value);
+    }
+
+    private static final class Action {
+        final String kind;
+        final Adapter adapter;
+        Action(String kind, Adapter adapter) {
+            this.kind = kind;
+            this.adapter = adapter;
+        }
+    }
+
+    private static final String PROCESS = UUID.randomUUID().toString();
+    private static final Map<String, Action> actions = new HashMap<>();
+    static {
+        // NEX_ACTIONS
+    }
+
+    private static SharedPreferences inbox(Context context) {
+        return context.getSharedPreferences("nex.android.inbox.v1", Context.MODE_PRIVATE);
+    }
+
+    private static JSONObject get(SharedPreferences box, String id) throws JSONException {
+        String raw = box.getString(id, null);
+        return raw == null ? null : new JSONObject(raw);
+    }
+
+    private static void save(SharedPreferences box, String id, JSONObject value) throws JSONException {
+        if (!box.edit().putString(id, value.toString()).commit()) throw new JSONException("inbox write failed");
+    }
+
+    private static boolean valid(String kind, Object value) {
+        if ("bool".equals(kind)) return value instanceof Boolean;
+        if ("i32".equals(kind)) return value instanceof Integer;
+        return value instanceof String && ((String) value).length() <= 16384;
+    }
+
+    private static Object empty(String kind) {
+        if ("bool".equals(kind)) return false;
+        if ("i32".equals(kind)) return 0;
+        return "";
+    }
+
+    private static void finish(Context context, String id, String token, String status, Object value) {
+        synchronized (NexModules.class) {
+            try {
+                SharedPreferences box = inbox(context);
+                JSONObject row = get(box, id);
+                if (row == null || !token.equals(row.optString("token")) || row.has("status")) return;
+                String kind = row.getString("kind");
+                if (!"denied".equals(status) && !"cancelled".equals(status)
+                        && !("ok".equals(status) && valid(kind, value))) status = "unavailable";
+                row.put("status", status).put("value", "ok".equals(status) ? value : empty(kind));
+                save(box, id, row);
+            } catch (JSONException ex) {
+                android.util.Log.e("NexModules", "Could not store module reply", ex);
+            }
+        }
+    }
+
+    @PluginMethod
+    public void invoke(PluginCall call) {
+        String id = call.getString("id", "");
+        String name = call.getString("action", "");
+        Action action = actions.get(name);
+        if (action == null || !id.matches("[A-Za-z0-9_.:-]{1,96}")) {
+            call.reject("Undeclared action or invalid ID");
+            return;
+        }
+        Context context = getContext().getApplicationContext();
+        String token = UUID.randomUUID().toString();
+        synchronized (NexModules.class) {
+            try {
+                SharedPreferences box = inbox(context);
+                JSONObject prior = get(box, id);
+                if (prior != null) {
+                    if (name.equals(prior.getString("action"))) call.resolve();
+                    else call.reject("Request ID in use");
+                    return;
+                }
+                if (box.getAll().size() >= 64) {
+                    call.reject("Android inbox full");
+                    return;
+                }
+                save(box, id, new JSONObject().put("action", name).put("kind", action.kind)
+                    .put("process", PROCESS).put("token", token).put("delivery", 0));
+            } catch (JSONException ex) {
+                call.reject("Cannot open Android request", ex);
+                return;
+            }
+        }
+        Completion done = (status, value) -> finish(context, id, token, status, value);
+        Activity activity = getActivity();
+        if (activity == null) done.finish("unavailable", null);
+        else activity.runOnUiThread(() -> {
+            try {
+                action.adapter.start(activity, name, id, done);
+            } catch (SecurityException ex) {
+                done.finish("denied", null);
+            } catch (RuntimeException ex) {
+                done.finish("unavailable", null);
+            }
+        });
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void receive(PluginCall call) {
+        String session = call.getString("session", "");
+        if (!session.matches("[0-9a-f]{32}")) {
+            call.reject("Invalid session");
+            return;
+        }
+        JSArray events = new JSArray();
+        synchronized (NexModules.class) {
+            SharedPreferences box = inbox(getContext());
+            try {
+                for (String id : box.getAll().keySet()) {
+                    JSONObject row = get(box, id);
+                    Action action = actions.get(row.getString("action"));
+                    if (action == null || !action.kind.equals(row.getString("kind"))) {
+                        box.edit().remove(id).commit();
+                        continue;
+                    }
+                    if (session.equals(row.optString("session"))) continue;
+                    if (!row.has("status")) {
+                        if (PROCESS.equals(row.optString("process"))) continue;
+                        // Do not start a user action again after process death.
+                        row.put("status", "unavailable").put("value", empty(action.kind));
+                    }
+                    int delivery = row.getInt("delivery") + 1;
+                    row.put("session", session).put("delivery", delivery);
+                    save(box, id, row);
+                    events.put(new JSONObject().put("action", row.getString("action"))
+                        .put("request_id", id).put("status", row.getString("status"))
+                        .put("value", row.get("value")).put("delivery", delivery));
+                }
+            } catch (JSONException ex) {
+                call.reject("Cannot read Android inbox", ex);
+                return;
+            }
+        }
+        JSObject result = new JSObject();
+        result.put("events", events);
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void ack(PluginCall call) {
+        synchronized (NexModules.class) {
+            try {
+                SharedPreferences box = inbox(getContext());
+                String id = call.getString("id", "");
+                JSONObject row = get(box, id);
+                if (row != null && row.has("status")
+                        && row.getString("action").equals(call.getString("action"))
+                        && row.getString("session").equals(call.getString("session"))
+                        && row.getInt("delivery") == call.getInt("delivery", -1)) {
+                    if (!box.edit().remove(id).commit()) throw new JSONException("ack failed");
+                }
+                call.resolve();
+            } catch (JSONException ex) {
+                call.reject("Cannot acknowledge Android result", ex);
+            }
+        }
+    }
+}

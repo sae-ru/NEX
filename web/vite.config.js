@@ -44,7 +44,7 @@ export default defineConfig(({ mode }) => {
   const debug = mode === 'nex-debug';
   const diagnosticBuild = debug || mode === 'nex-profile';
   return {
-    base: '/',
+    base: process.env.NEX_WEB_RELATIVE_ASSETS === '1' ? './' : '/',
     server: { host: '127.0.0.1' },
     preview: { host: '127.0.0.1' },
     plugins: diagnosticBuild ? [] : [productionPublicAssets()],

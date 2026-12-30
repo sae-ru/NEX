@@ -1,0 +1,47 @@
+// Generated from nex.android-modules/1. No device permissions are implied.
+module android_api;
+import "std/net.nex" as net;
+import "std/web.nex" as web;
+
+pub struct Reply<T> {
+  request_id: str;
+  delivery: i64;
+  value: result<T>;
+}
+
+struct Envelope<T> {
+  request_id: str;
+  delivery: i64;
+  status: str;
+  value: T;
+}
+
+fn decode<T: wire>(event: web::Event, action: str) -> result<Reply<T>> {
+  if event.name != "android:" + action {
+    return err<Reply<T>>("E_ANDROID_ACTION", "different action");
+  }
+  let e = decode_json<Envelope<T>>(event.value)?;
+  if e.status == "ok" {
+    return ok(Reply<T>(e.request_id, e.delivery, ok(e.value)));
+  }
+  var code = "E_ANDROID_UNAVAILABLE";
+  if e.status == "denied" {
+    code = "E_ANDROID_DENIED";
+  }
+  if e.status == "cancelled" {
+    code = "E_ANDROID_CANCELLED";
+  }
+  return ok(Reply<T>(e.request_id, e.delivery, err<T>(code, e.status)));
+}
+
+pub fn scanner_read(id: str) -> net::Command {
+  return net::Command("android", id, "", "scanner.read", "", "", "", 0);
+}
+
+pub fn scanner_read_reply(event: web::Event) -> result<Reply<str>> {
+  return decode<str>(event, "scanner.read");
+}
+
+pub fn scanner_read_ack(reply: Reply<str>) -> net::Command {
+  return net::Command("android_ack", reply.request_id, "", "scanner.read", str(reply.delivery), "", "", 0);
+}

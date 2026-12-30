@@ -1,0 +1,107 @@
+/// Per-invocation typed slices. Reset invalidates every alias and retains capacity.
+module std::arena;
+import "./storage.nex" as s;
+
+pub struct Pool {
+  storage: s::Arena;
+  quota: i64;
+}
+
+/// Reserve a hard byte budget shared by all views of this pool.
+pub fn create(quota: i64) -> result<Pool> !{state} {
+  let storage = s::arena(quota)?;
+  return ok(Pool(storage, quota));
+}
+
+/// Invalidate all previously allocated views.
+pub fn reset(pool: Pool) -> result<bool> !{state} {
+  return s::arena_reset(pool.storage);
+}
+
+/// Release capacity and invalidate the owner.
+pub fn close(pool: Pool) -> result<bool> !{state} {
+  return s::arena_close(pool.storage);
+}
+
+fn allocate(pool: Pool, count: i64) -> result<i64> !{state} {
+  let used = s::arena_length(pool.storage)?;
+  if count < 0 || used > pool.quota || count >(pool.quota - used) / 4 {
+    return err("E_BUFFER_LIMIT", "arena quota exceeded");
+  }
+  return s::arena_alloc(pool.storage, count * 4, 4);
+}
+
+pub struct I32 {
+  owner: cell<i64>;
+  epoch: i64;
+  start: i64;
+  count: i64;
+}
+
+/// Allocate zero-initialized i32 elements without a separate backing buffer.
+pub fn alloc_i32(pool: Pool, count: i64) -> result<I32> !{state} {
+  let epoch = storage_arena_epoch(pool.storage.owner)?;
+  let base = allocate(pool, count)?;
+  return ok(I32(pool.storage.owner, epoch, base, count));
+}
+
+/// Fill an entire live slice after checking the scalar range.
+pub fn fill_i32(view: I32, value: i64) -> result<bool> !{state} {
+  return storage_arena_fill_i32(view.owner, view.epoch, view.start, view.count, value);
+}
+
+/// Read one live element relative to its slice.
+pub fn get_i32(view: I32, index: i64) -> result<i64> !{state} {
+  if index < 0 || index >= view.count || index > 4194304 || view.start < 0 || view.start > 16777216 {
+    return err("E_BOUNDS", "invalid arena index");
+  }
+  return storage_arena_i32(view.owner, view.epoch, view.start + index * 4);
+}
+
+/// Update one element without copying the slice.
+pub fn put_i32(view: I32, index: i64, value: i64) -> result<bool> !{state} {
+  if index < 0 || index >= view.count || index > 4194304 || view.start < 0 || view.start > 16777216 {
+    return err("E_BOUNDS", "invalid arena index");
+  }
+  return storage_arena_fill_i32(view.owner, view.epoch, view.start + index * 4, 1, value);
+}
+
+pub struct F32 {
+  owner: cell<i64>;
+  epoch: i64;
+  start: i64;
+  count: i64;
+}
+
+/// Allocate zero-initialized f32 elements without a separate backing buffer.
+pub fn alloc_f32(pool: Pool, count: i64) -> result<F32> !{state} {
+  let epoch = storage_arena_epoch(pool.storage.owner)?;
+  let base = allocate(pool, count)?;
+  return ok(F32(pool.storage.owner, epoch, base, count));
+}
+
+/// Fill an entire live slice after checking the scalar range.
+pub fn fill_f32(view: F32, value: f64) -> result<bool> !{state} {
+  return storage_arena_fill_f32(view.owner, view.epoch, view.start, view.count, value);
+}
+
+/// Read one live element relative to its slice.
+pub fn get_f32(view: F32, index: i64) -> result<f64> !{state} {
+  if index < 0 || index >= view.count || index > 4194304 || view.start < 0 || view.start > 16777216 {
+    return err("E_BOUNDS", "invalid arena index");
+  }
+  return storage_arena_f32(view.owner, view.epoch, view.start + index * 4);
+}
+
+/// Update one element without copying the slice.
+pub fn put_f32(view: F32, index: i64, value: f64) -> result<bool> !{state} {
+  if index < 0 || index >= view.count || index > 4194304 || view.start < 0 || view.start > 16777216 {
+    return err("E_BOUNDS", "invalid arena index");
+  }
+  return storage_arena_fill_f32(view.owner, view.epoch, view.start + index * 4, 1, value);
+}
+
+/// Sum a live i32 slice in place.
+pub fn sum_i32(view: I32) -> result<i64> !{state} {
+  return storage_arena_sum_i32(view.owner, view.epoch, view.start, view.count);
+}

@@ -1,0 +1,144 @@
+module mobile_device;
+import "std/web.nex" as web;
+import "std/net.nex" as net;
+import "std/mobile.nex" as phone;
+
+struct State {
+  system: str;
+  gpu: str;
+  matrix: str;
+  message: str;
+}
+
+client fn title() -> str {
+  return "NEX Device";
+}
+
+client fn initial() -> State {
+  return State("Waiting for device", "Waiting for GPU", "Waiting for matrix", "Ready");
+}
+
+fn compute() -> net::Command {
+  return phone::gpu_affine("gpu", [1.0, -2.0, 3.0], 2.0, 1.0);
+}
+
+fn product() -> net::Command {
+  return phone::gpu_matmul("matrix", 2, 3, 2, [1.0, 2.0, 3.0, 0.0, -1.0, 2.0], [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+}
+
+client fn commands(before: State, after: State, e: web::Event) -> list<net::Command> {
+  if e.name == "mobile:ready" || e.name == "retry" {
+    return [phone::device("info"), compute(), product()];
+  }
+  if e.name == "gps" {
+    return [phone::location("gps")];
+  }
+  if e.name == "photo" {
+    return [phone::photo("photo")];
+  }
+  if e.name == "mobile:camera.photo" {
+    let result = phone::reply<phone::Media>(e, phone::photo("photo"));
+    if is_ok(result) {
+      return [phone::release("discard", unwrap(result))];
+    }
+  }
+  if e.name == "haptic" {
+    return [phone::vibrate("tap")];
+  }
+  return [];
+}
+
+client fn update(s: State, e: web::Event) -> State {
+  if e.name == "mobile:device.info" {
+    let value = phone::reply<phone::Device>(e, phone::device("info"));
+    if !is_ok(value) {
+      return State(error_code(value), s.gpu, s.matrix, s.message);
+    }
+    let d = unwrap(value);
+    return State(d.platform + " " + d.version + "  ·  " + d.model, s.gpu, s.matrix, s.message);
+  }
+  if e.name == "mobile:gpu.matmul" {
+    let value = phone::reply<phone::Compute>(e, product());
+    if !is_ok(value) {
+      return State(s.system, s.gpu, error_code(value), s.message);
+    }
+    let out = unwrap(value);
+    if out.values != [22.0, 28.0, 7.0, 8.0] {
+      return State(s.system, s.gpu, "Incorrect matrix output", s.message);
+    }
+    return State(s.system, s.gpu, "Matrix PASS " + out.backend, s.message);
+  }
+  if e.name == "mobile:gpu.affine" {
+    let value = phone::reply<phone::Compute>(e, compute());
+    if !is_ok(value) {
+      return State(s.system, error_code(value), s.matrix, s.message);
+    }
+    let output = unwrap(value);
+    if output.values != [3.0, -3.0, 7.0] {
+      return State(s.system, "Incorrect GPU output", s.matrix, s.message);
+    }
+    return State(s.system, output.backend + " PASS " + output.renderer, s.matrix, s.message);
+  }
+  if e.name == "mobile:location.current" {
+    let value = phone::reply<phone::Position>(e, phone::location("gps"));
+    if !is_ok(value) {
+      return State(s.system, s.gpu, s.matrix, error_code(value));
+    }
+    let pos = unwrap(value);
+    return State(s.system, s.gpu, s.matrix, str(pos.latitude) + ", " + str(pos.longitude));
+  }
+  if e.name == "mobile:camera.photo" {
+    let value = phone::reply<phone::Media>(e, phone::photo("photo"));
+    if !is_ok(value) {
+      return State(s.system, s.gpu, s.matrix, error_code(value));
+    }
+    return State(s.system, s.gpu, s.matrix, "Photo " + unwrap(value).mime);
+  }
+  if e.name == "mobile:haptics.vibrate" {
+    let value = phone::reply<bool>(e, phone::vibrate("tap"));
+    if !is_ok(value) {
+      return State(s.system, s.gpu, s.matrix, error_code(value));
+    }
+    return State(s.system, s.gpu, s.matrix, "Vibration requested");
+  }
+  return s;
+}
+
+fn reading(label: str, value: str) -> web::View {
+  return web::element("section", [], [], [
+      web::element("h2", [], [], [web::text(label)]),
+      web::element("p", [], [], [web::text(value)])
+    ]);
+}
+
+client fn view(s: State) -> web::View {
+  return web::element("main", [], [], [
+      web::element("header", [], [], [
+          web::element("h1", [], [], [web::text(title())]),
+          web::element("p", [], [], [web::text(s.system)])
+        ]),
+      reading("Vector · 3 values", s.gpu),
+      reading("Matrix · 2 × 3 × 2", s.matrix),
+      web::element("nav", [web::attr("aria-label", "Device checks")], [], [
+          web::button("GPU", "retry"),
+          web::button("GPS", "gps"),
+          web::button("Camera", "photo"),
+          web::button("Vibrate", "haptic")
+        ]),
+      web::element("footer", [web::attr("role", "status")], [], [web::text(s.message)])
+    ]);
+}
+
+client test fn typed_replies() -> unit {
+  let pos = phone::Position(52.0, 13.0, 1.0);
+  let good = web::Event("mobile:location.current", encode_json(phone::Envelope("gps", "", encode_json(pos))), "/");
+  assert(unwrap(phone::reply<phone::Position>(good, phone::location("gps"))) == pos);
+  assert(error_code(phone::reply<phone::Position>(good, phone::location("old"))) == "E_MOBILE_ID");
+  assert(error_code(phone::reply<str>(good, phone::scan("gps"))) == "E_MOBILE_ACTION");
+  let no = web::Event(good.name, encode_json(phone::Envelope("gps", "E_MOBILE_DENIED", "")), "/");
+  assert(update(initial(), no).message == "E_MOBILE_DENIED");
+  let photo = phone::Media("temporary", "image/jpeg");
+  let taken = web::Event("mobile:camera.photo", encode_json(phone::Envelope("photo", "", encode_json(photo))), "/");
+  assert(commands(initial(), update(initial(), taken), taken) == [phone::release("discard", photo)]);
+  assert(commands(initial(), initial(), web::Event("mobile:ready", "", "/")) == [phone::device("info"), compute(), product()]);
+}

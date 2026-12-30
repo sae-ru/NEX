@@ -1,5 +1,8 @@
 """Public mobile artifact boundaries and URL-origin isolation."""
 import importlib.util
+from types import SimpleNamespace
+from unittest.mock import patch
+import base64
 import json
 import os
 from pathlib import Path
@@ -26,13 +29,160 @@ class MobileProjects(unittest.TestCase):
             with self.subTest(value=value),self.assertRaises(mobile.Failure) as caught:mobile.api_origin(value)
             self.assertEqual(caught.exception.code,'E_MOBILE_API')
         with tempfile.TemporaryDirectory() as directory:
-            index=Path(directory)/'index.html';index.write_text('<html><head></head><body></body></html>', newline="\n")
+            index=Path(directory)/'index.html';index.write_text('<html><head></head><body></body></html>')
             before=mobile.sha(index);receipt=mobile.configure_api(index,'https://api.test:9443')
             self.assertEqual(receipt['original_sha256'],before)
             self.assertEqual(receipt['configured_sha256'],mobile.sha(index))
             self.assertNotEqual(before,mobile.sha(index))
             self.assertIn('<meta name="nex-api-origin" content="https://api.test:9443">',index.read_text())
             with self.assertRaises(mobile.Failure):mobile.configure_api(index,'https://other.test')
+
+    def test_device_capabilities_are_explicit_and_closed(self):
+        api = mobile.mobile_devices
+        example = ROOT/'examples/mobile-device/features.json'
+        features = api.load(example)
+        self.assertEqual(set(features), {'camera','device','location','haptics','gpu'})
+        self.assertNotIn('audio.record', api.actions(features))
+        self.assertIn('files.release', api.actions(features))
+        self.assertEqual(mobile.configuration('dev.nex.phone','Phone','hyperos')['webDir'], 'www')
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            manifest = root/'features.json'
+            for text in ['{}','null',
+                         '{"schema":"nex.mobile-features/1","features":{"camera":"ok","camera":"no"}}',
+                         '{"schema":"nex.mobile-features/1","features":{"unknown":"test"}}',
+                         '{"schema":"nex.mobile-features/1","features":{"gps/../test":"no"}}',
+                         '{"schema":"nex.mobile-features/1","features":{"gpu":false}}',
+                         '{"schema":"nex.mobile-features/1","features":{"gpu":""}}']:
+                manifest.write_text(text)
+                with self.assertRaises(ValueError):
+                    api.load(manifest)
+            public = root/'www'
+            public.mkdir()
+            (public/'index.html').write_text('<html><head></head></html>')
+            plan = api.client(public, features, False)
+            self.assertIn('gpu.matmul', plan['actions'])
+            self.assertIn('nex-device.js',(public/'index.html').read_text())
+            self.assertNotIn('audio.record',(public/'nex-device.js').read_text())
+            with self.assertRaises(ValueError):
+                api.barcode(root, True)
+            (root/(api.ZXING+'.jar')).write_bytes(b'invalid')
+            with self.assertRaises(ValueError):
+                api.barcode(root, True)
+
+    def test_device_templates_limit_manifest_permissions(self):
+        api = mobile.mobile_devices
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            main = root/'android/app/src/main'
+            src = main/'java/dev/nex/phone'
+            src.mkdir(parents=True)
+            (src/'MainActivity.java').write_text('public class MainActivity extends BridgeActivity {}')
+            manifest = main/'AndroidManifest.xml'
+            manifest.write_text('<manifest><application></application></manifest>')
+            report = api.android(root, {'gpu':'Test'}, 'dev.nex.phone',root,True)
+            self.assertEqual(report['permissions'],[])
+            self.assertNotIn('uses-permission',manifest.read_text())
+            self.assertIn('registerPlugin(NexDevice.class)',(src/'MainActivity.java').read_text())
+            self.assertTrue((src/'NexCompute.java').is_file())
+            apple = root/'ios/App/App'
+            (apple/'Base.lproj').mkdir(parents=True)
+            (apple/'Base.lproj/Main.storyboard').write_text('customClass="CAPBridgeViewController" customModule="Capacitor"')
+            (apple/'Info.plist').write_bytes(api.plistlib.dumps({}))
+            (apple/'SceneDelegate.swift').write_text('window?.rootViewController = CAPBridgeViewController()')
+            (apple/'AppDelegate.swift').write_text('import Capacitor\n')
+            report = api.ios(root, {'gpu':'Compute','location':'Find me'}, 'dev.nex.phone')
+            self.assertEqual(report['purpose_keys'], ['NSLocationWhenInUseUsageDescription'])
+            self.assertFalse(report['entitlements'])
+            self.assertIn('NexViewController()', (apple/'SceneDelegate.swift').read_text())
+            self.assertIn('MTLCreateSystemDefaultDevice()', (apple/'AppDelegate.swift').read_text())
+            self.assertEqual(api.plistlib.loads((apple/'Info.plist').read_bytes()),
+                             {'NSLocationWhenInUseUsageDescription':'Find me'})
+
+    def test_harmony_devices_keep_unsupported_operations_visible(self):
+        api = mobile.mobile_devices
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            pages = root/'entry/src/main/ets/pages'
+            pages.mkdir(parents=True)
+            base = root/'entry/src/main/resources/base/element'
+            base.mkdir(parents=True)
+            (pages/'Index.ets').write_text('@Entry\n  build() {\n        .fileAccess(false)\n')
+            (root/'entry/src/main/module.json5').write_text('{"module":{}}')
+            features = {'location':'GPS','gpu':'Matrix','push':'News'}
+            host = api.harmony(root,features)
+            self.assertEqual(host['unsupported'], ['push'])
+            self.assertEqual(set(host['permissions']), {'ohos.permission.LOCATION', 'ohos.permission.APPROXIMATELY_LOCATION'})
+            self.assertEqual(host['native_actions'], ['location.current','location.track'])
+            self.assertNotIn('push.token',(pages/'NexArk.ets').read_text())
+
+
+    def test_android_bindings_reproducible_and_allowlisted(self):
+        import mobile_android
+        example = ROOT/'examples/mobile-scanner'
+        contract = mobile_android.load(example/'android.json')
+        self.assertEqual(mobile_android.bindings(contract), (example/'android_api.nex').read_text())
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root/'DemoScanner.java').write_text('class DemoScanner {}')
+            manifest = root/'actions.json'
+            for action in ('not_declared', 'scanner.read;bad', 'scanner.read/other'):
+                row = {'adapter':'DemoScanner', 'action':action, 'result':'string'}
+                manifest.write_text(json.dumps(dict(schema='nex.android-modules/1', actions=[row])))
+                with self.assertRaises(ValueError):
+                    mobile_android.load(manifest)
+            for adapter, kind in (('../DemoScanner', 'string'), ('DemoScanner', 'invalid')):
+                row = dict(action='scanner.read', adapter=adapter, result=kind)
+                manifest.write_text(json.dumps(dict(schema='nex.android-modules/1', actions=[row])))
+                with self.assertRaises(ValueError):
+                    mobile_android.load(manifest)
+            row = dict(action='scanner.read', adapter='DemoScanner', result='string')
+            manifest.write_text(json.dumps(dict(schema='nex.android-modules/1', actions=[row, row])))
+            with self.assertRaises(ValueError):
+                mobile_android.load(manifest)
+            www = root/'www'
+            www.mkdir()
+            (www/'index.html').write_text('<head></head>')
+            mobile_android.install_client(contract, www)
+            self.assertIn('scanner.read', (www/'nex-android.js').read_text())
+            self.assertNotIn('scanner.other', (www/'nex-android.js').read_text())
+            java = root/'android/app/src/main/java/dev/nex/app'
+            java.mkdir(parents=True)
+            (java/'MainActivity.java').write_text('class MainActivity extends BridgeActivity {}')
+            hashes = mobile_android.install_native(contract, root, 'dev.nex.app')
+            self.assertIn('NexModules', hashes['sources_sha256'])
+            self.assertIn('registerPlugin(NexModules.class)', (java/'MainActivity.java').read_text())
+            self.assertIn('new DemoScanner()', (java/'NexModules.java').read_text())
+
+    def test_harmony_local_assets_build_and_launch_are_independent(self):
+        import mobile_harmony
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            www = root/'www'
+            (www/'assets').mkdir(parents=True)
+            (www/'index.html').write_text('<script type="module" crossorigin src="./assets/demo.js"></script>')
+            (www/'assets/demo.js').write_bytes(b'window.test = 42')
+            (www/'THIRD_PARTY_NOTICES.txt').write_text('runtime')
+            args = SimpleNamespace(app_id='dev.nex.app', name='Counter', build_hap=False)
+            report = {'commands':[]}
+            env = {'DEVECO_SDK_HOME':str(root/'absent'), 'PATH':''}
+            def unexpected(*args):
+                self.fail('unexpected external command')
+            with patch.object(mobile_harmony.shutil, 'which', return_value=None):
+                mobile_harmony.prepare(root,args,report,env,unexpected,mobile.Failure)
+                self.assertEqual(len(report['missing_tools']), 2)
+                self.assertTrue(report['project_generated'])
+                self.assertFalse(report['native_application_built'] or report['target_executed'])
+                main = root/'harmonyos/entry/src/main'
+                self.assertNotIn('requestPermissions', json.loads((main/'module.json5').read_text())['module'])
+                raw = main/'resources/rawfile/www'
+                self.assertIn(base64.b64encode(b'window.test = 42'), (raw/'index.html').read_bytes())
+                self.assertEqual(set(report['web_assets']), {'THIRD_PARTY_NOTICES.txt','index.html'})
+                args.build_hap = True
+                with self.assertRaises(mobile.Failure) as caught:
+                    mobile_harmony.prepare(root,args,report,env,unexpected,mobile.Failure)
+                self.assertEqual(caught.exception.code,'E_MOBILE_TOOL')
+                self.assertFalse(report['native_application_built'] or report['target_executed'])
 
     def test_real_url_policy_and_opaque_origins(self):
         result = subprocess.run([os.environ.get('NEX_NODE','node'), str(ROOT/'tests/url_policy.mjs'), str(ROOT/'web/urls.ts')],
@@ -53,7 +203,7 @@ class MobileProjects(unittest.TestCase):
 
     def test_existing_and_symlink_outputs_are_preserved(self):
         with tempfile.TemporaryDirectory() as directory:
-            root=Path(directory);output=root/'existing';output.mkdir();marker=output/'keep.txt';marker.write_text('keep', newline="\n")
+            root=Path(directory);output=root/'existing';output.mkdir();marker=output/'keep.txt';marker.write_text('keep')
             args=type('Args',(),dict(app_id='dev.nex.app',name='NEX',platform='ios',directory=str(output)))()
             with self.assertRaises(mobile.Failure) as caught:mobile.generate(args)
             self.assertEqual(caught.exception.code,'E_EXISTS');self.assertEqual(marker.read_text(),'keep')

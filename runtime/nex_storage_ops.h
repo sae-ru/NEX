@@ -82,6 +82,12 @@ enum class Op : int64_t {
   front,
   back,
   get4,
+  arena_epoch,
+  arena_fill_i32,
+  arena_fill_f32,
+  arena_i32,
+  arena_f32,
+  arena_sum_i32,
 };
 struct Signature { std::string_view name, operands; char result; };
 inline constexpr std::array signatures{
@@ -119,5 +125,12 @@ inline constexpr std::array signatures{
   Signature{"storage_front", "", 'i'},
   Signature{"storage_back", "", 'i'},
   Signature{"storage_get4", "ii", 'f'},
+  Signature{"storage_arena_epoch", "", 'i'},
+  Signature{"storage_arena_fill_i32", "iiii", '?'},
+  Signature{"storage_arena_fill_f32", "iiif", '?'},
+  Signature{"storage_arena_i32", "ii", 'i'},
+  Signature{"storage_arena_f32", "ii", 'f'},
+  Signature{"storage_arena_sum_i32", "iii", 'i'},
+
 };
 } // namespace nexrt::storage

@@ -46,3 +46,53 @@ for (const base of ['capacitor://localhost/', 'file:///tmp/app.html', 'data:text
 }
 assert.equal(fetches,0);
 console.log('Network policy passed: offline origins cannot send API requests');
+
+const {readFile} = await import('node:fs/promises');
+const {runInNewContext} = await import('node:vm');
+const deviceTemplate = await readFile(new URL('../mobile/device-bridge.js', import.meta.url), 'utf8');
+const enabled = ['location.current','location.track','device.info','gpu.affine','gpu.matmul'];
+const script = deviceTemplate.replace('/*NEX_ALLOWED*/[]', JSON.stringify(enabled));
+const calls = [], events = [];
+const fake = {Capacitor:{nativePromise:async (plugin,method,args)=>{
+  calls.push({plugin,method,args});
+  if (args.action === 'location.current') throw {code:'E_MOBILE_DENIED'};
+  if (args.action === 'location.track') return new Promise(()=>{});
+  return {value:'OK'};
+}}};
+fake.top = fake;
+function context(origin) {
+  return {window:fake, location:new URL(origin),document:{hidden:false},queueMicrotask,setTimeout,clearTimeout};
+}
+runInNewContext(script,context('https://nex.invalid/'));
+assert.equal(fake.NexDevice,undefined);
+runInNewContext(script,context('https://localhost/'));
+globalThis.NexDevice = fake.NexDevice;
+const host = new RequestRunner(() => assert.fail('unexpected HTTP reply'), mobile.href,
+    async () => { throw Error('not an HTTP request'); }, undefined,
+    (name,body) => events.push([name,body && JSON.parse(body)]));
+const cmd = {kind:'mobile',id:'m1',method:'',path:'device.info',body:'',token:'',action:'',timeout_ms:0n};
+const tick = () => new Promise(resolve=>setTimeout(resolve,4));
+await tick();
+assert.deepEqual(events.shift(),['mobile:ready','']);
+for (const invalid of [{path:'camera.photo'}, {body:'a'.repeat(524289)}, {token:'bad'}, {id:'bad/id'}]) {
+  assert.throws(()=>host.run([cmd,{...cmd,id:'m2',...invalid}]),e=>e.code==='E_REQUEST');
+}
+assert.equal(calls.length,0);
+host.run([cmd,{...cmd,id:'m2',path:'location.current'}]);
+await tick();
+assert.equal(calls.length,2);
+assert.deepEqual(events.shift(),['mobile:device.info',{id:'m1',code:'',data:'"OK"'}]);
+assert.deepEqual(events.shift(),['mobile:location.current',{id:'m2',code:'E_MOBILE_DENIED',data:''}]);
+host.run([{...cmd,path:'gpu.matmul',body:'{"rows":"2","inner":"1","cols":"1","left":[],"right":[3]}'}]);
+await tick();
+assert.equal(events.shift()[1].code,'E_MOBILE_RANGE');
+assert.equal(calls.length,2);
+host.run([{...cmd,path:'location.track',body:'1000'}]);
+host.run([{...cmd,kind:'mobile_cancel',path:''}]);
+await tick();
+assert.equal(events.shift()[1].code,'E_MOBILE_CANCELLED');
+assert.equal(calls.at(-1).method,'cancel');
+host.close();
+delete globalThis.NexDevice;
+assert.equal(events.length,0);
+console.log('Mobile actions passed: origin, manifest, atomic validation, typed replies, limits and cancellation');

@@ -108,6 +108,17 @@ def main():
         assert not (root / "nex.json").exists() and not (root / "vendor").exists()
         described = invoke(nex, root, "find", "zip", "--limit", "1")["results"]
         assert described[0]["imports"] == ["std/archive.nex"], described
+        for query, title in (("ranges.zip", "std::ranges::zip"),
+                             ("zip lists", "std::ranges::zip"),
+                             ("HarmonyOS HAP", "mobile_project.py --platform harmonyos"),
+                             ("mobile camera", "std::mobile::photo"),
+                             ("mobile GPS", "std::mobile::location"),
+                             ("mobile GPU", "std::mobile::gpu_affine"),
+                             ("Xiaomi HyperOS", "mobile_project.py --platform hyperos"),
+                             ("Android WebView", "mobile_project.py --platform android"),
+                             ("parse_radix_i64", "std::numeric::parse_radix_i64")):
+            found = invoke(nex, root, "find", query, "--limit", "1")["results"]
+            assert found and found[0]["title"] == title, (query, found)
         assert not invoke(nex, root, "find", "zxqv nonexistent")["results"]
         assert not invoke(nex, root, "find", "UTC", "--limit", "5", success=False)["ok"]
         denied = scratch / "denied"

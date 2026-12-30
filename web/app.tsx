@@ -49,7 +49,8 @@ function App(): ReactNode {
     try { runner.current = new RequestRunner((action, id, status, body, code, message) => {
       try { dispatch(makeResponseEvent(action, id, status, body, code, message, currentPath())); }
       catch (error) { runner.current?.close(); workers.current?.close(); setFailure(error instanceof Error ? error : new Error('Invalid response event')); }
-    }, window.location.href, globalThis.fetch.bind(globalThis), configuredAPIOrigin(document));
+    }, window.location.href, globalThis.fetch.bind(globalThis), configuredAPIOrigin(document),
+        (name, value) => dispatch(makeEvent(name, value, currentPath())));
     if (workerEnabled) workers.current = new WorkerRunner((action, id, body, code, message) => {
       try { dispatch(makeWorkerResponseEvent(action, id, body, code, message, currentPath())); }
       catch (error) { runner.current?.close(); workers.current?.close(); setFailure(error instanceof Error ? error : new Error('Invalid worker event')); }

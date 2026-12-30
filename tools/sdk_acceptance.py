@@ -38,6 +38,9 @@ _references_spec.loader.exec_module(sdk_references)
 _workboard_spec = _host_import.spec_from_file_location('nex_sdk_workboard', Path(__file__).with_name('sdk_workboard.py'))
 sdk_workboard = _host_import.module_from_spec(_workboard_spec)
 _workboard_spec.loader.exec_module(sdk_workboard)
+_memory_spec = _host_import.spec_from_file_location('nex_sdk_memcheck', Path(__file__).with_name('sdk_memcheck.py'))
+sdk_memcheck = _host_import.module_from_spec(_memory_spec)
+_memory_spec.loader.exec_module(sdk_memcheck)
 
 
 NETWORK_PROFILES = ('full', 'windows-ipv6-denied')
@@ -107,6 +110,8 @@ ACCEPTANCE_PHASES_030_WORKBOARD = ACCEPTANCE_PHASES_030 + ('workboard-applicatio
 
 def acceptance_phases(version):
     parts=version.split('.')
+    if len(parts)==3 and all(part.isascii() and part.isdigit() for part in parts) and tuple(map(int,parts))>=(2,6,0):
+        return ACCEPTANCE_PHASES_030_WORKBOARD + ('memcheck',)
     if len(parts)==3 and all(part.isascii() and part.isdigit() for part in parts) and tuple(map(int,parts))>=(0,280,0):
         return ACCEPTANCE_PHASES_030_WORKBOARD
     if len(parts)==3 and all(part.isascii() and part.isdigit() for part in parts) and tuple(map(int,parts))>=(0,279,0):
@@ -1404,6 +1409,11 @@ def validate_completed_report(report, *, expected_network_profile='full'):
         validate_source_syntax(report)
     if len(version)==3 and all(part.isascii() and part.isdigit() for part in version) and tuple(map(int,version))>=(0,280,0):
         sdk_workboard.validate(report)
+    if len(version)==3 and all(part.isascii() and part.isdigit() for part in version) and tuple(map(int,version))>=(2,6,0):
+        memory = report['evidence'].get('memcheck', {})
+        sdk_memcheck.validate(memory, '.'.join(version))
+        require(memory['compiler_sha256'] == report.get('compiler_sha256'),
+                'memory checks used a different compiler')
     if len(version)==3 and all(part.isascii() and part.isdigit() for part in version) and tuple(map(int,version))>=(0,279,0):
         sdk_references.validate(report)
     if len(version)==3 and all(part.isascii() and part.isdigit() for part in version) and tuple(map(int,version))>=(0,167,0):
@@ -5985,6 +5995,10 @@ test fn bridge_checks()->unit{assert(render(2)=="42 🧠");}
                 report['evidence']['workboard'] = sdk_workboard.exercise(
                     cli=cli, run=run, compiler=compiler, resources=resources, root=root, browser=args.browser)
             actions.append(('workboard-application', workboard_application))
+        if tuple(map(int, report['version'].split('.'))) >= (2,6,0):
+            def memory():
+                report['evidence']['memcheck'] = sdk_memcheck.exercise(cli,compiler,root)
+            actions.append(('memcheck',memory))
         require(tuple(name for name, _ in actions) == tuple(report['required_phases']),
                 'SDK action registration differs from its workflow phase contract')
         for name, action in actions:

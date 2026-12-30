@@ -1,0 +1,117 @@
+/// Lazy ranges over immutable lists. Views retain the original owner.
+module std::ranges;
+import "./dense.nex" as d;
+
+/// Windows are created only when requested.
+pub struct Windows<T> {
+  source: list<T>;
+  width: i64;
+  step: i64;
+  count: i64;
+}
+
+/// Non-overlapping chunks including a short last chunk.
+pub fn chunk<T>(items: list<T>, width: i64) -> result<Windows<T>> {
+  if width <= 0 {
+    return err("E_RANGE", "chunk size must be positive");
+  }
+  var n = 0;
+  if len(items) > 0 {
+    n = 1 +(len(items) - 1) / width;
+  }
+  return ok(Windows<T>(items, width, width, n));
+}
+
+/// Overlapping complete windows, shifted forward by one element.
+pub fn slide<T>(items: list<T>, width: i64) -> result<Windows<T>> {
+  if width <= 0 {
+    return err("E_RANGE", "window size must be positive");
+  }
+  var n = 0;
+  if width <= len(items) {
+    n = len(items) - width + 1;
+  }
+  return ok(Windows<T>(items, width, 1, n));
+}
+
+/// Return one span without materializing the other windows.
+pub fn window<T>(plan: Windows<T>, index: i64) -> result<d::Span<T>> {
+  if index < 0 || index >= plan.count || plan.width <= 0 || plan.step <= 0 || index > len(plan.source) / plan.step {
+    return err("E_BOUNDS", "invalid window index");
+  }
+  let start = index * plan.step;
+  var size = len(plan.source) - start;
+  if size > plan.width {
+    size = plan.width;
+  }
+  return d::span<T>(plan.source, start, size);
+}
+
+/// A stride, predicate, projection and take limit with no intermediate lists.
+pub struct View<T, U> {
+  source: list<T>;
+  step: i64;
+  keep: fn(T) -> bool;
+  project: fn(T) -> U;
+  limit: i64;
+}
+
+/// Build a lazy pipeline. Reading stops immediately after the last requested value.
+pub fn select<T, U>(items: list<T>, step: i64, keep: fn(T) -> bool, project: fn(T) -> U, limit: i64) -> result<View<T, U>> {
+  if step <= 0 || limit < 0 {
+    return err("E_RANGE", "invalid stride or limit");
+  }
+  return ok(View<T, U>(items, step, keep, project, limit));
+}
+
+/// Consume a lazy selection once in source order.
+pub fn fold<T, U, R>(view: View<T, U>, initial: R, combine: fn(R, U) -> R) -> R {
+  assert(view.step > 0 && view.limit >= 0);
+  var value = initial;
+  var remaining = view.limit;
+  var index = 0;
+  while index < len(view.source) && remaining > 0 {
+    let item = view.source[index];
+    if view.keep(item) {
+      value = combine(value, view.project(item));
+      remaining = remaining - 1;
+    }
+    if view.step >= len(view.source) - index {
+      return value;
+    }
+    index = index + view.step;
+  }
+  return value;
+}
+
+/// Visit each index and value. Return false from the visitor for early termination.
+pub fn enumerate<T>(items: list<T>, visit: fn(i64, T) -> bool !{? E}) -> i64 !{? E} {
+  var i = 0;
+  while i < len(items) {
+    if !visit(i, items[i]) {
+      return i + 1;
+    }
+    i = i + 1;
+  }
+  return i;
+}
+
+/// Visit pairs up to the shorter length, stopping when the visitor returns false.
+pub fn zip<T, U>(a: list<T>, b: list<U>, visit: fn(T, U) -> bool !{? E}) -> i64 !{? E} {
+  var i = 0;
+  while i < len(a) && i < len(b) {
+    if !visit(a[i], b[i]) {
+      return i + 1;
+    }
+    i = i + 1;
+  }
+  return i;
+}
+
+/// Reject mismatched lengths before calling the visitor.
+pub fn zip_exact<T, U>(a: list<T>, b: list<U>, visit: fn(T, U) -> bool !{? E}) -> result<i64> !{? E} {
+  if len(a) != len(b) {
+    return err("E_SHAPE", "unequal input lengths");
+  }
+  return ok(zip<T, U>(a, b, visit));
+}

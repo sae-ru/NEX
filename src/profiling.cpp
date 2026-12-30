@@ -221,6 +221,8 @@ llvm::json::Value profileNative(const Program &p,const BuildResult &built,llvm::
     // Local reports never start a profiler listener implicitly.
     auto started=std::chrono::system_clock::now();
     auto childEnvironment=options.environment;
+    if(auto *flag=std::getenv("NEX_MEMCHECK");flag && std::string_view(flag)=="1")
+      childEnvironment["NEX_MEMCHECK"]="1";
     childEnvironment["NEX_TRACY"]="0";childEnvironment["NEX_PROFILE_OUTPUT"]=raw.string();
     childEnvironment["NEX_PROFILE_EVENTS"]=std::to_string(options.events);childEnvironment["TMPDIR"]=nativeTemporary.string();
 #ifdef _WIN32

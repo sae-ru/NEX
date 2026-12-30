@@ -1,4 +1,243 @@
-# Mobile projects — toolchain0.243.0
+# Mobile projects
+
+## SDK 2.8 device APIs
+
+Use [std/mobile.nex](../lib/mobile.nex) for typed command construction and
+[the device example](../examples/mobile-device/main.nex) for a working NEX
+screen. It computes a vector and a matrix product on startup. GPS, camera
+and haptics wait for button presses. The [feature manifest](../examples/mobile-device/features.json)
+is the application's list of allowed operations and permission purposes.
+Without this option the generator adds no device bridge.
+
+```sh
+nex find "mobile GPS" --limit 1
+nex find "mobile GPU matmul" --limit 1
+nex describe --field mobile_project_generation.mobile_devices --json
+nex test examples/mobile-device/main.nex --target web --json
+
+python3 -B tools/mobile_project.py examples/mobile-device/main.nex \
+  --nex build/nex --platform hyperos --directory build/phone \
+  --app-id dev.nex.devices --name Devices --artifact-cache build/mobile-cache \
+  --mobile-features examples/mobile-device/features.json
+(cd build/phone/android && ./gradlew :app:assembleDebug)
+```
+
+Use a fresh output directory for each invocation. The `hyperos` profile
+targets Android-compatible Xiaomi phones. It produces a Gradle project and
+records `xiaomi-hyperos-android` in the report. `android`, `ios`, `both` and
+`harmonyos` select other hosts. Xcode builds the generated iOS project.
+Signing and a test on the manufacturer's device are separate steps.
+No Xiaomi services, Xiaomi account or private system APIs are required to
+run the example. Phone power management and permission settings can affect
+delivery of background jobs. Test those on the intended firmware.
+
+### Request and response
+
+A call such as `phone::location("fix1")` creates a `net::Command`. Return it
+from the app's `commands` function. In `update`, handle
+`mobile:location.current` with `phone::reply<phone::Position>(e, phone::location("fix1"))`.
+Use the same request ID for matching, and a fresh ID for the next operation.
+The app receives `mobile:ready` when the bridge attaches. Constructing a command
+alone never starts a sensor. The generated native hosts request access when an
+operation needs it. OS decisions can produce `E_MOBILE_DENIED`,
+`E_MOBILE_CANCELLED`, `E_MOBILE_UNAVAILABLE` or `E_MOBILE_TIMEOUT`.
+Invalid inputs can produce `E_MOBILE_RANGE` or `E_MOBILE_FORMAT`.
+Never put credentials or sensor values in request IDs.
+
+Up to 16 commands can be pending. Serialize interactive operations. A host
+may report `E_MOBILE_BUSY` while a dialog or sensor is active. Calling
+`cancel(id)` stops delivery and requests cancellation. A system screen,
+a submitted job or a peripheral write may already be running. Use the
+separate Android inbox below for results that require explicit acknowledgement
+after recreation. Ordinary device replies belong to the current WebView.
+
+### Feature reference
+
+The [API reference](stdlib-api.md#stdmobile) contains full signatures. The
+third column is the type argument to `reply`. Prefix SDK types with your
+mobile import alias. Permissions are requested for the selected groups only.
+Use a short explanation for every group in the manifest, for example
+`{"schema":"nex.mobile-features/1","features":{"location":"Show my position on the map."}}`.
+
+| Feature | NEX commands | Reply and behavior |
+|---|---|---|
+| `device` | `device` | `Device` with model, OS, battery fraction (−1 when unknown) and network path state. It does not probe an external site. |
+| `location` | `location`, `track` | `Position` in degrees with accuracy in metres. Tracking requests a foreground fix every 1–3600 seconds, specified in milliseconds. Stop with `cancel`. |
+| `camera`, `gallery` | `photo`, `video`, `gallery` | `Media`. Android delegates capture to the system camera. iOS uses a native picker. |
+| `barcode` | `scan` | `str`. Android decodes a captured frame with ZXing Core 3.5.3, iOS uses Vision. |
+| `audio` | `record`, `play` | `Media` for 1–60 seconds of AAC recording, `bool` on playback completion. |
+| `files`, `share` | `pick_file`, `read_chunk`, `release`, `share` | `Media`, Base64 `str`, `bool`, `bool`. Camera, gallery and audio also allow reading and releasing their handles. A share sheet does not prove delivery. |
+| `notifications` | `notify` | `bool` on scheduling. Inexact delivery, delay in seconds. |
+| `push` | `push_token`, `push_next` | `str` and `Notice`. Last received message only. See provider setup below. |
+| `background` | `background`, `completed` | `bool`. Request a native wakeup, then query completion by the job ID. |
+| `bluetooth`, `ble` | `bluetooth`, `ble_scan` | `list<Peripheral>`. Android lists paired devices. iOS lists connected Battery/Device Information services. A BLE scan lasts five seconds. Android scanning requires API 31+. |
+| `gatt` | `ble_read`, `ble_write` | Base64 `str` or acknowledged `bool`. Supply the platform device ID and full service and characteristic UUIDs. Writes are limited to 20 bytes. |
+| `usb`, `bulk` | `usb`, `usb_read`, `usb_write` | Android USB host only. List devices, read Base64 or obtain the actual `i64` written. Specify interface index and bulk endpoint address. Maximum 16 KiB, five-second transfer timeout. The system controls device permission. |
+| `nfc` | `nfc_read` | Base64 `str` with the first NDEF payload. Requires NFC hardware, an NDEF tag and iOS signing capability on Apple devices. |
+| `biometrics` | `authenticate` | `bool` after the OS biometric prompt. Requires enrolled biometrics, Android API 28+ or a supported Apple device. |
+| `secure` | `secret_get`, `secret_put`, `secret_remove` | `str` or `bool`. Uses Keychain on iOS and an Android Keystore key with AES-GCM. Use short alphanumeric keys with optional dots, hyphens and underscores. |
+| `sensors`, `haptics` | `acceleration`, `gyroscope`, `compass`, `vibrate` | `Vector` in m/s² or rad/s, heading in degrees or `bool` for haptic requests. |
+| `contacts`, `calendar` | `contact`, `calendar` | `Contact` chosen by the user or `bool` for the calendar editor. Times use Unix milliseconds. Android confirms launching the editor. |
+| `maps` | `map`, `route`, `geocode` | `bool` for opening a map or route and `Position` for an address. External apps and geocoding services may need connectivity. |
+| `gpu` | `gpu_affine`, `gpu_matmul` | `Compute` includes backend, renderer and numeric output. |
+
+Media handles are local to the current process. Send the handle between
+operations and use `read_chunk` only when the client needs bytes. Read at most
+65,536 bytes per call, advance by the number of decoded bytes, and stop at
+an empty string. Release handles after use. A session holds at most 64.
+Never assume the device has a particular sensor, camera or USB host.
+
+### GPU execution
+
+`gpu_affine` computes `x * scale + bias` on up to 16,384 values.
+`gpu_matmul` multiplies two row-major matrices. Each dimension must be 1–96.
+The command body may contain at most 512 KiB of UTF-8. The phone computes
+in float32 and the bridge returns a list of f64. Expect rounding at float32
+precision. The Android vector path uses a compute shader on ES 3.1 and
+transform feedback on ES 3.0. Matrix multiplication uses transform feedback
+with two float textures. iOS uses Metal compute pipelines. ArkWeb uses WebGL2.
+A renderer may itself be an emulator or a software driver. This interface
+serializes small arrays and does not offer resident tensors, arbitrary kernels,
+zero-copy media or mobile neural network inference.
+
+### Deployment requirements
+
+- Use the purpose text in the [manifest](../examples/mobile-device/features.json)
+  to explain each requested permission to users. The client and native host
+  both check the action list. Keep generated capabilities minimal.
+- Keep Xcode's local signing enabled for simulator tests of Keychain. On
+  the iOS 27.1 simulator the unsigned probe could launch and run Metal, but
+  Keychain writes returned false. Building with `CODE_SIGN_IDENTITY=-` for
+  the simulator allowed the same test to store, read and delete a value.
+  A physical iPhone needs its own provisioning and signing configuration.
+- For a quick device check, the example expects the vector `[3, -3, 7]`
+  and the flattened matrix `[22, 28, 7, 8]`. The Camera button reports
+  the MIME type and releases its temporary media handle. GPS uses the
+  foreground position. An emulator may use software graphics or simulated
+  sensors. Recheck permissions, background delivery and GPU performance
+  on a physical phone before deployment.
+- Android barcode builds use a checksum-pinned [ZXing](https://github.com/zxing/zxing)
+  archive. For offline use, first generate once with a populated artifact cache.
+  The generator includes the Apache notice. The optional FCM dependency is
+  resolved separately by Gradle.
+- Android push requires your own `--android-firebase-config google-services.json`
+  for the application ID. iOS needs APNs and a matching profile. Generated
+  entitlements default to development. Both adapters expose a token and the
+  latest received notice. The application backend sends notifications.
+  Use the [Firebase guide](https://firebase.google.com/docs/cloud-messaging/android/get-started)
+  and [Apple notification documentation](https://developer.apple.com/documentation/usernotifications).
+- Background jobs use Android JobScheduler or iOS BGAppRefreshTask. Scheduling
+  is best effort. The default job records a wakeup. For custom work, pass a
+  trusted `--mobile-background DIR`. Provide a package-free `NexRefresh.java`
+  with `static boolean run(android.content.Context app, String id)` and/or a
+  `NexRefresh.swift` defining `enum NexRefresh` with
+  `static func run(_ id: String) async -> Bool`. Return true for completed
+  work, respect cancellation, and keep handlers short and idempotent. iOS
+  accepts one pending refresh. The WebView does not run continuously.
+- HarmonyOS is experimental. The generated ArkTS bridge covers device details,
+  foreground location, camera and gallery pickers, scan, files, sensors and
+  haptics. The host is offline. `devices.hosts.harmonyos.unsupported` lists
+  other groups. A standalone Chromium check covers WebGL2 and the client only.
+  A DevEco build and device execution are still needed.
+
+For the exact platform rules see [Android location permissions](https://developer.android.com/develop/sensors-and-location/location/permissions),
+[USB host](https://developer.android.com/develop/connectivity/usb/host),
+[Metal](https://developer.apple.com/documentation/metal/performing-calculations-on-a-gpu)
+and [HarmonyOS permissions](https://developer.huawei.com/consumer/en/doc/harmonyos-guides-V5/request-user-authorization-V5/).
+
+
+## Platform projects
+
+Use the local web build of a language 0.30 application in a native container.
+Android and iOS use Capacitor. HarmonyOS 5+ uses a separate ArkTS Stage project
+with ArkWeb. The examples below run from the repository root. Use a built
+`nex`, Node 22+, npm and an empty output path. When using an installation,
+run the helper from its `share/nex/tools` directory and pass a full path to
+the installed compiler.
+
+### Android actions and redelivery
+
+The [scanner example](../examples/mobile-scanner) declares one action in
+[android.json](../examples/mobile-scanner/android.json). Its Java adapter returns
+a test string asynchronously without using a camera. Use trusted native sources.
+NEX never grants additional Android permissions from a module name.
+
+```sh
+python3 -B tools/mobile_android.py examples/mobile-scanner/android.json \
+  --output examples/mobile-scanner/android_api.nex
+python3 -B tools/mobile_project.py examples/mobile-scanner/main.nex \
+  --nex build/nex --directory build/scanner --platform android \
+  --app-id dev.nex.scanner --name Scanner --artifact-cache build/mobile-cache \
+  --android-modules examples/mobile-scanner/android.json
+(cd build/scanner/android && ./gradlew assembleDebug)
+```
+
+Declare each action as `module.operation` with an adapter class name and a
+result of `string`, `bool` or `i32`. The class lives beside the manifest in a
+same-named Java file. The generator supplies the package statement. Regenerate
+the checked NEX API after changing the contract. Commit the manifest, the Java
+adapter, the generated NEX declarations and the client sources together.
+Regeneration of the Android project reads this manifest each time. Capabilities
+are checked in both the browser transport and the generated Capacitor plugin.
+
+1. Return `device::scanner_read("demo-1")` from the client's `commands`.
+   Use a unique request ID for each independent operation.
+2. Handle `android:scanner.read` in `update`. Decode with
+   `device::scanner_read_reply(event)`. A valid reply contains the request ID,
+   delivery number and typed result. The three failure codes are
+   `E_ANDROID_DENIED`, `E_ANDROID_CANCELLED` and `E_ANDROID_UNAVAILABLE`.
+3. Persist application changes idempotently, keyed by the request ID.
+   Acknowledge the current delivery with `device::scanner_read_ack(reply)`.
+   The example leaves the acknowledgement to **Confirm** so that a restart
+   before confirmation can exercise redelivery. A transport failure before
+   acceptance has delivery zero and needs no acknowledgement.
+
+The private application inbox retains up to 64 unacknowledged requests.
+Completed results survive WebView recreation and process restarts. A duplicate
+unacknowledged ID for the same action does not start the adapter again. A new
+view has a fresh session. A stale session or delivery cannot consume its reply.
+If the process dies during a pending action, the next session receives
+`unavailable`. The adapter never automatically repeats a user action.
+
+A user-started Android service can pass a terminal event to the adapter via a
+bound callback. Keep the completion in application scope and call
+`done.finish("ok", value)` once. Bind and unbind in the host, supply the service
+declaration, request permissions and manage the foreground notification there.
+Use a separate request ID per event. The inbox holds one result per request.
+A permanent event subscription and platform service lifecycle are outside
+this API. See [Capacitor custom Android code](https://capacitorjs.com/docs/v8/android/custom-code).
+
+### HarmonyOS 5+ offline project
+
+```sh
+python3 -B tools/mobile_project.py examples/mobile-counter/main.nex \
+  --nex build/nex --directory build/counter --platform harmonyos \
+  --app-id dev.nex.counter --name Counter --artifact-cache build/mobile-cache
+```
+
+Open `build/counter/harmonyos` in DevEco Studio. The generated Stage application
+targets HarmonyOS API 12. The [counter](../examples/mobile-counter/main.nex)
+starts at 0 and advances to 1 on **+**. It needs no network access or
+permissions. Only the reachable release web output and notices go into
+`entry/src/main/resources/rawfile/www`. The generator embeds the JS and CSS
+entry bytes so the page works with an opaque local origin. The initial profile
+requires a single JavaScript bundle and omits server access and native actions.
+`--platform both` retains the existing Android and iOS meaning.
+
+For a debug HAP, generate into a fresh directory with `--build-hap`, a configured
+DevEco SDK (`DEVECO_SDK_HOME`) and `hvigorw`. The project report at
+`nex-mobile-project.json` separates `project_generated`,
+`native_application_built` and `target_executed`. It records missing tools even
+in generation-only mode. Requesting a build without those tools returns
+`E_MOBILE_TOOL` and retains the project. A build requires a nonempty HAP and
+records its checksum. Device execution remains a separate check. Put the
+emulator or device offline, launch the HAP and verify the counter transition.
+The local Chromium check only verifies the packaged page.
+See [ArkWeb local content](https://developer.huawei.com/consumer/cn/doc/HarmonyOS-references/arkts-basic-components-web/)
+and [Huawei command-line builds](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides-v5/ide-command-line-building-app-V5/).
+
+## Historical toolchain 0.243.0 receipts
+
 
 The current receipts for 0.243.0 cover both mobile hosts. iOS:
 [mobile iOS](evidence/mobile-ios-0.243.0-2026-11-13.json) generated a Capacitor
@@ -108,16 +347,14 @@ Mobile host dependencies are pinned in `mobile/package-lock.json` and
 `mobile/ios-artifacts.json`; browser dependencies and their notices retain their
 existing separate lock. The generated assets include mobile runtime/source MIT
 licenses and Apache/Cordova notices. Platform build dependencies and application
-plugins require their own matching inventories/notices. No native plugins or
-new privileged device capabilities are granted by NEX source in this adapter.
+plugins require their own matching inventories/notices. Custom Android actions require an explicit Android module manifest. Built-in device actions use the separate feature manifest and platform permission prompts.
 
 Relative routes/assets are allowed only on the exact local iOS
 `capacitor://localhost` origin with no credentials/port. Explicit custom-scheme
 URLs, authority-relative paths and unrelated opaque origins are rejected.
 Ordinary HTTP(S)/mail/tel link rules remain. Without an explicit API override,
 network commands require an HTTP(S) application origin. The operator can select
-one HTTPS API origin as described below. Background services, native plugin
-bindings, store deployment and a stable native Swift/JNI ABI remain pending. An embedded WebView does not establish native UI rendering or a general
+one HTTPS API origin as described below. Persistent service management, general third-party iOS plugin bindings, store deployment and a stable native Swift/JNI ABI remain pending. An embedded WebView does not establish native UI rendering or a general
 performance advantage. General source async/GPU support is unchanged.
 
 ## Remote API

@@ -5021,14 +5021,14 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
   if(options.standalone)selectStandaloneLibraries(toolchain,options,storage,server);
   bool profiling=options.profile=="profile";
   const bool managedCells=p.sourceLanguage==SourceLanguage::References030&&(options.managedTaskABI||usesManagedReferences(p,names)||usesOwnerThreadTasks(p,names));
-  std::vector<std::string> components={"runtime.cpp"},headers={"nex_clocks.h","nex_sdk_console.h","nex_sdk_float.h","nex_nms.h","nex_value.h","nex_value_owner.h","nex_bytes.h","nex_file_resource.h","nex_resource.h","nex_external_resource.h","nex_resource_executor.h","nex_resource_region.h","nex_error.h","nex_float.h","nex_host.h","nex_source_error.h","nex_io.h","nex_platform.h","nex_profile.h","third_party/dragonbox/dragonbox.h","third_party/dragonbox/manifest.json","third_party/dragonbox/LICENSE-Apache2-LLVM"};
+  std::vector<std::string> components={"runtime.cpp"},headers={"nex_clocks.h","nex_sdk_console.h","nex_sdk_float.h","nex_nms.h","nex_value.h","nex_value_owner.h","nex_bytes.h","nex_reduce.h","nex_file_resource.h","nex_resource.h","nex_external_resource.h","nex_resource_executor.h","nex_resource_region.h","nex_error.h","nex_float.h","nex_host.h","nex_source_error.h","nex_io.h","nex_platform.h","nex_profile.h","third_party/dragonbox/dragonbox.h","third_party/dragonbox/manifest.json","third_party/dragonbox/LICENSE-Apache2-LLVM"};
   if(sdkIcuRuntime){
     components.push_back("sdk_icu.cpp");
     headers.push_back("nex_sdk_icu.h");
   }
   if(sdkDenseRuntime){
     components.push_back("sdk_dense.cpp");
-    headers.insert(headers.end(),{"nex_dense.h","nex_dense_ops.h"});
+    headers.insert(headers.end(),{"nex_dense.h","nex_dense_ops.h","nex_packed.h"});
   }
   if(sdkDataRuntime){
     components.push_back("sdk_data.cpp");
@@ -5345,7 +5345,7 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
     {"sdkroot",environment("SDKROOT")},{"deployment",environment("MACOSX_DEPLOYMENT_TARGET")}},false);
   if(tuned)nativeSeed+=tuning;
   if(options.standalone)nativeSeed+=":standalone/1";
-  std::string coreABI;for(const auto &file:{"runtime.cpp","nex_clocks.h","nex_sdk_console.h","nex_sdk_float.h","nex_nms.h","nex_host.h","nex_source_error.h","nex_value.h","nex_value_owner.h","nex_bytes.h","nex_file_resource.h","nex_resource.h","nex_external_resource.h","nex_resource_executor.h","nex_resource_region.h","nex_error.h","nex_float.h","nex_io.h","nex_platform.h","nex_profile.h"})coreABI+=file+hash(runtimeFiles.at(file));
+  std::string coreABI;for(const auto &file:{"runtime.cpp","nex_clocks.h","nex_sdk_console.h","nex_sdk_float.h","nex_nms.h","nex_host.h","nex_source_error.h","nex_value.h","nex_value_owner.h","nex_bytes.h","nex_reduce.h","nex_file_resource.h","nex_resource.h","nex_external_resource.h","nex_resource_executor.h","nex_resource_region.h","nex_error.h","nex_float.h","nex_io.h","nex_platform.h","nex_profile.h"})coreABI+=file+hash(runtimeFiles.at(file));
   // Contracts028 is an independently versioned source cohort, even though
   // its lowered checks reuse the typed source/task ABI7 packet representation.
   if(p.sourceLanguage==SourceLanguage::References030)coreABI+=":source_language=0.30";else if(p.sourceLanguage==SourceLanguage::Contracts029)coreABI+=":source_language=0.29";else if(p.sourceLanguage==SourceLanguage::Contracts028)coreABI+=":source_language=0.28";
@@ -5499,7 +5499,7 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
   for(size_t i=0;i<plan.units.size();++i){
     const auto &unit=plan.units[i];auto source=codeSnapshot.units.contains(unit.unit)?codeSnapshot.units.at(unit.unit).path:codeSnapshot.path;sourceUnits.insert(unit.unit);
     std::string runtimeABI;
-    for(const auto &file:{"runtime.cpp","nex_clocks.h","nex_sdk_console.h","nex_sdk_float.h","nex_nms.h","nex_value.h","nex_value_owner.h","nex_bytes.h","nex_file_resource.h","nex_resource.h","nex_external_resource.h","nex_resource_executor.h","nex_resource_region.h","nex_error.h","nex_float.h","third_party/dragonbox/dragonbox.h","nex_host.h","nex_source_error.h","nex_io.h","nex_platform.h","nex_profile.h"})runtimeABI+=file+hash(runtimeFiles.at(file));
+    for(const auto &file:{"runtime.cpp","nex_clocks.h","nex_sdk_console.h","nex_sdk_float.h","nex_nms.h","nex_value.h","nex_value_owner.h","nex_bytes.h","nex_reduce.h","nex_file_resource.h","nex_resource.h","nex_external_resource.h","nex_resource_executor.h","nex_resource_region.h","nex_error.h","nex_float.h","third_party/dragonbox/dragonbox.h","nex_host.h","nex_source_error.h","nex_io.h","nex_platform.h","nex_profile.h"})runtimeABI+=file+hash(runtimeFiles.at(file));
     if(profiling)runtimeABI+="nex_profile.cpp"+hash(runtimeFiles.at("nex_profile.cpp"));
     if(p.sourceLanguage==SourceLanguage::References030)for(const auto *file:{"nex_cells.cpp","nex_cells.h","nex_cell_host.cpp","nex_cell_host.h","nex_storage.h","nex_storage_ops.h"})runtimeABI+=file+hash(runtimeFiles.at(file));
     if(unit.wire)for(const auto &file:{"wire_runtime.cpp","nex_json.h"})runtimeABI+=file+hash(runtimeFiles.at(file));

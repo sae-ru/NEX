@@ -1,5 +1,11 @@
 # Checked source standard library
 
+SDK 2.8 adds [mobile commands](mobile.md#sdk-28-device-apis) in `std/mobile.nex`.
+Use [the device screen](../examples/mobile-device/main.nex) to check camera, location and GPU callbacks.
+
+The [SDK 2.7 library guide](sdk27.md) covers the new view, range, ranking,
+numeric, binary, arena and error-recovery APIs for language 0.30.
+
 SDK 2.3 adds [external JSON](external-json.md). Use `std/json.nex` for
 numeric IDs, projection, optional fields and JSON Pointer on servers.
 `decode_json<T>` retains the exact NEX wire contract.

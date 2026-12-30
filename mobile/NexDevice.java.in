@@ -1,0 +1,587 @@
+import android.app.*;
+import android.bluetooth.*;
+import android.bluetooth.le.*;
+import android.content.*;
+import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.hardware.*;
+import android.hardware.usb.*;
+import android.location.*;
+import android.media.*;
+import android.net.*;
+import android.nfc.*;
+import android.os.*;
+import android.provider.*;
+import android.security.keystore.*;
+import android.util.Base64;
+import androidx.activity.result.ActivityResult;
+import androidx.core.content.FileProvider;
+import com.getcapacitor.*;
+import com.getcapacitor.annotation.*;
+import java.io.*;
+import java.security.KeyStore;
+import java.util.*;
+import java.util.concurrent.*;
+import javax.crypto.*;
+import javax.crypto.spec.GCMParameterSpec;
+import org.json.*;
+
+@CapacitorPlugin(name="NexDevice", permissions={
+    @Permission(alias="location",strings={"android.permission.ACCESS_COARSE_LOCATION","android.permission.ACCESS_FINE_LOCATION"}),
+    @Permission(alias="audio",strings={"android.permission.RECORD_AUDIO"}),
+    @Permission(alias="alerts",strings={"android.permission.POST_NOTIFICATIONS"}),
+    @Permission(alias="devices",strings={"android.permission.BLUETOOTH_CONNECT"}),
+    @Permission(alias="ble",strings={"android.permission.BLUETOOTH_SCAN","android.permission.BLUETOOTH_CONNECT"})
+})
+public final class NexDevice extends Plugin {
+    private final Set<String> allowed = new HashSet<>(Arrays.asList(/*NEX_ALLOWED*/));
+    private final ExecutorService worker = Executors.newFixedThreadPool(2);
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final Map<String, PluginCall> active = new HashMap<>();
+    private final Map<String, Runnable> cleaners = new HashMap<>();
+    private final Map<String, Uri> media = new ConcurrentHashMap<>();
+    private final Map<String, File> owned = new ConcurrentHashMap<>();
+    private PluginCall foreground;
+    private File photo;
+    private static final String PREF = "nex.mobile.v1";
+
+    private String id(PluginCall call) { return call.getString("id",""); }
+    private String action(PluginCall call) { return call.getString("action",""); }
+    private String data(PluginCall call) { return call.getString("data",""); }
+
+    @PluginMethod public void perform(PluginCall call) {
+        main.post(() -> {
+            String op=action(call), key=id(call);
+            if (!allowed.contains(op) || !key.matches("[A-Za-z0-9_.:-]{1,96}") || data(call).length()>524288) {
+                call.reject("Undeclared operation","E_MOBILE_DENIED"); return;
+            }
+            boolean ui = !op.equals("gpu.affine") && !op.equals("device.info") &&
+                         !op.startsWith("secure.") && !op.startsWith("files.read");
+            if (active.containsKey(key) || active.size()>=16 || (ui && foreground!=null)) {
+                call.reject("Busy","E_MOBILE_BUSY"); return;
+            }
+            active.put(key,call);
+            if (ui) foreground=call;
+            main.postAtTime(() -> fail(call,"TIMEOUT"),call,SystemClock.uptimeMillis()+120000);
+            try {
+                String alias = permission(op);
+                if (alias != null) requestPermissionForAlias(alias,call,"permitted");
+                else execute(call);
+            } catch (Exception e) { error(call,e); }
+        });
+    }
+    private String permission(String op) {
+        if (op.startsWith("location.") && !granted("ACCESS_COARSE_LOCATION") && !granted("ACCESS_FINE_LOCATION")) return "location";
+        if (op.equals("audio.record") && !granted("RECORD_AUDIO")) return "audio";
+        if ((op.equals("notifications.schedule") || op.equals("push.token")) &&
+            Build.VERSION.SDK_INT>=33 && !granted("POST_NOTIFICATIONS")) return "alerts";
+        if (Build.VERSION.SDK_INT>=31) {
+            if (op.equals("ble.scan") && (!granted("BLUETOOTH_SCAN") || !granted("BLUETOOTH_CONNECT"))) return "ble";
+            if ((op.equals("bluetooth.list") || op.startsWith("gatt.")) && !granted("BLUETOOTH_CONNECT")) return "devices";
+        }
+        return null;
+    }
+    private boolean granted(String key) {
+        return getContext().checkSelfPermission("android.permission."+key)==PackageManager.PERMISSION_GRANTED;
+    }
+    @PermissionCallback private void permitted(PluginCall call) {
+        main.post(() -> {
+            if (call==null || active.get(id(call))!=call) return;
+            if (permission(action(call))!=null) { fail(call,"DENIED"); return; }
+            try { execute(call); } catch (Exception e) { error(call,e); }
+        });
+    }
+    @PluginMethod public void cancel(PluginCall call) {
+        main.post(() -> {
+            PluginCall old=active.get(id(call));
+            if (old!=null) finish(old,null,"CANCELLED");
+            call.resolve();
+        });
+    }
+    @Override protected void handleOnDestroy() {
+        main.post(() -> {
+            for (PluginCall call:new ArrayList<>(active.values())) finish(call,null,"CANCELLED");
+            worker.shutdownNow();
+            for (File f:owned.values()) f.delete();
+            owned.clear();
+            media.clear();
+        });
+    }
+    private void finish(PluginCall call,Object value,String code) {
+        if (active.get(id(call))!=call) return;
+        active.remove(id(call));
+        main.removeCallbacksAndMessages(call);
+        if (foreground==call) {
+            foreground=null;
+            if (photo!=null) { photo.delete(); photo=null; }
+        }
+        Runnable clean=cleaners.remove(id(call));
+        if (clean!=null) try { clean.run(); } catch (RuntimeException ignored) {}
+        if (code!=null) { call.reject(code,"E_MOBILE_"+code); return; }
+        JSObject reply=new JSObject();
+        reply.put("value",value);
+        call.resolve(reply);
+    }
+    private void ok(PluginCall c,Object value) { main.post(() -> finish(c,value,null)); }
+    private void fail(PluginCall c,String code) { main.post(() -> finish(c,null,code)); }
+    private void error(PluginCall c,Exception e) {
+        fail(c,e instanceof SecurityException ? "DENIED" :
+            e instanceof IllegalArgumentException || e instanceof JSONException ? "RANGE" :
+            e instanceof IOException ? "IO" : "UNAVAILABLE");
+    }
+
+    private void execute(PluginCall c) throws Exception {
+        String op=action(c), text=data(c);
+        switch (op) {
+            case "camera.photo": case "camera.video": case "barcode.scan": {
+                boolean video=op.equals("camera.video");
+                File dir=new File(getContext().getCacheDir(),"nex-media");
+                if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException();
+                photo=File.createTempFile("capture-",video?".mp4":".jpg",dir);
+                Uri out=fileUri(photo);
+                Intent intent=new Intent(video?MediaStore.ACTION_VIDEO_CAPTURE:MediaStore.ACTION_IMAGE_CAPTURE)
+                    .putExtra(MediaStore.EXTRA_OUTPUT,out)
+                    .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                intent.setClipData(ClipData.newRawUri("NEX",out));
+                startActivityForResult(c,intent,"picked"); return;
+            }
+            case "gallery.pick": case "files.pick": {
+                Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+                if (op.equals("gallery.pick")) intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/*","video/*"});
+                startActivityForResult(c,intent,"picked"); return;
+            }
+            case "contacts.pick":
+                startActivityForResult(c,new Intent(Intent.ACTION_PICK,ContactsContract.CommonDataKinds.Phone.CONTENT_URI),"picked"); return;
+            case "location.current": case "location.track": locate(c); return;
+            case "audio.record": record(c); return;
+            case "audio.play": play(c); return;
+            case "gatt.read": case "gatt.write": gatt(c); return;
+            case "bulk.read": case "bulk.write": usb(c); return;
+            case "ble.scan": scan(c); return;
+            case "nfc.read": nfc(c); return;
+            case "sensors.gyroscope": case "sensors.acceleration": case "sensors.compass": sensor(c); return;
+            case "biometrics.authenticate": authenticate(c); return;
+            case "calendar.add": {
+                JSONObject args=new JSONObject(text);
+                long start=args.getLong("start_ms"), end=args.getLong("end_ms");
+                if (start<0 || end<=start) throw new IllegalArgumentException();
+                getActivity().startActivity(new Intent(Intent.ACTION_INSERT,CalendarContract.Events.CONTENT_URI)
+                    .putExtra(CalendarContract.Events.TITLE,args.getString("title"))
+                    .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME,start).putExtra(CalendarContract.EXTRA_EVENT_END_TIME,end));
+                ok(c,true); return;
+            }
+            case "share.file": {
+                Uri uri=handle(text);
+                Intent share=new Intent(Intent.ACTION_SEND).setType(mime(uri)).putExtra(Intent.EXTRA_STREAM,uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                share.setClipData(ClipData.newRawUri("NEX",uri));
+                getActivity().startActivity(Intent.createChooser(share,null)); ok(c,true); return;
+            }
+            case "maps.route": case "maps.open": {
+                JSONObject point=new JSONObject(text);
+                double lat=point.getDouble("latitude"), lon=point.getDouble("longitude");
+                if (!(Math.abs(lat)<=90 && Math.abs(lon)<=180)) throw new IllegalArgumentException();
+                String destination=lat+","+lon;
+                String url=op.equals("maps.route")?"https://www.google.com/maps/dir/?api=1&destination="+destination:
+                    "geo:"+destination+"?q="+destination;
+                getActivity().startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url))); ok(c,true); return;
+            }
+            default:
+                Future<?> work=worker.submit(() -> {
+                    try { ok(c,run(getContext(),op,id(c),text)); } catch (Exception e) { error(c,e); }
+                });
+                cleaners.put(id(c),() -> work.cancel(true));
+        }
+    }
+    private Uri fileUri(File f) {
+        return FileProvider.getUriForFile(getContext(),getContext().getPackageName()+".fileprovider",f);
+    }
+    private Uri handle(String key) {
+        Uri uri=media.get(key);
+        if (uri==null) throw new IllegalArgumentException();
+        return uri;
+    }
+    private String mime(Uri uri) {
+        String type=getContext().getContentResolver().getType(uri);
+        return type==null?"application/octet-stream":type;
+    }
+    private void save(PluginCall c,Uri uri) throws Exception {
+        if (uri==null || !"content".equals(uri.getScheme()) || media.size()>=64) throw new IllegalArgumentException();
+        String key=UUID.randomUUID().toString();
+        media.put(key,uri);
+        ok(c,new JSONObject().put("handle",key).put("mime",mime(uri)));
+    }
+    private void saveFile(PluginCall c,File file) throws Exception {
+        if (media.size()>=64) { file.delete(); throw new IOException(); }
+        Uri uri=fileUri(file);
+        String key=UUID.randomUUID().toString();
+        owned.put(key,file);
+        media.put(key,uri);
+        ok(c,new JSONObject().put("handle",key).put("mime",mime(uri)));
+    }
+    @ActivityCallback private void picked(PluginCall c,ActivityResult result) {
+        if (c==null || active.get(id(c))!=c) return;
+        if (result.getResultCode()!=Activity.RESULT_OK) { fail(c,"CANCELLED"); return; }
+        try {
+            String op=action(c);
+            Uri uri=result.getData()==null?null:result.getData().getData();
+            if (op.equals("contacts.pick")) {
+                String[] fields={ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER};
+                try (Cursor cur=getContext().getContentResolver().query(uri,fields,null,null,null)) {
+                    if (cur==null || !cur.moveToFirst()) throw new IOException();
+                    ok(c,new JSONObject().put("name",cur.getString(0)).put("phone",cur.getString(1)));
+                }
+                return;
+            }
+            if (op.startsWith("camera.") || op.equals("barcode.scan")) {
+                File f=photo; photo=null;
+                if (f==null || f.length()==0) throw new IOException();
+                if (op.equals("barcode.scan")) {
+                    /*NEX_BARCODE*/
+                } else saveFile(c,f);
+                return;
+            }
+            save(c,uri);
+        } catch (Exception e) { error(c,e); }
+    }
+
+    private Object run(Context ctx,String action,String id,String data) throws Exception {
+        switch (action) {
+            /*NEX_GPU*/
+            /*NEX_ALARM*/
+            /*NEX_JOB*/
+            /*NEX_PUSH*/
+            case "device.info": {
+                BatteryManager battery=ctx.getSystemService(BatteryManager.class);
+                ConnectivityManager net=ctx.getSystemService(ConnectivityManager.class);
+                int pct=battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
+                NetworkCapabilities caps=net.getNetworkCapabilities(net.getActiveNetwork());
+                return new JSONObject().put("platform","Android").put("model",Build.MODEL)
+                    .put("brand",Build.MANUFACTURER).put("version",Build.VERSION.RELEASE)
+                    .put("battery",pct<0||pct>100?-1:pct/100.0)
+                    .put("online",caps!=null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET));
+            }
+            case "files.release": {
+                File file=owned.remove(data);
+                if (file!=null) file.delete();
+                return media.remove(data)!=null;
+            }
+            case "files.read": {
+                JSONArray args=new JSONArray(data);
+                long offset=args.getLong(1);
+                int count=args.getInt(2);
+                if (offset<0 || count<1 || count>65536) throw new IllegalArgumentException();
+                try (InputStream in=ctx.getContentResolver().openInputStream(handle(args.getString(0)))) {
+                    if (in==null) throw new IOException();
+                    while (offset>0) {
+                        long skipped=in.skip(offset);
+                        if (skipped==0) { if (in.read()<0) return ""; skipped=1; }
+                        offset-=skipped;
+                    }
+                    byte[] chunk=new byte[count];
+                    int size=in.read(chunk);
+                    return size<=0?"":Base64.encodeToString(chunk,0,size,Base64.NO_WRAP);
+                }
+            }
+            case "background.completed":
+                return ctx.getSharedPreferences(PREF,0).getBoolean("job."+data,false);
+            case "push.next": {
+                synchronized (NexDevice.class) {
+                    SharedPreferences box=ctx.getSharedPreferences(PREF,0);
+                    String value=box.getString("push",null);
+                    if (value==null) throw new FileNotFoundException();
+                    box.edit().remove("push").apply();
+                    return new JSONObject(value);
+                }
+            }
+            case "haptics.vibrate": {
+                Vibrator vib=ctx.getSystemService(Vibrator.class);
+                if (vib==null || !vib.hasVibrator()) throw new UnsupportedOperationException();
+                vib.vibrate(40); return true;
+            }
+            case "secure.get": case "secure.put": case "secure.remove": return secret(ctx,action,data);
+            case "bluetooth.list": {
+                BluetoothAdapter radio=ctx.getSystemService(BluetoothManager.class).getAdapter();
+                if (radio==null || !radio.isEnabled()) throw new UnsupportedOperationException();
+                JSONArray result=new JSONArray();
+                for (BluetoothDevice d:radio.getBondedDevices()) result.put(peripheral(d));
+                return result;
+            }
+            case "usb.list": {
+                JSONArray result=new JSONArray();
+                for (UsbDevice dev:ctx.getSystemService(UsbManager.class).getDeviceList().values())
+                    result.put(new JSONObject().put("id",Integer.toString(dev.getDeviceId()))
+                        .put("name",dev.getProductName()==null?dev.getDeviceName():dev.getProductName()));
+                return result;
+            }
+            case "maps.geocode": {
+                if (data.trim().isEmpty() || data.length()>1024) throw new IllegalArgumentException();
+                List<Address> matches=new Geocoder(ctx).getFromLocationName(data,1);
+                if (matches==null || matches.isEmpty()) throw new IOException();
+                Address a=matches.get(0);
+                return position(a.getLatitude(),a.getLongitude(),-1);
+            }
+            default: throw new UnsupportedOperationException();
+        }
+    }
+    private static synchronized Object secret(Context ctx,String op,String data) throws Exception {
+        JSONObject pair=op.equals("secure.put")?new JSONObject(data):null;
+        String name=pair==null?data:pair.getString("key");
+        if (!name.matches("[A-Za-z0-9_.-]{1,96}")) throw new IllegalArgumentException();
+        SharedPreferences box=ctx.getSharedPreferences("nex.vault",0);
+        if (op.equals("secure.remove")) return box.edit().remove(name).commit();
+        String alias=ctx.getPackageName()+".nex.vault";
+        KeyStore vault=KeyStore.getInstance("AndroidKeyStore");
+        vault.load(null);
+        if (!vault.containsAlias(alias)) {
+            if (pair==null) throw new FileNotFoundException();
+            KeyGenerator gen=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore");
+            gen.init(new KeyGenParameterSpec.Builder(alias,KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build());
+            gen.generateKey();
+        }
+        Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
+        java.security.Key key=vault.getKey(alias,null);
+        if (pair!=null) {
+            String value=pair.getString("value");
+            if (value.length()>4096) throw new IllegalArgumentException();
+            cipher.init(Cipher.ENCRYPT_MODE,key);
+            cipher.updateAAD(name.getBytes("UTF-8"));
+            String blob=Base64.encodeToString(cipher.getIV(),Base64.NO_WRAP)+"."+
+                Base64.encodeToString(cipher.doFinal(value.getBytes("UTF-8")),Base64.NO_WRAP);
+            return box.edit().putString(name,blob).commit();
+        }
+        String blob=box.getString(name,null);
+        if (blob==null) throw new FileNotFoundException();
+        String[] parts=blob.split("\\.");
+        cipher.init(Cipher.DECRYPT_MODE,key,new GCMParameterSpec(128,Base64.decode(parts[0],Base64.NO_WRAP)));
+        cipher.updateAAD(name.getBytes("UTF-8"));
+        return new String(cipher.doFinal(Base64.decode(parts[1],Base64.NO_WRAP)),"UTF-8");
+    }
+    private JSONObject position(double lat,double lon,double accuracy) throws JSONException {
+        return new JSONObject().put("latitude",lat).put("longitude",lon).put("accuracy",accuracy);
+    }
+    private void locate(PluginCall c) {
+        LocationManager manager=getContext().getSystemService(LocationManager.class);
+        String provider=granted("ACCESS_FINE_LOCATION") && manager.isProviderEnabled(LocationManager.GPS_PROVIDER)?
+            LocationManager.GPS_PROVIDER:LocationManager.NETWORK_PROVIDER;
+        if (!manager.isProviderEnabled(provider)) throw new UnsupportedOperationException();
+        LocationListener listener=new LocationListener() {
+            public void onLocationChanged(Location p) {
+                try { ok(c,position(p.getLatitude(),p.getLongitude(),p.getAccuracy())); }
+                catch (JSONException e) { error(c,e); }
+            }
+            public void onProviderDisabled(String provider) { fail(c,"UNAVAILABLE"); }
+            public void onProviderEnabled(String provider) {}
+            public void onStatusChanged(String provider,int status,Bundle extras) {}
+        };
+        cleaners.put(id(c),() -> manager.removeUpdates(listener));
+        manager.requestLocationUpdates(provider,0,0,listener,Looper.getMainLooper());
+        main.postAtTime(() -> fail(c,"TIMEOUT"),c,SystemClock.uptimeMillis()+25000);
+    }
+    private void sensor(PluginCall c) {
+        SensorManager sm=getContext().getSystemService(SensorManager.class);
+        boolean heading=action(c).endsWith("compass");
+        Sensor sensor=sm.getDefaultSensor(heading?Sensor.TYPE_ROTATION_VECTOR:
+            action(c).endsWith("gyroscope")?Sensor.TYPE_GYROSCOPE:Sensor.TYPE_ACCELEROMETER);
+        if (sensor==null) throw new UnsupportedOperationException();
+        SensorEventListener listener=new SensorEventListener() {
+            public void onAccuracyChanged(Sensor s,int accuracy) {}
+            public void onSensorChanged(SensorEvent e) {
+                try {
+                    if (heading) {
+                        float[] rotation=new float[9];
+                        SensorManager.getRotationMatrixFromVector(rotation,e.values);
+                        float angle=SensorManager.getOrientation(rotation,new float[3])[0];
+                        ok(c,(Math.toDegrees(angle)+360)%360);
+                    } else ok(c,new JSONObject().put("x",e.values[0]).put("y",e.values[1]).put("z",e.values[2]));
+                } catch (Exception ex) { error(c,ex); }
+            }
+        };
+        cleaners.put(id(c),() -> sm.unregisterListener(listener));
+        if (!sm.registerListener(listener,sensor,SensorManager.SENSOR_DELAY_NORMAL)) fail(c,"UNAVAILABLE");
+    }
+    private JSONObject peripheral(BluetoothDevice d) throws JSONException {
+        String name=d.getName();
+        return new JSONObject().put("id",d.getAddress()).put("name",name==null?"":name);
+    }
+    private void gatt(PluginCall c) throws Exception {
+        JSONObject args=new JSONObject(data(c));
+        UUID service=UUID.fromString(args.getString("service"));
+        UUID characteristic=UUID.fromString(args.getString("characteristic"));
+        BluetoothAdapter radio=getContext().getSystemService(BluetoothManager.class).getAdapter();
+        if (radio==null || !radio.isEnabled()) throw new UnsupportedOperationException();
+        BluetoothDevice device=radio.getRemoteDevice(args.getString("device_id"));
+        boolean write=action(c).equals("gatt.write");
+        byte[] bytes=Base64.decode(args.getString("payload"),Base64.NO_WRAP);
+        if (write && (bytes.length<1 || bytes.length>20)) throw new IllegalArgumentException();
+        BluetoothGattCallback events=new BluetoothGattCallback() {
+            private void inSession(BluetoothGatt g,Runnable operation) {
+                main.post(() -> {
+                    if (active.get(id(c))!=c) return;
+                    try { operation.run(); } catch (Exception e) { error(c,e); }
+                });
+            }
+            @Override public void onConnectionStateChange(BluetoothGatt g,int status,int state) {
+                inSession(g,() -> {
+                    if (status!=BluetoothGatt.GATT_SUCCESS || state==BluetoothProfile.STATE_DISCONNECTED)
+                        fail(c,"UNAVAILABLE");
+                    else if (state==BluetoothProfile.STATE_CONNECTED && !g.discoverServices()) fail(c,"IO");
+                });
+            }
+            @Override public void onServicesDiscovered(BluetoothGatt g,int status) {
+                inSession(g,() -> {
+                    BluetoothGattService svc=g.getService(service);
+                    BluetoothGattCharacteristic attr=svc==null?null:svc.getCharacteristic(characteristic);
+                    if (status!=BluetoothGatt.GATT_SUCCESS || attr==null) {fail(c,"UNAVAILABLE");return;}
+                    if (write) {
+                        attr.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
+                        if (!attr.setValue(bytes) || !g.writeCharacteristic(attr)) fail(c,"IO");
+                    } else if (!g.readCharacteristic(attr)) fail(c,"IO");
+                });
+            }
+            @Override public void onCharacteristicRead(BluetoothGatt g,BluetoothGattCharacteristic attr,int status) {
+                if (status==BluetoothGatt.GATT_SUCCESS && attr.getValue()!=null)
+                    ok(c,Base64.encodeToString(attr.getValue(),Base64.NO_WRAP));
+                else fail(c,"IO");
+            }
+            @Override public void onCharacteristicWrite(BluetoothGatt g,BluetoothGattCharacteristic attr,int status) {
+                if (status==BluetoothGatt.GATT_SUCCESS) ok(c,true); else fail(c,"IO");
+            }
+        };
+        BluetoothGatt session=device.connectGatt(getContext(),false,events,BluetoothDevice.TRANSPORT_LE);
+        if (session==null) throw new UnsupportedOperationException();
+        cleaners.put(id(c),() -> { try { session.disconnect(); } finally { session.close(); } });
+        main.postAtTime(() -> fail(c,"TIMEOUT"),c,SystemClock.uptimeMillis()+20000);
+    }
+
+    private void usb(PluginCall c) throws Exception {
+        JSONObject args=new JSONObject(data(c));
+        String key=args.getString("device_id");
+        UsbManager manager=getContext().getSystemService(UsbManager.class);
+        for (UsbDevice dev:manager.getDeviceList().values()) {
+            if (!Integer.toString(dev.getDeviceId()).equals(key)) continue;
+            if (manager.hasPermission(dev)) { transfer(c,manager,dev,args); return; }
+            Context context=getContext().getApplicationContext();
+            String request=context.getPackageName()+".USB."+UUID.randomUUID();
+            BroadcastReceiver receiver=new BroadcastReceiver() {
+                @Override public void onReceive(Context ctx,Intent result) {
+                    if (!request.equals(result.getAction()) || active.get(id(c))!=c) return;
+                    Runnable done=cleaners.remove(id(c));
+                    if (done!=null) done.run();
+                    if (!manager.hasPermission(dev)) { fail(c,"DENIED"); return; }
+                    transfer(c,manager,dev,args);
+                }
+            };
+            Intent intent=new Intent(request).setPackage(context.getPackageName());
+            PendingIntent reply=PendingIntent.getBroadcast(context,0,intent,
+                PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_ONE_SHOT);
+            androidx.core.content.ContextCompat.registerReceiver(context,receiver,new IntentFilter(request),
+                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
+            cleaners.put(id(c),() -> { context.unregisterReceiver(receiver); reply.cancel(); });
+            manager.requestPermission(dev,reply);
+            return;
+        }
+        fail(c,"UNAVAILABLE");
+    }
+
+    private void transfer(PluginCall c,UsbManager manager,UsbDevice device,JSONObject args) {
+        Future<?> io=worker.submit(() -> {
+            try {
+                int index=args.getInt("interface_index"),address=args.getInt("endpoint");
+                if (index<0 || index>=device.getInterfaceCount()) throw new IllegalArgumentException();
+                UsbInterface iface=device.getInterface(index);
+                boolean read=action(c).equals("bulk.read");
+                int direction=read?UsbConstants.USB_DIR_IN:UsbConstants.USB_DIR_OUT;
+                UsbEndpoint ep=null;
+                for (int i=0;i<iface.getEndpointCount();i++) {
+                    UsbEndpoint candidate=iface.getEndpoint(i);
+                    if (candidate.getAddress()==address && candidate.getType()==UsbConstants.USB_ENDPOINT_XFER_BULK &&
+                        candidate.getDirection()==direction) ep=candidate;
+                }
+                int length=args.getInt("count");
+                if (ep==null || (read && (length<1 || length>16384))) throw new IllegalArgumentException();
+                byte[] bytes=read?new byte[length]:Base64.decode(args.getString("payload"),Base64.NO_WRAP);
+                if (bytes.length<1 || bytes.length>16384) throw new IllegalArgumentException();
+                UsbDeviceConnection conn=manager.openDevice(device);
+                if (conn==null) throw new IOException();
+                try {
+                    if (!conn.claimInterface(iface,false)) throw new IOException();
+                    try {
+                        int actual=conn.bulkTransfer(ep,bytes,bytes.length,5000);
+                        if (actual<0) fail(c,"IO");
+                        else ok(c,read?Base64.encodeToString(bytes,0,actual,Base64.NO_WRAP):Integer.toString(actual));
+                    } finally { conn.releaseInterface(iface); }
+                } finally { conn.close(); }
+            } catch (Exception e) { error(c,e); }
+        });
+        cleaners.put(id(c),() -> io.cancel(true));
+    }
+
+    private void scan(PluginCall c) {
+        if (Build.VERSION.SDK_INT<31) throw new UnsupportedOperationException();
+        BluetoothAdapter adapter=getContext().getSystemService(BluetoothManager.class).getAdapter();
+        BluetoothLeScanner scanner=adapter==null?null:adapter.getBluetoothLeScanner();
+        if (scanner==null) throw new UnsupportedOperationException();
+        Map<String,JSONObject> seen=new LinkedHashMap<>();
+        ScanCallback cb=new ScanCallback() {
+            public void onScanResult(int type,ScanResult res) {
+                try {
+                    BluetoothDevice dev=res.getDevice();
+                    if (seen.size()<128) seen.put(dev.getAddress(),peripheral(dev));
+                } catch (Exception e) { error(c,e); }
+            }
+            public void onScanFailed(int code) { fail(c,"UNAVAILABLE"); }
+        };
+        cleaners.put(id(c),() -> scanner.stopScan(cb));
+        scanner.startScan(cb);
+        main.postAtTime(() -> ok(c,new JSONArray(seen.values())),c,SystemClock.uptimeMillis()+5000);
+    }
+    private void nfc(PluginCall c) {
+        NfcAdapter n=NfcAdapter.getDefaultAdapter(getContext());
+        if (n==null || !n.isEnabled()) throw new UnsupportedOperationException();
+        cleaners.put(id(c),() -> n.disableReaderMode(getActivity()));
+        n.enableReaderMode(getActivity(),tag -> {
+            android.nfc.tech.Ndef record=android.nfc.tech.Ndef.get(tag);
+            NdefMessage message=record==null?null:record.getCachedNdefMessage();
+            if (message==null) fail(c,"FORMAT");
+            else ok(c,Base64.encodeToString(message.getRecords()[0].getPayload(),Base64.NO_WRAP));
+        },NfcAdapter.FLAG_READER_NFC_A|NfcAdapter.FLAG_READER_NFC_B|NfcAdapter.FLAG_READER_NFC_F|NfcAdapter.FLAG_READER_NFC_V,null);
+    }
+    private void authenticate(PluginCall c) {
+        if (Build.VERSION.SDK_INT<28) throw new UnsupportedOperationException();
+        CancellationSignal signal=new CancellationSignal();
+        cleaners.put(id(c),signal::cancel);
+        android.hardware.biometrics.BiometricPrompt prompt=new android.hardware.biometrics.BiometricPrompt.Builder(getActivity())
+            .setTitle(data(c)).setNegativeButton("Cancel",getContext().getMainExecutor(),(d,i)->fail(c,"CANCELLED")).build();
+        prompt.authenticate(signal,getContext().getMainExecutor(),new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback(){
+            public void onAuthenticationSucceeded(android.hardware.biometrics.BiometricPrompt.AuthenticationResult r) {ok(c,true);}
+            public void onAuthenticationError(int n,CharSequence text) {fail(c,n==5||n==10?"CANCELLED":"DENIED");}
+        });
+    }
+    private void play(PluginCall c) throws Exception {
+        MediaPlayer player=new MediaPlayer();
+        cleaners.put(id(c),player::release);
+        player.setDataSource(getContext(),handle(data(c)));
+        player.setOnPreparedListener(MediaPlayer::start);
+        player.setOnCompletionListener(p -> ok(c,true));
+        player.setOnErrorListener((p,what,extra) -> { fail(c,"IO"); return true; });
+        player.prepareAsync();
+    }
+    private void record(PluginCall c) throws Exception {
+        int seconds=Integer.parseInt(data(c));
+        if (seconds<1 || seconds>60) throw new IllegalArgumentException();
+        File f=File.createTempFile("nex-audio-",".m4a",getContext().getCacheDir());
+        MediaRecorder rec=new MediaRecorder();
+        cleaners.put(id(c),() -> { rec.release(); if (!owned.containsValue(f)) f.delete(); });
+        rec.setAudioSource(MediaRecorder.AudioSource.MIC);
+        rec.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
+        rec.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
+        rec.setOutputFile(f.getPath());
+        rec.prepare();
+        rec.start();
+        main.postAtTime(() -> {
+            try { rec.stop(); saveFile(c,f); } catch (Exception e) { error(c,e); }
+        },c,SystemClock.uptimeMillis()+1000L*seconds);
+    }
+}

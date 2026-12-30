@@ -1,0 +1,42 @@
+/// Bulk operations on immutable little-endian signed 32-bit columns.
+module std::packed;
+
+/// Sum rows with optional padding. Pitch counts i32 elements.
+pub fn rows_sum_i32(data: bytes, rows: i64, columns: i64, pitch: i64) -> result<i64> {
+  return dense_x_rows_sum_i32(data, rows, columns, pitch);
+}
+
+/// Sum up to limit values strictly above threshold, then stop reading.
+pub fn sum_above_i32(data: bytes, threshold: i64, limit: i64) -> result<i64> {
+  return dense_x_sum_above_i32(data, threshold, limit);
+}
+
+/// Indices of the largest k values, highest first. Ties use the earlier input.
+pub fn top_k_i32(data: bytes, k: i64) -> result<list<i64>> {
+  return dense_x_top_k_i32(data, k);
+}
+
+/// Index at a zero-based descending rank with stable ties.
+pub fn nth_i32(data: bytes, rank: i64) -> result<i64> {
+  return dense_x_nth_i32(data, rank);
+}
+
+/// For every key return its first insertion index as packed i32. Input must be ascending.
+pub fn lower_bounds_i32(sorted: bytes, keys: bytes) -> result<bytes> {
+  return dense_x_lower_bounds_i32(sorted, keys);
+}
+
+/// Format packed i32 as newline-terminated decimal records.
+pub fn format_lines_i32(data: bytes) -> result<bytes> {
+  return dense_x_format_lines_i32(data);
+}
+
+/// Parse newline-delimited signed decimal i32 values, accepting a final unterminated record.
+pub fn parse_lines_i32(data: bytes) -> result<bytes> {
+  return dense_x_parse_lines_i32(data);
+}
+
+/// Ordered f64 sum of log1p over finite little-endian f32 inputs.
+pub fn log1p_sum_f32(data: bytes) -> result<f64> {
+  return dense_x_log1p_sum_f32(data);
+}

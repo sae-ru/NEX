@@ -128,11 +128,27 @@ list(APPEND NEX_COMPILER_FILES
   "${CMAKE_CURRENT_SOURCE_DIR}/lib/archive.nex"
   "${CMAKE_CURRENT_SOURCE_DIR}/lib/xml.nex"
   "${CMAKE_CURRENT_SOURCE_DIR}/lib/toml.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/algorithm.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/arena.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/binary.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/matrix.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/mobile.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/numeric.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/packed.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/ranges.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/lib/recovery.nex"
   "${CMAKE_CURRENT_SOURCE_DIR}/lib/json.nex"
   "${CMAKE_CURRENT_SOURCE_DIR}/lib/random.nex"
   "${CMAKE_CURRENT_SOURCE_DIR}/lib/uuid.nex"
   "${CMAKE_CURRENT_SOURCE_DIR}/lib/process.nex"
   "${CMAKE_CURRENT_SOURCE_DIR}/lib/log.nex"
+  "${CMAKE_CURRENT_SOURCE_DIR}/tools/nex_memcheck.py"
+  "${CMAKE_CURRENT_SOURCE_DIR}/tools/nex_device_memory.py"
+  "${CMAKE_CURRENT_SOURCE_DIR}/tools/memcheck_cix.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/tools/memcheck_rknn.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/experiments/cix-p1/model.json"
+  "${CMAKE_CURRENT_SOURCE_DIR}/experiments/cix-p1/include/onnxruntime_c_api.h"
+  "${CMAKE_CURRENT_SOURCE_DIR}/experiments/cix-p1/include/zhouyi_provider_factory.h"
   "${CMAKE_CURRENT_SOURCE_DIR}/tools/nex_sample.py"
   "${CMAKE_CURRENT_SOURCE_DIR}/tools/nex_dep.py"
   "${CMAKE_CURRENT_SOURCE_DIR}/tools/nex_registry.py"
@@ -174,7 +190,8 @@ target_sources(nex_frontend PRIVATE runtime/nex_cells.cpp)
 target_sources(nex_frontend PRIVATE runtime/nex_cell_host.cpp)
 target_sources(nex_frontend PRIVATE src/managed_references.cpp)
 target_sources(nex_frontend PRIVATE src/diagnostic_catalogue.cpp)
-foreach(module IN ITEMS csv decimal file_io time time_format time_zone path glob fs cli buffer option float_math float32 nms dense storage mutable mapped integers async_io sql regex unicode bigint fixed_decimal archive xml toml json random uuid process log)
+foreach(module IN ITEMS mobile packed ranges algorithm binary numeric arena recovery matrix csv decimal file_io time time_format time_zone path glob fs cli buffer option float_math float32 nms dense storage mutable mapped integers async_io sql regex unicode bigint fixed_decimal archive xml toml json random uuid process log)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "lib/${module}.nex")
   string(TOUPPER "${module}" macro)
   file(SHA256 "${CMAKE_CURRENT_SOURCE_DIR}/lib/${module}.nex" module_hash)
   list(APPEND NEX_STREAM_LIBRARY_PINS "NEX_STDLIB_${macro}_SHA256=\"${module_hash}\"")

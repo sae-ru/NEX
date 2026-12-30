@@ -4,10 +4,13 @@ Generated from checked SDK sources with `nex doc --kind stdlib`. See [NEXDoc](ne
 
 ## Modules
 
+- [`std::algorithm`](#stdalgorithm)
 - [`std::api`](#stdapi)
 - [`std::archive`](#stdarchive)
+- [`std::arena`](#stdarena)
 - [`std::async_io`](#stdasync_io)
 - [`std::bigint`](#stdbigint)
+- [`std::binary`](#stdbinary)
 - [`std::buffer`](#stdbuffer)
 - [`std::cli`](#stdcli)
 - [`std::compute`](#stdcompute)
@@ -43,18 +46,24 @@ Generated from checked SDK sources with `nex doc --kind stdlib`. See [NEXDoc](ne
 - [`std::map`](#stdmap)
 - [`std::mapped`](#stdmapped)
 - [`std::math`](#stdmath)
+- [`std::matrix`](#stdmatrix)
+- [`std::mobile`](#stdmobile)
 - [`std::model`](#stdmodel)
 - [`std::mutable`](#stdmutable)
 - [`std::net`](#stdnet)
 - [`std::nms`](#stdnms)
+- [`std::numeric`](#stdnumeric)
 - [`std::option`](#stdoption)
 - [`std::ordered_map`](#stdordered_map)
 - [`std::ordered_set`](#stdordered_set)
+- [`std::packed`](#stdpacked)
 - [`std::path`](#stdpath)
 - [`std::priority_queue`](#stdpriority_queue)
 - [`std::process`](#stdprocess)
 - [`std::queue`](#stdqueue)
 - [`std::random`](#stdrandom)
+- [`std::ranges`](#stdranges)
+- [`std::recovery`](#stdrecovery)
 - [`std::regex`](#stdregex)
 - [`std::sequence`](#stdsequence)
 - [`std::set`](#stdset)
@@ -72,6 +81,86 @@ Generated from checked SDK sources with `nex doc --kind stdlib`. See [NEXDoc](ne
 - [`std::web`](#stdweb)
 - [`std::worker`](#stdworker)
 - [`std::xml`](#stdxml)
+
+## `std::algorithm`
+
+Ordered searches and stable selection of user records.
+
+Import from `std/algorithm.nex`.
+
+### `std::algorithm::Bounds`
+
+```nex
+pub struct Bounds
+```
+
+[Source `@std/algorithm.nex:5`](../lib/algorithm.nex#L5)
+
+#### `std::algorithm::Bounds::first`
+
+```nex
+first: i64
+```
+
+[Source `@std/algorithm.nex:6`](../lib/algorithm.nex#L6)
+
+#### `std::algorithm::Bounds::end`
+
+```nex
+end: i64
+```
+
+[Source `@std/algorithm.nex:7`](../lib/algorithm.nex#L7)
+
+### `std::algorithm::equal_range`
+
+```nex
+pub fn equal_range<T, K>(items: list<T>, key: K, compare: fn(T, K) -> i64) -> Bounds
+```
+
+A half-open interval containing all matching elements in a sorted list.
+
+[Source `@std/algorithm.nex:41`](../lib/algorithm.nex#L41)
+
+### `std::algorithm::lower_bound`
+
+```nex
+pub fn lower_bound<T, K>(items: list<T>, key: K, compare: fn(T, K) -> i64) -> i64
+```
+
+Find the first position at which compare(element, key) is nonnegative.
+
+[Source `@std/algorithm.nex:11`](../lib/algorithm.nex#L11)
+
+### `std::algorithm::nth_by`
+
+```nex
+pub fn nth_by<T>(items: list<T>, rank: i64, before: fn(T, T) -> bool) -> result<T> !{state}
+```
+
+Select one zero-based rank without sorting the selected records.
+
+[Source `@std/algorithm.nex:121`](../lib/algorithm.nex#L121)
+
+### `std::algorithm::top_k_by`
+
+```nex
+pub fn top_k_by<T>(items: list<T>, k: i64, before: fn(T, T) -> bool) -> result<list<T>> !{state}
+```
+
+Best k records in comparator order with stable ties. Uses k scratch indices.
+
+[Source `@std/algorithm.nex:97`](../lib/algorithm.nex#L97)
+
+### `std::algorithm::upper_bound`
+
+```nex
+pub fn upper_bound<T, K>(items: list<T>, key: K, compare: fn(T, K) -> i64) -> i64
+```
+
+Find the first position strictly greater than the search key.
+
+[Source `@std/algorithm.nex:26`](../lib/algorithm.nex#L26)
 
 ## `std::api`
 
@@ -172,6 +261,236 @@ pub server fn unpack(format: str, data: bytes, output_limit: i64) -> result<list
 Read ordinary file entries from zip or tar within the expanded byte limit.
 
 [Source `@std/archive.nex:25`](../lib/archive.nex#L25)
+
+## `std::arena`
+
+Per-invocation typed slices. Reset invalidates every alias and retains capacity.
+
+Import from `std/arena.nex`.
+
+### `std::arena::F32`
+
+```nex
+pub struct F32
+```
+
+[Source `@std/arena.nex:69`](../lib/arena.nex#L69)
+
+#### `std::arena::F32::owner`
+
+```nex
+owner: cell<i64>
+```
+
+[Source `@std/arena.nex:70`](../lib/arena.nex#L70)
+
+#### `std::arena::F32::epoch`
+
+```nex
+epoch: i64
+```
+
+[Source `@std/arena.nex:71`](../lib/arena.nex#L71)
+
+#### `std::arena::F32::start`
+
+```nex
+start: i64
+```
+
+[Source `@std/arena.nex:72`](../lib/arena.nex#L72)
+
+#### `std::arena::F32::count`
+
+```nex
+count: i64
+```
+
+[Source `@std/arena.nex:73`](../lib/arena.nex#L73)
+
+### `std::arena::I32`
+
+```nex
+pub struct I32
+```
+
+[Source `@std/arena.nex:34`](../lib/arena.nex#L34)
+
+#### `std::arena::I32::owner`
+
+```nex
+owner: cell<i64>
+```
+
+[Source `@std/arena.nex:35`](../lib/arena.nex#L35)
+
+#### `std::arena::I32::epoch`
+
+```nex
+epoch: i64
+```
+
+[Source `@std/arena.nex:36`](../lib/arena.nex#L36)
+
+#### `std::arena::I32::start`
+
+```nex
+start: i64
+```
+
+[Source `@std/arena.nex:37`](../lib/arena.nex#L37)
+
+#### `std::arena::I32::count`
+
+```nex
+count: i64
+```
+
+[Source `@std/arena.nex:38`](../lib/arena.nex#L38)
+
+### `std::arena::Pool`
+
+```nex
+pub struct Pool
+```
+
+[Source `@std/arena.nex:5`](../lib/arena.nex#L5)
+
+#### `std::arena::Pool::storage`
+
+```nex
+storage: std::storage::Arena
+```
+
+[Source `@std/arena.nex:6`](../lib/arena.nex#L6)
+
+#### `std::arena::Pool::quota`
+
+```nex
+quota: i64
+```
+
+[Source `@std/arena.nex:7`](../lib/arena.nex#L7)
+
+### `std::arena::alloc_f32`
+
+```nex
+pub fn alloc_f32(pool: Pool, count: i64) -> result<F32> !{state}
+```
+
+Allocate zero-initialized f32 elements without a separate backing buffer.
+
+[Source `@std/arena.nex:77`](../lib/arena.nex#L77)
+
+### `std::arena::alloc_i32`
+
+```nex
+pub fn alloc_i32(pool: Pool, count: i64) -> result<I32> !{state}
+```
+
+Allocate zero-initialized i32 elements without a separate backing buffer.
+
+[Source `@std/arena.nex:42`](../lib/arena.nex#L42)
+
+### `std::arena::close`
+
+```nex
+pub fn close(pool: Pool) -> result<bool> !{state}
+```
+
+Release capacity and invalidate the owner.
+
+[Source `@std/arena.nex:22`](../lib/arena.nex#L22)
+
+### `std::arena::create`
+
+```nex
+pub fn create(quota: i64) -> result<Pool> !{state}
+```
+
+Reserve a hard byte budget shared by all views of this pool.
+
+[Source `@std/arena.nex:11`](../lib/arena.nex#L11)
+
+### `std::arena::fill_f32`
+
+```nex
+pub fn fill_f32(view: F32, value: f64) -> result<bool> !{state}
+```
+
+Fill an entire live slice after checking the scalar range.
+
+[Source `@std/arena.nex:84`](../lib/arena.nex#L84)
+
+### `std::arena::fill_i32`
+
+```nex
+pub fn fill_i32(view: I32, value: i64) -> result<bool> !{state}
+```
+
+Fill an entire live slice after checking the scalar range.
+
+[Source `@std/arena.nex:49`](../lib/arena.nex#L49)
+
+### `std::arena::get_f32`
+
+```nex
+pub fn get_f32(view: F32, index: i64) -> result<f64> !{state}
+```
+
+Read one live element relative to its slice.
+
+[Source `@std/arena.nex:89`](../lib/arena.nex#L89)
+
+### `std::arena::get_i32`
+
+```nex
+pub fn get_i32(view: I32, index: i64) -> result<i64> !{state}
+```
+
+Read one live element relative to its slice.
+
+[Source `@std/arena.nex:54`](../lib/arena.nex#L54)
+
+### `std::arena::put_f32`
+
+```nex
+pub fn put_f32(view: F32, index: i64, value: f64) -> result<bool> !{state}
+```
+
+Update one element without copying the slice.
+
+[Source `@std/arena.nex:97`](../lib/arena.nex#L97)
+
+### `std::arena::put_i32`
+
+```nex
+pub fn put_i32(view: I32, index: i64, value: i64) -> result<bool> !{state}
+```
+
+Update one element without copying the slice.
+
+[Source `@std/arena.nex:62`](../lib/arena.nex#L62)
+
+### `std::arena::reset`
+
+```nex
+pub fn reset(pool: Pool) -> result<bool> !{state}
+```
+
+Invalidate all previously allocated views.
+
+[Source `@std/arena.nex:17`](../lib/arena.nex#L17)
+
+### `std::arena::sum_i32`
+
+```nex
+pub fn sum_i32(view: I32) -> result<i64> !{state}
+```
+
+Sum a live i32 slice in place.
+
+[Source `@std/arena.nex:105`](../lib/arena.nex#L105)
 
 ## `std::async_io`
 
@@ -464,6 +783,190 @@ pub fn zero() -> Int
 Return the canonical zero.
 
 [Source `@std/bigint.nex:18`](../lib/bigint.nex#L18)
+
+## `std::binary`
+
+Checked integer fields and bit operations. All bit patterns use signed i64 carriers.
+
+Import from `std/binary.nex`.
+
+### `std::binary::Field`
+
+```nex
+pub struct Field
+```
+
+[Source `@std/binary.nex:56`](../lib/binary.nex#L56)
+
+#### `std::binary::Field::value`
+
+```nex
+value: i64
+```
+
+[Source `@std/binary.nex:57`](../lib/binary.nex#L57)
+
+#### `std::binary::Field::next`
+
+```nex
+next: std::binary::Reader
+```
+
+[Source `@std/binary.nex:58`](../lib/binary.nex#L58)
+
+### `std::binary::Reader`
+
+```nex
+pub struct Reader
+```
+
+Immutable read position over retained bytes.
+
+[Source `@std/binary.nex:50`](../lib/binary.nex#L50)
+
+#### `std::binary::Reader::data`
+
+```nex
+data: bytes
+```
+
+[Source `@std/binary.nex:51`](../lib/binary.nex#L51)
+
+#### `std::binary::Reader::position`
+
+```nex
+position: i64
+```
+
+[Source `@std/binary.nex:52`](../lib/binary.nex#L52)
+
+#### `std::binary::Reader::endian`
+
+```nex
+endian: i64
+```
+
+[Source `@std/binary.nex:53`](../lib/binary.nex#L53)
+
+### `std::binary::byteswap`
+
+```nex
+pub fn byteswap(value: i64) -> result<i64>
+```
+
+Reverse byte order in a 64-bit pattern.
+
+[Source `@std/binary.nex:30`](../lib/binary.nex#L30)
+
+### `std::binary::count_bits`
+
+```nex
+pub fn count_bits(data: bytes) -> result<i64>
+```
+
+Count all set bits, including an incomplete final word.
+
+[Source `@std/binary.nex:40`](../lib/binary.nex#L40)
+
+### `std::binary::countl_zero`
+
+```nex
+pub fn countl_zero(value: i64) -> result<i64>
+```
+
+Count leading zeros in a 64-bit pattern.
+
+[Source `@std/binary.nex:20`](../lib/binary.nex#L20)
+
+### `std::binary::countr_zero`
+
+```nex
+pub fn countr_zero(value: i64) -> result<i64>
+```
+
+Count trailing zeros in a 64-bit pattern.
+
+[Source `@std/binary.nex:25`](../lib/binary.nex#L25)
+
+### `std::binary::needed`
+
+```nex
+pub fn needed(input: Reader, width: i64) -> result<i64>
+```
+
+Number of missing bytes for the next field.
+
+[Source `@std/binary.nex:76`](../lib/binary.nex#L76)
+
+### `std::binary::popcount`
+
+```nex
+pub fn popcount(value: i64) -> result<i64>
+```
+
+Count set bits in a 64-bit pattern.
+
+[Source `@std/binary.nex:15`](../lib/binary.nex#L15)
+
+### `std::binary::read`
+
+```nex
+pub fn read(input: Reader, width: i64) -> result<Field>
+```
+
+Return the value and the next position. A short input never advances the reader.
+
+[Source `@std/binary.nex:70`](../lib/binary.nex#L70)
+
+### `std::binary::read_word`
+
+```nex
+pub fn read_word(data: bytes, offset: i64, width: i64, endian: i64) -> result<i64>
+```
+
+Read 1, 2, 4 or 8 bytes. Use 0 for little endian or 1 for big endian. Eight bytes preserve signed bits.
+
+[Source `@std/binary.nex:5`](../lib/binary.nex#L5)
+
+### `std::binary::reader`
+
+```nex
+pub fn reader(data: bytes, endian: i64) -> result<Reader>
+```
+
+Begin a packet. Byte order is 0 for little endian and 1 for big endian.
+
+[Source `@std/binary.nex:62`](../lib/binary.nex#L62)
+
+### `std::binary::rotl`
+
+```nex
+pub fn rotl(value: i64, shift: i64) -> result<i64>
+```
+
+Rotate 64 bits left. Negative counts rotate right.
+
+[Source `@std/binary.nex:35`](../lib/binary.nex#L35)
+
+### `std::binary::swap_words`
+
+```nex
+pub fn swap_words(data: bytes, width: i64) -> result<bytes>
+```
+
+Reverse each complete field of 1, 2, 4 or 8 bytes.
+
+[Source `@std/binary.nex:45`](../lib/binary.nex#L45)
+
+### `std::binary::write_word`
+
+```nex
+pub fn write_word(value: i64, width: i64, endian: i64) -> result<bytes>
+```
+
+Encode a checked unsigned field or a signed 64-bit pattern.
+
+[Source `@std/binary.nex:10`](../lib/binary.nex#L10)
 
 ## `std::buffer`
 
@@ -6744,6 +7247,790 @@ pub fn sign(value: i64) -> i64
 
 [Source `@std/math.nex:29`](../lib/math.nex#L29)
 
+## `std::matrix`
+
+Checked arbitrary-rank views over dense CPU storage. All offsets count elements.
+
+Import from `std/matrix.nex`.
+
+### `std::matrix::View`
+
+```nex
+pub struct View
+```
+
+Immutable view. The backing bytes remain live while any view references them.
+
+[Source `@std/matrix.nex:7`](../lib/matrix.nex#L7)
+
+#### `std::matrix::View::data`
+
+```nex
+data: bytes
+```
+
+[Source `@std/matrix.nex:8`](../lib/matrix.nex#L8)
+
+#### `std::matrix::View::width`
+
+```nex
+width: i64
+```
+
+[Source `@std/matrix.nex:9`](../lib/matrix.nex#L9)
+
+#### `std::matrix::View::origin`
+
+```nex
+origin: i64
+```
+
+[Source `@std/matrix.nex:10`](../lib/matrix.nex#L10)
+
+#### `std::matrix::View::shape`
+
+```nex
+shape: list<i64>
+```
+
+[Source `@std/matrix.nex:11`](../lib/matrix.nex#L11)
+
+#### `std::matrix::View::strides`
+
+```nex
+strides: list<i64>
+```
+
+[Source `@std/matrix.nex:12`](../lib/matrix.nex#L12)
+
+### `std::matrix::f32_at`
+
+```nex
+pub fn f32_at(v: View, indices: list<i64>) -> result<f64>
+```
+
+Read a finite little-endian binary32 element.
+
+[Source `@std/matrix.nex:106`](../lib/matrix.nex#L106)
+
+### `std::matrix::i32_at`
+
+```nex
+pub fn i32_at(v: View, indices: list<i64>) -> result<i64>
+```
+
+Read a little-endian i32.
+
+[Source `@std/matrix.nex:97`](../lib/matrix.nex#L97)
+
+### `std::matrix::narrow`
+
+```nex
+pub fn narrow(v: View, axis: i64, start: i64, length: i64) -> result<View>
+```
+
+Borrow a section of one dimension.
+
+[Source `@std/matrix.nex:71`](../lib/matrix.nex#L71)
+
+### `std::matrix::offset`
+
+```nex
+pub fn offset(v: View, indices: list<i64>) -> result<i64>
+```
+
+Return an absolute element position. Also validates manually constructed records.
+
+[Source `@std/matrix.nex:49`](../lib/matrix.nex#L49)
+
+### `std::matrix::sum_i32`
+
+```nex
+pub fn sum_i32(v: View) -> result<i64>
+```
+
+Reduce a two-dimensional i32 view with contiguous columns and optional row padding.
+
+[Source `@std/matrix.nex:115`](../lib/matrix.nex#L115)
+
+### `std::matrix::transpose`
+
+```nex
+pub fn transpose(v: View, a: i64, b: i64) -> result<View>
+```
+
+Swap axes without moving elements.
+
+[Source `@std/matrix.nex:87`](../lib/matrix.nex#L87)
+
+### `std::matrix::view`
+
+```nex
+pub fn view(data: bytes, width: i64, origin: i64, shape: list<i64>, strides: list<i64>) -> result<View>
+```
+
+Construct a strided view. Zero strides broadcast the corresponding dimension.
+
+[Source `@std/matrix.nex:16`](../lib/matrix.nex#L16)
+
+## `std::mobile`
+
+Import from `std/mobile.nex`.
+
+### `std::mobile::Compute`
+
+```nex
+pub struct Compute
+```
+
+[Source `@std/mobile.nex:29`](../lib/mobile.nex#L29)
+
+#### `std::mobile::Compute::backend`
+
+```nex
+backend: str
+```
+
+[Source `@std/mobile.nex:30`](../lib/mobile.nex#L30)
+
+#### `std::mobile::Compute::renderer`
+
+```nex
+renderer: str
+```
+
+[Source `@std/mobile.nex:31`](../lib/mobile.nex#L31)
+
+#### `std::mobile::Compute::values`
+
+```nex
+values: list<f64>
+```
+
+[Source `@std/mobile.nex:32`](../lib/mobile.nex#L32)
+
+### `std::mobile::Contact`
+
+```nex
+pub struct Contact
+```
+
+[Source `@std/mobile.nex:38`](../lib/mobile.nex#L38)
+
+#### `std::mobile::Contact::name`
+
+```nex
+name: str
+```
+
+[Source `@std/mobile.nex:39`](../lib/mobile.nex#L39)
+
+#### `std::mobile::Contact::phone`
+
+```nex
+phone: str
+```
+
+[Source `@std/mobile.nex:40`](../lib/mobile.nex#L40)
+
+### `std::mobile::Device`
+
+```nex
+pub struct Device
+```
+
+[Source `@std/mobile.nex:16`](../lib/mobile.nex#L16)
+
+#### `std::mobile::Device::platform`
+
+```nex
+platform: str
+```
+
+[Source `@std/mobile.nex:17`](../lib/mobile.nex#L17)
+
+#### `std::mobile::Device::brand`
+
+```nex
+brand: str
+```
+
+[Source `@std/mobile.nex:18`](../lib/mobile.nex#L18)
+
+#### `std::mobile::Device::model`
+
+```nex
+model: str
+```
+
+[Source `@std/mobile.nex:19`](../lib/mobile.nex#L19)
+
+#### `std::mobile::Device::version`
+
+```nex
+version: str
+```
+
+[Source `@std/mobile.nex:20`](../lib/mobile.nex#L20)
+
+#### `std::mobile::Device::battery`
+
+```nex
+battery: f64
+```
+
+[Source `@std/mobile.nex:21`](../lib/mobile.nex#L21)
+
+#### `std::mobile::Device::online`
+
+```nex
+online: bool
+```
+
+[Source `@std/mobile.nex:22`](../lib/mobile.nex#L22)
+
+### `std::mobile::Envelope`
+
+```nex
+pub struct Envelope
+```
+
+[Source `@std/mobile.nex:46`](../lib/mobile.nex#L46)
+
+#### `std::mobile::Envelope::id`
+
+```nex
+id: str
+```
+
+[Source `@std/mobile.nex:47`](../lib/mobile.nex#L47)
+
+#### `std::mobile::Envelope::code`
+
+```nex
+code: str
+```
+
+[Source `@std/mobile.nex:48`](../lib/mobile.nex#L48)
+
+#### `std::mobile::Envelope::data`
+
+```nex
+data: str
+```
+
+[Source `@std/mobile.nex:49`](../lib/mobile.nex#L49)
+
+### `std::mobile::Media`
+
+```nex
+pub struct Media
+```
+
+[Source `@std/mobile.nex:12`](../lib/mobile.nex#L12)
+
+#### `std::mobile::Media::handle`
+
+```nex
+handle: str
+```
+
+[Source `@std/mobile.nex:13`](../lib/mobile.nex#L13)
+
+#### `std::mobile::Media::mime`
+
+```nex
+mime: str
+```
+
+[Source `@std/mobile.nex:14`](../lib/mobile.nex#L14)
+
+### `std::mobile::Notice`
+
+```nex
+pub struct Notice
+```
+
+[Source `@std/mobile.nex:42`](../lib/mobile.nex#L42)
+
+#### `std::mobile::Notice::title`
+
+```nex
+title: str
+```
+
+[Source `@std/mobile.nex:43`](../lib/mobile.nex#L43)
+
+#### `std::mobile::Notice::body`
+
+```nex
+body: str
+```
+
+[Source `@std/mobile.nex:44`](../lib/mobile.nex#L44)
+
+### `std::mobile::Peripheral`
+
+```nex
+pub struct Peripheral
+```
+
+[Source `@std/mobile.nex:34`](../lib/mobile.nex#L34)
+
+#### `std::mobile::Peripheral::id`
+
+```nex
+id: str
+```
+
+[Source `@std/mobile.nex:35`](../lib/mobile.nex#L35)
+
+#### `std::mobile::Peripheral::name`
+
+```nex
+name: str
+```
+
+[Source `@std/mobile.nex:36`](../lib/mobile.nex#L36)
+
+### `std::mobile::Position`
+
+```nex
+pub struct Position
+```
+
+[Source `@std/mobile.nex:7`](../lib/mobile.nex#L7)
+
+#### `std::mobile::Position::latitude`
+
+```nex
+latitude: f64
+```
+
+[Source `@std/mobile.nex:8`](../lib/mobile.nex#L8)
+
+#### `std::mobile::Position::longitude`
+
+```nex
+longitude: f64
+```
+
+[Source `@std/mobile.nex:9`](../lib/mobile.nex#L9)
+
+#### `std::mobile::Position::accuracy`
+
+```nex
+accuracy: f64
+```
+
+[Source `@std/mobile.nex:10`](../lib/mobile.nex#L10)
+
+### `std::mobile::Vector`
+
+```nex
+pub struct Vector
+```
+
+[Source `@std/mobile.nex:24`](../lib/mobile.nex#L24)
+
+#### `std::mobile::Vector::x`
+
+```nex
+x: f64
+```
+
+[Source `@std/mobile.nex:25`](../lib/mobile.nex#L25)
+
+#### `std::mobile::Vector::y`
+
+```nex
+y: f64
+```
+
+[Source `@std/mobile.nex:26`](../lib/mobile.nex#L26)
+
+#### `std::mobile::Vector::z`
+
+```nex
+z: f64
+```
+
+[Source `@std/mobile.nex:27`](../lib/mobile.nex#L27)
+
+### `std::mobile::acceleration`
+
+```nex
+pub fn acceleration(id: str) -> net::Command
+```
+
+[Source `@std/mobile.nex:180`](../lib/mobile.nex#L180)
+
+### `std::mobile::authenticate`
+
+```nex
+pub fn authenticate(id: str, reason: str) -> net::Command
+```
+
+[Source `@std/mobile.nex:168`](../lib/mobile.nex#L168)
+
+### `std::mobile::background`
+
+```nex
+pub fn background(id: str, delay_seconds: i64) -> net::Command
+```
+
+[Source `@std/mobile.nex:150`](../lib/mobile.nex#L150)
+
+### `std::mobile::ble_read`
+
+```nex
+pub fn ble_read(id: str, device_id: str, service: str, characteristic: str) -> net::Command
+```
+
+Read one GATT characteristic. The byte payload is represented as Base64.
+
+[Source `@std/mobile.nex:239`](../lib/mobile.nex#L239)
+
+### `std::mobile::ble_scan`
+
+```nex
+pub fn ble_scan(id: str) -> net::Command
+```
+
+[Source `@std/mobile.nex:159`](../lib/mobile.nex#L159)
+
+### `std::mobile::ble_write`
+
+```nex
+pub fn ble_write(id: str, device_id: str, service: str, characteristic: str, payload: str) -> net::Command
+```
+
+Write one acknowledged GATT value. Use a device returned by ble_scan.
+
+[Source `@std/mobile.nex:244`](../lib/mobile.nex#L244)
+
+### `std::mobile::bluetooth`
+
+```nex
+pub fn bluetooth(id: str) -> net::Command
+```
+
+[Source `@std/mobile.nex:156`](../lib/mobile.nex#L156)
+
+### `std::mobile::calendar`
+
+```nex
+pub fn calendar(id: str, title: str, start_ms: i64, end_ms: i64) -> net::Command
+```
+
+[Source `@std/mobile.nex:195`](../lib/mobile.nex#L195)
+
+### `std::mobile::cancel`
+
+```nex
+pub fn cancel(id: str) -> net::Command
+```
+
+[Source `@std/mobile.nex:94`](../lib/mobile.nex#L94)
+
+### `std::mobile::compass`
+
+```nex
+pub fn compass(id: str) -> net::Command
+```
+
+[Source `@std/mobile.nex:186`](../lib/mobile.nex#L186)
+
+### `std::mobile::completed`
+
+```nex
+pub fn completed(id: str, task_id: str) -> net::Command
+```
+
+[Source `@std/mobile.nex:153`](../lib/mobile.nex#L153)
+
+### `std::mobile::contact`
+
+```nex
+pub fn contact(id: str) -> net::Command
+```
+
+[Source `@std/mobile.nex:192`](../lib/mobile.nex#L192)
+
+### `std::mobile::device`
+
+```nex
+pub fn device(id: str) -> net::Command
+```
+
+Query host device metadata, battery fraction (-1 when unknown) and connectivity.
+
+[Source `@std/mobile.nex:98`](../lib/mobile.nex#L98)
+
+### `std::mobile::gallery`
+
+```nex
+pub fn gallery(id: str) -> net::Command
+```
+
+[Source `@std/mobile.nex:116`](../lib/mobile.nex#L116)
+
+### `std::mobile::geocode`
+
+```nex
+pub fn geocode(id: str, address: str) -> net::Command
+```
+
+[Source `@std/mobile.nex:204`](../lib/mobile.nex#L204)
+
+### `std::mobile::gpu_affine`
+
+```nex
+pub fn gpu_affine(id: str, values: list<f64>, scale: f64, bias: f64) -> net::Command
+```
+
+Run a bounded f32 vector operation on the active graphics API. Inspect Compute.backend.
+
+**Example**
+
+~~~nex
+let job = gpu_affine("probe", [1.0, -2.0, 3.0], 2.0, 1.0);
+assert(job.path == "gpu.affine");
+assert(cancel(job.id).kind == "mobile_cancel");
+~~~
+
+[Source `@std/mobile.nex:214`](../lib/mobile.nex#L214)
+
+### `std::mobile::gpu_matmul`
+
+```nex
+pub fn gpu_matmul(id: str, rows: i64, inner: i64, cols: i64, left: list<f64>, right: list<f64>) -> net::Command
+```
+
+Multiply row-major f32 matrices [rows,inner] and [inner,cols] on the graphics device.
+
+[Source `@std/mobile.nex:227`](../lib/mobile.nex#L227)
+
+### `std::mobile::gyroscope`
+
+```nex
+pub fn gyroscope(id: str) -> net::Command
+```
+
+[Source `@std/mobile.nex:183`](../lib/mobile.nex#L183)
+
+### `std::mobile::location`
+
+```nex
+pub fn location(id: str) -> net::Command
+```
+
+Request one foreground fix. Decode the event as a Position.
+
+[Source `@std/mobile.nex:102`](../lib/mobile.nex#L102)
+
+### `std::mobile::map`
+
+```nex
+pub fn map(id: str, latitude: f64, longitude: f64) -> net::Command
+```
+
+[Source `@std/mobile.nex:198`](../lib/mobile.nex#L198)
+
+### `std::mobile::nfc_read`
+
+```nex
+pub fn nfc_read(id: str) -> net::Command
+```
+
+[Source `@std/mobile.nex:162`](../lib/mobile.nex#L162)
+
+### `std::mobile::notify`
+
+```nex
+pub fn notify(id: str, notice: Notice, delay_seconds: i64) -> net::Command
+```
+
+[Source `@std/mobile.nex:141`](../lib/mobile.nex#L141)
+
+### `std::mobile::photo`
+
+```nex
+pub fn photo(id: str) -> net::Command
+```
+
+Present the system camera. A successful response contains a Media handle.
+
+[Source `@std/mobile.nex:110`](../lib/mobile.nex#L110)
+
+### `std::mobile::pick_file`
+
+```nex
+pub fn pick_file(id: str) -> net::Command
+```
+
+[Source `@std/mobile.nex:128`](../lib/mobile.nex#L128)
+
+### `std::mobile::play`
+
+```nex
+pub fn play(id: str, media: Media) -> net::Command
+```
+
+[Source `@std/mobile.nex:125`](../lib/mobile.nex#L125)
+
+### `std::mobile::push_next`
+
+```nex
+pub fn push_next(id: str) -> net::Command
+```
+
+[Source `@std/mobile.nex:147`](../lib/mobile.nex#L147)
+
+### `std::mobile::push_token`
+
+```nex
+pub fn push_token(id: str) -> net::Command
+```
+
+[Source `@std/mobile.nex:144`](../lib/mobile.nex#L144)
+
+### `std::mobile::read_chunk`
+
+```nex
+pub fn read_chunk(id: str, media: Media, offset: i64, count: i64) -> net::Command
+```
+
+Read up to 65536 bytes as Base64. Empty string means end of file.
+
+[Source `@std/mobile.nex:135`](../lib/mobile.nex#L135)
+
+### `std::mobile::record`
+
+```nex
+pub fn record(id: str, seconds: i64) -> net::Command
+```
+
+[Source `@std/mobile.nex:122`](../lib/mobile.nex#L122)
+
+### `std::mobile::release`
+
+```nex
+pub fn release(id: str, media: Media) -> net::Command
+```
+
+[Source `@std/mobile.nex:138`](../lib/mobile.nex#L138)
+
+### `std::mobile::reply`
+
+```nex
+pub fn reply<T: wire>(event: web::Event, request: net::Command) -> result<T>
+```
+
+[Source `@std/mobile.nex:80`](../lib/mobile.nex#L80)
+
+### `std::mobile::route`
+
+```nex
+pub fn route(id: str, latitude: f64, longitude: f64) -> net::Command
+```
+
+[Source `@std/mobile.nex:201`](../lib/mobile.nex#L201)
+
+### `std::mobile::scan`
+
+```nex
+pub fn scan(id: str) -> net::Command
+```
+
+[Source `@std/mobile.nex:119`](../lib/mobile.nex#L119)
+
+### `std::mobile::secret_get`
+
+```nex
+pub fn secret_get(id: str, key: str) -> net::Command
+```
+
+[Source `@std/mobile.nex:174`](../lib/mobile.nex#L174)
+
+### `std::mobile::secret_put`
+
+```nex
+pub fn secret_put(id: str, key: str, value: str) -> net::Command
+```
+
+[Source `@std/mobile.nex:171`](../lib/mobile.nex#L171)
+
+### `std::mobile::secret_remove`
+
+```nex
+pub fn secret_remove(id: str, key: str) -> net::Command
+```
+
+[Source `@std/mobile.nex:177`](../lib/mobile.nex#L177)
+
+### `std::mobile::share`
+
+```nex
+pub fn share(id: str, media: Media) -> net::Command
+```
+
+[Source `@std/mobile.nex:131`](../lib/mobile.nex#L131)
+
+### `std::mobile::track`
+
+```nex
+pub fn track(id: str, interval_ms: i64) -> net::Command
+```
+
+Sample foreground position every 1000..3600000 ms until cancel(id).
+
+[Source `@std/mobile.nex:106`](../lib/mobile.nex#L106)
+
+### `std::mobile::usb`
+
+```nex
+pub fn usb(id: str) -> net::Command
+```
+
+[Source `@std/mobile.nex:165`](../lib/mobile.nex#L165)
+
+### `std::mobile::usb_read`
+
+```nex
+pub fn usb_read(id: str, device_id: str, interface_index: i64, endpoint: i64, count: i64) -> net::Command
+```
+
+Android USB host. Select a bulk IN endpoint by its address.
+
+[Source `@std/mobile.nex:257`](../lib/mobile.nex#L257)
+
+### `std::mobile::usb_write`
+
+```nex
+pub fn usb_write(id: str, device_id: str, interface_index: i64, endpoint: i64, payload: str) -> net::Command
+```
+
+Android USB host. Returns the actual byte count so callers can handle short writes.
+
+[Source `@std/mobile.nex:262`](../lib/mobile.nex#L262)
+
+### `std::mobile::vibrate`
+
+```nex
+pub fn vibrate(id: str) -> net::Command
+```
+
+[Source `@std/mobile.nex:189`](../lib/mobile.nex#L189)
+
+### `std::mobile::video`
+
+```nex
+pub fn video(id: str) -> net::Command
+```
+
+[Source `@std/mobile.nex:113`](../lib/mobile.nex#L113)
+
 ## `std::model`
 
 Import from `std/model.nex`.
@@ -7735,6 +9022,142 @@ assert(select([b, a], 0.5) == [7]);
 
 [Source `@std/nms.nex:74`](../lib/nms.nex#L74)
 
+## `std::numeric`
+
+Finite binary64 math, strict ASCII conversion and bounded formatting.
+
+Import from `std/numeric.nex`.
+
+### `std::numeric::atan2`
+
+```nex
+pub fn atan2(y: f64, x: f64) -> result<f64>
+```
+
+Angle in radians from positive x, with y first.
+
+[Source `@std/numeric.nex:5`](../lib/numeric.nex#L5)
+
+### `std::numeric::ceil`
+
+```nex
+pub fn ceil(value: f64) -> result<f64>
+```
+
+Finite binary64 ceil.
+
+[Source `@std/numeric.nex:35`](../lib/numeric.nex#L35)
+
+### `std::numeric::expm1`
+
+```nex
+pub fn expm1(value: f64) -> result<f64>
+```
+
+Finite binary64 expm1.
+
+[Source `@std/numeric.nex:20`](../lib/numeric.nex#L20)
+
+### `std::numeric::floor`
+
+```nex
+pub fn floor(value: f64) -> result<f64>
+```
+
+Finite binary64 floor.
+
+[Source `@std/numeric.nex:30`](../lib/numeric.nex#L30)
+
+### `std::numeric::format_f64`
+
+```nex
+pub fn format_f64(value: f64, precision: i64, width: i64) -> result<bytes>
+```
+
+Fixed point ASCII with 0 through 17 decimal places, ties to even, width 0 through 256.
+
+[Source `@std/numeric.nex:65`](../lib/numeric.nex#L65)
+
+### `std::numeric::format_i64`
+
+```nex
+pub fn format_i64(value: i64, base: i64, width: i64) -> result<bytes>
+```
+
+Lowercase integer digits in base 2 through 36, left padded with spaces to width 0 through 256.
+
+[Source `@std/numeric.nex:60`](../lib/numeric.nex#L60)
+
+### `std::numeric::hypot`
+
+```nex
+pub fn hypot(x: f64, y: f64) -> result<f64>
+```
+
+Euclidean length without spurious intermediate overflow.
+
+[Source `@std/numeric.nex:10`](../lib/numeric.nex#L10)
+
+### `std::numeric::log1p`
+
+```nex
+pub fn log1p(value: f64) -> result<f64>
+```
+
+Finite binary64 log1p.
+
+[Source `@std/numeric.nex:15`](../lib/numeric.nex#L15)
+
+### `std::numeric::log2`
+
+```nex
+pub fn log2(value: f64) -> result<f64>
+```
+
+Finite binary64 log2.
+
+[Source `@std/numeric.nex:25`](../lib/numeric.nex#L25)
+
+### `std::numeric::parse_f64`
+
+```nex
+pub fn parse_f64(data: bytes) -> result<f64>
+```
+
+Read a complete finite decimal number with an optional exponent. No whitespace.
+
+[Source `@std/numeric.nex:55`](../lib/numeric.nex#L55)
+
+### `std::numeric::parse_radix_i64`
+
+```nex
+pub fn parse_radix_i64(data: bytes, base: i64) -> result<i64>
+```
+
+Read a complete signed integer in base 2 through 36 from an ASCII byte slice.
+
+[Source `@std/numeric.nex:50`](../lib/numeric.nex#L50)
+
+### `std::numeric::round_even`
+
+```nex
+pub fn round_even(value: f64) -> result<f64>
+```
+
+Nearest integer with ties to even.
+
+[Source `@std/numeric.nex:45`](../lib/numeric.nex#L45)
+
+### `std::numeric::trunc`
+
+```nex
+pub fn trunc(value: f64) -> result<f64>
+```
+
+Finite binary64 trunc.
+
+[Source `@std/numeric.nex:40`](../lib/numeric.nex#L40)
+
 ## `std::option`
 
 Optional values without a sentinel or a nullable reference.
@@ -8136,6 +9559,92 @@ pub fn validate<T>(set: Set<T>) -> bool
 ```
 
 [Source `@std/ordered_set.nex:31`](../lib/ordered_set.nex#L31)
+
+## `std::packed`
+
+Bulk operations on immutable little-endian signed 32-bit columns.
+
+Import from `std/packed.nex`.
+
+### `std::packed::format_lines_i32`
+
+```nex
+pub fn format_lines_i32(data: bytes) -> result<bytes>
+```
+
+Format packed i32 as newline-terminated decimal records.
+
+[Source `@std/packed.nex:30`](../lib/packed.nex#L30)
+
+### `std::packed::log1p_sum_f32`
+
+```nex
+pub fn log1p_sum_f32(data: bytes) -> result<f64>
+```
+
+Ordered f64 sum of log1p over finite little-endian f32 inputs.
+
+[Source `@std/packed.nex:40`](../lib/packed.nex#L40)
+
+### `std::packed::lower_bounds_i32`
+
+```nex
+pub fn lower_bounds_i32(sorted: bytes, keys: bytes) -> result<bytes>
+```
+
+For every key return its first insertion index as packed i32. Input must be ascending.
+
+[Source `@std/packed.nex:25`](../lib/packed.nex#L25)
+
+### `std::packed::nth_i32`
+
+```nex
+pub fn nth_i32(data: bytes, rank: i64) -> result<i64>
+```
+
+Index at a zero-based descending rank with stable ties.
+
+[Source `@std/packed.nex:20`](../lib/packed.nex#L20)
+
+### `std::packed::parse_lines_i32`
+
+```nex
+pub fn parse_lines_i32(data: bytes) -> result<bytes>
+```
+
+Parse newline-delimited signed decimal i32 values, accepting a final unterminated record.
+
+[Source `@std/packed.nex:35`](../lib/packed.nex#L35)
+
+### `std::packed::rows_sum_i32`
+
+```nex
+pub fn rows_sum_i32(data: bytes, rows: i64, columns: i64, pitch: i64) -> result<i64>
+```
+
+Sum rows with optional padding. Pitch counts i32 elements.
+
+[Source `@std/packed.nex:5`](../lib/packed.nex#L5)
+
+### `std::packed::sum_above_i32`
+
+```nex
+pub fn sum_above_i32(data: bytes, threshold: i64, limit: i64) -> result<i64>
+```
+
+Sum up to limit values strictly above threshold, then stop reading.
+
+[Source `@std/packed.nex:10`](../lib/packed.nex#L10)
+
+### `std::packed::top_k_i32`
+
+```nex
+pub fn top_k_i32(data: bytes, k: i64) -> result<list<i64>>
+```
+
+Indices of the largest k values, highest first. Ties use the earlier input.
+
+[Source `@std/packed.nex:15`](../lib/packed.nex#L15)
 
 ## `std::path`
 
@@ -8658,6 +10167,256 @@ pub server fn system_bytes(count: i64) -> result<bytes> !{io}
 Return the requested number of random bytes, up to 1 MiB.
 
 [Source `@std/random.nex:5`](../lib/random.nex#L5)
+
+## `std::ranges`
+
+Lazy ranges over immutable lists. Views retain the original owner.
+
+Import from `std/ranges.nex`.
+
+### `std::ranges::View`
+
+```nex
+pub struct View<T, U>
+```
+
+A stride, predicate, projection and take limit with no intermediate lists.
+
+[Source `@std/ranges.nex:51`](../lib/ranges.nex#L51)
+
+#### `std::ranges::View::source`
+
+```nex
+source: list<$std::ranges::View::T>
+```
+
+[Source `@std/ranges.nex:52`](../lib/ranges.nex#L52)
+
+#### `std::ranges::View::step`
+
+```nex
+step: i64
+```
+
+[Source `@std/ranges.nex:53`](../lib/ranges.nex#L53)
+
+#### `std::ranges::View::keep`
+
+```nex
+keep: fn($std::ranges::View::T)->bool
+```
+
+[Source `@std/ranges.nex:54`](../lib/ranges.nex#L54)
+
+#### `std::ranges::View::project`
+
+```nex
+project: fn($std::ranges::View::T)->$std::ranges::View::U
+```
+
+[Source `@std/ranges.nex:55`](../lib/ranges.nex#L55)
+
+#### `std::ranges::View::limit`
+
+```nex
+limit: i64
+```
+
+[Source `@std/ranges.nex:56`](../lib/ranges.nex#L56)
+
+### `std::ranges::Windows`
+
+```nex
+pub struct Windows<T>
+```
+
+Windows are created only when requested.
+
+[Source `@std/ranges.nex:6`](../lib/ranges.nex#L6)
+
+#### `std::ranges::Windows::source`
+
+```nex
+source: list<$std::ranges::Windows::T>
+```
+
+[Source `@std/ranges.nex:7`](../lib/ranges.nex#L7)
+
+#### `std::ranges::Windows::width`
+
+```nex
+width: i64
+```
+
+[Source `@std/ranges.nex:8`](../lib/ranges.nex#L8)
+
+#### `std::ranges::Windows::step`
+
+```nex
+step: i64
+```
+
+[Source `@std/ranges.nex:9`](../lib/ranges.nex#L9)
+
+#### `std::ranges::Windows::count`
+
+```nex
+count: i64
+```
+
+[Source `@std/ranges.nex:10`](../lib/ranges.nex#L10)
+
+### `std::ranges::chunk`
+
+```nex
+pub fn chunk<T>(items: list<T>, width: i64) -> result<Windows<T>>
+```
+
+Non-overlapping chunks including a short last chunk.
+
+[Source `@std/ranges.nex:14`](../lib/ranges.nex#L14)
+
+### `std::ranges::enumerate`
+
+```nex
+pub fn enumerate<T>(items: list<T>, visit: fn(i64, T) -> bool !{? E}) -> i64 !{? E}
+```
+
+Visit each index and value. Return false from the visitor for early termination.
+
+[Source `@std/ranges.nex:88`](../lib/ranges.nex#L88)
+
+### `std::ranges::fold`
+
+```nex
+pub fn fold<T, U, R>(view: View<T, U>, initial: R, combine: fn(R, U) -> R) -> R
+```
+
+Consume a lazy selection once in source order.
+
+[Source `@std/ranges.nex:68`](../lib/ranges.nex#L68)
+
+### `std::ranges::select`
+
+```nex
+pub fn select<T, U>(items: list<T>, step: i64, keep: fn(T) -> bool, project: fn(T) -> U, limit: i64) -> result<View<T, U>>
+```
+
+Build a lazy pipeline. Reading stops immediately after the last requested value.
+
+[Source `@std/ranges.nex:60`](../lib/ranges.nex#L60)
+
+### `std::ranges::slide`
+
+```nex
+pub fn slide<T>(items: list<T>, width: i64) -> result<Windows<T>>
+```
+
+Overlapping complete windows, shifted forward by one element.
+
+[Source `@std/ranges.nex:26`](../lib/ranges.nex#L26)
+
+### `std::ranges::window`
+
+```nex
+pub fn window<T>(plan: Windows<T>, index: i64) -> result<d::Span<T>>
+```
+
+Return one span without materializing the other windows.
+
+[Source `@std/ranges.nex:38`](../lib/ranges.nex#L38)
+
+### `std::ranges::zip`
+
+```nex
+pub fn zip<T, U>(a: list<T>, b: list<U>, visit: fn(T, U) -> bool !{? E}) -> i64 !{? E}
+```
+
+Visit pairs up to the shorter length, stopping when the visitor returns false.
+
+[Source `@std/ranges.nex:100`](../lib/ranges.nex#L100)
+
+### `std::ranges::zip_exact`
+
+```nex
+pub fn zip_exact<T, U>(a: list<T>, b: list<U>, visit: fn(T, U) -> bool !{? E}) -> result<i64> !{? E}
+```
+
+Reject mismatched lengths before calling the visitor.
+
+[Source `@std/ranges.nex:112`](../lib/ranges.nex#L112)
+
+## `std::recovery`
+
+Lazy recovery and context on the standard result and option types.
+
+Import from `std/recovery.nex`.
+
+### `std::recovery::Failure`
+
+```nex
+pub struct Failure
+```
+
+A recoverable failure with both machine and human readable fields.
+
+[Source `@std/recovery.nex:6`](../lib/recovery.nex#L6)
+
+#### `std::recovery::Failure::code`
+
+```nex
+code: str
+```
+
+[Source `@std/recovery.nex:7`](../lib/recovery.nex#L7)
+
+#### `std::recovery::Failure::message`
+
+```nex
+message: str
+```
+
+[Source `@std/recovery.nex:8`](../lib/recovery.nex#L8)
+
+### `std::recovery::context`
+
+```nex
+pub fn context<T>(value: result<T>, label: str) -> result<T>
+```
+
+Preserve the original code when adding higher-level context.
+
+[Source `@std/recovery.nex:37`](../lib/recovery.nex#L37)
+
+### `std::recovery::map_error`
+
+```nex
+pub fn map_error<T>(value: result<T>, change: fn(Failure) -> Failure) -> result<T>
+```
+
+Transform a failure without executing the mapper on success.
+
+[Source `@std/recovery.nex:28`](../lib/recovery.nex#L28)
+
+### `std::recovery::option_or_else`
+
+```nex
+pub fn option_or_else<T>(value: o::Option<T>, fallback: fn() -> o::Option<T> !{? E}) -> o::Option<T> !{? E}
+```
+
+Compute a fallback only when the option is absent.
+
+[Source `@std/recovery.nex:20`](../lib/recovery.nex#L20)
+
+### `std::recovery::or_else`
+
+```nex
+pub fn or_else<T>(value: result<T>, fallback: fn(Failure) -> result<T> !{? E}) -> result<T> !{? E}
+```
+
+Recover only if the original operation failed.
+
+[Source `@std/recovery.nex:12`](../lib/recovery.nex#L12)
 
 ## `std::regex`
 

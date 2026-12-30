@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate an owned Capacitor project from checked NEX browser output.
+"""Generate an owned Capacitor or HarmonyOS project from checked NEX browser output.
 
 Native build/sign/install remains an explicit platform step. The generated
 project carries pinned JavaScript dependencies, local checksum-checked iOS
@@ -19,6 +19,10 @@ import sys
 import urllib.request
 import urllib.parse
 import zipfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import mobile_harmony
+import mobile_devices
 
 RESOURCES = Path(__file__).resolve().parents[1]
 VERSION = '8.5.3'
@@ -80,8 +84,8 @@ def configuration(app_id, name, platform):
         raise Failure('E_MOBILE_NAME', 'app name must be valid Unicode')
     if not name.strip() or len(raw) > 256 or len(name) > 80 or any(ord(c) < 32 or ord(c) == 127 for c in name):
         raise Failure('E_MOBILE_NAME', 'app name requires1..80 Unicode scalars and at most256 UTF-8 bytes without controls')
-    if platform not in ('ios', 'android', 'both'):
-        raise Failure('E_MOBILE_PLATFORM', 'platform must be ios, android or both')
+    if platform not in ('ios', 'android', 'both', 'harmonyos', 'hyperos'):
+        raise Failure('E_MOBILE_PLATFORM', 'platform must be ios, android, both, hyperos or harmonyos')
     return {'appId': app_id, 'appName': name, 'webDir': 'www'}
 
 
@@ -194,7 +198,34 @@ let package = Package(name: "capacitor-swift-pm", products: [
 
 def generate(args):
     config = configuration(args.app_id, args.name, args.platform)
-    package, lock = checked_template()
+    harmony = args.platform == 'harmonyos'
+    if harmony and (getattr(args, 'api_origin', None) or args.profile != 'release'):
+        raise Failure('E_MOBILE_CONFIG', 'HarmonyOS requires local release assets and no API origin')
+    if getattr(args, 'build_hap', False) and not harmony:
+        raise Failure('E_MOBILE_CONFIG', '--build-hap requires --platform harmonyos')
+    contract = getattr(args, 'android_modules', None)
+    target = 'android' if args.platform == 'hyperos' else args.platform
+    features_path = getattr(args, 'mobile_features', None)
+    firebase = getattr(args, 'android_firebase_config', None)
+    try:
+        features = mobile_devices.load(features_path) if features_path else {}
+    except (OSError, ValueError) as error:
+        raise Failure('E_MOBILE_FEATURE', str(error)) from error
+    if firebase and ('push' not in features or target not in ('android', 'both')):
+        raise Failure('E_MOBILE_FEATURE', 'Firebase client config requires Android push')
+    background = getattr(args, 'mobile_background', None)
+    if background and ('background' not in features or harmony):
+        raise Failure('E_MOBILE_FEATURE', 'background sources require Android or iOS and the background feature')
+    if contract and target != 'android':
+        raise Failure('E_MOBILE_CONFIG', '--android-modules requires --platform android')
+    if contract:
+        import mobile_android
+        try:
+            contract = mobile_android.load(Path(contract))
+        except (ValueError, OSError) as error:
+            raise Failure('E_MOBILE_MODULE', str(error)) from error
+    if not harmony:
+        package, lock = checked_template()
     output = Path(os.path.abspath(args.directory))
     if os.path.lexists(output):
         raise Failure('E_EXISTS', 'mobile generation requires a new directory')
@@ -224,49 +255,74 @@ def generate(args):
         env = dict(os.environ)
         if args.offline:
             env['npm_config_offline'] = 'true'
-        (output / 'package.json').write_text(json.dumps(package, indent=2) + '\n')
-        (output / 'package-lock.json').write_text(json.dumps(lock, indent=2) + '\n')
-        (output / 'capacitor.config.json').write_text(json.dumps(config, ensure_ascii=False, indent=2) + '\n')
+        env.pop('NEX_WEB_RELATIVE_ASSETS', None)
+        if harmony:
+            env['NEX_WEB_RELATIVE_ASSETS'] = '1'
+        else:
+            (output / 'package.json').write_text(json.dumps(package, indent=2) + '\n')
+            (output / 'package-lock.json').write_text(json.dumps(lock, indent=2) + '\n')
+            (output / 'capacitor.config.json').write_text(json.dumps(config, ensure_ascii=False, indent=2) + '\n')
         build = run([nex, 'build', source, '--target', 'web', '--profile', args.profile, '-o', output / 'www', '--json'],
                     source.parent, logs, env, 'nex-web', commands, machine=True)
         if build.get('schema') != 'nex.web-build/1':
             raise Failure('E_MOBILE_PROTOCOL', 'compiler did not produce a browser build')
         report['nex_web_build'] = build
-        if origin is not None:
-            report['host_configuration'] = configure_api(output / 'www/index.html', origin)
-        install = [npm, 'ci', '--ignore-scripts', '--no-audit', '--no-fund']
-        if os.environ.get('NEX_NPM_CACHE'):
-            install.extend(['--cache', os.environ['NEX_NPM_CACHE']])
-        run(install, output, logs, env, 'locked-mobile-dependencies', commands)
-        cap = output / 'node_modules/@capacitor/cli/bin/capacitor'
-        platforms = ['ios', 'android'] if args.platform == 'both' else [args.platform]
-        for platform in platforms:
-            command = [node, cap, 'add', platform]
-            if platform == 'ios':
-                command += ['--packagemanager', 'SPM']
-            run(command, output, logs, env, 'generate-' + platform, commands)
-        if 'android' in platforms:
-            # Capacitor may infer an unrelated host SDK while generating.
-            # Keep SDK selection explicit at build time rather than baking it in.
-            (output / 'android/local.properties').unlink(missing_ok=True)
-        if 'ios' in platforms:
-            report['ios_artifacts'] = ios_artifacts(output, Path(args.artifact_cache).resolve(), args.offline)
-        # Runtime notices are copied inside the eventual app's web resources.
-        notice = output / 'www/NEX_MOBILE_NOTICES.txt'
-        notice.write_text('Capacitor ' + VERSION + '\n\n' + '\n\n'.join((RESOURCES / 'mobile' / name).read_text() for name in ('CAPACITOR-LICENSE.txt', 'CAPACITOR-SOURCE-LICENSE.txt', 'CORDOVA-ANDROID-NOTICE.txt', 'CORDOVA-IOS-NOTICE.txt', 'APACHE-2.0.txt')))
-        run([node, cap, 'copy'], output, logs, env, 'copy-final-assets', commands)
-        if sha(nex) != report['compiler_sha256']:
-            raise Failure('E_MOBILE_INPUT', 'compiler changed during generation')
-        assets = {p.relative_to(output / 'www').as_posix(): sha(p) for p in (output / 'www').rglob('*') if p.is_file()}
-        native_assets = {'ios': output / 'ios/App/App/public', 'android': output / 'android/app/src/main/assets/public'}
-        for platform in platforms:
-            for name, digest in assets.items():
-                if sha(native_assets[platform] / name) != digest:
-                    raise Failure('E_MOBILE_INTEGRITY', 'native assets differ from checked browser output')
-        report.update(ok=True, platforms=platforms, web_assets=assets,
-                      project_files={'ios': 'ios/App/App.xcodeproj', 'android': 'android'} if len(platforms) == 2 else
-                                    {platforms[0]: 'ios/App/App.xcodeproj' if platforms[0] == 'ios' else 'android'},
-                      npm_lock_sha256=sha(output / 'package-lock.json'))
+        if features:
+            devices = mobile_devices.client(output / 'www', features, harmony)
+            report['devices'] = devices
+            if 'background' in features and not harmony:
+                devices['background'] = 'native-handler' if background else 'wakeup-marker'
+        if args.platform == 'hyperos':
+            report['device_profile'] = 'xiaomi-hyperos-android'
+        if harmony:
+            if sha(nex) != report['compiler_sha256']:
+                raise Failure('E_MOBILE_INPUT', 'compiler changed during generation')
+            mobile_harmony.prepare(output, args, report, env, run, Failure)
+        else:
+            if origin is not None:
+                report['host_configuration'] = configure_api(output / 'www/index.html', origin)
+            if contract:
+                mobile_android.install_client(contract, output / 'www')
+            install = [npm, 'ci', '--ignore-scripts', '--no-audit', '--no-fund']
+            if os.environ.get('NEX_NPM_CACHE'):
+                install.extend(['--cache', os.environ['NEX_NPM_CACHE']])
+            run(install, output, logs, env, 'locked-mobile-dependencies', commands)
+            cap = output / 'node_modules/@capacitor/cli/bin/capacitor'
+            platforms = ['ios', 'android'] if target == 'both' else [target]
+            for platform in platforms:
+                command = [node, cap, 'add', platform]
+                if platform == 'ios':
+                    command += ['--packagemanager', 'SPM']
+                run(command, output, logs, env, 'generate-' + platform, commands)
+            if 'android' in platforms:
+                # Capacitor may infer an unrelated host SDK while generating.
+                # Keep SDK selection explicit at build time rather than baking it in.
+                (output / 'android/local.properties').unlink(missing_ok=True)
+                if contract:
+                    report['android_modules'] = mobile_android.install_native(contract, output, args.app_id)
+                if features:
+                    devices['hosts']['android'] = mobile_devices.android(
+                        output, features, args.app_id, Path(args.artifact_cache), args.offline, firebase, background)
+            if 'ios' in platforms:
+                if features:
+                    devices['hosts']['ios'] = mobile_devices.ios(output, features, args.app_id, background)
+                report['ios_artifacts'] = ios_artifacts(output, Path(args.artifact_cache).resolve(), args.offline)
+            # Runtime notices are copied inside the eventual app's web resources.
+            notice = output / 'www/NEX_MOBILE_NOTICES.txt'
+            notice.write_text('Capacitor ' + VERSION + '\n\n' + '\n\n'.join((RESOURCES / 'mobile' / name).read_text() for name in ('CAPACITOR-LICENSE.txt', 'CAPACITOR-SOURCE-LICENSE.txt', 'CORDOVA-ANDROID-NOTICE.txt', 'CORDOVA-IOS-NOTICE.txt', 'APACHE-2.0.txt')))
+            run([node, cap, 'copy'], output, logs, env, 'copy-final-assets', commands)
+            if sha(nex) != report['compiler_sha256']:
+                raise Failure('E_MOBILE_INPUT', 'compiler changed during generation')
+            assets = {p.relative_to(output / 'www').as_posix(): sha(p) for p in (output / 'www').rglob('*') if p.is_file()}
+            native_assets = {'ios': output / 'ios/App/App/public', 'android': output / 'android/app/src/main/assets/public'}
+            for platform in platforms:
+                for name, digest in assets.items():
+                    if sha(native_assets[platform] / name) != digest:
+                        raise Failure('E_MOBILE_INTEGRITY', 'native assets differ from checked browser output')
+            report.update(ok=True, platforms=platforms, web_assets=assets,
+                          project_files={'ios': 'ios/App/App.xcodeproj', 'android': 'android'} if len(platforms) == 2 else
+                                        {platforms[0]: 'ios/App/App.xcodeproj' if platforms[0] == 'ios' else 'android'},
+                          npm_lock_sha256=sha(output / 'package-lock.json'))
     except Exception as error:
         report['error'] = {'code': error.code if isinstance(error, Failure) else 'E_MOBILE_TOOL', 'message': str(error)}
     (output / 'nex-mobile-project.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
@@ -280,11 +336,16 @@ def main():
     parser.add_argument('source')
     parser.add_argument('--nex', required=True)
     parser.add_argument('--directory', required=True)
-    parser.add_argument('--platform', required=True, choices=['ios', 'android', 'both'])
+    parser.add_argument('--platform', required=True, choices=['ios', 'android', 'both', 'harmonyos', 'hyperos'])
     parser.add_argument('--app-id', required=True)
     parser.add_argument('--name', required=True)
     parser.add_argument('--profile', choices=['debug', 'release'], default='release')
     parser.add_argument('--artifact-cache', required=True)
+    parser.add_argument('--build-hap', action='store_true', help='invoke Hvigor for a HarmonyOS debug HAP')
+    parser.add_argument('--mobile-features', help='opt-in nex.mobile-features/1 manifest')
+    parser.add_argument('--mobile-background', help='trusted directory with NexRefresh.java and/or NexRefresh.swift')
+    parser.add_argument('--android-firebase-config', help='Android Firebase client google-services.json for push')
+    parser.add_argument('--android-modules', help='explicit Android module contract JSON')
     parser.add_argument('--offline', action='store_true')
     parser.add_argument('--api-origin', help='explicit canonical HTTPS API origin, without paths or credentials')
     args = parser.parse_args()

@@ -3,6 +3,13 @@ import { NexError, string as nexString, parseJSON, decodeJSON, isOk, unwrap, TYP
 import type { Schema, Value, RecordValue } from './nex-runtime.ts';
 
 type Delivery = (action: string, id: string, status: number, body: string, code: string, message: string) => void;
+// Only generated Android hosts install this transport. It never falls
+// through to HTTP and no native object crosses into the NEX heap.
+type NativeTransport = {
+  accepts(action: string): boolean;
+  send(kind: string, id: string, action: string, delivery: string): void;
+  connect(deliver: (name: string, body: string) => void): () => void;
+};
 type Pending = { command: Command; controller: AbortController; timer: ReturnType<typeof setTimeout> };
 type Prepared = { command: Command; body: string; schema?: Schema };
 const byteLimit = 1024 * 1024;
@@ -79,10 +86,25 @@ export class RequestRunner {
   private deliver: Delivery;
   private fetcher: typeof fetch;
   private mode: RequestMode;
-  constructor(deliver: Delivery, base = globalThis.location?.href ?? 'http://localhost/', fetcher: typeof fetch = globalThis.fetch.bind(globalThis), origin?: string) {
+  private native?: NativeTransport;
+  private detach?: () => void;
+  private mobile?: NativeTransport;
+  private detachMobile?: () => void;
+  constructor(deliver: Delivery, base = globalThis.location?.href ?? 'http://localhost/', fetcher: typeof fetch = globalThis.fetch.bind(globalThis), origin?: string,
+              nativeEvent?: (name: string, value: string) => void) {
     this.base = new URL(origin === undefined ? base : apiOrigin(origin));
     this.mode = origin === undefined ? 'same-origin' : 'cors';
     this.deliver = deliver; this.fetcher = fetcher;
+    if (nativeEvent) {
+      this.mobile = (globalThis as {NexDevice?: NativeTransport}).NexDevice;
+      this.detachMobile = this.mobile?.connect((name, value) => {
+        if (!this.closed) nativeEvent(name, value);
+      });
+      this.native = (globalThis as {NexAndroid?: NativeTransport}).NexAndroid;
+      this.detach = this.native?.connect((name, value) => {
+        if (!this.closed) nativeEvent(name, value);
+      });
+    }
   }
 
   private prepare(commands: ReadonlyArray<Command>): Map<string, Prepared> {
@@ -95,6 +117,22 @@ export class RequestRunner {
       for (const field of ['kind', 'id', 'method', 'path', 'body', 'token', 'action'] as const) text(command[field]);
       if (command.kind === 'cancel_all') { active.clear(); continue; }
       if (!command.id || encoder.encode(command.id).length > 128 || /[\u0000-\u001f\u007f]/.test(command.id)) invalid('Invalid request identifier');
+      if (command.kind === 'mobile' || command.kind === 'mobile_cancel') {
+        if (!this.mobile || command.token || command.method || command.action || command.timeout_ms !== 0n
+            || !/^[A-Za-z0-9_.:-]{1,96}$/.test(command.id) || encoder.encode(command.body).length > 524288
+            || (command.kind === 'mobile_cancel' ? (command.path || command.body)
+                : (!this.mobile.accepts(command.path) || started.has(command.id))))
+          invalid('Invalid or undeclared mobile action');
+        if (command.kind === 'mobile') started.add(command.id);
+        continue;
+      }
+      if (command.kind === 'android' || command.kind === 'android_ack') {
+        if (!this.native?.accepts(command.path) || !/^[A-Za-z0-9_.:-]{1,96}$/.test(command.id)
+            || command.token || command.action || command.method || command.timeout_ms !== 0n
+            || (command.kind === 'android' ? command.body !== '' : !/^[1-9][0-9]{0,8}$/.test(command.body)))
+          invalid('Invalid or undeclared Android action');
+        continue;
+      }
       if (command.kind === 'cancel') { active.delete(command.id); continue; }
       if (command.kind !== 'request' && command.kind !== 'typed_request') invalid('Unsupported command kind');
       if (this.pending.has(command.id) || this.queued.has(command.id) || started.has(command.id)) invalid('Request identifier is already in use');
@@ -126,7 +164,11 @@ export class RequestRunner {
     if (this.closed) return;
     const prepared = this.prepare(commands);
     for (const command of commands) {
-      if (command.kind === 'cancel_all') {
+      if (command.kind === 'android' || command.kind === 'android_ack') {
+        this.native!.send(command.kind, command.id, command.path, command.body);
+      } else if (command.kind === 'mobile' || command.kind === 'mobile_cancel') {
+        this.mobile!.send(command.kind, command.id, command.path, command.body);
+      } else if (command.kind === 'cancel_all') {
         for (const pending of [...this.pending.values()]) this.finish(pending, 0, '', 'E_CANCELED', 'Request canceled');
       } else if (command.kind === 'cancel') {
         const pending = this.pending.get(command.id);
@@ -193,7 +235,8 @@ export class RequestRunner {
   }
 
   close(): void {
-    this.closed = true;
+    this.detachMobile?.(); this.detachMobile = undefined;
+    this.closed = true; this.detach?.(); this.detach = undefined;
     for (const pending of this.pending.values()) { clearTimeout(pending.timer); pending.controller.abort(); }
     this.pending.clear(); this.queued.clear();
   }

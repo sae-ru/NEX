@@ -1,0 +1,21 @@
+import com.google.firebase.messaging.*;
+import com.google.android.gms.tasks.Tasks;
+import java.util.concurrent.TimeUnit;
+import org.json.JSONObject;
+
+public final class NexPush extends FirebaseMessagingService {
+    static String token() throws Exception {
+        return Tasks.await(FirebaseMessaging.getInstance().getToken(),30,TimeUnit.SECONDS);
+    }
+    @Override public void onMessageReceived(RemoteMessage message) {
+        RemoteMessage.Notification notice=message.getNotification();
+        String title=notice!=null?notice.getTitle():message.getData().get("title");
+        String body=notice!=null?notice.getBody():message.getData().get("body");
+        synchronized (NexDevice.class) {
+            try {
+                JSONObject row=new JSONObject().put("title",title==null?"":title).put("body",body==null?"":body);
+                getSharedPreferences("nex.mobile.v1",0).edit().putString("push",row.toString()).apply();
+            } catch (org.json.JSONException ignored) {}
+        }
+    }
+}

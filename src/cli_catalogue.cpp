@@ -96,6 +96,7 @@ const std::map<std::string,std::string> &cliGuides(){
     {"build","docs/incremental.md"},
     {"native-entry-abi","docs/native-entry-abi.md"},
     {"profile","docs/profiling.md"},
+    {"memcheck","docs/memcheck.md"},
     {"verify","docs/verification.md"},
     {"runtime-contract","docs/runtime-contracts.md"},
     {"task","docs/tasks.md"},
@@ -179,6 +180,16 @@ const std::vector<CliOption> &cliOptions(){
     add("--user","USER","Token principal identifier.");
     add("--auth","FILE","Operator-selected authentication configuration.");
     add("--events","COUNT","Profiling event limit.");
+    add("--binary","PATH","Run this executable under a memory monitor.");
+    add("--pid","PID","Observe one running process without terminating it.");
+    add("--report","FILE","Analyze an existing native profile without executing the program.");
+    add("--receipt","FILE","Match a binary to a nex build JSON receipt by SHA-256.");
+    add("--stress","","Repeat execution or live sampling. Side effects repeat too.");
+    add("--iterations","N","Bound stress repetitions (2 to 1000, default 5).");
+    add("--interval-ms","MS","Pause between samples of a running process.");
+    add("--gpu","","Exercise actual GPU buffers and check their release.");
+    add("--npu","","Exercise actual NPU resources and check their release.");
+    add("--device-model","PATH","Local compiled model for an NPU resource check.");
     add("--timeout","SECONDS","Command-specific wall timeout.");
     add("--apply","","Write the compiler-checked candidate.");
     add("--all","","Check up to 16 successive unique fixes in the same file.");
@@ -229,6 +240,11 @@ const std::vector<CliOption> &cliOptions(){
       if(o.name=="--help")o.aliases={"-h"};
       if(o.name=="--output")o.aliases={"-o"};
       if(o.name=="--strict"){o.restrictedCommands={"check"};o.unique=true;o.restrictionMessage="--strict requires check and may occur only once";}
+      if(o.name=="--binary"||o.name=="--pid"||o.name=="--report"||o.name=="--receipt"||
+         o.name=="--stress"||o.name=="--iterations"||o.name=="--interval-ms"||
+         o.name=="--gpu"||o.name=="--npu"||o.name=="--device-model"){
+        o.restrictedCommands={"memcheck"};o.unique=true;o.restrictionMessage=o.name+" requires memcheck and may occur only once";
+      }
       if(o.name=="--show-values"){o.restrictedCommands={"test"};o.unique=true;o.restrictionMessage="--show-values requires test --json and may occur only once";}
       if(o.name=="--name"||o.name=="--version"){o.restrictedCommands={"openapi"};o.unique=true;o.restrictionMessage="--name/--version require openapi";}
       if(o.name=="--sha256"){o.restrictedCommands={"dep"};o.unique=true;o.restrictionMessage="--sha256 requires dep add";}
@@ -291,6 +307,8 @@ const std::vector<CliCommand> &cliCommands(){
     add("test","[FILE]","Run checked source tests.","language",native+" --foreign --interpreter-only --symbol --repair-context --show-values");
     add("emit","[FILE]","Emit checked MLIR/LLVM/TypeScript/Metal/CUDA source.","gpu",native+" --kind --output --directory --library --input-layout --list-capacity --byte-capacity --text-capacity");
     add("package","[FILE] --directory NEW","Build/package a native application with its notices.","build",native+" --directory --notices --dpkg-notices --foreign");
+    add("memcheck","[FILE] [-- PROGRAM_ARGS...]","Check live allocations, process memory or accelerator buffers.","memcheck",
+        "--binary --pid --report --receipt --stress --iterations --interval-ms --gpu --npu --device-model --component --configuration --workload --entry --revision --foreign --timeout --output");
     add("profile","[FILE]","Profile actual native work with a bounded event budget.","profile",native+" --foreign --events --timeout --scenario --output");
     add("bench","[FILE]","Measure repeated native runtime of one checked program.","bench",native+" --kind --repetitions --warmup --baseline --output");
     add("fix","[FILE]","Preview or apply compiler-checked diagnostic fixes.","fixes","--apply --all");
@@ -365,7 +383,7 @@ const std::vector<CliCommand> &cliCommands(){
         c.choices["--target"]={"native","web"};
       }
       c.quietStatus=c.name=="check"||c.name=="init"||c.name=="lock"||c.name=="build"||c.name=="package";
-      c.applicationArguments=c.name=="run"||c.name=="debug"||c.name=="project";
+      c.applicationArguments=c.name=="memcheck"||c.name=="run"||c.name=="debug"||c.name=="project";
       c.hidden=c.name=="inspect-private-task"||c.name=="complete";
     }
     return v;

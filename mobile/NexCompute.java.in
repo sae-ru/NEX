@@ -1,0 +1,170 @@
+import android.opengl.*;
+import java.nio.*;
+import org.json.*;
+
+// One isolated ES context per dispatch. No CPU fallback under a GPU label.
+final class NexCompute {
+    private static final String SOURCE =
+        "#version 310 es\nlayout(local_size_x=64) in;\n" +
+        "layout(std430,binding=0) buffer Data { highp float a[]; };\n" +
+        "uniform highp float scale; uniform highp float bias; uniform highp uint n;\n" +
+        "void main(){ highp uint i=gl_GlobalInvocationID.x; if(i<n) a[i]=a[i]*scale+bias; }";
+
+    // Transform feedback keeps the same float32 contract on pre-compute ES devices.
+    private static final String PRODUCT =
+        "#version 300 es\nuniform highp sampler2D a; uniform highp sampler2D b;\n" +
+        "uniform highp int cols; uniform highp int inner; out highp float y;\n" +
+        "void main(){ int i=gl_VertexID/cols; int j=gl_VertexID%cols; y=0.;" +
+        "for(int k=0;k<inner;k++) y+=texelFetch(a,ivec2(k,i),0).r*texelFetch(b,ivec2(j,k),0).r;" +
+        "gl_Position=vec4(0.,0.,0.,1.);gl_PointSize=1.; }";
+
+    private static void texture(int p,int unit,String name,JSONArray items,int w,int h) throws Exception {
+        if (items.length()!=w*h) throw new IllegalArgumentException();
+        FloatBuffer floats=ByteBuffer.allocateDirect(4*w*h).order(ByteOrder.nativeOrder()).asFloatBuffer();
+        for(int i=0;i<w*h;i++) floats.put((float)items.getDouble(i));
+        floats.flip();
+        int[] tex=new int[1];
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0+unit);
+        GLES30.glGenTextures(1,tex,0);
+        int target=GLES30.GL_TEXTURE_2D;
+        GLES30.glBindTexture(target,tex[0]);
+        GLES30.glTexParameteri(target,GLES30.GL_TEXTURE_MIN_FILTER,GLES30.GL_NEAREST);
+        GLES30.glTexParameteri(target,GLES30.GL_TEXTURE_MAG_FILTER,GLES30.GL_NEAREST);
+        GLES30.glTexImage2D(target,0,GLES30.GL_R32F,w,h,0,GLES30.GL_RED,GLES30.GL_FLOAT,floats);
+        GLES30.glUniform1i(GLES30.glGetUniformLocation(p,name),unit);
+    }
+
+    private static JSONObject feedback(JSONObject args, FloatBuffer input, int n) throws Exception {
+        int p = GLES30.glCreateProgram();
+        int[] state = new int[2];
+        int vertex = GLES30.glCreateShader(GLES30.GL_VERTEX_SHADER);
+        GLES30.glShaderSource(vertex,input==null?PRODUCT:
+            "#version 300 es\nlayout(location=0) in highp float x;\n" +
+            "uniform highp float scale; uniform highp float bias; out highp float y;\n" +
+            "void main(){ y=x*scale+bias; gl_Position=vec4(0.,0.,0.,1.); gl_PointSize=1.; }");
+        int fragment = GLES30.glCreateShader(GLES30.GL_FRAGMENT_SHADER);
+        GLES30.glShaderSource(fragment,
+            "#version 300 es\nprecision mediump float; out vec4 color; void main(){color=vec4(0.);}");
+        for (int shader:new int[]{vertex,fragment}) {
+            GLES30.glCompileShader(shader);
+            GLES30.glGetShaderiv(shader,GLES30.GL_COMPILE_STATUS,state,0);
+            if (state[0]==0) throw new UnsupportedOperationException();
+            GLES30.glAttachShader(p,shader);
+        }
+        GLES30.glTransformFeedbackVaryings(p,new String[]{"y"},GLES30.GL_INTERLEAVED_ATTRIBS);
+        GLES30.glLinkProgram(p);
+        GLES30.glGetProgramiv(p,GLES30.GL_LINK_STATUS,state,0);
+        if (state[0]==0) throw new UnsupportedOperationException();
+        GLES30.glUseProgram(p);
+        GLES30.glGenBuffers(2,state,0);
+        if (input==null) {
+            int rows=args.getInt("rows"),cols=args.getInt("cols"),inner=args.getInt("inner");
+            texture(p,0,"a",args.getJSONArray("left"),inner,rows);
+            texture(p,1,"b",args.getJSONArray("right"),cols,inner);
+            GLES30.glUniform1i(GLES30.glGetUniformLocation(p,"cols"),cols);
+            GLES30.glUniform1i(GLES30.glGetUniformLocation(p,"inner"),inner);
+        } else {
+            GLES30.glUniform1f(GLES30.glGetUniformLocation(p,"scale"),(float)args.getDouble("scale"));
+            GLES30.glUniform1f(GLES30.glGetUniformLocation(p,"bias"),(float)args.getDouble("bias"));
+            GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER,state[0]);
+            GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER,4*n,input,GLES30.GL_STATIC_DRAW);
+            GLES30.glVertexAttribPointer(0,1,GLES30.GL_FLOAT,false,0,0);
+            GLES30.glEnableVertexAttribArray(0);
+        }
+        int target=GLES30.GL_TRANSFORM_FEEDBACK_BUFFER;
+        GLES30.glBindBuffer(target,state[1]);
+        GLES30.glBufferData(target,4*n,null,GLES30.GL_DYNAMIC_READ);
+        GLES30.glBindBufferBase(target,0,state[1]);
+        GLES30.glEnable(GLES30.GL_RASTERIZER_DISCARD);
+        GLES30.glBeginTransformFeedback(GLES30.GL_POINTS);
+        GLES30.glDrawArrays(GLES30.GL_POINTS,0,n);
+        GLES30.glEndTransformFeedback();
+        GLES30.glDisable(GLES30.GL_RASTERIZER_DISCARD);
+        if (GLES30.glGetError()!=GLES30.GL_NO_ERROR) throw new IllegalStateException();
+        ByteBuffer result=(ByteBuffer)GLES30.glMapBufferRange(target,0,4*n,GLES30.GL_MAP_READ_BIT);
+        if (result==null) throw new IllegalStateException();
+        FloatBuffer mapped=result.order(ByteOrder.nativeOrder()).asFloatBuffer();
+        JSONArray output=new JSONArray();
+        for(int i=0;i<n;i++) output.put((double)mapped.get());
+        if (!GLES30.glUnmapBuffer(target)) throw new IllegalStateException();
+        return new JSONObject().put("backend","OpenGL ES 3.0").put("renderer",GLES30.glGetString(GLES30.GL_RENDERER))
+            .put("values",output);
+    }
+
+    static JSONObject run(String action,String data) throws Exception {
+        JSONObject input = new JSONObject(data);
+        int n;
+        FloatBuffer values = null;
+        if (action.equals("gpu.matmul")) {
+            int rows=input.getInt("rows"),cols=input.getInt("cols"),inner=input.getInt("inner");
+            if (rows<1 || cols<1 || inner<1 || rows>96 || cols>96 || inner>96)
+                throw new IllegalArgumentException();
+            n=rows*cols;
+        } else {
+            JSONArray numbers = input.getJSONArray("values");
+            n = numbers.length();
+            if (n < 1 || n > 16384) throw new IllegalArgumentException();
+            values = ByteBuffer.allocateDirect(4*n).order(ByteOrder.nativeOrder()).asFloatBuffer();
+            for (int i=0; i<n; i++) values.put((float)numbers.getDouble(i));
+            values.flip();
+        }
+        EGLDisplay display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY);
+        if (display == EGL14.EGL_NO_DISPLAY || !EGL14.eglInitialize(display, null, 0, null, 0))
+            throw new UnsupportedOperationException();
+        EGLContext context = EGL14.EGL_NO_CONTEXT;
+        EGLSurface surface = EGL14.EGL_NO_SURFACE;
+        try {
+            int[] count = new int[1];
+            EGLConfig[] configs = new EGLConfig[1];
+            int[] attrs = {EGL14.EGL_RENDERABLE_TYPE, EGLExt.EGL_OPENGL_ES3_BIT_KHR,
+                EGL14.EGL_SURFACE_TYPE, EGL14.EGL_PBUFFER_BIT, EGL14.EGL_NONE};
+            if (!EGL14.eglChooseConfig(display,attrs,0,configs,0,1,count,0) || count[0]==0)
+                throw new UnsupportedOperationException();
+            context = EGL14.eglCreateContext(display,configs[0],context,
+                new int[]{EGL14.EGL_CONTEXT_CLIENT_VERSION,3,EGL14.EGL_NONE},0);
+            surface = EGL14.eglCreatePbufferSurface(display,configs[0],
+                new int[]{EGL14.EGL_WIDTH,1,EGL14.EGL_HEIGHT,1,EGL14.EGL_NONE},0);
+            if (context == EGL14.EGL_NO_CONTEXT || surface == EGL14.EGL_NO_SURFACE ||
+                    !EGL14.eglMakeCurrent(display,surface,surface,context))
+                throw new UnsupportedOperationException();
+            GLES30.glGetIntegerv(GLES30.GL_MINOR_VERSION,count,0);
+            if (values==null || count[0]==0) return feedback(input,values,n);
+            int shader = GLES31.glCreateShader(GLES31.GL_COMPUTE_SHADER);
+            GLES31.glShaderSource(shader,SOURCE);
+            GLES31.glCompileShader(shader);
+            GLES31.glGetShaderiv(shader,GLES31.GL_COMPILE_STATUS,count,0);
+            if (count[0]==0) throw new UnsupportedOperationException();
+            int program = GLES31.glCreateProgram();
+            GLES31.glAttachShader(program,shader);
+            GLES31.glLinkProgram(program);
+            GLES31.glGetProgramiv(program,GLES31.GL_LINK_STATUS,count,0);
+            if (count[0]==0) throw new UnsupportedOperationException();
+            GLES31.glUseProgram(program);
+            int target = GLES31.GL_SHADER_STORAGE_BUFFER;
+            GLES31.glGenBuffers(1,count,0);
+            GLES31.glBindBuffer(target,count[0]);
+            GLES31.glBufferData(target,4*n,values,GLES31.GL_DYNAMIC_READ);
+            GLES31.glBindBufferBase(target,0,count[0]);
+            GLES31.glUniform1ui(GLES31.glGetUniformLocation(program,"n"), n);
+            GLES31.glUniform1f(GLES31.glGetUniformLocation(program,"scale"), (float)input.getDouble("scale"));
+            GLES31.glUniform1f(GLES31.glGetUniformLocation(program,"bias"), (float)input.getDouble("bias"));
+            GLES31.glDispatchCompute((n+63)/64,1,1);
+            GLES31.glMemoryBarrier(GLES31.GL_BUFFER_UPDATE_BARRIER_BIT);
+            if (GLES31.glGetError()!=GLES31.GL_NO_ERROR) throw new IllegalStateException();
+            ByteBuffer buffer = (ByteBuffer)GLES31.glMapBufferRange(target,0,n*4,GLES31.GL_MAP_READ_BIT);
+            if (buffer == null) throw new IllegalStateException();
+            FloatBuffer floats = buffer.order(ByteOrder.nativeOrder()).asFloatBuffer();
+            JSONArray out = new JSONArray();
+            for (int i=0; i<n; ++i) out.put((double)floats.get());
+            if (!GLES31.glUnmapBuffer(target)) throw new IllegalStateException();
+            return new JSONObject().put("backend","OpenGL ES 3.1")
+                .put("renderer",GLES31.glGetString(GLES31.GL_RENDERER)).put("values",out);
+        } finally {
+            EGL14.eglMakeCurrent(display,EGL14.EGL_NO_SURFACE,EGL14.EGL_NO_SURFACE,EGL14.EGL_NO_CONTEXT);
+            if (surface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display,surface);
+            if (context != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(display,context);
+            EGL14.eglReleaseThread();
+            EGL14.eglTerminate(display);
+        }
+    }
+}

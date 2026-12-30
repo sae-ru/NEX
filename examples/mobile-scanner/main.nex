@@ -1,0 +1,72 @@
+module scanner_demo;
+import "std/net.nex" as net;
+import "std/web.nex" as web;
+import "./android_api.nex" as device;
+
+struct State {
+  message: str;
+  last: str;
+}
+
+client fn title() -> str {
+  return "NEX Scanner";
+}
+
+client fn initial() -> State {
+  return State("Ready", "");
+}
+
+client fn update(s: State, e: web::Event) -> State {
+  if e.name == "scan" {
+    return State("Waiting", "");
+  }
+  if e.name == "android:scanner.read" {
+    let reply = unwrap(device::scanner_read_reply(e));
+    if !is_ok(reply.value) {
+      return State(error_code(reply.value), e.value);
+    }
+    return State(unwrap(reply.value) + " " + reply.request_id + " #" + str(reply.delivery), e.value);
+  }
+  if e.name == "ack" && s.last != "" {
+    return State("Handled", "");
+  }
+  return s;
+}
+
+client fn commands(before: State, after: State, e: web::Event) -> list<net::Command> {
+  if e.name == "scan" {
+    return [device::scanner_read("demo-1")];
+  }
+  if e.name == "ack" && before.last != "" {
+    let reply = unwrap(device::scanner_read_reply(web::Event("android:scanner.read", before.last, e.path)));
+    if reply.delivery > 0 {
+      return [device::scanner_read_ack(reply)];
+    }
+  }
+  return [];
+}
+
+client fn view(s: State) -> web::View {
+  return web::element("main", [], [], [
+    web::element("p", [], [], [web::text(s.message)]),
+    web::button("Scan", "scan"),
+    web::button("Confirm", "ack")
+  ]);
+}
+
+client test fn reply_status_test() -> unit {
+  let wrong = web::Event("android:scanner.other", "", "/");
+  assert(error_code(device::scanner_read_reply(wrong)) == "E_ANDROID_ACTION");
+  let name = "android:scanner.read";
+  let denied = web::Event(name, "{\"request_id\":\"a\",\"delivery\":\"1\",\"status\":\"denied\",\"value\":\"\"}", "/");
+  let cancelled = web::Event(name, "{\"request_id\":\"a\",\"delivery\":\"1\",\"status\":\"cancelled\",\"value\":\"\"}", "/");
+  let missing = web::Event(name, "{\"request_id\":\"a\",\"delivery\":\"1\",\"status\":\"unavailable\",\"value\":\"\"}", "/");
+  assert(error_code(unwrap(device::scanner_read_reply(denied)).value) == "E_ANDROID_DENIED");
+  assert(error_code(unwrap(device::scanner_read_reply(cancelled)).value) == "E_ANDROID_CANCELLED");
+  assert(error_code(unwrap(device::scanner_read_reply(missing)).value) == "E_ANDROID_UNAVAILABLE");
+  let second = web::Event(name, "{\"request_id\":\"a\",\"delivery\":\"2\",\"status\":\"ok\",\"value\":\"TEST-42\"}", "/");
+  let reply = unwrap(device::scanner_read_reply(second));
+  assert(reply.delivery == 2 && reply.request_id == "a" && unwrap(reply.value) == "TEST-42");
+  let ack = device::scanner_read_ack(reply);
+  assert(ack.kind == "android_ack" && ack.id == "a" && ack.body == "2");
+}

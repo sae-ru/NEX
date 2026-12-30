@@ -75,7 +75,7 @@ export class CellHeap {
   #bufferBytes = 0;
   readonly #storage = new Map<Cell, {
     kind: number; width: number; size: number; capacity: number; head: number;
-    bytes: Uint8Array; index?: Map<bigint,bigint>;
+    bytes: Uint8Array; index?: Map<bigint,bigint>; epoch: bigint;
   }>();
   storageOperation(op: string, cell: Cell, args: (bigint|number)[]): boolean|bigint|number|Uint8Array {
     this.#available();
@@ -93,7 +93,7 @@ export class CellHeap {
       if(b<0n||b*BigInt(width)>16777216n)limit();
       const capacity=Number(b);
       charge(capacity*width);
-      this.#storage.set(cell,{kind,width,size:0,capacity,head:0,
+      this.#storage.set(cell,{epoch:0n,kind,width,size:0,capacity,head:0,
         bytes:new Uint8Array(kind===6?0:capacity*width),index:kind===6?new Map():undefined});
       this.#bufferBytes+=capacity*width;
       return true;
@@ -135,7 +135,7 @@ export class CellHeap {
     if(op==='length')return BigInt(s.size);
     if(op==='capacity')return BigInt(s.capacity);
     if(op==='reserve'){reserve(Number(a),true);return true;}
-    if(op==='reset'){s.index?.clear();s.head=s.size=0;return true;}
+    if(op==='reset'){if(kind===5)s.epoch++;s.index?.clear();s.head=s.size=0;return true;}
     if(op==='close'){this.#retireBuffer(cell);return true;}
     if(op==='freeze'){
       if(a<0n||a>5n)type();
@@ -156,6 +156,29 @@ export class CellHeap {
       const i=check(a);
       if(b<0n||b>=4n)fail('E_BOUNDS','invalid row column');
       return new DataView(s.bytes.buffer).getFloat32(i*16+Number(b)*4,true);
+    }
+    if(op==='arena_epoch'){requireKind(5);return s.epoch;}
+    if(['arena_i32','arena_f32','arena_fill_i32','arena_fill_f32','arena_sum_i32'].includes(op)){
+      requireKind(5);
+      if(a!==s.epoch)fail('E_STALE','arena view expired');
+      const count=(op==='arena_i32'||op==='arena_f32')?1n:args[2] as bigint;
+      if(b<0n||b%4n!==0n||count<0n||b+4n*count>BigInt(s.size))fail('E_BOUNDS','invalid arena view');
+      const v=new DataView(s.bytes.buffer), pos=Number(b);
+      if(op==='arena_i32')return BigInt(v.getInt32(pos,true));
+      if(op==='arena_f32')return f32(v.getFloat32(pos,true));
+      if(op==='arena_sum_i32'){
+        let total=0n;
+        for(let i=0;i<Number(count);++i)total+=BigInt(v.getInt32(pos+4*i,true));
+        return total;
+      }
+      const val=args[3];
+      if(op==='arena_fill_i32'&&(val< -2147483648n||val>2147483647n))fail('E_RANGE','integer outside element range');
+      const n=op==='arena_fill_f32'?f32(val):Number(val);
+      for(let i=0;i<Number(count);++i){
+        if(op==='arena_fill_f32')v.setFloat32(pos+4*i,n,true);
+        else v.setInt32(pos+4*i,n,true);
+      }
+      return true;
     }
     if(op==='arena_alloc'){
       requireKind(5);

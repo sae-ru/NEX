@@ -425,7 +425,10 @@ llvm::json::Value buildWebApp(const Program &p,const std::string &directory,cons
   auto npmArgs=[&](std::initializer_list<std::string> arguments){auto selected=npmCommand;selected.insert(selected.end(),arguments);return selected;};
   auto nodeVersion=capture({node,"--version"}),npmVersion=capture(npmArgs({"--version"}));
   if(nodeVersion.code||npmVersion.code)throw Error("E_WEB_TOOL","cannot identify Node.js/npm");
-  auto key=hash(project.metadata.getAsObject()->getString("key")->str()+profile+nodeVersion.output+npmVersion.output);
+  const char *relative=std::getenv("NEX_WEB_RELATIVE_ASSETS");
+  const bool localAssets=relative && std::string_view(relative)=="1";
+  auto key=hash(project.metadata.getAsObject()->getString("key")->str()+profile+nodeVersion.output+npmVersion.output+
+                (localAssets?":relative-assets":""));
   auto folder=fs::absolute(fs::path(directory)/key/"web"),dist=folder/"dist",marker=folder/"complete-web.json";
   bool cached=false;
   if(fs::is_regular_file(marker)){

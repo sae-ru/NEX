@@ -88,7 +88,7 @@ Options options(int argc,char **argv) {
         o.flags.insert(a);
       }else{
         if(i+1==argc)throw Error("E_OPTION",definition->restrictionMessage.empty()?"missing value for "+a:definition->restrictionMessage);
-        if(o.values.contains(a)&&(definition->unique||a.starts_with("--task-")||o.command=="cost"||o.command=="explain"||o.command=="dep"||o.command=="bindgen"||o.command=="openapi"||o.command=="model"||o.command=="sample"||o.command=="prompt"))
+        if(o.values.contains(a)&&(definition->unique||a.starts_with("--task-")||o.command=="memcheck"||o.command=="cost"||o.command=="explain"||o.command=="dep"||o.command=="bindgen"||o.command=="openapi"||o.command=="model"||o.command=="sample"||o.command=="prompt"))
           throw Error("E_OPTION",definition->restrictionMessage.empty()?"duplicate option "+a:definition->restrictionMessage);
         o.values[a]=argv[++i];
       }
@@ -531,6 +531,24 @@ int run(const Options &o) {
     for(const auto &name:{"--directory","--registry","--sha256"})
       if(o.values.contains(name)){args.push_back(name);args.push_back(o.get(name));}
     if(mode=="add"||mode=="host"){args.push_back("--");args.push_back(o.positional[firstArgument]);}
+    return execute(args);
+  }
+  if(o.command=="memcheck"){
+    const auto *spec=cliCommand("memcheck");
+    auto checkOption=[&](const std::string &key){
+      if(std::find(spec->options.begin(),spec->options.end(),key)==spec->options.end())
+        throw Error("E_OPTION","unsupported memcheck option: "+key);
+    };
+    std::vector<std::string> args{pythonProgram(),"-I","-B","-X","utf8",resourceFile("tools/nex_memcheck.py"),o.compiler,NEX_VERSION,NEX_BUILD_ID};
+    for(const auto &[key,value]:o.values){
+      checkOption(key);
+      if(value.empty())throw Error("E_OPTION","empty memcheck option: "+key);
+      args.push_back(key+"="+value);
+    }
+    for(const auto &key:o.flags){checkOption(key);args.push_back(key);}
+    if(o.quiet)args.push_back("--quiet");
+    if(!o.positional.empty())args.push_back(o.positional.front());
+    if(!o.extra.empty()){args.push_back("--");args.insert(args.end(),o.extra.begin(),o.extra.end());}
     return execute(args);
   }
   if(o.command=="sample"){

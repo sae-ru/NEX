@@ -1645,7 +1645,9 @@ class Checker {
         break;
       }
       const auto storage=storageIntrinsicIndex(e->text);
-      if(storage>=0 && f->unit=="@std/storage.nex" && f->owner=="std::storage"){
+      if(storage>=0 && ((f->unit=="@std/storage.nex" && f->owner=="std::storage") ||
+           (f->unit=="@std/arena.nex" && f->owner=="std::arena" &&
+            storage>=int64_t(nexrt::storage::Op::arena_epoch)))){
         const auto &op=nexrt::storage::signatures[storage];
         arity(1+op.operands.size());
         if(!e->typeArguments.empty()||!e->effectArguments.empty())throw Error("E_GENERIC_ARITY","storage takes no generic arguments",e->span);
@@ -1704,7 +1706,8 @@ class Checker {
         break;
       }
       const auto dense=denseIntrinsicIndex(e->text);
-      if(dense>=0 && f->unit=="@std/dense.nex" && f->owner=="std::dense"){
+      if(dense>=0 && f->unit=="@std/"+std::string(nexrt::dense::signatures[dense].library)+".nex"
+          && f->owner=="std::"+std::string(nexrt::dense::signatures[dense].library)){
         const auto &op=nexrt::dense::signatures[dense];
         arity(op.operands.size());
         if(!e->typeArguments.empty() || !e->effectArguments.empty())
@@ -2927,7 +2930,13 @@ llvm::json::Value describe() {
       {"explicit_toolchain",true},{"explicit_sysroot",true},{"versioned_target",true},{"host_execution",false},
       {"application_packaging",false},{"source_foreign_loading",false},{"guide","docs/ios.md"}}},
     {"mobile_project_generation",llvm::json::Object{{"tool","tools/mobile_project.py"},{"guide","docs/mobile.md"},
-      {"platforms",llvm::json::Array{"ios","android"}},{"ui","webview"},{"source_backend","typescript-react"},
+      {"platforms",llvm::json::Array{"ios","android","harmonyos","hyperos"}},{"ui","webview"},
+      {"mobile_devices",llvm::json::Object{{"import","std/mobile.nex"},{"option","--mobile-features"},
+        {"schema","nex.mobile-features/1"},{"xiaomi","Android-compatible HyperOS"},{"permissions","explicit opt-in"},
+        {"gpu",llvm::json::Array{"OpenGL ES 3.0","OpenGL ES 3.1","Metal","WebGL2"}}}},
+      {"harmonyos",llvm::json::Object{{"api",12},{"runtime","ArkWeb"},{"local_only",true},{"hap_option","--build-hap"}}},
+      {"android_modules",llvm::json::Object{{"option","--android-modules"},{"schema","nex.android-modules/1"},
+        {"delivery","at-least-once"},{"acknowledgement","explicit"},{"result_types",llvm::json::Array{"string","bool","i32"}}}},{"source_backend","typescript-react"},
       {"capacitor_version","8.5.3"},{"artifact","native_project"},{"ios_dependencies","checksum_pinned_local_xcframework"},
       {"api_origin_option","--api-origin"},{"api_transport","bounded_https_fetch_cors"},{"api_credentials","runtime_bearer"},
       {"offline_cache",true},{"automatic_signing",false},{"automatic_installation",false},{"native_archive_target",false}}},
@@ -2950,6 +2959,10 @@ llvm::json::Value describe() {
       {"embedded_notices",true},{"external_providers",false},{"guide","docs/standalone.md"}}},
     {"native_toolchain_schema","llm/toolchain.schema.json"},{"native_target_policy","64-bit host ABI; macOS arm64/x86_64 cross-builds on macOS; run/test/debug/profile require host architecture; target libraries must be supplied for cross-storage/server builds"},
     {"build_guide","docs/incremental.md"},{"linux_guide","docs/linux.md"},{"toolchain_fingerprint","nex.toolchain-snapshot/2"},
+    {"memcheck",llvm::json::Object{{"schema","nex.memcheck/1"},{"guide","docs/memcheck.md"},
+      {"modes",llvm::json::Array{"source","binary","pid","report","gpu","npu"}},
+      {"managed_scope","shallow handle and object allocations, grouped by allocation site"},
+      {"attribution","profile build key, graph revision, function hash, source and node id when available"}}},
     {"profile_features",llvm::json::Array{"native_function_instrumentation","graph_attributed_wall_time","bounded_trace_events","managed_shallow_allocations","tracy_cpu_zones","tracy_named_memory_pools"}},
     {"profile_guide","docs/profiling.md"},
     {"verification_features",llvm::json::Array{"snapshot_bound_contracts","z3_checked_scalar_proofs","inductive_while_invariants","loop_termination_rankings","inlined_pure_calls","counterexample_models","replayable_smt_queries","explicit_unproven_status"}},

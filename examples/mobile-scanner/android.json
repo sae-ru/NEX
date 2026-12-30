@@ -1,0 +1,6 @@
+{
+  "schema": "nex.android-modules/1",
+  "actions": [
+    {"action": "scanner.read", "adapter": "DemoScanner", "result": "string"}
+  ]
+}

@@ -1,0 +1,127 @@
+/// Ordered searches and stable selection of user records.
+module std::algorithm;
+import "./mutable.nex" as m;
+
+pub struct Bounds {
+  first: i64;
+  end: i64;
+}
+
+/// Find the first position at which compare(element, key) is nonnegative.
+pub fn lower_bound<T, K>(items: list<T>, key: K, compare: fn(T, K) -> i64) -> i64 {
+  var lo = 0;
+  var hi = len(items);
+  while lo < hi {
+    let mid = lo +(hi - lo) / 2;
+    if compare(items[mid], key) < 0 {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
+  }
+  return lo;
+}
+
+/// Find the first position strictly greater than the search key.
+pub fn upper_bound<T, K>(items: list<T>, key: K, compare: fn(T, K) -> i64) -> i64 {
+  var lo = 0;
+  var hi = len(items);
+  while lo < hi {
+    let mid = lo +(hi - lo) / 2;
+    if compare(items[mid], key) <= 0 {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
+  }
+  return lo;
+}
+
+/// A half-open interval containing all matching elements in a sorted list.
+pub fn equal_range<T, K>(items: list<T>, key: K, compare: fn(T, K) -> i64) -> Bounds {
+  return Bounds(lower_bound<T, K>(items, key, compare), upper_bound<T, K>(items, key, compare));
+}
+
+fn earlier<T>(items: list<T>, a: i64, b: i64, before: fn(T, T) -> bool) -> bool {
+  if before(items[a], items[b]) {
+    return true;
+  }
+  return a < b && !before(items[b], items[a]);
+}
+
+fn sift<T>(items: list<T>, heap: m::Vector<i64>, pos: i64, size: i64, value: i64, before: fn(T, T) -> bool) -> unit !{state} {
+  var i = pos;
+  while i < size / 2 {
+    var child = 2 * i + 1;
+    var index = unwrap(m::at<i64>(heap, child));
+    if child + 1 < size {
+      let right = unwrap(m::at<i64>(heap, child + 1));
+      if earlier<T>(items, index, right, before) {
+        child = child + 1;
+        index = right;
+      }
+    }
+    if !earlier<T>(items, value, index, before) {
+      assert(unwrap(m::put<i64>(heap, i, value)));
+      return;
+    }
+    assert(unwrap(m::put<i64>(heap, i, index)));
+    i = child;
+  }
+  assert(unwrap(m::put<i64>(heap, i, value)));
+}
+
+fn select_heap<T>(items: list<T>, k: i64, before: fn(T, T) -> bool) -> m::Vector<i64> !{state} {
+  let heap = m::vector<i64>();
+  var i = 0;
+  while i < k {
+    m::push_back<i64>(heap, i);
+    i = i + 1;
+  }
+  i = k / 2;
+  while i > 0 {
+    i = i - 1;
+    sift<T>(items, heap, i, k, unwrap(m::at<i64>(heap, i)), before);
+  }
+  i = k;
+  while i < len(items) {
+    if earlier<T>(items, i, unwrap(m::at<i64>(heap, 0)), before) {
+      sift<T>(items, heap, 0, k, i, before);
+    }
+    i = i + 1;
+  }
+  return heap;
+}
+
+/// Best k records in comparator order with stable ties. Uses k scratch indices.
+pub fn top_k_by<T>(items: list<T>, k: i64, before: fn(T, T) -> bool) -> result<list<T>> !{state} {
+  if k < 0 || k > len(items) {
+    return err("E_RANGE", "invalid count");
+  }
+  if k == 0 {
+    let empty: list<T> = [];
+    return ok(empty);
+  }
+  let heap = select_heap<T>(items, k, before);
+  var size = k;
+  while size > 1 {
+    size = size - 1;
+    let root = unwrap(m::at<i64>(heap, 0));
+    let tail = unwrap(m::at<i64>(heap, size));
+    assert(unwrap(m::put<i64>(heap, size, root)));
+    sift<T>(items, heap, 0, size, tail, before);
+  }
+  let indices = m::snapshot<i64>(heap);
+  return ok(list(k, fn(i: i64) -> T {
+        return items[indices[i]];
+      }));
+}
+
+/// Select one zero-based rank without sorting the selected records.
+pub fn nth_by<T>(items: list<T>, rank: i64, before: fn(T, T) -> bool) -> result<T> !{state} {
+  if rank < 0 || rank >= len(items) {
+    return err("E_RANGE", "invalid rank");
+  }
+  let heap = select_heap<T>(items, rank + 1, before);
+  return ok(items[unwrap(m::at<i64>(heap, 0))]);
+}

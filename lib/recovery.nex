@@ -1,0 +1,42 @@
+/// Lazy recovery and context on the standard result and option types.
+module std::recovery;
+import "./option.nex" as o;
+
+/// A recoverable failure with both machine and human readable fields.
+pub struct Failure {
+  code: str;
+  message: str;
+}
+
+/// Recover only if the original operation failed.
+pub fn or_else<T>(value: result<T>, fallback: fn(Failure) -> result<T> !{? E}) -> result<T> !{? E} {
+  if is_ok(value) {
+    return value;
+  }
+  return fallback(Failure(error_code(value), error_message(value)));
+}
+
+/// Compute a fallback only when the option is absent.
+pub fn option_or_else<T>(value: o::Option<T>, fallback: fn() -> o::Option<T> !{? E}) -> o::Option<T> !{? E} {
+  if o::is_some<T>(value) {
+    return value;
+  }
+  return fallback();
+}
+
+/// Transform a failure without executing the mapper on success.
+pub fn map_error<T>(value: result<T>, change: fn(Failure) -> Failure) -> result<T> {
+  if is_ok(value) {
+    return value;
+  }
+  let f = change(Failure(error_code(value), error_message(value)));
+  return err<T>(f.code, f.message);
+}
+
+/// Preserve the original code when adding higher-level context.
+pub fn context<T>(value: result<T>, label: str) -> result<T> {
+  if is_ok(value) {
+    return value;
+  }
+  return err<T>(error_code(value), label + ": " + error_message(value));
+}

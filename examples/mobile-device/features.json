@@ -1,0 +1,10 @@
+{
+  "schema": "nex.mobile-features/1",
+  "features": {
+    "camera": "Capture a photo or video when requested.",
+    "device": "Display the system and battery status.",
+    "gpu": "Compute a small example vector.",
+    "haptics": "Give feedback when you tap Vibrate.",
+    "location": "Show the current position when you tap GPS."
+  }
+}

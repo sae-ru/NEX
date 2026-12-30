@@ -20,7 +20,7 @@ install(FILES tests/fixtures/java-long/Oracle.java tests/fixtures/java-long/orac
 install(FILES tests/java_long.py tests/java_long_cases.py tests/support.py tests/standard_library.py
   tests/stdlib_csv_streams.py tests/stdlib_everyday.py tests/stdlib_application.py tests/process_streaming.py
   tests/postgres_notify.py tests/postgres_service.py tests/extended_http.py tests/task_fs_api.py tests/http_binary_service.py tests/websocket_push.py tests/http_operations.py tests/json_format.py
-  tests/model_tools.py tests/sdk23.py tests/video_batches.py tests/video_colors.cpp tests/native_tensor.py tests/nexdoc.py tests/api_find.py tests/native_packages.py tests/registry_search.py DESTINATION share/nex/tests)
+  tests/model_tools.py tests/sdk23.py tests/sdk27.py tests/mobile_projects.py tests/url_policy.mjs tests/video_batches.py tests/video_colors.cpp tests/native_tensor.py tests/nexdoc.py tests/api_find.py tests/native_packages.py tests/registry_search.py DESTINATION share/nex/tests)
 install(FILES tests/ieee_numeric.cpp tests/ieee_numeric.py tests/ieee_numeric_cases.py
   tests/ieee_numeric_build.py tests/numeric_release.py DESTINATION share/nex/tests)
 install(DIRECTORY tests/fixtures/java-ieee DESTINATION share/nex/tests/fixtures PATTERN __pycache__ EXCLUDE)
@@ -68,7 +68,7 @@ install(DIRECTORY tools/process_provider DESTINATION share/nex/tools PATTERN __p
 install(DIRECTORY tools/jetstream_provider DESTINATION share/nex/tools PATTERN __pycache__ EXCLUDE)
 install(DIRECTORY tools/linux_devices DESTINATION share/nex/tools PATTERN __pycache__ EXCLUDE)
 install(DIRECTORY tools/macos DESTINATION share/nex/tools PATTERN __pycache__ EXCLUDE)
-install(FILES tools/sdk_acceptance.py tools/sdk_host.py tools/sdk_stdlib.py tools/sdk_references.py tools/sdk_workboard.py tools/sdk_source_contracts.py tools/sdk_typed_source.py tools/sdk_task_limits.py tools/sdk_source_exceptions.py tools/sdk_source_handlers.py tools/server_workload.py tools/provider_sdk.py DESTINATION share/nex/tools)
+install(FILES tools/sdk_memcheck.py tools/sdk_acceptance.py tools/sdk_host.py tools/sdk_stdlib.py tools/sdk_references.py tools/sdk_workboard.py tools/sdk_source_contracts.py tools/sdk_typed_source.py tools/sdk_task_limits.py tools/sdk_source_exceptions.py tools/sdk_source_handlers.py tools/server_workload.py tools/provider_sdk.py DESTINATION share/nex/tools)
 install(FILES tools/compiler_cohort.py DESTINATION share/nex/tools)
 install(FILES tools/nex_rename.py DESTINATION share/nex/tools)
 install(DIRECTORY plugins/nex DESTINATION share/nex/plugins COMPONENT AgentTools
@@ -77,7 +77,7 @@ install(FILES .agents/plugins/marketplace.json
   DESTINATION share/nex/.agents/plugins COMPONENT AgentTools)
 install(FILES .claude-plugin/marketplace.json
   DESTINATION share/nex/.claude-plugin COMPONENT AgentTools)
-install(FILES tools/nex_sample.py tools/nex_dep.py tools/nex_bindgen.py tools/nex_link.py tools/nex_openapi.py
+install(FILES tools/nex_memcheck.py tools/nex_device_memory.py tools/nex_sample.py tools/nex_dep.py tools/nex_bindgen.py tools/nex_link.py tools/nex_openapi.py
   tools/build_native_packages.py tools/nex_registry.py tools/nex_incident.py tools/nex_find.py tools/nex_model.py DESTINATION share/nex/tools)
 install(DIRECTORY registry DESTINATION share/nex FILES_MATCHING PATTERN "*.json")
 install(DIRECTORY packages DESTINATION share/nex FILES_MATCHING
@@ -148,7 +148,7 @@ install(FILES tools/windows/job_observer.py DESTINATION share/nex/tools/windows)
 install(FILES experiments/quality/README.md experiments/quality/llm_cost.md
   DESTINATION share/nex/experiments/quality COMPONENT Documentation)
 install(FILES tests/fixtures/language-0.19-sdk115-history.json tests/fixtures/language-0.19-sdk115-history.sql tests/fixtures/language-0.19-sdk115-tasks.json tests/fixtures/language-0.19-sdk115-tasks.sql tests/fixtures/language-0.19-sdk115-fs-helper.json tests/fixtures/language-0.19-sdk115-fs-helper.sql DESTINATION share/nex/examples/task-migration)
-install(FILES tools/mobile_project.py DESTINATION share/nex/tools)
+install(FILES tools/mobile_project.py tools/mobile_devices.py tools/mobile_android.py tools/mobile_harmony.py DESTINATION share/nex/tools)
 install(FILES tools/core_capsule.py DESTINATION share/nex/tools)
 install(FILES tools/sdk_bundle.py tools/windows_pe.py tools/windows_files.py DESTINATION share/nex/tools)
 install(FILES tools/sdk_archive.py DESTINATION share/nex/tools)
@@ -163,4 +163,9 @@ install(DIRECTORY editor DESTINATION share/nex
 
 install(FILES tests/typed_task_protocol.py DESTINATION share/nex/tests)
 
-install(FILES tools/bench_cuda_numeric.py tools/bench_native_numeric.py tools/bench_sdk_storage.py tools/bench_fixed_cpp.py tools/bench_mixed_cpp.py tools/bench_sdk_avx2.py DESTINATION share/nex/tools)
+install(FILES tools/bench_sdk27.py tools/bench_cuda_numeric.py tools/bench_native_numeric.py tools/bench_sdk_storage.py tools/bench_fixed_cpp.py tools/bench_mixed_cpp.py tools/bench_sdk_avx2.py DESTINATION share/nex/tools)
+install(FILES tools/memcheck_cix.cpp tools/memcheck_rknn.cpp DESTINATION share/nex/tools)
+install(FILES experiments/cix-p1/model.json DESTINATION share/nex/experiments/cix-p1)
+install(FILES experiments/cix-p1/include/onnxruntime_c_api.h
+  experiments/cix-p1/include/zhouyi_provider_factory.h experiments/cix-p1/include/ONNX-LICENSE
+  DESTINATION share/nex/experiments/cix-p1/include)

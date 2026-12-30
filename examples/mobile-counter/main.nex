@@ -1,0 +1,38 @@
+module mobile_counter;
+import "std/web.nex" as web;
+
+struct State {
+  value: i64;
+}
+
+client fn title() -> str {
+  return "NEX Counter";
+}
+
+client fn initial() -> State {
+  return State(0);
+}
+
+client fn update(state: State, event: web::Event) -> State {
+  if event.name == "increment" {
+    return State(state.value + 1);
+  }
+  return state;
+}
+
+client fn view(state: State) -> web::View {
+  return web::element("main", [], [], [
+    web::element("p", [web::attr("id", "count")], [], [web::text(str(state.value))]),
+    web::button("+", "increment")
+  ]);
+}
+
+server fn server_only() -> str {
+  return "NEX_SERVER_ONLY_SENTINEL";
+}
+
+client test fn increment_once() -> unit {
+  let start = initial();
+  assert(start.value == 0);
+  assert(update(start, web::Event("increment", "", "/")).value == 1);
+}

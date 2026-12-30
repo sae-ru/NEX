@@ -1,0 +1,128 @@
+import { common, abilityAccessCtrl, Permissions } from '@kit.AbilityKit';
+import { geoLocationManager } from '@kit.LocationKit';
+import { deviceInfo } from '@kit.BasicServicesKit';
+import { batteryInfo } from '@kit.BasicServicesKit';
+import { camera, cameraPicker } from '@kit.CameraKit';
+import { vibrator, sensor } from '@kit.SensorServiceKit';
+import { picker, fileIo } from '@kit.CoreFileKit';
+import { photoAccessHelper } from '@kit.MediaLibraryKit';
+import { util } from '@kit.ArkTS';
+import { scanBarcode, scanCore } from '@kit.ScanKit';
+
+class Reading {
+  x: number = 0;
+  y: number = 0;
+  z: number = 0;
+}
+
+export class NexArk {
+  context?: common.UIAbilityContext;
+  private allowed: string[] = [/*NEX_ALLOWED*/];
+  private inbox: Map<string,string> = new Map<string,string>();
+  private files: Map<string,string> = new Map<string,string>();
+
+  begin(key: string, action: string, data: string): boolean {
+    if (!this.context || !this.allowed.includes(action) || this.inbox.size >= 16 ||
+        this.inbox.has(key) || key.length > 64 || data.length > 524288) return false;
+    this.inbox.set(key, '');
+    this.execute(this.context, action,data).then((response:string) => {
+      if (this.inbox.has(key)) this.inbox.set(key,response);
+    }).catch(() => {
+      if (this.inbox.has(key)) this.inbox.set(key,'{"code":"E_MOBILE_UNAVAILABLE"}');
+    });
+    return true;
+  }
+
+  take(key:string): string {
+    let message: string = this.inbox.get(key) ?? '';
+    if (message.length > 0) this.inbox.delete(key);
+    return message;
+  }
+  stop(key:string): void {
+    this.inbox.delete(key);
+  }
+  private result(raw: string): string {
+    return '{"value":' + raw + '}';
+  }
+  private save(uri:string, mime:string):string {
+    if (uri.length === 0) return '{"code":"E_MOBILE_CANCELLED"}';
+    if (this.files.size >= 64) return '{"code":"E_MOBILE_BUSY"}';
+    let id = util.generateRandomUUID();
+    this.files.set(id,uri);
+    return this.result('{"handle":' + JSON.stringify(id) + ',"mime":' + JSON.stringify(mime) + '}');
+  }
+  private async execute(ctx:common.UIAbilityContext, action:string, data:string):Promise<string> {
+    if (action === 'device.info') {
+      return this.result('{"platform":"HarmonyOS","brand":' + JSON.stringify(deviceInfo.brand) +
+        ',"model":' + JSON.stringify(deviceInfo.productModel) + ',"version":' + JSON.stringify(deviceInfo.displayVersion) +
+        ',"battery":' + (batteryInfo.batterySOC/100).toString() + ',"online":false}');
+    }
+    if (action.startsWith('location.')) {
+      let permissions: Permissions[] = ['ohos.permission.APPROXIMATELY_LOCATION','ohos.permission.LOCATION'];
+      let auth = await abilityAccessCtrl.createAtManager().requestPermissionsFromUser(ctx,permissions);
+      if (!auth.authResults.includes(0)) return '{"code":"E_MOBILE_DENIED"}';
+      let fix = await geoLocationManager.getCurrentLocation();
+      return this.result('{"latitude":' + fix.latitude + ',"longitude":' + fix.longitude +
+        ',"accuracy":' + fix.accuracy + '}');
+    }
+    if (action === 'haptics.vibrate') {
+      await vibrator.startVibration({type:'time',duration:40}, {id:0,usage:'touch'});
+      return this.result('true');
+    }
+    if (action.startsWith('camera.')) {
+      let video = action === 'camera.video';
+      let types: cameraPicker.PickerMediaType[] = [video ? cameraPicker.PickerMediaType.VIDEO : cameraPicker.PickerMediaType.PHOTO];
+      let settings: cameraPicker.PickerProfile = { cameraPosition:camera.CameraPosition.CAMERA_POSITION_BACK };
+      let result = await cameraPicker.pick(ctx, types, settings);
+      if (result.resultCode !== 0) return '{"code":"E_MOBILE_CANCELLED"}';
+      return this.save(result.resultUri, video ? 'video/mp4':'image/jpeg');
+    }
+    if (action === 'barcode.scan') {
+      let response = await scanBarcode.startScanForResult(ctx, { scanTypes: [scanCore.ScanType.ALL], enableMultiMode:false });
+      return this.result(JSON.stringify(response.originalValue));
+    }
+    if (action === 'gallery.pick') {
+      let selected = await new photoAccessHelper.PhotoViewPicker().select({maxSelectNumber:1});
+      return this.save(selected.photoUris[0] ?? '', 'application/octet-stream');
+    }
+    if (action === 'files.pick') {
+      let selected = await new picker.DocumentViewPicker(ctx).select({maxSelectNumber:1});
+      return this.save(selected[0] ?? '', 'application/octet-stream');
+    }
+    if (action === 'files.release') return this.result(this.files.delete(data) ? 'true':'false');
+    if (action === 'files.read') {
+      let args: string[] = JSON.parse(data) as string[];
+      let uri = this.files.get(args[0]);
+      let offset = Number(args[1]);
+      let count = Number(args[2]);
+      if (!uri || !Number.isSafeInteger(offset) || !Number.isSafeInteger(count) ||
+          offset < 0 || count < 1 || count > 65536) return '{"code":"E_MOBILE_RANGE"}';
+      let f = fileIo.openSync(uri,fileIo.OpenMode.READ_ONLY);
+      try {
+        let buf = new ArrayBuffer(count);
+        let size = await fileIo.read(f.fd,buf,{offset:offset,length:count});
+        return this.result(JSON.stringify(new util.Base64Helper().encodeToStringSync(new Uint8Array(buf,0,size))));
+      } finally { fileIo.closeSync(f); }
+    }
+    if (action.startsWith('sensors.')) {
+      return new Promise<string>((resolve) => {
+        if (action === 'sensors.compass') {
+          sensor.once(sensor.SensorId.ORIENTATION, (v:sensor.OrientationResponse) => resolve(this.result(v.alpha.toString())));
+        } else if (action === 'sensors.gyroscope') {
+          sensor.once(sensor.SensorId.GYROSCOPE, (v:sensor.GyroscopeResponse) => {
+            let out = new Reading();
+            out.x = v.x; out.y = v.y; out.z = v.z;
+            resolve(this.result(JSON.stringify(out)));
+          });
+        } else {
+          sensor.once(sensor.SensorId.ACCELEROMETER, (v:sensor.AccelerometerResponse) => {
+            let out = new Reading();
+            out.x = v.x; out.y = v.y; out.z = v.z;
+            resolve(this.result(JSON.stringify(out)));
+          });
+        }
+      });
+    }
+    return '{"code":"E_MOBILE_UNAVAILABLE"}';
+  }
+}

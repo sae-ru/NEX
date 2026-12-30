@@ -82,7 +82,7 @@ export function storageOperation<T extends Value>(op: string,cell: Cell<bigint>,
     return ok((value instanceof Uint8Array?bytesValue(base.ByteBuffer.copy(value)):value) as T);
   } catch(error){
     if(error instanceof base.NexError && ['E_BOUNDS','E_BUFFER_CLOSED','E_BUFFER_LIMIT','E_FLOAT_RANGE','E_RANGE',
-      'E_NOT_FOUND','E_EMPTY','E_STORAGE_TYPE'].includes(error.code))return failure(error.code,error.message);
+      'E_NOT_FOUND','E_EMPTY','E_STALE','E_STORAGE_TYPE'].includes(error.code))return failure(error.code,error.message);
     throw error;
   }
 }

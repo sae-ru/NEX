@@ -7,6 +7,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <limits>
@@ -77,6 +78,21 @@ struct Stats {
 
   std::atomic<uint64_t> live{}, high{}, allocations{}, host{}, h2d{}, d2h{},
       calls{}, waits{};
+  std::atomic<uint64_t> release_errors{};
+  ~Stats() {
+    const auto *flag = std::getenv("NEX_MEMCHECK");
+    if (!flag || std::strcmp(flag, "1") != 0)
+      return;
+    // Storage, idle pools and session owners constructed after stats retire first.
+    std::fprintf(stderr, "NEX_TENSOR_MEMORY/1 %llu %llu %llu %llu %llu %llu %llu\n",
+                 static_cast<unsigned long long>(live.load()),
+                 static_cast<unsigned long long>(device_live.load()),
+                 static_cast<unsigned long long>(device_peak.load()),
+                 static_cast<unsigned long long>(cached.load()),
+                 static_cast<unsigned long long>(gpu_calls.load()),
+                 static_cast<unsigned long long>(npu_calls.load()),
+                 static_cast<unsigned long long>(release_errors.load()));
+  }
   void acquire(uint64_t bytes) {
     uint64_t old = live.load();
     do {

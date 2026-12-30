@@ -21,7 +21,9 @@ APPLICATION_FILES=tuple(f'lib/{name}.nex' for name in (
 ))
 NUMERIC_FILES=('lib/nms.nex','lib/dense.nex','lib/storage.nex','lib/mutable.nex','lib/mapped.nex')
 JSON_FILES=('lib/json.nex',)
-FILES=(*SDK_1_1_FILES,*EVERYDAY_FILES,*APPLICATION_FILES,*NUMERIC_FILES,*JSON_FILES)
+SDK27_FILES=('lib/packed.nex', 'lib/ranges.nex', 'lib/algorithm.nex', 'lib/binary.nex', 'lib/numeric.nex', 'lib/arena.nex', 'lib/recovery.nex', 'lib/matrix.nex')
+SDK28_FILES=('lib/mobile.nex',)
+FILES=(*SDK_1_1_FILES,*EVERYDAY_FILES,*APPLICATION_FILES,*NUMERIC_FILES,*JSON_FILES,*SDK27_FILES,*SDK28_FILES)
 
 
 def has_numeric_library(toolchain):
@@ -31,7 +33,11 @@ def has_numeric_library(toolchain):
 def application_files(toolchain):
     if not has_numeric_library(toolchain):
         return APPLICATION_FILES
-    if toolchain is None or tuple(map(int,toolchain.split('.'))) >= (2,3,0):
+    if toolchain is None or tuple(map(int,toolchain.split('.'))) >= (2,8,0):
+        return (*APPLICATION_FILES,*NUMERIC_FILES,*JSON_FILES,*SDK27_FILES,*SDK28_FILES)
+    if tuple(map(int,toolchain.split('.'))) >= (2,7,0):
+        return (*APPLICATION_FILES,*NUMERIC_FILES,*JSON_FILES,*SDK27_FILES)
+    if tuple(map(int,toolchain.split('.'))) >= (2,3,0):
         return (*APPLICATION_FILES,*NUMERIC_FILES,*JSON_FILES)
     return (*APPLICATION_FILES,*NUMERIC_FILES)
 

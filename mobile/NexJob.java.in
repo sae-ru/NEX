@@ -1,0 +1,46 @@
+import android.app.job.*;
+import android.content.*;
+import android.os.PersistableBundle;
+import java.util.HashMap;
+import java.util.Map;
+
+public final class NexJob extends JobService {
+    private final Map<Integer,Thread> running=new HashMap<>();
+
+    static boolean schedule(Context ctx,String id,String text) {
+        long delay=Long.parseLong(text);
+        if (delay<0 || delay>2592000) throw new IllegalArgumentException();
+        JobScheduler scheduler=ctx.getSystemService(JobScheduler.class);
+        PersistableBundle data=new PersistableBundle();
+        data.putString("id",id);
+        int number=id.hashCode() & 0x7fffffff;
+        JobInfo old=scheduler.getPendingJob(number);
+        if (old!=null && !id.equals(old.getExtras().getString("id"))) return false;
+        ctx.getSharedPreferences("nex.mobile.v1",0).edit().remove("job."+id).apply();
+        return scheduler.schedule(new JobInfo.Builder(number,new ComponentName(ctx,NexJob.class))
+            .setExtras(data).setMinimumLatency(1000*delay).build())==JobScheduler.RESULT_SUCCESS;
+    }
+    @Override public boolean onStartJob(JobParameters params) {
+        String id=params.getExtras().getString("id");
+        Thread job=new Thread(() -> {
+            boolean success;
+            try { success=NexRefresh.run(getApplicationContext(),id); }
+            catch (Exception e) { success=false; }
+            Thread owner=Thread.currentThread();
+            final boolean completed=success;
+            new android.os.Handler(getMainLooper()).post(() -> {
+                if (!running.remove(params.getJobId(),owner)) return;
+                if (completed) getSharedPreferences("nex.mobile.v1",0).edit().putBoolean("job."+id,true).apply();
+                jobFinished(params,false);
+            });
+        },"nex-refresh");
+        running.put(params.getJobId(),job);
+        job.start();
+        return true;
+    }
+    @Override public boolean onStopJob(JobParameters params) {
+        Thread job=running.remove(params.getJobId());
+        if (job!=null) job.interrupt();
+        return true;
+    }
+}

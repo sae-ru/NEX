@@ -1,7 +1,9 @@
 #include "nex_dense.h"
 #include "nex_host.h"
 #include "nex_nms.h"
+#include "nex_reduce.h"
 #include <bit>
+#include <charconv>
 #include <cstring>
 #include <deque>
 #include <memory_resource>
@@ -319,10 +321,13 @@ size_t affineSimd(const uint8_t *__restrict src,uint8_t *__restrict dst,size_t c
 }
 #endif
 
+#include "nex_packed.h"
+
 Value run(Op op, const Value &first, const Value &second, int64_t x,int64_t y,int64_t z,Poll poll,Value *destination=nullptr) {
 #ifdef __clang__
 #pragma clang fp contract(off)
 #endif
+  if(op>=Op::x_rows_sum_i32)return packedOperation(op,first,second,x,y,z,poll);
   if(op>=Op::order_i64)return ordered(op,first.object->values,x,poll);
   if(op==Op::find_bytes){
     auto text=[](const Value &v){

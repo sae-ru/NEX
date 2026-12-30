@@ -39,13 +39,13 @@ struct Rknn : std::enable_shared_from_this<Rknn> {
       throw;
     }
   }
-  ~Rknn() { rknn_destroy(ctx); }
+  ~Rknn() { if (rknn_destroy(ctx) != RKNN_SUCC) ++stats.release_errors; }
   struct Release {
     std::shared_ptr<Rknn> owner;
     rknn_tensor_mem *mem;
     void operator()(void *) const {
       std::lock_guard guard(owner->lock);
-      rknn_destroy_mem(owner->ctx, mem);
+      if (rknn_destroy_mem(owner->ctx, mem) != RKNN_SUCC) ++stats.release_errors;
     }
   };
   Tensor upload(const Tensor &x) {

@@ -25,6 +25,8 @@ def main():
     parser.add_argument('--bundle',required=True,type=Path)
     parser.add_argument('--archive',required=True,type=Path)
     parser.add_argument('--acceptance-report',required=True,type=Path)
+    parser.add_argument('--device-report',action='append',default=[],type=Path,
+                        help='SDK 2.6+ device memcheck JSON, repeat for each accelerator host')
     parser.add_argument('--compatibility-report',type=Path,
                         help='Archive-to-archive 0.30 compatibility report for this SDK 1.x archive')
     parser.add_argument('--output',required=True,type=Path)
@@ -38,6 +40,23 @@ def main():
     if acceptance.get('schema')!='nex.sdk-acceptance/1' or acceptance.get('ok') is not True:raise SystemExit('acceptance report is not successful')
     if acceptance.get('version')!=manifest.get('toolchain') or acceptance.get('language')!=manifest.get('language'):raise SystemExit('acceptance identity differs from bundle')
     if not archive.is_file() or not notices.is_file():raise SystemExit('archive or notices missing')
+    devices = []
+    if tuple(map(int,manifest["toolchain"].split("."))) >= (2,6,0):
+        sys.path.insert(0,str(Path(__file__).resolve().parent))
+        import sdk_memcheck, nex_memcheck
+        try:
+            evidence=acceptance["evidence"]["memcheck"]
+            sdk_memcheck.validate(evidence,manifest["toolchain"])
+            require_phase={"name":"memcheck","status":"passed"}
+            if not any(all(phase.get(k)==v for k,v in require_phase.items()) for phase in acceptance["phases"]):
+                raise ValueError("missing mandatory memcheck phase")
+            binary=bundle/"bin"/("nex.exe" if (bundle/"bin"/"nex.exe").is_file() else "nex")
+            if evidence["compiler_sha256"]!=digest(binary) or evidence["compiler_sha256"]!=acceptance.get("compiler_sha256"):
+                raise ValueError("memcheck did not run on this compiler")
+            devices=[load(item) for item in arguments.device_report]
+            sdk_memcheck.validate_devices(devices,manifest["toolchain"],nex_memcheck.probe_hash(bundle/"share/nex/tools"))
+        except (KeyError,TypeError,ValueError,AttributeError,OSError) as exc:
+            raise SystemExit("memcheck qualification failed: "+str(exc))
     compatibility = arguments.compatibility_report
     if str(manifest['toolchain']).startswith('1.'):
         if not compatibility:
@@ -73,6 +92,10 @@ def main():
         'browser_build':acceptance.get('browser_build') if acceptance.get('browser_build') is not None else bool(acceptance.get('evidence',{}).get('browser_build')),
         'live_debugger':acceptance.get('live_debugger') if acceptance.get('live_debugger') is not None else bool(acceptance.get('evidence',{}).get('live_debugger'))}
     names = ['release.json','acceptance.json','THIRD_PARTY_NOTICES.json',archive.name]
+    if devices:
+        (release/'device-memory.json').write_text(json.dumps(devices,indent=2)+'\n',encoding='utf-8')
+        report['device_memory_sha256']=digest(release/'device-memory.json')
+        names.append('device-memory.json')
     if compatibility:
         shutil.copyfile(compatibility,release/'compatibility.json')
         report['compatibility_sha256']=digest(release/'compatibility.json')

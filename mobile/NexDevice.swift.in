@@ -1,0 +1,554 @@
+import AVFoundation
+import BackgroundTasks
+import ContactsUI
+import CoreBluetooth
+import CoreLocation
+import CoreMotion
+import CoreNFC
+import EventKitUI
+import LocalAuthentication
+import MapKit
+import Metal
+import Network
+import Security
+import UniformTypeIdentifiers
+import UserNotifications
+import Vision
+
+final class NexViewController: CAPBridgeViewController {
+    override func capacitorDidLoad() {
+        bridge?.registerPluginInstance(NexDevice())
+    }
+}
+
+@objc(NexDevice)
+final class NexDevice: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate,
+    UIImagePickerControllerDelegate, UINavigationControllerDelegate,
+    UIDocumentPickerDelegate, CNContactPickerDelegate, EKEventEditViewDelegate,
+    CBCentralManagerDelegate, CBPeripheralDelegate, NFCNDEFReaderSessionDelegate, AVAudioPlayerDelegate,
+    UIAdaptivePresentationControllerDelegate {
+
+    let identifier = "NexDevice"
+    let jsName = "NexDevice"
+    let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name:"perform", returnType:CAPPluginReturnPromise),
+        CAPPluginMethod(name:"cancel", returnType:CAPPluginReturnPromise)
+    ]
+    private let allowed: Set<String> = [/*NEX_ALLOWED*/]
+    private var active = [String:CAPPluginCall]()
+    private var cleanup = [String:()->Void]()
+    private var current: CAPPluginCall?
+    private var media = [String:URL]()
+    private var owned = Set<URL>()
+    private var manager: CLLocationManager?
+    private let motion = CMMotionManager()
+    private var radio: CBCentralManager?
+    private var found = [String:String]()
+    private var reader: NFCNDEFReaderSession?
+    private var player: AVAudioPlayer?
+    private let paths = NWPathMonitor()
+    private let defaults = UserDefaults.standard
+    private var taskKey: String { Bundle.main.bundleIdentifier! + ".nex.refresh" }
+
+    override func load() {
+        if allowed.contains("device.info") { paths.start(queue: .main) }
+    }
+    deinit {
+        paths.cancel()
+        for url in owned { try? FileManager.default.removeItem(at: url) }
+    }
+    private func object(_ text: String) -> [String:Any]? {
+        return (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String:Any]
+    }
+    private func finish(_ call: CAPPluginCall, _ value: Any?, _ code: String?) {
+        let key = call.getString("id") ?? ""
+        guard active[key] === call else { return }
+        active[key] = nil
+        if current === call { current = nil }
+        cleanup.removeValue(forKey:key)?()
+        if let code = code { call.reject(code,"E_MOBILE_" + code) }
+        else if let value = value { call.resolve(["value":value]) }
+        else { call.reject("Missing result","E_MOBILE_UNAVAILABLE") }
+    }
+    private func ok(_ call: CAPPluginCall, _ value: Any) {
+        DispatchQueue.main.async { self.finish(call,value,nil) }
+    }
+    private func fail(_ call: CAPPluginCall, _ code: String) {
+        DispatchQueue.main.async { self.finish(call,nil,code) }
+    }
+    @objc func cancel(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            if let request = self.active[call.getString("id") ?? ""] {
+                self.finish(request,nil,"CANCELLED")
+            }
+            call.resolve()
+        }
+    }
+    @objc func perform(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { [self,call] in
+            guard let op = call.getString("action"), self.allowed.contains(op),
+                  let id = call.getString("id"), id.range(of:"^[A-Za-z0-9_.:-]{1,96}$", options:.regularExpression) != nil,
+                  let data = call.getString("data"), data.utf8.count <= 524288 else {
+                call.reject("Denied","E_MOBILE_DENIED"); return
+            }
+            let exclusive = !["device.info","gpu.affine"].contains(op)
+            guard self.active[id] == nil, self.active.count < 16, !exclusive || self.current == nil else {
+                call.reject("Busy","E_MOBILE_BUSY"); return
+            }
+            self.active[id] = call
+            if exclusive { self.current = call }
+            DispatchQueue.main.asyncAfter(deadline:.now()+120) { [weak self,weak call] in
+                if let request = call { self?.finish(request,nil,"TIMEOUT") }
+            }
+            do { try self.run(call, op, id, data) }
+            catch { self.fail(call,"IO") }
+        }
+    }
+    private func run(_ call: CAPPluginCall,_ op: String,_ id: String,_ data: String) throws {
+        switch op {
+        /*NEX_DISPATCH*/
+        case "device.info":
+            let device = UIDevice.current
+            device.isBatteryMonitoringEnabled = true
+            ok(call, ["platform":"iOS","model":device.model,"brand":"Apple","version":device.systemVersion,
+                      "battery":Double(device.batteryLevel),"online":paths.currentPath.status == .satisfied])
+        case "location.current","location.track","sensors.compass":
+            let loc = CLLocationManager()
+            manager = loc
+            loc.delegate = self
+            cleanup[id] = { [weak self] in
+                loc.stopUpdatingLocation()
+                loc.stopUpdatingHeading()
+                loc.delegate = nil
+                self?.manager = nil
+            }
+            if op == "sensors.compass" {
+                guard CLLocationManager.headingAvailable() else { fail(call,"UNAVAILABLE"); return }
+                loc.startUpdatingHeading()
+            } else {
+                locationManagerDidChangeAuthorization(loc)
+            }
+        case "sensors.acceleration","sensors.gyroscope":
+            cleanup[id] = { [weak self] in
+                self?.motion.stopAccelerometerUpdates()
+                self?.motion.stopGyroUpdates()
+            }
+            if op == "sensors.acceleration", motion.isAccelerometerAvailable {
+                motion.startAccelerometerUpdates(to:.main) { sample,_ in
+                    guard let a = sample?.acceleration else { self.fail(call,"UNAVAILABLE"); return }
+                    self.ok(call,["x":-a.x * 9.80665,"y":-a.y * 9.80665,"z":-a.z * 9.80665])
+                }
+            } else if op == "sensors.gyroscope", motion.isGyroAvailable {
+                motion.startGyroUpdates(to:.main) { sample,_ in
+                    guard let g = sample?.rotationRate else { self.fail(call,"UNAVAILABLE"); return }
+                    self.ok(call,["x":g.x,"y":g.y,"z":g.z])
+                }
+            } else { fail(call,"UNAVAILABLE") }
+        case "haptics.vibrate":
+            UIImpactFeedbackGenerator(style:.medium).impactOccurred()
+            ok(call,true)
+        case "camera.photo","camera.video","gallery.pick","barcode.scan":
+            let type: UIImagePickerController.SourceType = op == "gallery.pick" ? .photoLibrary : .camera
+            guard UIImagePickerController.isSourceTypeAvailable(type) else { fail(call,"UNAVAILABLE"); return }
+            let picker = UIImagePickerController()
+            picker.sourceType = type
+            picker.mediaTypes = type == .photoLibrary ? [UTType.image.identifier,UTType.movie.identifier] :
+                [op == "camera.video" ? UTType.movie.identifier : UTType.image.identifier]
+            picker.delegate = self
+            if type == .camera {
+                AVCaptureDevice.requestAccess(for:.video) { granted in
+                    DispatchQueue.main.async {
+                        if granted { self.present(call,picker) } else { self.fail(call,"DENIED") }
+                    }
+                }
+            } else { present(call,picker) }
+        case "audio.record":
+            guard let seconds = Int(data), (1...60).contains(seconds) else { fail(call,"RANGE"); return }
+            AVAudioSession.sharedInstance().requestRecordPermission { granted in
+                DispatchQueue.main.async {
+                    guard self.current === call else { return }
+                    if granted { self.record(call,id,seconds) } else { self.fail(call,"DENIED") }
+                }
+            }
+        case "audio.play":
+            guard let url = media[data] else { fail(call,"RANGE"); return }
+            try AVAudioSession.sharedInstance().setCategory(.playback)
+            let audio = try AVAudioPlayer(contentsOf:url)
+            player = audio
+            audio.delegate = self
+            cleanup[id] = { [weak self] in audio.stop(); self?.player = nil }
+            if !audio.play() { fail(call,"IO") }
+        case "files.pick":
+            let picker = UIDocumentPickerViewController(forOpeningContentTypes:[.item], asCopy:true)
+            picker.delegate = self
+            present(call,picker)
+        case "files.read":
+            guard let fields = try JSONSerialization.jsonObject(with: Data(data.utf8)) as? [String],
+                  fields.count == 3, let url = media[fields[0]], let offset = UInt64(fields[1]),
+                  let size = Int(fields[2]), (1...65536).contains(size) else { fail(call,"RANGE"); return }
+            let file = try FileHandle(forReadingFrom:url)
+            defer { try? file.close() }
+            try file.seek(toOffset:offset)
+            ok(call, (try file.read(upToCount:size) ?? Data()).base64EncodedString())
+        case "files.release":
+            guard let url = media.removeValue(forKey:data) else { ok(call,false); return }
+            if owned.remove(url) != nil { try FileManager.default.removeItem(at:url) }
+            ok(call,true)
+        case "share.file":
+            guard let url = media[data] else { fail(call,"RANGE"); return }
+            let sheet = UIActivityViewController(activityItems:[url],applicationActivities:nil)
+            sheet.completionWithItemsHandler = { _,done,_,_ in self.ok(call,done) }
+            present(call,sheet)
+        case "contacts.pick":
+            let picker = CNContactPickerViewController()
+            picker.delegate = self
+            picker.displayedPropertyKeys = [CNContactPhoneNumbersKey,CNContactGivenNameKey,CNContactFamilyNameKey]
+            present(call,picker)
+        case "calendar.add":
+            guard let args = object(data),let start = Double(args["start_ms"] as? String ?? ""),
+                  let end = Double(args["end_ms"] as? String ?? ""),start >= 0,end > start,
+                  let title = args["title"] as? String else { fail(call,"RANGE"); return }
+            let editor = EKEventEditViewController()
+            let store = EKEventStore()
+            let event = EKEvent(eventStore:store)
+            event.title = title
+            event.startDate = Date(timeIntervalSince1970:start / 1000)
+            event.endDate = Date(timeIntervalSince1970:end / 1000)
+            editor.editViewDelegate = self
+            editor.eventStore = store
+            editor.event = event
+            present(call,editor)
+        case "maps.geocode":
+            let coder = CLGeocoder()
+            cleanup[id] = { coder.cancelGeocode() }
+            coder.geocodeAddressString(data) { items,_ in
+                if let location = items?.first?.location { self.position(call,location) }
+                else { self.fail(call,"UNAVAILABLE") }
+            }
+        case "maps.open","maps.route":
+            guard let p = object(data), let lat = p["latitude"] as? Double,
+                  let lon = p["longitude"] as? Double, abs(lat)<=90,abs(lon)<=180 else { fail(call,"RANGE"); return }
+            let place = MKPlacemark(coordinate:CLLocationCoordinate2D(latitude:lat,longitude:lon))
+            let options = op == "maps.route" ? [MKLaunchOptionsDirectionsModeKey:MKLaunchOptionsDirectionsModeDriving] : [:]
+            ok(call,MKMapItem(placemark:place).openInMaps(launchOptions:options))
+        case "biometrics.authenticate":
+            let ctx = LAContext()
+            guard !data.isEmpty, ctx.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics,error:nil)
+                else { fail(call,"UNAVAILABLE"); return }
+            cleanup[id] = { ctx.invalidate() }
+            ctx.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics,localizedReason:data) { valid,error in
+                if valid { self.ok(call,true) }
+                else { self.fail(call,(error as? LAError)?.code == .userCancel ? "CANCELLED":"DENIED") }
+            }
+        case "secure.put","secure.get","secure.remove": secret(call,op,data)
+        case "ble.scan","bluetooth.list","gatt.read","gatt.write":
+            found.removeAll()
+            radio = CBCentralManager(delegate:self,queue:.main)
+            cleanup[id] = { [weak self] in
+                if let device = self?.peripheral {
+                    device.delegate = nil
+                    self?.radio?.cancelPeripheralConnection(device)
+                    self?.peripheral = nil
+                    self?.payload = nil
+                }
+                self?.radio?.stopScan()
+                self?.radio = nil
+            }
+        case "nfc.read":
+            guard NFCNDEFReaderSession.readingAvailable else { fail(call,"UNAVAILABLE"); return }
+            reader = NFCNDEFReaderSession(delegate:self,queue:.main,invalidateAfterFirstRead:true)
+            reader?.begin()
+            cleanup[id] = { [weak self] in self?.reader?.invalidate(); self?.reader = nil }
+        case "notifications.schedule","push.token": notifications(call,op,data)
+        case "push.next":
+            guard let notice = defaults.dictionary(forKey:"nex.push") else { fail(call,"UNAVAILABLE"); return }
+            defaults.removeObject(forKey:"nex.push")
+            ok(call,notice)
+        case "background.schedule":
+            guard let seconds = Double(data),seconds>=0,seconds<=2592000 else { fail(call,"RANGE"); return }
+            if defaults.string(forKey:"nex.pending") != nil { fail(call,"BUSY"); return }
+            let request = BGAppRefreshTaskRequest(identifier:taskKey)
+            request.earliestBeginDate = Date(timeIntervalSinceNow:seconds)
+            try BGTaskScheduler.shared.submit(request)
+            defaults.set(id,forKey:"nex.pending")
+            defaults.set(false,forKey:"nex.done."+id)
+            ok(call,true)
+        case "background.completed": ok(call, defaults.bool(forKey:"nex.done."+data))
+        default: fail(call,"UNAVAILABLE")
+        }
+    }
+    /*NEX_GPU*/
+
+
+    private func present(_ call: CAPPluginCall, _ view: UIViewController) {
+        guard current === call, let host = bridge?.viewController, host.presentedViewController == nil else {
+            fail(call,"BUSY"); return
+        }
+        if let popover = view.popoverPresentationController {
+            popover.sourceView = host.view
+            popover.sourceRect = CGRect(x:host.view.bounds.midX,y:host.view.bounds.midY,width:1,height:1)
+        }
+        view.presentationController?.delegate = self
+        cleanup[call.getString("id")!] = { [weak view] in view?.dismiss(animated:true) }
+        host.present(view,animated:true)
+    }
+    func presentationControllerDidDismiss(_ controller: UIPresentationController) {
+        if let c = current { fail(c,"CANCELLED") }
+    }
+    private func position(_ c: CAPPluginCall,_ loc: CLLocation) {
+        ok(c,["latitude":loc.coordinate.latitude,"longitude":loc.coordinate.longitude,"accuracy":loc.horizontalAccuracy])
+    }
+    func locationManagerDidChangeAuthorization(_ loc: CLLocationManager) {
+        guard manager === loc, let c = current, c.getString("action") != "sensors.compass" else { return }
+        switch loc.authorizationStatus {
+        case .notDetermined: loc.requestWhenInUseAuthorization()
+        case .authorizedAlways,.authorizedWhenInUse: loc.requestLocation()
+        default: fail(c,"DENIED")
+        }
+    }
+    func locationManager(_ loc: CLLocationManager,didUpdateLocations values:[CLLocation]) {
+        if manager === loc, let c = current, let value = values.last { position(c,value) }
+    }
+    func locationManager(_ loc: CLLocationManager,didUpdateHeading value: CLHeading) {
+        if manager === loc, let c = current { ok(c,value.magneticHeading) }
+    }
+    func locationManager(_ loc: CLLocationManager,didFailWithError error: Error) {
+        if manager === loc, let c = current { fail(c,"UNAVAILABLE") }
+    }
+    private func temporary(_ suffix: String) -> URL {
+        return FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension(suffix)
+    }
+    private func save(_ call: CAPPluginCall, _ url: URL, copy: Bool) {
+        guard media.count < 64 else { fail(call,"BUSY"); return }
+        let result = copy ? temporary(url.pathExtension) : url
+        if copy {
+            do { try FileManager.default.copyItem(at:url,to:result) }
+            catch { fail(call,"IO"); return }
+        }
+        let handle = UUID().uuidString
+        owned.insert(result)
+        media[handle] = result
+        ok(call,["handle":handle,"mime":UTType(filenameExtension:result.pathExtension)?.preferredMIMEType ?? "application/octet-stream"])
+    }
+    func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
+        if let c = current { fail(c,"CANCELLED") }
+    }
+    func imagePickerController(_ picker:UIImagePickerController,didFinishPickingMediaWithInfo info:[UIImagePickerController.InfoKey:Any]) {
+        guard let c = current else { return }
+        if let file = info[.mediaURL] as? URL { save(c,file,copy:true); return }
+        guard let image = info[.originalImage] as? UIImage else { fail(c,"FORMAT"); return }
+        if c.getString("action") == "barcode.scan" {
+            guard let cg = image.cgImage else { fail(c,"FORMAT"); return }
+            DispatchQueue.global(qos:.userInitiated).async {
+                let request = VNDetectBarcodesRequest()
+                do {
+                    try VNImageRequestHandler(cgImage:cg,options:[:]).perform([request])
+                    guard let value = request.results?.first?.payloadStringValue else { self.fail(c,"FORMAT"); return }
+                    self.ok(c,value)
+                } catch { self.fail(c,"FORMAT") }
+            }
+        } else {
+            guard let data = image.jpegData(compressionQuality:0.92) else { fail(c,"FORMAT"); return }
+            let url = temporary("jpg")
+            do { try data.write(to:url); save(c,url,copy:false) } catch { fail(c,"IO") }
+        }
+    }
+    func documentPicker(_ controller:UIDocumentPickerViewController,didPickDocumentsAt urls:[URL]) {
+        if let c = current, let file = urls.first { save(c,file,copy:true) }
+    }
+    func documentPickerWasCancelled(_ controller:UIDocumentPickerViewController) {
+        if let c = current { fail(c,"CANCELLED") }
+    }
+    func contactPickerDidCancel(_ picker: CNContactPickerViewController) {
+        if let c = current { fail(c,"CANCELLED") }
+    }
+    func contactPicker(_ picker: CNContactPickerViewController,didSelect contact: CNContact) {
+        if let c = current {
+            ok(c,["name":contact.givenName+" "+contact.familyName,"phone":contact.phoneNumbers.first?.value.stringValue ?? ""])
+        }
+    }
+    func eventEditViewController(_ controller:EKEventEditViewController,didCompleteWith action:EKEventEditViewAction) {
+        if let c = current { ok(c, action == .saved) }
+    }
+    private func record(_ c: CAPPluginCall,_ id: String,_ seconds: Int) {
+        do {
+            let url = temporary("m4a")
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.record)
+            try session.setActive(true)
+            let settings: [String:Any] = [AVFormatIDKey:kAudioFormatMPEG4AAC,AVSampleRateKey:44100,AVNumberOfChannelsKey:1]
+            let rec = try AVAudioRecorder(url:url,settings:settings)
+            cleanup[id] = { [weak self] in
+                rec.stop()
+                try? session.setActive(false)
+                if self?.owned.contains(url) != true { try? FileManager.default.removeItem(at:url) }
+            }
+            guard rec.record() else { fail(c,"IO"); return }
+            DispatchQueue.main.asyncAfter(deadline:.now()+Double(seconds)) {
+                if self.current === c { rec.stop(); self.save(c,url,copy:false) }
+            }
+        } catch { fail(c,"IO") }
+    }
+    func audioPlayerDidFinishPlaying(_ sound: AVAudioPlayer,successfully flag: Bool) {
+        if sound === player, let c = current { ok(c,flag) }
+    }
+    private func secret(_ c:CAPPluginCall,_ op:String,_ data:String) {
+        let args = object(data)
+        let key = op == "secure.put" ? args?["key"] as? String ?? "" : data
+        guard key.range(of:"^[A-Za-z0-9_.-]{1,96}$",options:.regularExpression) != nil else { fail(c,"RANGE"); return }
+        var query: [String:Any] = [kSecClass as String:kSecClassGenericPassword,
+            kSecAttrService as String:Bundle.main.bundleIdentifier!+".nex.vault",kSecAttrAccount as String:key]
+        if op == "secure.get" {
+            query[kSecReturnData as String] = true
+            var ref: CFTypeRef?
+            guard SecItemCopyMatching(query as CFDictionary,&ref) == errSecSuccess,
+                  let bytes = ref as? Data, let value = String(data:bytes,encoding:.utf8) else { fail(c,"IO"); return }
+            ok(c,value)
+        } else if op == "secure.remove" {
+            ok(c,SecItemDelete(query as CFDictionary) == errSecSuccess)
+        } else {
+            guard let value = args?["value"] as? String, value.utf8.count <= 4096 else { fail(c,"RANGE"); return }
+            let attrs = [kSecValueData as String:Data(value.utf8),kSecAttrAccessible as String:kSecAttrAccessibleWhenUnlockedThisDeviceOnly] as [String:Any]
+            let status = SecItemUpdate(query as CFDictionary,attrs as CFDictionary)
+            if status == errSecItemNotFound {
+                query.merge(attrs) { _,new in new }
+                ok(c,SecItemAdd(query as CFDictionary,nil) == errSecSuccess)
+            } else { ok(c,status == errSecSuccess) }
+        }
+    }
+    private var peripheral: CBPeripheral?
+    private var serviceID: CBUUID?
+    private var characteristicID: CBUUID?
+    private var payload: Data?
+
+    private func connect(_ central:CBCentralManager, _ c:CAPPluginCall) {
+        guard let args = object(c.getString("data") ?? ""),
+              let key = UUID(uuidString:args["device_id"] as? String ?? ""),
+              let svc = UUID(uuidString:args["service"] as? String ?? ""),
+              let attr = UUID(uuidString:args["characteristic"] as? String ?? ""),
+              let device = central.retrievePeripherals(withIdentifiers:[key]).first else { fail(c,"RANGE"); return }
+        serviceID = CBUUID(nsuuid:svc)
+        characteristicID = CBUUID(nsuuid:attr)
+        payload = nil
+        if c.getString("action") == "gatt.write" {
+            guard let bytes = Data(base64Encoded:args["payload"] as? String ?? ""),
+                  (1...20).contains(bytes.count) else { fail(c,"RANGE"); return }
+            payload = bytes
+        }
+        peripheral = device
+        device.delegate = self
+        central.connect(device)
+        DispatchQueue.main.asyncAfter(deadline:.now()+20) {
+            if self.current === c { self.fail(c,"TIMEOUT") }
+        }
+    }
+    func centralManager(_ central:CBCentralManager,didConnect device:CBPeripheral) {
+        if central === radio, device === peripheral, let id = serviceID { device.discoverServices([id]) }
+    }
+    func centralManager(_ central:CBCentralManager,didFailToConnect device:CBPeripheral,error:Error?) {
+        if central === radio, device === peripheral, let c = current { fail(c,"UNAVAILABLE") }
+    }
+    func centralManager(_ central:CBCentralManager,didDisconnectPeripheral device:CBPeripheral,error:Error?) {
+        if central === radio, device === peripheral, let c = current { fail(c,"IO") }
+    }
+    func peripheral(_ device:CBPeripheral,didDiscoverServices error:Error?) {
+        guard device === peripheral, let c = current else { return }
+        guard error == nil, let svc = device.services?.first(where:{$0.uuid == serviceID}),
+              let attr = characteristicID else { fail(c,"UNAVAILABLE"); return }
+        device.discoverCharacteristics([attr],for:svc)
+    }
+    func peripheral(_ device:CBPeripheral,didDiscoverCharacteristicsFor service:CBService,error:Error?) {
+        guard device === peripheral, let c = current else { return }
+        guard error == nil, let attr = service.characteristics?.first(where:{$0.uuid == characteristicID})
+            else { fail(c,"UNAVAILABLE"); return }
+        if let bytes = payload {
+            guard attr.properties.contains(.write) else { fail(c,"UNAVAILABLE"); return }
+            device.writeValue(bytes,for:attr,type:.withResponse)
+        } else {
+            guard attr.properties.contains(.read) else { fail(c,"UNAVAILABLE"); return }
+            device.readValue(for:attr)
+        }
+    }
+    func peripheral(_ device:CBPeripheral,didUpdateValueFor attr:CBCharacteristic,error:Error?) {
+        guard device === peripheral, attr.uuid == characteristicID, let c = current, payload == nil else { return }
+        if error == nil, let value = attr.value { ok(c,value.base64EncodedString()) } else { fail(c,"IO") }
+    }
+    func peripheral(_ device:CBPeripheral,didWriteValueFor attr:CBCharacteristic,error:Error?) {
+        guard device === peripheral, attr.uuid == characteristicID, let c = current else { return }
+        if error == nil { ok(c,true) } else { fail(c,"IO") }
+    }
+
+    func centralManagerDidUpdateState(_ central: CBCentralManager) {
+        guard let c = current, central === radio else { return }
+        if central.state == .unknown || central.state == .resetting { return }
+        guard central.state == .poweredOn else { fail(c,central.state == .unauthorized ? "DENIED":"UNAVAILABLE"); return }
+        if c.getString("action")?.hasPrefix("gatt.") == true {
+            connect(central,c)
+        } else if c.getString("action") == "bluetooth.list" {
+            let devices = central.retrieveConnectedPeripherals(withServices:[CBUUID(string:"180F"),CBUUID(string:"180A")])
+            ok(c,devices.map { ["id":$0.identifier.uuidString,"name":$0.name ?? ""] })
+        } else {
+            central.scanForPeripherals(withServices:nil)
+            DispatchQueue.main.asyncAfter(deadline:.now()+5) {
+                if self.current === c { self.ok(c,self.found.map { ["id":$0.key,"name":$0.value] }) }
+            }
+        }
+    }
+    func centralManager(_ central:CBCentralManager,didDiscover peripheral:CBPeripheral,
+                        advertisementData:[String:Any],rssi RSSI:NSNumber) {
+        if central === radio, found.count < 128 { found[peripheral.identifier.uuidString] = peripheral.name ?? "" }
+    }
+    func readerSession(_ session:NFCNDEFReaderSession,didDetectNDEFs messages:[NFCNDEFMessage]) {
+        guard session === reader, let c = current else { return }
+        if let bytes = messages.first?.records.first?.payload { ok(c,bytes.base64EncodedString()) }
+        else { fail(c,"FORMAT") }
+    }
+    func readerSession(_ session:NFCNDEFReaderSession,didInvalidateWithError error:Error) {
+        if session === reader, let c = current { fail(c,"CANCELLED") }
+    }
+    static func registerBackground() {
+        let key = Bundle.main.bundleIdentifier! + ".nex.refresh"
+        BGTaskScheduler.shared.register(forTaskWithIdentifier:key,using:.main) { task in
+            let box = UserDefaults.standard
+            guard let id = box.string(forKey:"nex.pending") else {
+                task.setTaskCompleted(success:false)
+                return
+            }
+            box.removeObject(forKey:"nex.pending")
+            let work = Task.detached(priority:.utility) {
+                let success = await NexRefresh.run(id)
+                if success && !Task.isCancelled { box.set(true,forKey:"nex.done."+id) }
+                task.setTaskCompleted(success:success && !Task.isCancelled)
+            }
+            task.expirationHandler = { work.cancel() }
+        }
+    }
+
+    static var pushReply: ((String?)->Void)?
+    private func notifications(_ c: CAPPluginCall,_ op:String,_ data:String) {
+        let center = UNUserNotificationCenter.current()
+        center.requestAuthorization(options:[.alert,.sound,.badge]) { accepted,_ in
+            guard accepted else { self.fail(c,"DENIED"); return }
+            if op == "push.token" {
+                DispatchQueue.main.async {
+                    guard self.current === c else { return }
+                    Self.pushReply = { token in
+                        if let token = token { self.ok(c,token) } else { self.fail(c,"UNAVAILABLE") }
+                    }
+                    self.cleanup[c.getString("id")!] = { Self.pushReply = nil }
+                    UIApplication.shared.registerForRemoteNotifications()
+                }
+            } else {
+                guard let obj = self.object(data),let delay = Double(obj["delay_seconds"] as? String ?? ""),
+                      (0...2592000).contains(delay) else { self.fail(c,"RANGE"); return }
+                let content = UNMutableNotificationContent()
+                content.title = obj["title"] as? String ?? ""
+                content.body = obj["body"] as? String ?? ""
+                let trigger = delay > 0 ? UNTimeIntervalNotificationTrigger(timeInterval:delay,repeats:false) : nil
+                center.add(UNNotificationRequest(identifier:UUID().uuidString,content:content,trigger:trigger)) { error in
+                    if error != nil { self.fail(c,"IO") } else { self.ok(c,true) }
+                }
+            }
+        }
+    }
+}

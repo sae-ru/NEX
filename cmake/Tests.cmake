@@ -1184,6 +1184,18 @@ target_compile_options(nex_task_profile_collector_probe PRIVATE -Wall -Wextra -W
 add_test(NAME task_profile_collector_native COMMAND nex_task_profile_collector_probe)
 set_tests_properties(task_profile_collector_native PROPERTIES TIMEOUT 60)
 
+add_executable(nex_memcheck_probe tests/memcheck_probe.cpp runtime/nex_profile.cpp
+  runtime/third_party/tracy/public/TracyClient.cpp)
+target_include_directories(nex_memcheck_probe PRIVATE runtime)
+target_compile_definitions(nex_memcheck_probe PRIVATE
+  NEX_PROFILE_ENABLED TRACY_ENABLE TRACY_ON_DEMAND TRACY_DELAYED_INIT TRACY_MANUAL_LIFETIME
+  TRACY_ONLY_LOCALHOST TRACY_NO_BROADCAST TRACY_NO_CODE_TRANSFER TRACY_NO_CALLSTACK
+  TRACY_NO_SYSTEM_TRACING TRACY_NO_SAMPLING TRACY_NO_CRASH_HANDLER TRACY_NO_FRAME_IMAGE)
+target_link_libraries(nex_memcheck_probe PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
+add_test(NAME memcheck COMMAND ${Python3_EXECUTABLE} -B
+  ${CMAKE_CURRENT_SOURCE_DIR}/tests/memcheck.py $<TARGET_FILE:nex> $<TARGET_FILE:nex_memcheck_probe>)
+set_tests_properties(memcheck PROPERTIES TIMEOUT 840)
+
 add_executable(nex_task_profile_runtime_probe tests/task_profile_runtime.cpp
   runtime/runtime.cpp runtime/nex_files.cpp runtime/nex_task_external.cpp
   runtime/nex_task_frame.cpp runtime/nex_task_application.cpp
@@ -1845,6 +1857,9 @@ set_tests_properties(diagnostic_catalogue PROPERTIES TIMEOUT 90)
 add_test(NAME llm_quick_reference COMMAND ${Python3_EXECUTABLE} -B
   ${CMAKE_CURRENT_SOURCE_DIR}/tests/llm_quick_reference.py $<TARGET_FILE:nex>)
 set_tests_properties(llm_quick_reference PROPERTIES TIMEOUT 600)
+add_test(NAME sdk27_library COMMAND ${Python3_EXECUTABLE} -B
+  ${CMAKE_CURRENT_SOURCE_DIR}/tests/sdk27.py $<TARGET_FILE:nex>)
+set_tests_properties(sdk27_library PROPERTIES TIMEOUT 650)
 add_test(NAME standard_library COMMAND ${Python3_EXECUTABLE} -B
   ${CMAKE_CURRENT_SOURCE_DIR}/tests/standard_library.py $<TARGET_FILE:nex>)
 set_tests_properties(standard_library PROPERTIES TIMEOUT 800)

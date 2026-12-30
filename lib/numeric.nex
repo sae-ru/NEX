@@ -1,0 +1,67 @@
+/// Finite binary64 math, strict ASCII conversion and bounded formatting.
+module std::numeric;
+
+/// Angle in radians from positive x, with y first.
+pub fn atan2(y: f64, x: f64) -> result<f64> {
+  return dense_x_atan2(utf8_bytes(""), y, x);
+}
+
+/// Euclidean length without spurious intermediate overflow.
+pub fn hypot(x: f64, y: f64) -> result<f64> {
+  return dense_x_hypot(utf8_bytes(""), x, y);
+}
+
+/// Finite binary64 log1p.
+pub fn log1p(value: f64) -> result<f64> {
+  return dense_x_log1p(utf8_bytes(""), value);
+}
+
+/// Finite binary64 expm1.
+pub fn expm1(value: f64) -> result<f64> {
+  return dense_x_expm1(utf8_bytes(""), value);
+}
+
+/// Finite binary64 log2.
+pub fn log2(value: f64) -> result<f64> {
+  return dense_x_log2(utf8_bytes(""), value);
+}
+
+/// Finite binary64 floor.
+pub fn floor(value: f64) -> result<f64> {
+  return dense_x_floor(utf8_bytes(""), value);
+}
+
+/// Finite binary64 ceil.
+pub fn ceil(value: f64) -> result<f64> {
+  return dense_x_ceil(utf8_bytes(""), value);
+}
+
+/// Finite binary64 trunc.
+pub fn trunc(value: f64) -> result<f64> {
+  return dense_x_trunc(utf8_bytes(""), value);
+}
+
+/// Nearest integer with ties to even.
+pub fn round_even(value: f64) -> result<f64> {
+  return dense_x_round_even(utf8_bytes(""), value);
+}
+
+/// Read a complete signed integer in base 2 through 36 from an ASCII byte slice.
+pub fn parse_radix_i64(data: bytes, base: i64) -> result<i64> {
+  return dense_x_parse_i64(data, base);
+}
+
+/// Read a complete finite decimal number with an optional exponent. No whitespace.
+pub fn parse_f64(data: bytes) -> result<f64> {
+  return dense_x_parse_f64(data);
+}
+
+/// Lowercase integer digits in base 2 through 36, left padded with spaces to width 0 through 256.
+pub fn format_i64(value: i64, base: i64, width: i64) -> result<bytes> {
+  return dense_x_format_i64(utf8_bytes(""), value, base, width);
+}
+
+/// Fixed point ASCII with 0 through 17 decimal places, ties to even, width 0 through 256.
+pub fn format_f64(value: f64, precision: i64, width: i64) -> result<bytes> {
+  return dense_x_format_f64(utf8_bytes(""), value, precision, width);
+}

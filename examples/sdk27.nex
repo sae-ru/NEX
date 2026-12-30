@@ -1,0 +1,164 @@
+module standard27;
+import "std/algorithm.nex" as alg;
+import "std/arena.nex" as mem;
+import "std/binary.nex" as bin;
+import "std/dense.nex" as d;
+import "std/matrix.nex" as mat;
+import "std/numeric.nex" as num;
+import "std/option.nex" as opt;
+import "std/packed.nex" as p;
+import "std/ranges.nex" as r;
+import "std/recovery.nex" as rec;
+
+struct Reading {
+  id: i64;
+  score: i64;
+}
+
+fn best(a: Reading, b: Reading) -> bool {
+  return a.score > b.score;
+}
+
+fn compare(a: Reading, key: i64) -> i64 {
+  if a.score < key {
+    return -1;
+  }
+  if a.score > key {
+    return 1;
+  }
+  return 0;
+}
+
+test fn windows() -> unit {
+  let frames = list(50, fn(i: i64) -> i64 { return i; });
+  let batches = unwrap(r::chunk<i64>(frames, 8));
+  assert(batches.count == 7);
+  let last = unwrap(r::window<i64>(batches, 6));
+  assert(last.count == 2 && unwrap(d::span_at<i64>(last, 1)) == 49);
+  assert(!is_ok(r::window<i64>(batches, 7)));
+  assert(unwrap(r::slide<i64>(frames, 5)).count == 46);
+  assert(unwrap(r::slide<i64>(frames, 51)).count == 0);
+  assert(!is_ok(r::chunk<i64>(frames, 0)));
+  let pipeline = unwrap(r::select<i64, i64>(frames, 2, fn(x: i64) -> bool {
+    assert(x <= 4);
+    return x > 0;
+  }, fn(x: i64) -> i64 { return x * x; }, 2));
+  assert(r::fold<i64, i64, i64>(pipeline, 0, fn(a: i64, b: i64) -> i64 { return a + b; }) == 20);
+  assert(!is_ok(r::zip_exact<i64, i64>(frames, [2], fn(a: i64, b: i64) -> bool {
+    assert(false);
+    return true;
+  })));
+  assert(r::zip<i64, i64>(frames, [0, 1, 2], fn(a: i64, b: i64) -> bool { return a == b; }) == 3);
+  assert(r::enumerate<i64>(frames, fn(i: i64, v: i64) -> bool { return i == v && i < 3; }) == 4);
+}
+
+test fn views() -> unit {
+  let image = unwrap(d::pack_i32([1, 2, 3, 99, 4, 5, 6, 99]));
+  let v = unwrap(mat::view(image.data, 4, 0, [2, 3], [4, 1]));
+  let crop = unwrap(mat::narrow(v, 1, 1, 2));
+  let transposed = unwrap(mat::transpose(crop, 0, 1));
+  assert(unwrap(mat::i32_at(transposed, [1, 0])) == 3);
+  assert(unwrap(mat::sum_i32(crop)) == 16);
+  assert(!is_ok(mat::offset(v, [2, 0])));
+  assert(!is_ok(mat::view(image.data, 4, 0, [3, 2], [9223372036854775807, 1])));
+  let shape3 = unwrap(mat::view(image.data, 4, 0, [2, 2, 2], [4, 2, 1]));
+  assert(unwrap(mat::i32_at(shape3, [1, 1, 0])) == 6);
+  assert(unwrap(p::sum_above_i32(image.data, 2, 2)) == 102);
+  assert(!is_ok(p::rows_sum_i32(image.data, 3, 3, 4)));
+}
+
+test fn selection() -> unit !{state} {
+  let data = [Reading(8, -2), Reading(7, 5), Reading(6, 5), Reading(9, 6)];
+  let span = alg::equal_range<Reading, i64>(data, 5, compare);
+  assert(span.first == 1 && span.end == 3);
+  assert(alg::lower_bound<Reading, i64>(data, -3, compare) == 0);
+  assert(alg::upper_bound<Reading, i64>(data, 10, compare) == 4);
+  let top = unwrap(alg::top_k_by<Reading>(data, 3, best));
+  assert(top == [data[3], data[1], data[2]]);
+  assert(unwrap(alg::nth_by<Reading>(data, 1, best)).id == 7);
+  assert(len(unwrap(alg::top_k_by<Reading>(data, 0, best))) == 0);
+  assert(!is_ok(alg::nth_by<Reading>(data, 4, best)));
+  let col = unwrap(d::pack_i32([-2, 5, 5, 6])).data;
+  assert(unwrap(p::top_k_i32(col, 3)) == [3, 1, 2]);
+  assert(unwrap(p::nth_i32(col, 1)) == 1);
+  let keys = unwrap(d::pack_i32([-4, -2, 5, 6, 7])).data;
+  assert(unwrap(p::lower_bounds_i32(col, keys)) == unwrap(d::pack_i32([0, 0, 1, 3, 4])).data);
+}
+
+test fn binary_fields() -> unit {
+  let data = unwrap(bin::write_word(4660, 2, 1)) + unwrap(bin::write_word(-1, 8, 1));
+  let first = unwrap(bin::read(unwrap(bin::reader(data, 1)), 2));
+  assert(first.value == 4660);
+  let second = unwrap(bin::read(first.next, 8));
+  assert(second.value == -1 && unwrap(bin::needed(second.next, 4)) == 4);
+  assert(!is_ok(bin::read(second.next, 1)));
+  assert(!is_ok(bin::write_word(256, 1, 0)));
+  assert(unwrap(bin::read_word(data, 0, 2, 0)) == 13330);
+  assert(unwrap(bin::popcount(-1)) == 64);
+  assert(unwrap(bin::count_bits(data)) == 69);
+  assert(unwrap(bin::countl_zero(0)) == 64 && unwrap(bin::countr_zero(16)) == 4);
+  assert(unwrap(bin::rotl(1, -1)) == -9223372036854775808);
+  assert(unwrap(bin::byteswap(1)) == 72057594037927936);
+  assert(unwrap(bin::swap_words(unwrap(bin::swap_words(data, 2)), 2)) == data);
+  assert(!is_ok(bin::swap_words(data, 4)));
+}
+
+test fn numbers() -> unit {
+  assert(unwrap(num::parse_radix_i64(utf8_bytes("-8000000000000000"), 16)) == -9223372036854775808);
+  assert(!is_ok(num::parse_radix_i64(utf8_bytes("9223372036854775808"), 10)));
+  assert(unwrap(num::parse_f64(utf8_bytes("1.25e-1"))) == 0.125);
+  assert(!is_ok(num::parse_f64(utf8_bytes(" 1"))));
+  assert(!is_ok(num::parse_f64(utf8_bytes("1e999"))));
+  assert(unwrap(num::format_f64(1.25, 1, 5)) == utf8_bytes("  1.2"));
+  assert(unwrap(num::format_i64(-255, 16, 5)) == utf8_bytes("  -ff"));
+  let text = utf8_bytes("-2147483648\n0\n2147483647\n");
+  assert(unwrap(p::format_lines_i32(unwrap(p::parse_lines_i32(text)))) == text);
+  assert(!is_ok(p::parse_lines_i32(utf8_bytes("2\n\n"))));
+  assert(unwrap(num::hypot(3.0, 4.0)) == 5.0 && unwrap(num::atan2(0.0, 2.0)) == 0.0);
+  assert(unwrap(num::log2(8.0)) == 3.0 && !is_ok(num::log1p(-1.0)));
+  assert(unwrap(num::floor(-1.5)) == -2.0 && unwrap(num::ceil(-1.5)) == -1.0);
+  assert(unwrap(num::trunc(-1.5)) == -1.0 && unwrap(num::round_even(2.5)) == 2.0);
+  assert(unwrap(num::round_even(-3.5)) == -4.0 && unwrap(num::expm1(0.0)) == 0.0);
+}
+
+test fn ownership() -> unit !{state} {
+  let pool = unwrap(mem::create(32));
+  let ids = unwrap(mem::alloc_i32(pool, 4));
+  let values = unwrap(mem::alloc_f32(pool, 4));
+  assert(!is_ok(mem::alloc_i32(pool, 1)));
+  assert(unwrap(mem::fill_i32(ids, 7)));
+  assert(unwrap(mem::sum_i32(ids)) == 28);
+  assert(unwrap(mem::put_i32(ids, 0, 9)));
+  assert(unwrap(mem::get_i32(ids, 0)) == 9);
+  assert(unwrap(mem::sum_i32(ids)) == 30);
+  assert(!is_ok(mem::put_i32(ids, 4, 1)));
+  assert(unwrap(mem::fill_f32(values, 0.5)));
+  assert(unwrap(mem::get_f32(values, 2)) == 0.5);
+  assert(unwrap(mem::sum_i32(ids)) == 30);
+  assert(unwrap(mem::reset(pool)));
+  let next = unwrap(mem::alloc_i32(pool, 4));
+  assert(error_code(mem::get_i32(ids, 0)) == "E_STALE");
+  assert(unwrap(mem::get_i32(next, 0)) == 0);
+  assert(unwrap(mem::sum_i32(next)) == 0);
+  assert(unwrap(mem::close(pool)));
+  assert(!is_ok(mem::get_i32(next, 0)));
+}
+
+test fn errors() -> unit {
+  let failure = rec::context<i64>(err<i64>("E_FIELD", "truncated"), "packet");
+  assert(error_message(failure) == "packet: truncated");
+  assert(error_code(failure) == "E_FIELD");
+  assert(unwrap(rec::or_else<i64>(ok(4), fn(f: rec::Failure) -> result<i64> {
+    assert(false);
+    return ok(0);
+  })) == 4);
+  let empty = opt::Option<i64>::None();
+  assert(opt::value_or<i64>(rec::option_or_else<i64>(empty, fn() -> opt::Option<i64> {
+    return opt::Option<i64>::Some(42);
+  }), 0) == 42);
+}
+
+fn main() -> unit !{io} {
+  let v = unwrap(d::pack_i32([3, 7, 7, 8]));
+  print(encode_json(unwrap(p::top_k_i32(v.data, 2))));
+}

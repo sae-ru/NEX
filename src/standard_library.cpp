@@ -8,6 +8,9 @@ llvm::json::Object module(const std::string &name,const char *sha,std::initializ
   for(const auto *function:names)functions.push_back(function);
   llvm::json::Object capability{{"import","std/"+name+".nex"},{"module","std::"+name},{"resource","lib/"+name+".nex"},
           {"sha256",sha},{"functions",std::move(functions)},{"execution",execution},{"guide",name=="json"?"docs/external-json.md":(name=="dense"||name=="storage"||name=="mutable"||name=="mapped")?"docs/dense.md":"docs/stdlib-everyday.md"}};
+  if(name=="packed"||name=="ranges"||name=="algorithm"||name=="binary"||name=="numeric"||
+     name=="arena"||name=="recovery"||name=="matrix")capability["guide"]="docs/sdk27.md";
+  if(name=="mobile")capability["guide"]="docs/mobile.md";
   if(types.size()){
     llvm::json::Array exported;
     for(const auto *type:types)exported.push_back(type);
@@ -24,6 +27,24 @@ llvm::json::Object standardLibraryCapability(){
     {"existing_dependency_pins_enforced",true},{"automatic_lock_updates",false},
     {"callback_effects",llvm::json::Array{"pure","io"}},{"effect_parameters","?E inferred from callable effects; caller must declare them"},{"implicit_worker_threads",false},
     {"modules",llvm::json::Object{
+      {"mobile",module("mobile",NEX_STDLIB_MOBILE_SHA256,
+        {"reply","cancel","device","location","track","photo","video","gallery","scan","record","play","pick_file","share","read_chunk","release","notify","push_token","push_next","background","completed","bluetooth","ble_scan","nfc_read","usb","authenticate","secret_put","secret_get","secret_remove","acceleration","gyroscope","compass","vibrate","contact","calendar","map","route","geocode","gpu_affine","gpu_matmul","ble_read","ble_write","usb_read","usb_write"},"portable commands, mobile host required for device access",{"Position","Media","Device","Vector","Compute","Peripheral","Contact","Notice","Envelope"})},
+      {"packed",module("packed",NEX_STDLIB_PACKED_SHA256,
+        {"rows_sum_i32","sum_above_i32","top_k_i32","nth_i32","lower_bounds_i32","format_lines_i32","parse_lines_i32","log1p_sum_f32"},"native, interpreter and TypeScript")},
+      {"ranges",module("ranges",NEX_STDLIB_RANGES_SHA256,
+        {"chunk","slide","window","select","fold","enumerate","zip","zip_exact"},"native, interpreter and TypeScript",{"Windows<T>","View<T, U>"})},
+      {"algorithm",module("algorithm",NEX_STDLIB_ALGORITHM_SHA256,
+        {"lower_bound","upper_bound","equal_range","top_k_by","nth_by"},"native, interpreter and TypeScript",{"Bounds"})},
+      {"binary",module("binary",NEX_STDLIB_BINARY_SHA256,
+        {"read_word","write_word","popcount","countl_zero","countr_zero","byteswap","rotl","count_bits","swap_words","reader","read","needed"},"native, interpreter and TypeScript",{"Reader","Field"})},
+      {"numeric",module("numeric",NEX_STDLIB_NUMERIC_SHA256,
+        {"atan2","hypot","log1p","expm1","log2","floor","ceil","trunc","round_even","parse_radix_i64","parse_f64","format_i64","format_f64"},"native, interpreter and TypeScript")},
+      {"arena",module("arena",NEX_STDLIB_ARENA_SHA256,
+        {"create","reset","close","alloc_i32","fill_i32","get_i32","put_i32","alloc_f32","fill_f32","get_f32","put_f32","sum_i32"},"native, interpreter and TypeScript",{"Pool","I32","F32"})},
+      {"recovery",module("recovery",NEX_STDLIB_RECOVERY_SHA256,
+        {"or_else","option_or_else","map_error","context"},"native, interpreter and TypeScript",{"Failure"})},
+      {"matrix",module("matrix",NEX_STDLIB_MATRIX_SHA256,
+        {"view","offset","narrow","transpose","i32_at","f32_at","sum_i32"},"native, interpreter and TypeScript",{"View"})},
       {"time",module("time",NEX_STDLIB_TIME_SHA256,{"parse_date","format_date","parse_iso8601","format_iso8601","format_utc","unix_days","date_from_unix_days","at_offset","from_offset","now_utc","monotonic","elapsed"},"native and TypeScript",{"Instant","Date","Civil","Tick"})},
       {"time_format",module("time_format",NEX_STDLIB_TIME_FORMAT_SHA256,{"normalize_iso8601_utc"},"native and TypeScript")},
       {"time_zone",module("time_zone",NEX_STDLIB_TIME_ZONE_SHA256,{"utc","fixed_offset","parse_tzif","offset_at","local_time","format_iso8601","load_tzif","iana_offset","iana_local","format_iana"},"portable TZif; server file and ICU operations",{"Transition","Zone"})},

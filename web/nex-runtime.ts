@@ -184,6 +184,186 @@ function denseValue(op: string, args: Value[]): Value {
   }
   function finish(view: DataView): ByteBuffer { return ByteBuffer.copy(new Uint8Array(view.buffer)); }
   const numberAt = (v: DataView, i: number) => narrow(v.getFloat32(i*4,true));
+  if(op.startsWith('x_')){
+    const kind=op.slice(2), view=data(0), size=view.byteLength;
+    const input=new Uint8Array(view.buffer,view.byteOffset,size);
+    const x=args[1] as bigint, y=args[2] as bigint, z=args[3] as bigint;
+    const num=args[1] as number;
+    const signed=(v: bigint)=>BigInt.asIntN(64,v);
+    const unsigned=(v: bigint)=>BigInt.asUintN(64,v);
+    const finite=(v: number)=>{
+      if(!Number.isFinite(v))reject('E_FLOAT_RANGE','operation has no finite result');
+      return v===0?0:v;
+    };
+    const width=(w: bigint)=>{
+      if(![1n,2n,4n,8n].includes(w))reject('E_RANGE','expected 1, 2, 4 or 8 bytes');
+      return Number(w);
+    };
+    const encoded=(s: string)=>ByteBuffer.copy(new TextEncoder().encode(s));
+    const ascii=()=>{
+      if(!size||size>4096)reject('E_FORMAT','invalid number length');
+      return String.fromCharCode(...input);
+    };
+    const pad=(s: string)=>encoded(s.padStart(Number(z),' '));
+    const integerBase=(b: bigint)=>{
+      if(b<2n||b>36n)reject('E_RANGE','invalid base');
+    };
+    if(kind==='atan2')return finite(Math.atan2(num,args[2] as number));
+    if(kind==='hypot')return finite(Math.hypot(num,args[2] as number));
+    if(kind==='log1p')return finite(Math.log1p(num));
+    if(kind==='expm1')return finite(Math.expm1(num));
+    if(kind==='log2')return finite(Math.log2(num));
+    if(kind==='floor')return finite(Math.floor(num));
+    if(kind==='ceil')return finite(Math.ceil(num));
+    if(kind==='trunc')return finite(Math.trunc(num));
+    if(kind==='round_even'){
+      const lo=Math.floor(num);
+      return finite(num-lo===0.5 && lo%2===0 ? lo : Math.round(num));
+    }
+    if(kind==='format_i64'||kind==='format_f64'){
+      if(z<0n||z>256n)reject('E_RANGE','invalid field width');
+      if(kind==='format_i64'){
+        integerBase(y);
+        return pad(x.toString(Number(y)));
+      }
+      if(y<0n||y>17n)reject('E_RANGE','invalid precision');
+      // Round the exact binary64 fraction once, including decimal ties and magnitudes >= 1e21.
+      const binary=new DataView(new ArrayBuffer(8));
+      binary.setFloat64(0,Math.abs(num));
+      const bits=binary.getBigUint64(0), exp=bits>>52n;
+      const mantissa=(bits&((1n<<52n)-1n))+(exp===0n?0n:1n<<52n);
+      const shift=(exp||1n)-1075n;
+      const scaled=(mantissa*10n**y)<<(shift>0n?shift:0n);
+      const unit=1n<<(shift<0n?-shift:0n);
+      const q=scaled/unit, rem=(scaled%unit)*2n;
+      const rounded=q+(rem>unit||(rem===unit&&(q&1n)!==0n)?1n:0n);
+      const digits=rounded.toString().padStart(Number(y)+1,'0');
+      const split=digits.length-Number(y);
+      return pad((num<0?'-':'')+digits.slice(0,split)+(y?'.'+digits.slice(split):''));
+    }
+    if(kind==='parse_i64'){
+      integerBase(x);
+      const s=ascii().toLowerCase(), start=s[0]==='-'||s[0]==='+'?1:0;
+      if(start===s.length)reject('E_FORMAT','invalid sign');
+      let v=0n;
+      for(let i=start;i<s.length;i++){
+        const digit=BigInt('0123456789abcdefghijklmnopqrstuvwxyz'.indexOf(s[i]));
+        if(digit<0n||digit>=x)reject('E_FORMAT','invalid integer');
+        if(v<=1n<<63n)v=v*x+digit;
+      }
+      if(s[0]==='-')v=-v;
+      if(signed(v)!==v)reject('E_RANGE','integer overflow');
+      return v;
+    }
+    if(kind==='parse_f64'){
+      const s=ascii();
+      if(!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(s))reject('E_FORMAT','invalid decimal');
+      const v=Number(s);
+      if(v===0&&/[1-9]/.test(s.split(/[eE]/)[0]))reject('E_FLOAT_RANGE','operation has no finite result');
+      return finite(v);
+    }
+    if(kind==='read_word'||kind==='write_word'){
+      const n=width(y);
+      if(z!==0n&&z!==1n)reject('E_RANGE','invalid byte order');
+      if(kind==='read_word'){
+        if(x<0n||x+y>BigInt(size))reject('E_BOUNDS','truncated integer field');
+        let v=0n;
+        for(let i=0;i<n;++i)v|=BigInt(input[Number(x)+(z?n-1-i:i)])<<BigInt(i*8);
+        return signed(v);
+      }
+      if(n<8&&(x<0n||x>=1n<<(8n*y)))reject('E_RANGE','integer does not fit');
+      const out=new Uint8Array(n);
+      for(let i=0;i<n;++i)out[z?n-1-i:i]=Number((x>>BigInt(i*8))&255n);
+      return ByteBuffer.copy(out);
+    }
+    if(kind==='byteswap'){
+      let v=0n;
+      for(let i=0n;i<64n;i+=8n)v=(v<<8n)|((x>>i)&255n);
+      return signed(v);
+    }
+    if(kind==='rotl'){
+      const shift=y&63n, value=unsigned(x);
+      return signed((value<<shift)|(value>>(64n-shift)));
+    }
+    if(kind==='popcount'||kind==='countl_zero'||kind==='countr_zero'){
+      const bits=unsigned(x).toString(2).padStart(64,'0');
+      return BigInt(kind==='popcount'?bits.replace(/0/g,'').length:
+        kind==='countl_zero'?bits.length-bits.replace(/^0+/,'').length:63-bits.lastIndexOf('1'));
+    }
+    if(kind==='count_bits'){
+      let count=0;
+      for(let v of input)while(v!==0){v&=v-1;count++;}
+      return BigInt(count);
+    }
+    if(kind==='swap_words'){
+      const n=width(x);
+      if(size%n)reject('E_SHAPE','partial word');
+      const out=new Uint8Array(size);
+      for(let i=0;i<size;i++)out[i]=input[i+n-1-2*(i%n)];
+      return ByteBuffer.copy(out);
+    }
+    if(kind==='parse_lines_i32'){
+      if(!size)return ByteBuffer.copy(input);
+      const lines=new TextDecoder('utf-8',{ignoreBOM:true}).decode(input).split('\n');
+      if(lines[lines.length-1]==='')lines.pop();
+      const out=new DataView(new ArrayBuffer(lines.length*4));
+      lines.forEach((s,i)=>{
+        const n=Number(s);
+        if(!/^-?\d+$/.test(s)||n< -2147483648||n>2147483647)reject('E_FORMAT','invalid i32 record');
+        out.setInt32(4*i,n,true);
+      });
+      return finish(out);
+    }
+    const n=size/4, at=(i: number)=>view.getInt32(4*i,true);
+    if(size%4)reject('E_SHAPE','incomplete 32-bit column');
+    if(kind==='format_lines_i32'){
+      let text='';
+      for(let i=0;i<n;i++)text+=String(at(i))+'\n';
+      return encoded(text);
+    }
+    if(kind==='log1p_sum_f32'){
+      let total=0;
+      for(let i=0;i<n;i++)total+=Math.log1p(numberAt(view,i));
+      return finite(total);
+    }
+    if(kind==='rows_sum_i32'){
+      if(x<0n||y<0n||z<y||y>BigInt(n)||(x>0n&&y>0n&&(x-1n)*z+y>BigInt(n)))
+        reject('E_SHAPE','invalid row extent or pitch');
+      let total=0n;
+      if(y>0n)for(let i=0;i<Number(x);i++)
+        for(let j=0;j<Number(y);j++)total+=BigInt(at(i*Number(z)+j));
+      return total;
+    }
+    if(kind==='sum_above_i32'){
+      if(y<0n)reject('E_RANGE','negative limit');
+      let total=0n,left=y;
+      for(let i=0;i<n && left;i++){
+        const v=BigInt(at(i));
+        if(v>x){total+=v;--left;}
+      }
+      return total;
+    }
+    if(kind==='top_k_i32'||kind==='nth_i32'){
+      if(x<0n||x>BigInt(n)||(kind==='nth_i32'&&Number(x)===n))reject('E_RANGE','invalid rank or count');
+      const ids=Array.from({length:n},(_,i)=>i).sort((i,j)=>at(j)-at(i)||i-j);
+      return kind==='nth_i32'?BigInt(ids[Number(x)]):list(ids.slice(0,Number(x)).map(BigInt));
+    }
+    if(kind==='lower_bounds_i32'){
+      const keys=data(1), out=new DataView(new ArrayBuffer(keys.byteLength));
+      if(keys.byteLength%4)reject('E_SHAPE','incomplete 32-bit column');
+      for(let i=0;i<keys.byteLength;i+=4){
+        const key=keys.getInt32(i,true);
+        let lo=0,hi=n;
+        while(lo<hi){
+          const mid=Math.floor((lo+hi)/2);
+          if(at(mid)<key)lo=mid+1;else hi=mid;
+        }
+        out.setInt32(i,lo,true);
+      }
+      return finish(out);
+    }
+    return reject('E_INTERNAL','unknown column operation');
+  }
   if (op.startsWith('pack_')) {
     const values=args[0] as ReadonlyArray<bigint|number>;
     const width=(op==='pack_u8'||op==='pack_i8') ? 1 : 4;

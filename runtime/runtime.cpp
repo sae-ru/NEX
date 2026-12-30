@@ -1643,7 +1643,13 @@ static void impl_nex_runtime_finish(nexrt::SourceLocation location){
       app->spareWindow=nexrt::MappedWindow{};
 #endif
     }
-    nexrt::cleanupRuntimeResources();if(nexrt::liveHandles||nexrt::liveObjects)fail("E_INTERNAL_LEAK","compiler did not release all managed values",location);
+    nexrt::cleanupRuntimeResources();
+    // Optional exit snapshot even in release/standalone. No per-allocation
+    // tracing or dependency on a profiler in these builds.
+    if(const auto *request=std::getenv("NEX_MEMCHECK");request&&std::strcmp(request,"1")==0)
+      std::fprintf(stderr,"NEX_MEMCHECK/1 %lld %lld\n",
+        static_cast<long long>(nexrt::liveHandles.load()),static_cast<long long>(nexrt::liveObjects.load()));
+    if(nexrt::liveHandles||nexrt::liveObjects)fail("E_INTERNAL_LEAK","compiler did not release all managed values",location);
   });
 }
 void nex_runtime_finish(){return impl_nex_runtime_finish(nexrt::SourceLocation{});}

@@ -36,6 +36,16 @@ with tempfile.TemporaryDirectory() as work:
     (work/"smoke.nex").write_bytes((provider/"smoke.nex").read_bytes())
     run(nex, "build", "smoke.nex", "--target", "native", "--profile", "release", "-o", "smoke")
     assert "tensor OK" in run("./smoke", "--nex-foreign", "foreign.json")
+    monitored = subprocess.run(["./smoke", "--nex-foreign", "foreign.json"], cwd=work,
+                               env=dict(env, NEX_MEMCHECK="1"), check=True, capture_output=True,
+                               text=True, timeout=60)
+    markers = [line.split()[1:] for line in monitored.stderr.splitlines()
+               if line.startswith("NEX_TENSOR_MEMORY/1 ")]
+    assert markers, monitored.stderr
+    for values in markers:
+        live, device_live, peak, cached, gpu, npu, errors = map(int, values)
+        assert live == device_live == peak == gpu == npu == errors == 0, values
+        assert cached >= 0
 
     # Compile a second, independent consumer. A borrowed resource cannot
     # cross module identities, but an immutable pinned byte range can.

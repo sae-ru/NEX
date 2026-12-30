@@ -108,8 +108,13 @@ void validateTaskProfileRuntimeReport(const Object &report,const Object &expecte
   const auto &invocations=array(report,"invocations",65536);
   const auto &segments=array(report,"segments",1000000);
   std::set<std::string> sites;
-  for(const auto &item:functions){const auto &f=object(item);fields(f,{"name","file","content_hash","line","calls","completed","aborted","inclusive_cpu_ns","self_cpu_ns","active_elapsed_ns","self_active_elapsed_ns","lifetime_ns","max_lifetime_ns","cpu_available","elapsed_available","lifetime_available","allocations","allocated_shallow_bytes"});if(!sites.insert(text(f,"name")).second)invalid("duplicate function site");text(f,"file");digest(f,"content_hash");if(number(f,"line")==0)invalid("invalid source line");
-    auto calls=number(f,"calls"),finished=sum(number(f,"completed"),number(f,"aborted"));if(finished>calls)invalid("finished calls exceed calls");timing(f,true);(void)number(f,"allocations");(void)number(f,"allocated_shallow_bytes");}
+  for(const auto &item:functions){const auto &f=object(item);fields(f,{"name","file","content_hash","line","calls","completed","aborted","inclusive_cpu_ns","self_cpu_ns","active_elapsed_ns","self_active_elapsed_ns","lifetime_ns","max_lifetime_ns","cpu_available","elapsed_available","lifetime_available","allocations","allocated_shallow_bytes","live_allocations","live_shallow_bytes"});if(!sites.insert(text(f,"name")).second)invalid("duplicate function site");text(f,"file");digest(f,"content_hash");if(number(f,"line")==0)invalid("invalid source line");
+    auto calls=number(f,"calls"),finished=sum(number(f,"completed"),number(f,"aborted"));if(finished>calls)invalid("finished calls exceed calls");timing(f,true);(void)number(f,"allocations");(void)number(f,"allocated_shallow_bytes");
+    if(f.get("live_allocations")||f.get("live_shallow_bytes")){
+      if(number(f,"live_allocations")>number(f,"allocations")||number(f,"live_shallow_bytes")>number(f,"allocated_shallow_bytes"))
+        invalid("live allocation site exceeds allocated totals");
+    }
+  }
   std::map<uint64_t,const Object*> taskIndex,invocationIndex;
   for(const auto &item:tasks){const auto &t=object(item);fields(t,{"id","spawning_invocation_id","spawn_origin_omitted","created_wall_ns","terminal_wall_ns","resumes","migrations","last_thread_id","source_cpu_ns","source_elapsed_ns","active_invocations","started","cancelled_before_start","terminal","outcome","ready_ns","blocked_future_ns","blocked_send_ns","blocked_receive_ns","blocked_scope_ns","blocked_external_ns","drain_ns","executor_cpu_ns","executor_elapsed_ns","executor_cpu_available","scheduler_elapsed_available"});auto id=number(t,"id");if(!id||!taskIndex.emplace(id,&t).second)invalid("duplicate/zero task ID");
     auto created=number(t,"created_wall_ns"),terminal=number(t,"terminal_wall_ns");

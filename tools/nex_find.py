@@ -96,6 +96,13 @@ def query_terms(task, terms):
 def symbols_score(text, task, name, imports, description):
     normalized = re.sub(r"[^\w]+", "::", text.strip().casefold()).strip(":")
     qualified = name.casefold()
+    # Preserve the common archive query. "ranges.zip" and "zip lists"
+    # still select the paired-iteration operation.
+    if normalized == "zip" and qualified == "std::archive::pack":
+        return 101, {"zip"}
+    if (qualified == "std::ranges::zip" and "zip" in task and "exact" not in task
+            and task & {"list", "lists", "ranges", "списки", "списков", "списка"}):
+        return 100, task & {"zip", "list", "lists", "ranges", "списки", "списков", "списка"}
     if normalized in (qualified, qualified.removeprefix("std::"), qualified.split("::")[-1]):
         return 100, words(name) & task
     name_words = words(name + " " + " ".join(imports)) - {"std", "nex"}
@@ -488,6 +495,74 @@ def jetstream_api(task, catalogue):
             "signature": row.split(" = foreign(")[0].split(" { return")[0], "description": desc}
 
 
+def mobile_tools(task, catalogue):
+    if not (catalogue.parent.parent / "tools/mobile_project.py").is_file():
+        return
+    cards = [
+        ({"camera", "photo", "камера", "фото"}, "photo", "camera", "mobile::Media"),
+        ({"gps", "geolocation", "геолокация"}, "location", "location", "mobile::Position"),
+        ({"barcode", "qr", "сканер"}, "scan", "barcode", "str"),
+        ({"ble"}, "ble_scan", "ble", "list<mobile::Peripheral>"),
+        ({"bluetooth"}, "bluetooth", "bluetooth", "list<mobile::Peripheral>"),
+        ({"accelerometer", "акселерометр"}, "acceleration", "sensors", "mobile::Vector"),
+        ({"gyroscope", "гироскоп"}, "gyroscope", "sensors", "mobile::Vector"),
+        ({"compass", "компас"}, "compass", "sensors", "f64"),
+        ({"biometrics", "faceid", "биометрия"}, "authenticate", "biometrics", "bool"),
+        ({"haptics", "vibration", "вибрация"}, "vibrate", "haptics", "bool"),
+        ({"microphone", "микрофон"}, "record", "audio", "mobile::Media"),
+        ({"gallery", "галерея"}, "gallery", "gallery", "mobile::Media"),
+        ({"geocode", "геокодирование"}, "geocode", "maps", "mobile::Position"),
+        ({"apns","fcm"}, "push_token", "push", "str"),
+    ]
+    if task & {"mobile", "phone", "smartphone", "ios", "android", "xiaomi", "телефон", "мобильный"}:
+        if task & {"matmul", "matrices", "матриц"}:
+            cards.insert(0, ({"matmul", "matrices", "матриц"}, "gpu_matmul", "gpu", "mobile::Compute"))
+        else:
+            cards.append(({"gpu", "metal", "gles"}, "gpu_affine", "gpu", "mobile::Compute"))
+        cards += [({"nfc"}, "nfc_read", "nfc", "str"), ({"usb"}, "usb", "usb", "list<mobile::Peripheral>"),
+                  ({"contacts"}, "contact", "contacts", "mobile::Contact"),
+                  ({"push"}, "push_token", "push", "str"), ({"battery"}, "device", "device", "mobile::Device")]
+        cards.append(({"location"}, "location", "location", "mobile::Position"))
+    for terms, name, feature, reply in cards:
+        if task & terms:
+            title = "std::mobile::" + name
+            suffix, values = {
+                "gpu_matmul": (", rows: i64, inner: i64, cols: i64, left: list<f64>, right: list<f64>", ", 1, 2, 1, [1.0, 2.0], [3.0, 4.0]"),
+                "gpu_affine": (", values: list<f64>, scale: f64, bias: f64", ", [1.0, -2.0, 3.0], 2.0, 1.0"),
+                "record": (", seconds: i64", ", 5"),
+                "authenticate": (", reason: str", ', "Confirm action"'),
+                "geocode": (", address: str", ', "Berlin"'),
+            }.get(name, ("", ""))
+            params = "id: str" + suffix
+            source = ('module demo;\nimport "std/mobile.nex" as mobile;\n'
+                      'test fn request() -> unit {\n  let cmd = mobile::' + name + '("sample"' + values + ');\n'
+                      '  assert(cmd.kind == "mobile" && cmd.id == "sample");\n}\n')
+            yield 175, title, task & terms, None, {
+                "symbol": title, "scope": "sdk", "imports": ["std/mobile.nex"],
+                "signature": "pub fn " + name + "(" + params + ") -> net::Command",
+                "example": {"file":"demo.nex", "source":source, "argv":["nex","test","demo.nex"]},
+                "description": "Enable " + feature + " with --mobile-features. Decode with mobile::reply<" + reply + ">(event, request). See docs/mobile.md and examples/mobile-device.",
+            }
+    for target, terms, option, description in (
+        ("hyperos", {"xiaomi", "hyperos", "redmi", "poco"}, "--mobile-features MANIFEST.json",
+         "Android-compatible Xiaomi HyperOS. Use std/mobile.nex and a manifest of allowed features. See docs/mobile.md."),
+        ("harmonyos", {"harmonyos", "hap", "arkweb", "huawei"}, "--build-hap",
+         "Generate an offline HarmonyOS 5+ ArkWeb project from examples/mobile-counter/main.nex. Optional HAP build requires Huawei DevEco SDK and Hvigor. See docs/mobile.md."),
+        ("android", {"android", "capacitor", "webview"}, "--android-modules MANIFEST.json",
+         "Generate a Capacitor project from examples/mobile-scanner/main.nex with --android-modules examples/mobile-scanner/android.json. Allowlisted actions, typed replies, redelivery and explicit acknowledgement. See docs/mobile.md."),
+    ):
+        hits = task & terms
+        if hits:
+            title = "mobile_project.py --platform " + target
+            yield 150, title, hits, None, {
+                "symbol": title, "scope": "SDK tool", "imports": [],
+                "signature": ("python3 tools/mobile_project.py main.nex --nex /path/to/nex "
+                              "--app-id dev.example.demo --name Demo --directory NEW --platform " + target
+                              + " --artifact-cache CACHE [" + option + "]"),
+                "description": description,
+            }
+
+
 def selected_cards(nex, search, language, catalogue, project, limit, registry=None):
     task = search_terms(search)
     if not task:
@@ -502,6 +577,7 @@ def selected_cards(nex, search, language, catalogue, project, limit, registry=No
             registries.insert(0, registry)
     candidates = list(registry_candidates(nex, search, task, registries, project))
     if language == "0.30":
+        candidates.extend(mobile_tools(task, catalogue))
         candidates.extend(tensor_api(task, catalogue, search))
         candidates.extend(jetstream_api(task, catalogue))
         recipes = json.loads(catalogue.read_text(encoding="utf8"))["recipes"]
@@ -604,7 +680,7 @@ def render(report):
             if example.get("environment"):
                 lines.append("Environment: " + ", ".join(key + "=" + value for key, value in example["environment"].items()))
             lines.append("Check: " + " ".join(example["argv"]))
-        else:
+        elif item["scope"] != "SDK tool":
             lines.append("No maintained runnable example for this match.")
         sections.append("\n".join(lines))
     return "\n\n".join(sections)

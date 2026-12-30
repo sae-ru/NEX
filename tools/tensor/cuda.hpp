@@ -189,7 +189,7 @@ struct Pool {
     stats.cached -= bytes;
     return bytes;
   }
-  ~Pool() { trim(); }
+  ~Pool() { trim(); if (stats.cached.load()) ++stats.release_errors; }
 };
 inline Pool &pool() {
   static Pool idle;
@@ -214,7 +214,7 @@ inline Tensor allocate(const Shape &shape, DLDataType type, int id) {
                       int old = -1;
                       cudaGetDevice(&old);
                       cudaSetDevice(id);
-                      cudaFree(p);
+                      if (cudaFree(p) != cudaSuccess) ++stats.release_errors;
                       if (old >= 0)
                         cudaSetDevice(old);
                     }};

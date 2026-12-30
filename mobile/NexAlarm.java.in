@@ -1,0 +1,28 @@
+import android.app.*;
+import android.content.*;
+import org.json.JSONObject;
+
+public final class NexAlarm extends BroadcastReceiver {
+    static boolean schedule(Context ctx,String text) throws Exception {
+        JSONObject args=new JSONObject(text);
+        long seconds=args.getLong("delay_seconds");
+        if (seconds<0 || seconds>2592000) throw new IllegalArgumentException();
+        int id=java.util.UUID.randomUUID().hashCode();
+        Intent event=new Intent(ctx,NexAlarm.class).putExtra("id",id)
+            .putExtra("title",args.getString("title")).putExtra("body",args.getString("body"));
+        PendingIntent alarm=PendingIntent.getBroadcast(ctx,id,event,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+        ctx.getSystemService(AlarmManager.class).set(AlarmManager.RTC_WAKEUP,System.currentTimeMillis()+1000*seconds,alarm);
+        return true;
+    }
+    @Override public void onReceive(Context ctx,Intent event) {
+        NotificationManager manager=ctx.getSystemService(NotificationManager.class);
+        Notification.Builder b;
+        if (android.os.Build.VERSION.SDK_INT>=26) {
+            manager.createNotificationChannel(new NotificationChannel("nex","Notifications",NotificationManager.IMPORTANCE_DEFAULT));
+            b=new Notification.Builder(ctx,"nex");
+        } else b=new Notification.Builder(ctx);
+        if (manager.areNotificationsEnabled()) manager.notify(event.getIntExtra("id",0),b
+            .setSmallIcon(ctx.getApplicationInfo().icon).setContentTitle(event.getStringExtra("title"))
+            .setContentText(event.getStringExtra("body")).setAutoCancel(true).build());
+    }
+}

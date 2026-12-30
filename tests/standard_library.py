@@ -208,12 +208,21 @@ class StandardLibrary(h.ToolchainCase):
         for module in cap['modules'].values():
             names=re.findall(r'\bpub\s+(?:server\s+)?fn\s+(\w+)',(h.REPO/module['resource']).read_text())
             self.assertEqual(set(names),set(module['functions']));total+=len(names)
-        self.assertEqual(total,511)
+        self.assertEqual(total,623)
         self.assertIn('publish',cap['modules']['fs']['functions'])
         self.assertIn('postgres_returning',cap['modules']['sql']['functions'])
         self.assertFalse(cap['source_language_changed'])
         self.assertEqual(cap['modules']['time_format']['functions'], ['normalize_iso8601_utc'])
         earlier=copy.deepcopy(cap)
+        del earlier['modules']['mobile']
+        with self.assertRaises(RuntimeError):
+            sdk.resource_pins(h.REPO,earlier,toolchain='2.8.0')
+        self.assertNotIn('lib/mobile.nex',sdk.resource_pins(h.REPO,earlier,toolchain='2.7.0'))
+        for file in sdk.SDK27_FILES:
+            del earlier['modules'][Path(file).stem]
+        with self.assertRaises(RuntimeError):
+            sdk.resource_pins(h.REPO,earlier,toolchain='2.7.0')
+        self.assertNotIn('lib/matrix.nex',sdk.resource_pins(h.REPO,earlier,toolchain='2.6.0'))
         del earlier['modules']['json']
         with self.assertRaises(RuntimeError):
             sdk.resource_pins(h.REPO,earlier,toolchain='2.3.0')
@@ -276,6 +285,17 @@ class StandardLibrary(h.ToolchainCase):
         with self.assertRaises(RuntimeError):sdk.validate(bad)
         old=copy.deepcopy(report)
         old_proof=old['evidence']['standard_library']
+        del old['resource_hashes']['lib/mobile.nex']
+        del old_proof['compiled_source_pins']['lib/mobile.nex']
+        with self.assertRaises(RuntimeError):sdk.validate(old)
+        old_proof['toolchain']=old['version']='2.7.0'
+        sdk.validate(old)
+        for name in sdk.SDK27_FILES:
+            del old['resource_hashes'][name]
+            del old_proof['compiled_source_pins'][name]
+        with self.assertRaises(RuntimeError):sdk.validate(old)
+        old_proof['toolchain']=old['version']='2.6.0'
+        sdk.validate(old)
         del old['resource_hashes']['lib/json.nex']
         del old_proof['compiled_source_pins']['lib/json.nex']
         with self.assertRaises(RuntimeError):sdk.validate(old)
@@ -295,7 +315,7 @@ class StandardLibrary(h.ToolchainCase):
         old=copy.deepcopy(report)
         old_proof=old['evidence']['standard_library']
         old_proof['schema']='nex.standard-library-consumption/2'
-        for name in (*sdk.STREAM_FILES,*sdk.EVERYDAY_FILES,*sdk.APPLICATION_FILES,*sdk.NUMERIC_FILES,*sdk.JSON_FILES):
+        for name in (*sdk.STREAM_FILES,*sdk.EVERYDAY_FILES,*sdk.APPLICATION_FILES,*sdk.NUMERIC_FILES,*sdk.JSON_FILES,*sdk.SDK27_FILES,*sdk.SDK28_FILES):
             del old['resource_hashes'][name]
             del old_proof['compiled_source_pins'][name]
         with self.assertRaises(RuntimeError):sdk.validate(old)

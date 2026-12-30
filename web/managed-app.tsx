@@ -51,7 +51,8 @@ function App(): ReactNode {
       runner.current = new RequestRunner((action, id, status, body, code, message) => {
         try { dispatch(makeResponseEvent(action, id, status, body, code, message, currentPath())); }
         catch (error) { fail(error); }
-      }, window.location.href, globalThis.fetch.bind(globalThis), configuredAPIOrigin(document));
+      }, window.location.href, globalThis.fetch.bind(globalThis), configuredAPIOrigin(document),
+        (name, value) => dispatch(makeEvent(name, value, currentPath())));
       if (workerEnabled) workers.current = new WorkerRunner((action, id, body, code, message) => {
         try { dispatch(makeWorkerResponseEvent(action, id, body, code, message, currentPath())); }
         catch (error) { fail(error); }

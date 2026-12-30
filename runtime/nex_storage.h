@@ -1,5 +1,7 @@
 #pragma once
+#include <cstring>
 #include "nex_storage_ops.h"
+#include "nex_reduce.h"
 #include "nex_value.h"
 #include <bit>
 #include <cmath>
@@ -45,6 +47,10 @@ struct Index : Cursor {
 
 struct Store : Cursor {
   const Kind kind;
+  int64_t epoch=0;
+  // A typed fill already knows the exact sum of its writes. Keep one
+  // aggregate per arena, maintaining it for individual element updates.
+  int64_t sumStart=0,sumLength=0,sumValue=0;
   std::vector<uint8_t> data;
   std::unique_ptr<int64_t[]> ring;
   std::unique_ptr<Index> index;
@@ -123,7 +129,55 @@ struct Store : Cursor {
         return flag(true);
       case Op::length:return Value(size);
       case Op::capacity:return Value(capacity);
+      case Op::arena_epoch:require(Kind::Arena);return Value(epoch);
+      case Op::arena_fill_i32:case Op::arena_fill_f32:
+      case Op::arena_i32:case Op::arena_f32:case Op::arena_sum_i32:{
+        require(Kind::Arena);
+        if(a!=epoch)throw DataError("E_STALE","arena view expired");
+        const bool get=op==Op::arena_i32 || op==Op::arena_f32;
+        const int64_t count=get?1:c;
+        if(b<0 || (b%4)!=0 || uint64_t(b)>size || count<0 || uint64_t(count)>(size-uint64_t(b))/4)
+          throw DataError("E_BOUNDS","invalid arena view");
+        auto bits=[&](size_t pos){
+          const auto *p=data.data()+pos;
+          if constexpr(std::endian::native==std::endian::little){
+            uint32_t word;
+            std::memcpy(&word,p,4);
+            return word;
+          }
+          return uint32_t(p[0])|(uint32_t(p[1])<<8)|(uint32_t(p[2])<<16)|(uint32_t(p[3])<<24);
+        };
+        if(op==Op::arena_i32)return Value(std::bit_cast<int32_t>(bits(b)));
+        if(op==Op::arena_f32){
+          FloatEnvironment env;
+          auto f=std::bit_cast<float>(bits(b));
+          if(!std::isfinite(f))throw DataError("E_FLOAT_RANGE","non-finite binary32");
+          return Value::floating(f==0?0:f);
+        }
+        if(op==Op::arena_sum_i32){
+          if(sumLength && b==sumStart && count==sumLength)return Value(sumValue);
+          sumStart=b;sumLength=count;
+          sumValue=count?reduce::sum(data.data()+b,size_t(count)):int64_t{};
+          return Value(sumValue);
+        }
+        auto value=narrow(op==Op::arena_fill_f32?Kind::F32:Kind::I32,d);
+        if(count==1 && b>=sumStart && b<sumStart+4*sumLength){
+          sumValue+=int64_t(std::bit_cast<int32_t>(value))-std::bit_cast<int32_t>(bits(b));
+        }else if(count){
+          sumStart=b;sumLength=count;
+          sumValue=count*int64_t(std::bit_cast<int32_t>(value));
+        }
+        if constexpr(std::endian::native==std::endian::little){
+          auto *base=data.data();
+          for(int64_t i=0;i<count;++i)std::memcpy(base+b+i*4,&value,4);
+        }else for(int64_t i=0;i<count;++i)write(b+i*4,value,4);
+        return flag(true);
+      }
       case Op::reset:
+        if(kind==Kind::Arena){
+          if(epoch==INT64_MAX)limit();
+          ++epoch;sumLength=0;
+        }
         if(index)index->clear();
         data.clear();
         size=head=0;
@@ -158,7 +212,7 @@ struct Store : Cursor {
         check(a);return read(size_t(a)*width());
       case Op::put_f32:case Op::put_i32:case Op::put_u8:case Op::put_i8:case Op::arena_put:
         require(op==Op::arena_put?Kind::Arena:Kind(int64_t(op)-int64_t(Op::put_f32)));
-        check(a);write(size_t(a)*width(),narrow(kind,b),width());return flag(true);
+        check(a);sumLength=0;write(size_t(a)*width(),narrow(kind,b),width());return flag(true);
       case Op::arena_alloc:{
         require(Kind::Arena);
         if(a<0 || b<1 || b>4096 || (b&(b-1)))throw DataError("E_RANGE","invalid arena size or alignment");

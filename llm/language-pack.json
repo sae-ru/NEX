@@ -191,7 +191,10 @@
   "native_standalone": {
     "command": "nex build --standalone",
     "profile": "release",
-    "targets": ["native", "server"],
+    "targets": [
+      "native",
+      "server"
+    ],
     "embedded_notices": true,
     "external_providers": false,
     "guide": "docs/standalone.md"
@@ -314,6 +317,7 @@
     "build": "docs/incremental.md",
     "ios_archive_target": "docs/ios.md",
     "profile": "docs/profiling.md",
+    "memcheck": "docs/memcheck.md",
     "verification": "docs/verification.md",
     "verification_contract_schema": "llm/verification.schema.json",
     "tasks": "docs/tasks.md",
@@ -3062,7 +3066,17 @@
   "task_file_streams": {
     "atomic_mixed_resource_transfer": true,
     "atomic_publish_bytes": 8388608,
-    "scoped_metadata": ["stat", "list_dir", "walk", "glob", "mkdir", "temp_file", "rename", "remove_file", "remove_dir"],
+    "scoped_metadata": [
+      "stat",
+      "list_dir",
+      "walk",
+      "glob",
+      "mkdir",
+      "temp_file",
+      "rename",
+      "remove_file",
+      "remove_dir"
+    ],
     "execution_ABI": 7,
     "explicit_physical_grants": true,
     "file_cleanup": {
@@ -6338,6 +6352,241 @@
         "sha256": "a0ed9ef125642c3d724fe86d7de7b91b61421fb1b67caebacb851700f105a63a",
         "types": [
           "Format"
+        ]
+      },
+      "packed": {
+        "execution": "native, interpreter and TypeScript",
+        "functions": [
+          "rows_sum_i32",
+          "sum_above_i32",
+          "top_k_i32",
+          "nth_i32",
+          "lower_bounds_i32",
+          "format_lines_i32",
+          "parse_lines_i32",
+          "log1p_sum_f32"
+        ],
+        "guide": "docs/sdk27.md",
+        "import": "std/packed.nex",
+        "module": "std::packed",
+        "resource": "lib/packed.nex",
+        "sha256": "3a20f3e0a61a93da40108cf478a8fecb5d7c50d5d1dc85951eb5a7131a8f3a99"
+      },
+      "ranges": {
+        "execution": "native, interpreter and TypeScript",
+        "functions": [
+          "chunk",
+          "slide",
+          "window",
+          "select",
+          "fold",
+          "enumerate",
+          "zip",
+          "zip_exact"
+        ],
+        "guide": "docs/sdk27.md",
+        "import": "std/ranges.nex",
+        "module": "std::ranges",
+        "resource": "lib/ranges.nex",
+        "sha256": "8741f5501f7f51bb5a4241b98bd6851fae6fab33eeb4165b44f9af066e2ab206",
+        "types": [
+          "Windows<T>",
+          "View<T, U>"
+        ]
+      },
+      "algorithm": {
+        "execution": "native, interpreter and TypeScript",
+        "functions": [
+          "lower_bound",
+          "upper_bound",
+          "equal_range",
+          "top_k_by",
+          "nth_by"
+        ],
+        "guide": "docs/sdk27.md",
+        "import": "std/algorithm.nex",
+        "module": "std::algorithm",
+        "resource": "lib/algorithm.nex",
+        "sha256": "f080f0aebc6caf05bf8a0dbde33b15e6d47eb2f254f846c9d01307613157b728",
+        "types": [
+          "Bounds"
+        ]
+      },
+      "binary": {
+        "execution": "native, interpreter and TypeScript",
+        "functions": [
+          "read_word",
+          "write_word",
+          "popcount",
+          "countl_zero",
+          "countr_zero",
+          "byteswap",
+          "rotl",
+          "count_bits",
+          "swap_words",
+          "reader",
+          "read",
+          "needed"
+        ],
+        "guide": "docs/sdk27.md",
+        "import": "std/binary.nex",
+        "module": "std::binary",
+        "resource": "lib/binary.nex",
+        "sha256": "42ab9c17b0dcf13e8ac4ff77063e4c30690a191ae39933971048578b0854ecdd",
+        "types": [
+          "Reader",
+          "Field"
+        ]
+      },
+      "numeric": {
+        "execution": "native, interpreter and TypeScript",
+        "functions": [
+          "atan2",
+          "hypot",
+          "log1p",
+          "expm1",
+          "log2",
+          "floor",
+          "ceil",
+          "trunc",
+          "round_even",
+          "parse_radix_i64",
+          "parse_f64",
+          "format_i64",
+          "format_f64"
+        ],
+        "guide": "docs/sdk27.md",
+        "import": "std/numeric.nex",
+        "module": "std::numeric",
+        "resource": "lib/numeric.nex",
+        "sha256": "7dc051a6ade33e4392afe8fff13558a124dffb2b1d72746b232256629d072fb0"
+      },
+      "arena": {
+        "execution": "native, interpreter and TypeScript",
+        "functions": [
+          "create",
+          "reset",
+          "close",
+          "alloc_i32",
+          "fill_i32",
+          "get_i32",
+          "put_i32",
+          "alloc_f32",
+          "fill_f32",
+          "get_f32",
+          "put_f32",
+          "sum_i32"
+        ],
+        "guide": "docs/sdk27.md",
+        "import": "std/arena.nex",
+        "module": "std::arena",
+        "resource": "lib/arena.nex",
+        "sha256": "5130579f5fe00ebf1676f87f8ae7f8d366681fd24d71f95566eba7c30d3c4702",
+        "types": [
+          "Pool",
+          "I32",
+          "F32"
+        ]
+      },
+      "recovery": {
+        "execution": "native, interpreter and TypeScript",
+        "functions": [
+          "or_else",
+          "option_or_else",
+          "map_error",
+          "context"
+        ],
+        "guide": "docs/sdk27.md",
+        "import": "std/recovery.nex",
+        "module": "std::recovery",
+        "resource": "lib/recovery.nex",
+        "sha256": "c0092245715757ebeca0ed01fd6cf8650b8b3a5592168cca383a84f9405f9945",
+        "types": [
+          "Failure"
+        ]
+      },
+      "matrix": {
+        "execution": "native, interpreter and TypeScript",
+        "functions": [
+          "view",
+          "offset",
+          "narrow",
+          "transpose",
+          "i32_at",
+          "f32_at",
+          "sum_i32"
+        ],
+        "guide": "docs/sdk27.md",
+        "import": "std/matrix.nex",
+        "module": "std::matrix",
+        "resource": "lib/matrix.nex",
+        "sha256": "31b667e20d120c535395814f9410aec35d9d1a206856705406e709ce730c405f",
+        "types": [
+          "View"
+        ]
+      },
+      "mobile": {
+        "execution": "portable commands, mobile host required for device access",
+        "functions": [
+          "reply",
+          "cancel",
+          "device",
+          "location",
+          "track",
+          "photo",
+          "video",
+          "gallery",
+          "scan",
+          "record",
+          "play",
+          "pick_file",
+          "share",
+          "read_chunk",
+          "release",
+          "notify",
+          "push_token",
+          "push_next",
+          "background",
+          "completed",
+          "bluetooth",
+          "ble_scan",
+          "nfc_read",
+          "usb",
+          "authenticate",
+          "secret_put",
+          "secret_get",
+          "secret_remove",
+          "acceleration",
+          "gyroscope",
+          "compass",
+          "vibrate",
+          "contact",
+          "calendar",
+          "map",
+          "route",
+          "geocode",
+          "gpu_affine",
+          "gpu_matmul",
+          "ble_read",
+          "ble_write",
+          "usb_read",
+          "usb_write"
+        ],
+        "guide": "docs/mobile.md",
+        "import": "std/mobile.nex",
+        "module": "std::mobile",
+        "resource": "lib/mobile.nex",
+        "sha256": "8f4aaf2cbc3b4999cafc49feac502c53e2898a2992cc4eabbe8c0bf7982e3c68",
+        "types": [
+          "Position",
+          "Media",
+          "Device",
+          "Vector",
+          "Compute",
+          "Peripheral",
+          "Contact",
+          "Notice",
+          "Envelope"
         ]
       }
     },

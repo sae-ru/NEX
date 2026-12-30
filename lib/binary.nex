@@ -1,0 +1,85 @@
+/// Checked integer fields and bit operations. All bit patterns use signed i64 carriers.
+module std::binary;
+
+/// Read 1, 2, 4 or 8 bytes. Use 0 for little endian or 1 for big endian. Eight bytes preserve signed bits.
+pub fn read_word(data: bytes, offset: i64, width: i64, endian: i64) -> result<i64> {
+  return dense_x_read_word(data, offset, width, endian);
+}
+
+/// Encode a checked unsigned field or a signed 64-bit pattern.
+pub fn write_word(value: i64, width: i64, endian: i64) -> result<bytes> {
+  return dense_x_write_word(utf8_bytes(""), value, width, endian);
+}
+
+/// Count set bits in a 64-bit pattern.
+pub fn popcount(value: i64) -> result<i64> {
+  return dense_x_popcount(utf8_bytes(""), value);
+}
+
+/// Count leading zeros in a 64-bit pattern.
+pub fn countl_zero(value: i64) -> result<i64> {
+  return dense_x_countl_zero(utf8_bytes(""), value);
+}
+
+/// Count trailing zeros in a 64-bit pattern.
+pub fn countr_zero(value: i64) -> result<i64> {
+  return dense_x_countr_zero(utf8_bytes(""), value);
+}
+
+/// Reverse byte order in a 64-bit pattern.
+pub fn byteswap(value: i64) -> result<i64> {
+  return dense_x_byteswap(utf8_bytes(""), value);
+}
+
+/// Rotate 64 bits left. Negative counts rotate right.
+pub fn rotl(value: i64, shift: i64) -> result<i64> {
+  return dense_x_rotl(utf8_bytes(""), value, shift);
+}
+
+/// Count all set bits, including an incomplete final word.
+pub fn count_bits(data: bytes) -> result<i64> {
+  return dense_x_count_bits(data);
+}
+
+/// Reverse each complete field of 1, 2, 4 or 8 bytes.
+pub fn swap_words(data: bytes, width: i64) -> result<bytes> {
+  return dense_x_swap_words(data, width);
+}
+
+/// Immutable read position over retained bytes.
+pub struct Reader {
+  data: bytes;
+  position: i64;
+  endian: i64;
+}
+
+pub struct Field {
+  value: i64;
+  next: Reader;
+}
+
+/// Begin a packet. Byte order is 0 for little endian and 1 for big endian.
+pub fn reader(data: bytes, endian: i64) -> result<Reader> {
+  if endian != 0 && endian != 1 {
+    return err("E_RANGE", "invalid byte order");
+  }
+  return ok(Reader(data, 0, endian));
+}
+
+/// Return the value and the next position. A short input never advances the reader.
+pub fn read(input: Reader, width: i64) -> result<Field> {
+  let value = read_word(input.data, input.position, width, input.endian)?;
+  return ok(Field(value, Reader(input.data, input.position + width, input.endian)));
+}
+
+/// Number of missing bytes for the next field.
+pub fn needed(input: Reader, width: i64) -> result<i64> {
+  if input.position < 0 || input.position > len(input.data) || width < 0 {
+    return err("E_BOUNDS", "invalid cursor");
+  }
+  let left = len(input.data) - input.position;
+  if left >= width {
+    return ok(0);
+  }
+  return ok(width - left);
+}

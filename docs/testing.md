@@ -38,6 +38,17 @@ HTTP with a local session fixture. Set `NEX_POSTGRES_DSN` for live SQL
 recipes in `api_find`. The JSON test compares interpreter and release output
 with Python byte for byte.
 
+## SDK 2.7 focused checks
+
+`ctest --test-dir build -R '^(sdk27_library|mobile_projects|memcheck)$' --output-on-failure`
+checks library agreement, Android and HarmonyOS generation boundaries and
+sampled allocation stacks. For a native-only target run
+`python3 -B tests/sdk27.py /path/to/nex --native-only`. The [comparison](sdk27.md#reproduce-the-comparison)
+keeps timings separate from correctness. When a confidence interval crosses the
+5% target, pass the original work directory, `--extend previous.json` and a
+new output filename to add observations on the same binaries. The report
+retains previous pairs and verifies input and executable hashes first.
+
 ## Fast compiler loop
 
 Configure the source build using the [README dependencies](../README.md#build-and-use),
@@ -676,10 +687,12 @@ The relocatable bundle also passed the full 41-phase acceptance with
 TCP/IPv6 and project build, in 2872.132 s. Immutable release and full
 source-tests remain pending.
 
-Versioned immutable release assembly: `tools/sdk_release.py` now binds a
-verified bundle archive, its bundle manifest, notices and a successful 41-phase
+Versioned immutable release assembly with `tools/sdk_release.py` binds a
+verified bundle archive, its bundle manifest, notices and a successful installed
 acceptance report into a read-only `nex.sdk-release/1` directory with
-`SHA256SUMS`. SDK 1.x also requires `--compatibility-report` for the same
+`SHA256SUMS`. SDK 2.6 and later require the [memcheck phase](memcheck.md#release-acceptance)
+on the packaged compiler and `--device-report FILE` for each accelerator host.
+SDK 1.x also requires `--compatibility-report` for the same
 candidate archive and bundle manifest. After creating the candidate bundle and
 archive, run `tools/sdk_compatibility.py` with the published baseline record and
 archive, plus `--candidate-bundle` and `--candidate-archive`, before running

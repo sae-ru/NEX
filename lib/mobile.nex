@@ -1,0 +1,264 @@
+module std::mobile;
+import "./net.nex" as net;
+import "./web.nex" as web;
+
+// The browser adapter executes these command values in a configured mobile host.
+// File handles are temporary, local to the host and never arbitrary paths.
+pub struct Position {
+  latitude: f64;
+  longitude: f64;
+  accuracy: f64;
+}
+pub struct Media {
+  handle: str;
+  mime: str;
+}
+pub struct Device {
+  platform: str;
+  brand: str;
+  model: str;
+  version: str;
+  battery: f64;
+  online: bool;
+}
+pub struct Vector {
+  x: f64;
+  y: f64;
+  z: f64;
+}
+pub struct Compute {
+  backend: str;
+  renderer: str;
+  values: list<f64>;
+}
+pub struct Peripheral {
+  id: str;
+  name: str;
+}
+pub struct Contact {
+  name: str;
+  phone: str;
+}
+pub struct Notice {
+  title: str;
+  body: str;
+}
+pub struct Envelope {
+  id: str;
+  code: str;
+  data: str;
+}
+struct Kernel {
+  values: list<f64>;
+  scale: f64;
+  bias: f64;
+}
+struct Pair {
+  key: str;
+  value: str;
+}
+struct Point {
+  latitude: f64;
+  longitude: f64;
+}
+struct Appointment {
+  title: str;
+  start_ms: i64;
+  end_ms: i64;
+}
+struct Schedule {
+  title: str;
+  body: str;
+  delay_seconds: i64;
+}
+
+fn command(id: str, action: str, data: str) -> net::Command {
+  return net::Command("mobile", id, "", action, data, "", "", 0);
+}
+
+// Match the pending request and action before decoding the platform result.
+pub fn reply<T: wire>(event: web::Event, request: net::Command) -> result<T> {
+  if request.kind != "mobile" || event.name != "mobile:" + request.path {
+    return err<T>("E_MOBILE_ACTION", "Unexpected mobile action");
+  }
+  let envelope = decode_json<Envelope>(event.value)?;
+  if envelope.id != request.id {
+    return err<T>("E_MOBILE_ID", "Unexpected request id");
+  }
+  if envelope.code != "" {
+    return err<T>(envelope.code, request.path);
+  }
+  return decode_json<T>(envelope.data);
+}
+
+pub fn cancel(id: str) -> net::Command {
+  return net::Command("mobile_cancel", id, "", "", "", "", "", 0);
+}
+/// Query host device metadata, battery fraction (-1 when unknown) and connectivity.
+pub fn device(id: str) -> net::Command {
+  return command(id, "device.info", "");
+}
+/// Request one foreground fix. Decode the event as a Position.
+pub fn location(id: str) -> net::Command {
+  return command(id, "location.current", "");
+}
+/// Sample foreground position every 1000..3600000 ms until cancel(id).
+pub fn track(id: str, interval_ms: i64) -> net::Command {
+  return command(id, "location.track", str(interval_ms));
+}
+/// Present the system camera. A successful response contains a Media handle.
+pub fn photo(id: str) -> net::Command {
+  return command(id, "camera.photo", "");
+}
+pub fn video(id: str) -> net::Command {
+  return command(id, "camera.video", "");
+}
+pub fn gallery(id: str) -> net::Command {
+  return command(id, "gallery.pick", "");
+}
+pub fn scan(id: str) -> net::Command {
+  return command(id, "barcode.scan", "");
+}
+pub fn record(id: str, seconds: i64) -> net::Command {
+  return command(id, "audio.record", str(seconds));
+}
+pub fn play(id: str, media: Media) -> net::Command {
+  return command(id, "audio.play", media.handle);
+}
+pub fn pick_file(id: str) -> net::Command {
+  return command(id, "files.pick", "");
+}
+pub fn share(id: str, media: Media) -> net::Command {
+  return command(id, "share.file", media.handle);
+}
+/// Read up to 65536 bytes as Base64. Empty string means end of file.
+pub fn read_chunk(id: str, media: Media, offset: i64, count: i64) -> net::Command {
+  return command(id, "files.read", encode_json([media.handle, str(offset), str(count)]));
+}
+pub fn release(id: str, media: Media) -> net::Command {
+  return command(id, "files.release", media.handle);
+}
+pub fn notify(id: str, notice: Notice, delay_seconds: i64) -> net::Command {
+  return command(id, "notifications.schedule", encode_json(Schedule(notice.title, notice.body, delay_seconds)));
+}
+pub fn push_token(id: str) -> net::Command {
+  return command(id, "push.token", "");
+}
+pub fn push_next(id: str) -> net::Command {
+  return command(id, "push.next", "");
+}
+pub fn background(id: str, delay_seconds: i64) -> net::Command {
+  return command(id, "background.schedule", str(delay_seconds));
+}
+pub fn completed(id: str, task_id: str) -> net::Command {
+  return command(id, "background.completed", task_id);
+}
+pub fn bluetooth(id: str) -> net::Command {
+  return command(id, "bluetooth.list", "");
+}
+pub fn ble_scan(id: str) -> net::Command {
+  return command(id, "ble.scan", "");
+}
+pub fn nfc_read(id: str) -> net::Command {
+  return command(id, "nfc.read", "");
+}
+pub fn usb(id: str) -> net::Command {
+  return command(id, "usb.list", "");
+}
+pub fn authenticate(id: str, reason: str) -> net::Command {
+  return command(id, "biometrics.authenticate", reason);
+}
+pub fn secret_put(id: str, key: str, value: str) -> net::Command {
+  return command(id, "secure.put", encode_json(Pair(key, value)));
+}
+pub fn secret_get(id: str, key: str) -> net::Command {
+  return command(id, "secure.get", key);
+}
+pub fn secret_remove(id: str, key: str) -> net::Command {
+  return command(id, "secure.remove", key);
+}
+pub fn acceleration(id: str) -> net::Command {
+  return command(id, "sensors.acceleration", "");
+}
+pub fn gyroscope(id: str) -> net::Command {
+  return command(id, "sensors.gyroscope", "");
+}
+pub fn compass(id: str) -> net::Command {
+  return command(id, "sensors.compass", "");
+}
+pub fn vibrate(id: str) -> net::Command {
+  return command(id, "haptics.vibrate", "");
+}
+pub fn contact(id: str) -> net::Command {
+  return command(id, "contacts.pick", "");
+}
+pub fn calendar(id: str, title: str, start_ms: i64, end_ms: i64) -> net::Command {
+  return command(id, "calendar.add", encode_json(Appointment(title, start_ms, end_ms)));
+}
+pub fn map(id: str, latitude: f64, longitude: f64) -> net::Command {
+  return command(id, "maps.open", encode_json(Point(latitude, longitude)));
+}
+pub fn route(id: str, latitude: f64, longitude: f64) -> net::Command {
+  return command(id, "maps.route", encode_json(Point(latitude, longitude)));
+}
+pub fn geocode(id: str, address: str) -> net::Command {
+  return command(id, "maps.geocode", address);
+}
+/// Run a bounded f32 vector operation on the active graphics API. Inspect Compute.backend.
+/// @example
+/// ~~~nex
+/// let job = gpu_affine("probe", [1.0, -2.0, 3.0], 2.0, 1.0);
+/// assert(job.path == "gpu.affine");
+/// assert(cancel(job.id).kind == "mobile_cancel");
+/// ~~~
+pub fn gpu_affine(id: str, values: list<f64>, scale: f64, bias: f64) -> net::Command {
+  return command(id, "gpu.affine", encode_json(Kernel(values, scale, bias)));
+}
+
+struct Product {
+  rows: i64;
+  inner: i64;
+  cols: i64;
+  left: list<f64>;
+  right: list<f64>;
+}
+
+/// Multiply row-major f32 matrices [rows,inner] and [inner,cols] on the graphics device.
+pub fn gpu_matmul(id: str, rows: i64, inner: i64, cols: i64, left: list<f64>, right: list<f64>) -> net::Command {
+  return command(id, "gpu.matmul", encode_json(Product(rows, inner, cols, left, right)));
+}
+
+struct Characteristic {
+  device_id: str;
+  service: str;
+  characteristic: str;
+  payload: str;
+}
+
+/// Read one GATT characteristic. The byte payload is represented as Base64.
+pub fn ble_read(id: str, device_id: str, service: str, characteristic: str) -> net::Command {
+  return command(id, "gatt.read", encode_json(Characteristic(device_id, service, characteristic, "")));
+}
+
+/// Write one acknowledged GATT value. Use a device returned by ble_scan.
+pub fn ble_write(id: str, device_id: str, service: str, characteristic: str, payload: str) -> net::Command {
+  return command(id, "gatt.write", encode_json(Characteristic(device_id, service, characteristic, payload)));
+}
+
+struct Transfer {
+  device_id: str;
+  interface_index: i64;
+  endpoint: i64;
+  count: i64;
+  payload: str;
+}
+
+/// Android USB host. Select a bulk IN endpoint by its address.
+pub fn usb_read(id: str, device_id: str, interface_index: i64, endpoint: i64, count: i64) -> net::Command {
+  return command(id, "bulk.read", encode_json(Transfer(device_id, interface_index, endpoint, count, "")));
+}
+
+/// Android USB host. Returns the actual byte count so callers can handle short writes.
+pub fn usb_write(id: str, device_id: str, interface_index: i64, endpoint: i64, payload: str) -> net::Command {
+  return command(id, "bulk.write", encode_json(Transfer(device_id, interface_index, endpoint, 0, payload)));
+}

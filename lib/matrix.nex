@@ -1,0 +1,125 @@
+/// Checked arbitrary-rank views over dense CPU storage. All offsets count elements.
+module std::matrix;
+import "./dense.nex" as d;
+import "./packed.nex" as p;
+
+/// Immutable view. The backing bytes remain live while any view references them.
+pub struct View {
+  data: bytes;
+  width: i64;
+  origin: i64;
+  shape: list<i64>;
+  strides: list<i64>;
+}
+
+/// Construct a strided view. Zero strides broadcast the corresponding dimension.
+pub fn view(data: bytes, width: i64, origin: i64, shape: list<i64>, strides: list<i64>) -> result<View> {
+  if (width != 1 && width != 2 && width != 4 && width != 8) || len(data) % width != 0 || len(shape) != len(strides) || len(shape) == 0 {
+    return err("E_SHAPE", "invalid width or rank");
+  }
+  let n = len(data) / width;
+  if origin < 0 || origin > n {
+    return err("E_BOUNDS", "invalid origin");
+  }
+  var empty = false;
+  var i = 0;
+  while i < len(shape) {
+    if shape[i] < 0 || strides[i] < 0 {
+      return err("E_SHAPE", "negative extent or stride");
+    }
+    empty = empty || shape[i] == 0;
+    i = i + 1;
+  }
+  if !empty {
+    var last = origin;
+    i = 0;
+    while i < len(shape) {
+      let step = strides[i];
+      if last >= n ||(step > 0 && shape[i] - 1 >(n - 1 - last) / step) {
+        return err("E_BOUNDS", "view exceeds storage");
+      }
+      last = last +(shape[i] - 1) * step;
+      i = i + 1;
+    }
+  }
+  return ok(View(data, width, origin, shape, strides));
+}
+
+/// Return an absolute element position. Also validates manually constructed records.
+pub fn offset(v: View, indices: list<i64>) -> result<i64> {
+  let checked = view(v.data, v.width, v.origin, v.shape, v.strides)?;
+  if len(checked.shape) != len(indices) {
+    return err("E_SHAPE", "wrong rank");
+  }
+  var pos = v.origin;
+  var i = 0;
+  while i < len(indices) {
+    if indices[i] < 0 || indices[i] >= v.shape[i] {
+      return err("E_BOUNDS", "invalid coordinate");
+    }
+    i = i + 1;
+  }
+  i = 0;
+  while i < len(indices) {
+    pos = pos + v.strides[i] * indices[i];
+    i = i + 1;
+  }
+  return ok(pos);
+}
+
+/// Borrow a section of one dimension.
+pub fn narrow(v: View, axis: i64, start: i64, length: i64) -> result<View> {
+  let checked = view(v.data, v.width, v.origin, v.shape, v.strides)?;
+  if axis < 0 || axis >= len(checked.shape) || start < 0 || length < 0 || start > v.shape[axis] || length > v.shape[axis] - start {
+    return err("E_BOUNDS", "invalid section");
+  }
+  var pos = v.origin;
+  if length != 0 {
+    if v.strides[axis] != 0 && start >(len(v.data) / v.width - pos) / v.strides[axis] {
+      return err("E_BOUNDS", "invalid offset");
+    }
+    pos = pos + start * v.strides[axis];
+  }
+  return view(v.data, v.width, pos, set(v.shape, axis, length), v.strides);
+}
+
+/// Swap axes without moving elements.
+pub fn transpose(v: View, a: i64, b: i64) -> result<View> {
+  if a < 0 || b < 0 || a >= len(v.shape) || b >= len(v.shape) || len(v.shape) != len(v.strides) {
+    return err("E_BOUNDS", "invalid axis");
+  }
+  let size = set(set(v.shape, a, v.shape[b]), b, v.shape[a]);
+  let step = set(set(v.strides, a, v.strides[b]), b, v.strides[a]);
+  return view(v.data, v.width, v.origin, size, step);
+}
+
+/// Read a little-endian i32.
+pub fn i32_at(v: View, indices: list<i64>) -> result<i64> {
+  if v.width != 4 {
+    return err("E_SHAPE", "expected four-byte elements");
+  }
+  let pos = offset(v, indices)?;
+  return d::i32_at(d::I32(v.data), pos);
+}
+
+/// Read a finite little-endian binary32 element.
+pub fn f32_at(v: View, indices: list<i64>) -> result<f64> {
+  if v.width != 4 {
+    return err("E_SHAPE", "expected four-byte elements");
+  }
+  let pos = offset(v, indices)?;
+  return d::f32_at(d::F32(v.data), pos);
+}
+
+/// Reduce a two-dimensional i32 view with contiguous columns and optional row padding.
+pub fn sum_i32(v: View) -> result<i64> {
+  let checked = view(v.data, v.width, v.origin, v.shape, v.strides)?;
+  if v.width != 4 || len(checked.shape) != 2 || v.strides[1] != 1 || v.strides[0] < v.shape[1] {
+    return err("E_SHAPE", "expected nonoverlapping i32 rows");
+  }
+  if v.shape[0] == 0 || v.shape[1] == 0 {
+    return ok(0);
+  }
+  let first = v.origin * 4;
+  return p::rows_sum_i32(slice(v.data, first, len(v.data) - first), v.shape[0], v.shape[1], v.strides[0]);
+}

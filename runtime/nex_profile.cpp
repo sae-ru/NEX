@@ -54,7 +54,7 @@ std::atomic<bool> taskRoute{false};
 std::atomic<nexrt::TaskProfileCollector*> taskCollectorPointer{nullptr};
 struct AtomicPool {std::atomic<uint64_t> allocations{0},frees{0},live{0},peak{0},bytes{0},peakBytes{0};};
 struct TaskAllocation {std::atomic<uintptr_t> key{0};size_t size=0,site=0;int pool=0;};
-struct SiteAllocations {std::atomic<uint64_t> count{0},bytes{0};};
+struct SiteAllocations {std::atomic<uint64_t> count{0},bytes{0},live{0},liveBytes{0};};
 struct TaskMetadata {std::string name,file,content;int64_t line=0;};
 constexpr size_t allocationSlots=2097152;
 void taskEnter(const char*,const char*,int64_t,const char*)noexcept;
@@ -76,16 +76,20 @@ std::string quoted(const std::string &text){
 }
 struct Stats {
   std::string name,file,content;int64_t line=0;
-  uint64_t calls=0,completed=0,aborted=0,inclusive=0,self=0,maximum=0,allocations=0,allocatedBytes=0;
+  uint64_t calls=0,completed=0,aborted=0,inclusive=0,self=0,maximum=0,allocations=0,allocatedBytes=0,live=0,liveBytes=0;
 };
 struct Event {Stats *function;uint64_t start,duration,thread;bool aborted;};
 struct Pool {uint64_t allocations=0,frees=0,live=0,peak=0,bytes=0,peakBytes=0;};
-struct Allocation {size_t size;int pool;uint64_t connection=0;bool sent=false;};
+struct Allocation {size_t size;int pool;Stats *site;uint64_t connection=0;bool sent=false;};
 struct State {
   std::mutex mutex;
   std::map<std::string,Stats> functions;
   std::vector<Event> events;
   std::unordered_map<const void*,Allocation> allocations;
+  // Keep bounded examples for outstanding allocations only. The map's keys
+  // are process-private and never appear in a profile.
+  bool captureStacks=false;
+  std::unordered_map<const void*,std::vector<Stats*>> stacks;
   Pool pools[2];
   std::string output,identity;bool enabled=false,tracy=false;
   Clock::time_point origin=Clock::now();
@@ -118,6 +122,7 @@ State::State(){
   if(auto *path=std::getenv("NEX_PROFILE_OUTPUT"))output=path;
   auto *request=std::getenv("NEX_TRACY");tracy=request&&std::strcmp(request,"1")==0;
   enabled=!output.empty()||tracy;
+  if(const char *v=std::getenv("NEX_MEMCHECK"))captureStacks=std::strcmp(v,"1")==0;
   eventLimit=limit("NEX_PROFILE_EVENTS",100000,1000000);
   if(tracy){
     ___tracy_startup_profiler();
@@ -138,11 +143,26 @@ void State::finish(){
     out<<"{\"schema\":\"nex.profile-runtime/1\",\"build\":"<<identity<<",\"clock\":\"steady_wall_nanoseconds\",\"duration_ns\":"<<now()
        <<",\"tracy\":"<<(tracy?"true":"false")<<",\"dropped_events\":"<<droppedEvents<<",\"dropped_functions\":"<<droppedFunctions
        <<",\"dropped_frames\":"<<droppedFrames+hookFailures.load(std::memory_order_relaxed)<<",\"dropped_allocations\":"<<droppedAllocations<<",\"untracked_frees\":"<<untrackedFrees<<",\"functions\":[";
+    std::map<const Stats*,const std::vector<Stats*>*> examples;
+    for(const auto &[address,stack]:stacks)
+      if(!stack.empty())examples.try_emplace(stack.back(),&stack);
     bool comma=false;for(const auto &[key,f]:functions){
       if(comma)out<<',';comma=true;
       out<<"{\"name\":"<<quoted(f.name)<<",\"file\":"<<quoted(f.file)<<",\"content_hash\":"<<quoted(f.content)<<",\"line\":"<<f.line
          <<",\"calls\":"<<f.calls<<",\"completed\":"<<f.completed<<",\"aborted\":"<<f.aborted<<",\"inclusive_ns\":"<<f.inclusive
-         <<",\"self_ns\":"<<f.self<<",\"max_ns\":"<<f.maximum<<",\"allocations\":"<<f.allocations<<",\"allocated_shallow_bytes\":"<<f.allocatedBytes<<'}';
+         <<",\"self_ns\":"<<f.self<<",\"max_ns\":"<<f.maximum<<",\"allocations\":"<<f.allocations<<",\"allocated_shallow_bytes\":"<<f.allocatedBytes
+         <<",\"live_allocations\":"<<f.live<<",\"live_shallow_bytes\":"<<f.liveBytes;
+      if(auto sample=examples.find(&f);sample!=examples.end()){
+        out<<",\"example_stack\":[";
+        bool separator=false;
+        for(auto *frame:*sample->second){
+          if(separator)out<<',';
+          separator=true;
+          out<<"{\"name\":"<<quoted(frame->name)<<",\"content_hash\":"<<quoted(frame->content)<<'}';
+        }
+        out<<']';
+      }
+      out<<'}';
     }
     out<<"],\"memory\":[";
     for(int i=0;i<2;++i){const auto &p=pools[i];if(i)out<<',';
@@ -218,8 +238,21 @@ extern "C" void nex_profile_allocation(const void *pointer,size_t size,int pool)
   if(s.allocations.size()>=1000000){++s.droppedAllocations;return;}
   uint64_t connection=0;bool sent=s.tracy&&TracyCIsConnected;
   if(sent){connection=tracy::GetProfiler().ConnectionId();TracyCAllocN(pointer,size,poolName(pool));}
-  s.allocations.emplace(pointer,Allocation{size,pool,connection,sent});auto &p=s.pools[pool];++p.allocations;++p.live;p.bytes+=size;p.peak=std::max(p.peak,p.live);p.peakBytes=std::max(p.peakBytes,p.bytes);
-  if(!thread.frames.empty()){auto &f=*thread.frames.back().function;++f.allocations;f.allocatedBytes+=size;}
+  // Stats lives in a stable map. Free may run on a different thread or in a caller.
+  Stats *site=thread.skipped||thread.frames.empty()?nullptr:thread.frames.back().function;
+  if(!s.allocations.emplace(pointer,Allocation{size,pool,site,connection,sent}).second){
+    ++s.droppedAllocations;return;
+  }
+  auto &p=s.pools[pool];++p.allocations;++p.live;p.bytes+=size;p.peak=std::max(p.peak,p.live);p.peakBytes=std::max(p.peakBytes,p.bytes);
+  if(site){++site->allocations;site->allocatedBytes+=size;++site->live;site->liveBytes+=size;}
+  if(site && s.captureStacks && s.stacks.size()<4096){
+    const auto depth=std::min<size_t>(16,thread.frames.size());
+    std::vector<Stats*> frames;
+    frames.reserve(depth);
+    for(size_t i=thread.frames.size()-depth;i<thread.frames.size();++i)
+      frames.push_back(thread.frames[i].function);
+    s.stacks.emplace(pointer,std::move(frames));
+  }
   }catch(...){hookFailures.fetch_add(1,std::memory_order_relaxed);}
 }
 extern "C" void nex_profile_free(const void *pointer){
@@ -231,6 +264,8 @@ extern "C" void nex_profile_free(const void *pointer){
   if(found==s.allocations.end()){++s.untrackedFrees;return;}
   const auto allocation=found->second;
   if(allocation.sent&&TracyCIsConnected&&allocation.connection==tracy::GetProfiler().ConnectionId())TracyCFreeN(pointer,poolName(allocation.pool));
+  if(allocation.site){--allocation.site->live;allocation.site->liveBytes-=allocation.size;}
+  if(s.captureStacks)s.stacks.erase(pointer);
   auto &p=s.pools[allocation.pool];++p.frees;--p.live;p.bytes-=allocation.size;s.allocations.erase(found);
   }catch(...){hookFailures.fetch_add(1,std::memory_order_relaxed);}
 }
@@ -323,7 +358,11 @@ void taskAllocate(const void *pointer,size_t bytes,int pool)noexcept{
       entry.size=bytes;entry.pool=pool;entry.site=helpers.disabled?std::numeric_limits<size_t>::max():nexrt::currentTaskProfileSite();
       auto &p=s.taskPools[pool];memoryAdd(s,p.allocations);
       peak(p.peak,memoryAdd(s,p.live));peak(p.peakBytes,memoryAdd(s,p.bytes,bytes));
-      if(entry.site<s.siteCount){memoryAdd(s,s.siteAllocations[entry.site].count);memoryAdd(s,s.siteAllocations[entry.site].bytes,bytes);}
+      if(entry.site<s.siteCount){
+        auto &site=s.siteAllocations[entry.site];
+        memoryAdd(s,site.count);memoryAdd(s,site.bytes,bytes);
+        memoryAdd(s,site.live);memoryAdd(s,site.liveBytes,bytes);
+      }
       entry.key.store(key,std::memory_order_release);return;
     }
   }
@@ -336,6 +375,10 @@ void taskFree(const void *pointer)noexcept{
     auto &entry=s.taskAllocations[at];auto found=entry.key.load(std::memory_order_acquire);
     if(found==0)break;
     if(found==key&&entry.key.compare_exchange_strong(found,2,std::memory_order_acq_rel)){
+      if(entry.site<s.siteCount){
+        auto &site=s.siteAllocations[entry.site];
+        memorySubtract(s,site.live,1);memorySubtract(s,site.liveBytes,entry.size);
+      }
       auto &p=s.taskPools[entry.pool];memoryAdd(s,p.frees);memorySubtract(s,p.live,1);memorySubtract(s,p.bytes,entry.size);
       s.taskAllocationCount.fetch_sub(1,std::memory_order_relaxed);entry.key.store(1,std::memory_order_release);return;
     }
@@ -490,7 +533,9 @@ void State::finishTasks(){
       <<",\"active_elapsed_ns\":"<<number(f.activeElapsedNs)<<",\"self_active_elapsed_ns\":"<<number(f.selfActiveElapsedNs)
       <<",\"lifetime_ns\":"<<number(f.lifetimeNs)<<",\"max_lifetime_ns\":"<<number(f.maxLifetimeNs)
       <<",\"cpu_available\":"<<boolean(f.cpuAvailable)<<",\"elapsed_available\":"<<boolean(f.elapsedAvailable)<<",\"lifetime_available\":"<<boolean(f.lifetimeAvailable)
-      <<",\"allocations\":"<<number(siteAllocations[i].count.load())<<",\"allocated_shallow_bytes\":"<<number(siteAllocations[i].bytes.load())<<'}';
+      <<",\"allocations\":"<<number(siteAllocations[i].count.load())<<",\"allocated_shallow_bytes\":"<<number(siteAllocations[i].bytes.load())
+      <<",\"live_allocations\":"<<number(siteAllocations[i].live.load())
+      <<",\"live_shallow_bytes\":"<<number(siteAllocations[i].liveBytes.load())<<'}';
   }functionText<<']';const auto functionsJSON=functionText.str();
   // Conservative fixed record allowance keeps trace serialization below its
   // byte bound before producing any JSON. Metadata is never silently truncated.
