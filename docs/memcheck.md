@@ -2,7 +2,7 @@
 
 Use `nex memcheck` on trusted programs. It runs the selected code. Stress mode
 repeats any writes and other side effects. Use a disposable database and
-credentials for tests. The public stable 2.5 toolchain predates this command.
+credentials for tests. This command is available in SDK 2.8.0.
 
 ## Sampled allocation stacks in SDK 2.7
 

@@ -57,9 +57,17 @@ def select_archive(record, archive):
     elif schema == 'nex.multi-platform-release/1':
         version = record['version']
         commit = record.get('source_commit', '')
+        tag = record.get('tag')
+        # Standalone editions keep the compiler's semantic version. Bind the
+        # extra build number to the exact qualified source and tag commit.
+        standalone = (isinstance(tag, str) and isinstance(version, str)
+                      and re.fullmatch(r'v' + re.escape(version) + r'\+standalone\.[1-9][0-9]*', tag)
+                      and record.get('tag_commit') == commit
+                      and record.get('qualification_main_commit') == commit)
         if (record.get('ok') is not True or not isinstance(commit, str)
                 or not re.fullmatch(r'[a-f0-9]{40}', commit)
-                or record.get('tag') not in ('v' + version, f'sdk-{version}-build.{commit[:8]}')):
+                or not isinstance(version, str)
+                or (not standalone and tag not in ('v' + version, f'sdk-{version}-build.{commit[:8]}'))):
             raise ValueError('invalid multi-platform release identity or qualification')
         rows = record['targets'].items()
     else:

@@ -12,12 +12,12 @@ It reports recorded evidence, not a live observation of devices or remote jobs.
 For syntax and capabilities, query the selected compiler. For detailed history,
 use [STATUS](../STATUS.md); for next work, use [development priorities](development-priorities.md).
 
-The development build uses **toolchain 2.8.0 / language 0.30**. The [library guide](sdk27.md) covers multidimensional views, lazy ranges, ranking, binary data, numeric conversion and typed arenas. [Mobile projects](mobile.md) use opt-in device commands on Android, Xiaomi HyperOS and iOS. See the [device example](../examples/mobile-device) for GPS, camera and GPU dispatch. HarmonyOS support is experimental. Use [nex memcheck](memcheck.md) to trace live allocations and check server workloads and accelerator resources.
+The [library guide](sdk27.md) covers multidimensional views, lazy ranges, ranking, binary data, numeric conversion and typed arenas. [Mobile projects](mobile.md) use opt-in device commands on Android, Xiaomi HyperOS and iOS. See the [device example](../examples/mobile-device) for GPS, camera and GPU dispatch. HarmonyOS support is experimental. Use [nex memcheck](memcheck.md) to trace live allocations and check server workloads and accelerator resources.
 
-The stable SDK reports **toolchain 2.5.0 / language 0.30 / task ABIs 7/8**.
+The stable SDK reports **toolchain 2.8.0 / language 0.30 / task ABIs 7/8**.
 All ordinary projects use 0.30. Retained 0.28 and 0.29 graphs can be inspected
-and explicitly migrated. **SDK 2.5.0** is available for macOS ARM64, Windows x64,
-Linux x86-64 and Linux ARM64. [Download the SDK](https://github.com/sae-ru/NEX/releases/tag/v2.5.0%2Bstandalone.1) · [Migration guide](compatibility.md#archived-source-and-the-physical-projection)
+and explicitly migrated. **SDK 2.8.0** is available for macOS ARM64, Windows x64,
+Linux x86-64 and Linux ARM64. [Download the SDK](https://github.com/sae-ru/NEX/releases/tag/v2.8.0) · [Migration guide](compatibility.md#archived-source-and-the-physical-projection)
 
 The SDK includes [streaming CSV, decimal parsing and complete file writes](stdlib.md#streaming-csv-and-file-io).
 It includes [PostgreSQL pools and cursors](stdlib-application.md#sqlite-and-postgresql),
@@ -25,11 +25,11 @@ It includes [PostgreSQL pools and cursors](stdlib-application.md#sqlite-and-post
 [HTTP/SQL latency diagnostics](server.md#sql-incident-traces-for-native-task-handlers).
 [PLAN.md](../PLAN.md) tracks future work.
 
-The upgrade check from SDK 2.4.0 covers documented 0.30 source behavior, public
+The upgrade check from SDK 2.5.0 covers documented 0.30 source behavior, public
 standard-library declarations, specified CLI fields and project history. The four
-standard SDK archives were compared with the previous stable SDK 2.4.0. The two
+standard SDK archives were compared with the previous stable SDK 2.5.0. The two
 older-glibc archives passed separate native installation and execution checks.
-[Compatibility contract](compatibility.md#compatibility-target-for-10) · [Results by host](https://github.com/sae-ru/NEX/releases/download/v2.5.0%2Bstandalone.1/compatibility.json) · [Older Linux installation results](https://github.com/sae-ru/NEX/releases/download/v2.5.0%2Bstandalone.1/qualification-legacy-linux.json)
+[Compatibility contract](compatibility.md#compatibility-target-for-10) · [Results by host](https://github.com/sae-ru/NEX/releases/download/v2.8.0/compatibility.json) · [Older Linux installation results](https://github.com/sae-ru/NEX/releases/download/v2.8.0/qualification-legacy-linux.json)
 
 Language 0.30 supports typed cells, [structured reference tasks](reference-tasks.md),
 [persistent UI](persistent-ui.md), native libraries and

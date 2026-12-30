@@ -433,6 +433,15 @@ class SourceCompatibilityHost(unittest.TestCase):
             self.assertEqual(self.compat.select_archive(record, path), ('0.281.0', 'macos-arm64', mac))
             promoted = {**record, 'tag': 'sdk-0.281.0-build.bbbbbbbb'}
             self.assertEqual(self.compat.select_archive(promoted, path), ('0.281.0', 'macos-arm64', mac))
+            standalone = {**record, 'version': '2.5.0', 'tag': 'v2.5.0+standalone.1',
+                          'tag_commit': 'b'*40, 'qualification_main_commit': 'b'*40}
+            self.assertEqual(self.compat.select_archive(standalone, path), ('2.5.0', 'macos-arm64', mac))
+            for changes in ({'tag': 'v2.5.1+standalone.1'}, {'tag': 'v2.5.0+standalone.0'},
+                            {'tag': 'v2.5.0+standalone.1.extra'}, {'tag': 'v2.5.0+other.1'},
+                            {'tag_commit': 'f'*40}, {'qualification_main_commit': None},
+                            {'ok': False}, {'targets': {'linux-arm64': linux}}):
+                with self.subTest(changes=changes), self.assertRaises(ValueError):
+                    self.compat.select_archive({**standalone, **changes}, path)
             legacy = {'schema': 'nex.delivery-record/1', 'toolchain': '0.280.1', 'archive': mac['archive']}
             self.assertEqual(self.compat.select_archive(legacy, path), ('0.280.1', None, legacy))
             for changes in ({'ok': False}, {'tag': 'v1.0.0'}, {'tag': 'sdk-0.281.0-build.ffffffff'},
