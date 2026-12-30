@@ -413,7 +413,7 @@
   },
   "overrides": {
     "@vscode/vsce": {
-      "minimatch": "11.0.12"
+      "minimatch": "11.0.25"
     }
   },
   "files": [
