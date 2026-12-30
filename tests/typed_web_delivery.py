@@ -102,8 +102,10 @@ def build_case(variant):
   assert m['source_exceptions']=='nex.source-errors/2'
  metadata=json.loads((app/'nex-web.json').read_text());assert metadata['schema']=='nex.web/2' and metadata['language']==language
  assert metadata['revision']==checked['revision'] and metadata['key']==checked['web_projection']['key']
- for name in ('package.json','package-lock.json'):
-  expected=Path(env['NEX_RESOURCE_DIR'])/'web'/name
+ # The client entry point and request runner ship together with the SDK.
+ # Check the emitted bytes independently of the plan's file hashes.
+ for name in ('package.json','package-lock.json','src/app.tsx','src/net.ts'):
+  expected=Path(env['NEX_RESOURCE_DIR'])/'web'/Path(name).name
   assert (app/name).read_bytes()==expected.read_bytes(),(a.variant,name)
  main=(app/'src/program.ts').read_text();worker=(app/'src/worker-program.ts').read_text();assert 'PRIVATE_TYPED_WORKER_PAYLOAD' not in main and 'PRIVATE_TYPED_WORKER_PAYLOAD' in worker
  for file in list((app/'src').glob('*'))+list((app/'dist').rglob('*'))+[app/'nex-map.json',app/'nex-worker-map.json']:
@@ -172,6 +174,7 @@ def agreement_cases():
  assert projection['files'].keys()==old_projection['files'].keys()|added
  current=json.loads((output/'pure/plan.stdout').read_text())['components'][0]['web_projection']
  current_assets=added|{'src/nex-task-runtime.ts','src/nex-runtime.ts','src/renderer.tsx',
+                       'src/app.tsx','src/net.ts',
                        'package.json','package-lock.json','tsconfig.json','vite.config.js'}
  changed=[name for name in projection['files'] if projection['files'][name]!=old_projection['files'].get(name)]
  assert set(changed)<=current_assets,sorted(set(changed)-current_assets)
