@@ -1,0 +1,57 @@
+{
+  "commit": "83f839ecc1859ad9f78ad49ac009a9a80ae87c06",
+  "checked_at_utc": "2026-12-31T04:13:53.871283+00:00",
+  "entry": "examples/mobile-counter/main.nex",
+  "target": {
+    "version": "HarmonyOS 5.0.5(17)",
+    "arch": "arm64",
+    "build": "5.0.1.120",
+    "runtime": "ArkWeb",
+    "kind": "Huawei Emulator"
+  },
+  "package": {
+    "bundle_name": "dev.nex.counter",
+    "compile_sdk": "6.1.1.125",
+    "verified_web_assets": 2,
+    "permissions": [],
+    "web_assets_sha256": {
+      "THIRD_PARTY_NOTICES.txt": "a274c9eda972cced27204e9065a09b529b0e7b84f01e0e2153ab2a7f77e6b433",
+      "index.html": "1bdfa81c2efe7c142bf6f2efc6fda7e66975e2ec122726487133d425037bf22a"
+    },
+    "identical_unpacked_contents": true
+  },
+  "generator": {
+    "project_generated": true,
+    "native_application_built": true,
+    "target_executed": true
+  },
+  "network": "External IPv4 and IPv6 TCP/UDP blocked at emulator process start. Local HDC available.",
+  "page": "resource:/RAWFILE/www/index.html",
+  "observed_via": "HarmonyOS UITest dumpLayout",
+  "runs": [
+    {
+      "launch": "--build-hap --run-hap",
+      "hap_sha256": "872699a144c4f95c4bd13148437cb933c0ade35047ae0833820768b1307afc46",
+      "before": 0,
+      "action": "tap + once",
+      "after": 1
+    },
+    {
+      "launch": "stop, install original with HDC and cold start",
+      "hap_sha256": "931eb8047d835a7d012af5d9250b2f6ce1085f149cbfa9a2cd2a0784363ae8cd",
+      "before": 0,
+      "action": "tap + once",
+      "after": 1,
+      "screenshots": {
+        "before": {
+          "file": "mobile-harmonyos-2026-12-31-before.png",
+          "sha256": "54eab06eb5bed78d44f4c706310964e9c637f4ac98591d3c18ced64d2dc6b497"
+        },
+        "after": {
+          "file": "mobile-harmonyos-2026-12-31-after.png",
+          "sha256": "874227140a5a6263569e34091cdcd10eba9af6809df741e0e17407d4e3fc848b"
+        }
+      }
+    }
+  ]
+}

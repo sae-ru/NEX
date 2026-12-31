@@ -137,8 +137,10 @@ zero-copy media or mobile neural network inference.
 - HarmonyOS is experimental. The generated ArkTS bridge covers device details,
   foreground location, camera and gallery pickers, scan, files, sensors and
   haptics. The host is offline. `devices.hosts.harmonyos.unsupported` lists
-  other groups. A standalone Chromium check covers WebGL2 and the client only.
-  A DevEco build and device execution are still needed.
+  other groups. Hvigor built the device example as a debug HAP. Its native
+  device actions still need testing on hardware. The WebGL2 check ran in
+  Chromium. The [offline counter check](#harmonyos-emulator-results) ran in
+  ArkWeb on the Huawei emulator.
 
 For the exact platform rules see [Android location permissions](https://developer.android.com/develop/sensors-and-location/location/permissions),
 [USB host](https://developer.android.com/develop/connectivity/usb/host),
@@ -274,6 +276,24 @@ the counter and tap **+** once. Verify that **0** changes to **1** in ArkWeb.
 Neither a running process nor a Chromium test proves this interaction.
 See [ArkWeb local content](https://developer.huawei.com/consumer/cn/doc/HarmonyOS-references/arkts-basic-components-web/)
 and [Huawei command-line builds](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides-v5/ide-command-line-building-app-V5/).
+
+#### HarmonyOS emulator results
+
+At [`83f839ec`](https://github.com/sae-ru/NEX/commit/83f839ecc1859ad9f78ad49ac009a9a80ae87c06),
+the counter passed twice in Huawei Emulator on HarmonyOS 5.0.5 (API 17, ARM64).
+External IPv4 and IPv6 connections were blocked from emulator startup.
+HDC remained available over loopback.
+
+The first run installed a fresh debug HAP with `--build-hap --run-hap`.
+The second stopped the app, installed the earlier HAP and cold-started it.
+In both runs, HarmonyOS UITest read **0** in the ArkWeb component tree,
+tapped **+** once and read **1**. Neither package requested any permissions.
+Physical devices and store signing remain untested.
+
+[Run details and checksums](evidence/mobile-harmonyos-2026-12-31.json) ·
+[Before the tap](evidence/mobile-harmonyos-2026-12-31-before.png) ·
+[After the tap](evidence/mobile-harmonyos-2026-12-31-after.png) ·
+[Issue #26](https://github.com/sae-ru/NEX/issues/26#issuecomment-8243907904)
 
 ## Historical toolchain 0.243.0 receipts
 
