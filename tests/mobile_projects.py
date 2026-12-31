@@ -3,6 +3,7 @@ import importlib.util
 from types import SimpleNamespace
 from unittest.mock import patch
 import base64
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -11,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('nex_mobile_project', ROOT / 'tools/mobile_project.py')
@@ -154,6 +156,26 @@ class MobileProjects(unittest.TestCase):
             self.assertIn('registerPlugin(NexModules.class)', (java/'MainActivity.java').read_text())
             self.assertIn('new DemoScanner()', (java/'NexModules.java').read_text())
 
+    def test_harmony_command_line_tools_discovery(self):
+        import mobile_harmony
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve() / 'Huawei tools'
+            sdk = root / 'sdk'
+            sdk.mkdir(parents=True)
+            name = 'hvigorw.bat' if os.name == 'nt' else 'hvigorw'
+            cli = root / 'bin' / name
+            studio = root / 'tools/hvigor/bin' / name
+            for wrapper in (cli, studio):
+                wrapper.parent.mkdir(parents=True)
+                wrapper.touch()
+            with patch.object(mobile_harmony.shutil, 'which', return_value=str(cli)):
+                self.assertEqual(mobile_harmony.build_tools({}), (sdk, str(cli)))
+            with patch.object(mobile_harmony.shutil, 'which', return_value=None):
+                env = {'DEVECO_SDK_HOME': str(sdk)}
+                self.assertEqual(mobile_harmony.build_tools(env), (sdk, str(cli)))
+                cli.unlink()
+                self.assertEqual(mobile_harmony.build_tools(env), (sdk, str(studio)))
+
     def test_harmony_local_assets_build_and_launch_are_independent(self):
         import mobile_harmony
         with tempfile.TemporaryDirectory() as folder:
@@ -173,6 +195,10 @@ class MobileProjects(unittest.TestCase):
                 self.assertEqual(len(report['missing_tools']), 2)
                 self.assertTrue(report['project_generated'])
                 self.assertFalse(report['native_application_built'] or report['target_executed'])
+                project = root / 'harmonyos'
+                package = json.loads((project / 'oh-package.json5').read_text())
+                hvigor = json.loads((project / 'hvigor/hvigor-config.json5').read_text())
+                self.assertEqual(package['modelVersion'], hvigor['modelVersion'])
                 main = root/'harmonyos/entry/src/main'
                 self.assertNotIn('requestPermissions', json.loads((main/'module.json5').read_text())['module'])
                 raw = main/'resources/rawfile/www'
@@ -183,6 +209,66 @@ class MobileProjects(unittest.TestCase):
                     mobile_harmony.prepare(root,args,report,env,unexpected,mobile.Failure)
                 self.assertEqual(caught.exception.code,'E_MOBILE_TOOL')
                 self.assertFalse(report['native_application_built'] or report['target_executed'])
+
+    def test_harmony_hap_contains_the_checked_client_and_expected_permissions(self):
+        import mobile_harmony
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'entry-default-unsigned.hap'
+            app_id = 'dev.nex.counter'
+            manifest = {'app': {'bundleName': app_id},
+                        'module': {'mainElement': 'EntryAbility', 'name': 'entry', 'type': 'entry'}}
+            html = 'resources/rawfile/www/index.html'
+            files = {html: b'checked', 'ets/modules.abc': b'abc', 'module.json': json.dumps(manifest)}
+            assets = {'index.html': hashlib.sha256(files[html]).hexdigest()}
+
+            def check(entries):
+                with zipfile.ZipFile(path, 'w') as package:
+                    for name, content in entries.items():
+                        package.writestr(name, content)
+                return mobile_harmony.verify_hap(path, app_id, assets, [])
+
+            self.assertEqual(check(files)['verified_web_assets'], 1)
+            manifest['module']['requestPermissions'] = [{'name': 'ohos.permission.INTERNET'}]
+            for changes in ({html: b'changed'}, {'resources/rawfile/unrelated.js': b'extra'},
+                            {'ets/modules.abc': b''}, {'module.json': json.dumps(manifest)}):
+                with self.subTest(keys=list(changes)), self.assertRaises(ValueError):
+                    check({**files, **changes})
+
+    def test_harmony_launch_requires_target_install_start_and_process(self):
+        import mobile_harmony
+        args = SimpleNamespace(app_id='dev.nex.counter', run_hap='127.0.0.1:5555')
+        with tempfile.TemporaryDirectory() as folder, patch.object(mobile_harmony.shutil, 'which', return_value='hdc'):
+            root = Path(folder)
+            path = root / 'app.hap'
+            path.write_bytes(b'example')
+            responses = ['other-device\n', 'install bundle successfully.', 'start ability successfully.', '123']
+
+            def run(command, cwd, logs, env, label, commands, timeout):
+                n = len(commands)
+                if n:
+                    self.assertEqual(command[1:3], ['-t', args.run_hap])
+                stdout, stderr = root / 'stdout', root / 'stderr'
+                stdout.write_text(responses[min(n, 3)])
+                stderr.write_text('')
+                commands.append({'command': command, 'stdout': stdout, 'stderr': stderr})
+
+            def launch():
+                report = {'commands': [], 'target_executed': False, 'hap': {path.name: mobile.sha(path)}}
+                mobile_harmony.launch(root, root, args, report, {}, run, mobile.Failure)
+                return report
+
+            with self.assertRaises(mobile.Failure):
+                launch()
+            responses[0] += args.run_hap + '\r\n'
+            for index in (1, 2, 3):
+                saved, responses[index] = responses[index], 'failed'
+                with self.subTest(step=index), patch.object(mobile_harmony.time, 'sleep'), self.assertRaises(mobile.Failure):
+                    launch()
+                responses[index] = saved
+            report = launch()
+            self.assertTrue(report['target_executed'])
+            self.assertEqual(report['installed_hap'], path.name)
+            self.assertEqual(report['commands'][-1]['command'][-2:], ['pidof', args.app_id])
 
     def test_real_url_policy_and_opaque_origins(self):
         result = subprocess.run([os.environ.get('NEX_NODE','node'), str(ROOT/'tests/url_policy.mjs'), str(ROOT/'web/urls.ts')],

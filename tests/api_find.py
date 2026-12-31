@@ -119,6 +119,8 @@ def main():
                              ("parse_radix_i64", "std::numeric::parse_radix_i64")):
             found = invoke(nex, root, "find", query, "--limit", "1")["results"]
             assert found and found[0]["title"] == title, (query, found)
+            if query == "HarmonyOS HAP":
+                assert "--build-hap [--run-hap HDC_TARGET]" in found[0]["declarations"][0]["signature"]
         assert not invoke(nex, root, "find", "zxqv nonexistent")["results"]
         assert not invoke(nex, root, "find", "UTC", "--limit", "5", success=False)["ok"]
         denied = scratch / "denied"

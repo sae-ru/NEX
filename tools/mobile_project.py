@@ -201,6 +201,10 @@ def generate(args):
     harmony = args.platform == 'harmonyos'
     if harmony and (getattr(args, 'api_origin', None) or args.profile != 'release'):
         raise Failure('E_MOBILE_CONFIG', 'HarmonyOS requires local release assets and no API origin')
+    target_id = getattr(args, 'run_hap', None)
+    if target_id is not None and (not harmony or not getattr(args, 'build_hap', False) or
+                                  not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,254}', target_id)):
+        raise Failure('E_MOBILE_CONFIG', '--run-hap requires an explicit HDC target, --platform harmonyos and --build-hap')
     if getattr(args, 'build_hap', False) and not harmony:
         raise Failure('E_MOBILE_CONFIG', '--build-hap requires --platform harmonyos')
     contract = getattr(args, 'android_modules', None)
@@ -342,6 +346,8 @@ def main():
     parser.add_argument('--profile', choices=['debug', 'release'], default='release')
     parser.add_argument('--artifact-cache', required=True)
     parser.add_argument('--build-hap', action='store_true', help='invoke Hvigor for a HarmonyOS debug HAP')
+    parser.add_argument('--run-hap', metavar='HDC_TARGET',
+                        help='install and start the verified debug HAP on this connected HDC target')
     parser.add_argument('--mobile-features', help='opt-in nex.mobile-features/1 manifest')
     parser.add_argument('--mobile-background', help='trusted directory with NexRefresh.java and/or NexRefresh.swift')
     parser.add_argument('--android-firebase-config', help='Android Firebase client google-services.json for push')

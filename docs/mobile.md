@@ -224,15 +224,54 @@ entry bytes so the page works with an opaque local origin. The initial profile
 requires a single JavaScript bundle and omits server access and native actions.
 `--platform both` retains the existing Android and iOS meaning.
 
-For a debug HAP, generate into a fresh directory with `--build-hap`, a configured
-DevEco SDK (`DEVECO_SDK_HOME`) and `hvigorw`. The project report at
-`nex-mobile-project.json` separates `project_generated`,
-`native_application_built` and `target_executed`. It records missing tools even
-in generation-only mode. Requesting a build without those tools returns
-`E_MOBILE_TOOL` and retains the project. A build requires a nonempty HAP and
-records its checksum. Device execution remains a separate check. Put the
-emulator or device offline, launch the HAP and verify the counter transition.
-The local Chromium check only verifies the packaged page.
+#### Build and verify a debug HAP
+
+Use the generator in this checkout with the SDK 2.8.0 compiler or a later
+compatible compiler. The original 2.8.0 archive predates the Hvigor project
+metadata fix and the HDC launch option. With Huawei Command Line Tools on macOS,
+set `CLI` to the extracted directory. The first build may need network access
+to populate Hvigor's package cache. The counter itself works offline.
+
+```sh
+export CLI="/path/to/command-line-tools"
+export PATH="$CLI/bin:$CLI/sdk/default/openharmony/toolchains:$PATH"
+export DEVECO_SDK_HOME="$CLI/sdk"
+python3 -B tools/mobile_project.py examples/mobile-counter/main.nex \
+  --nex build/nex --directory build/counter-hap --platform harmonyos \
+  --app-id dev.nex.counter --name Counter --artifact-cache build/mobile-cache \
+  --build-hap
+```
+
+Each invocation needs a new output directory. The generator looks for
+`hvigorw` in the standalone CLI, DevEco Studio and PATH. It checks the HAP's
+bundle ID, entry point, ArkTS bytecode presence, exact permissions, asset list
+and SHA-256 of each packaged web file. For the counter this includes the
+runtime notices and excludes the server function and any device permissions.
+
+#### Test on a device or emulator
+
+Run `hdc list targets` and select the device explicitly. To install and start
+the package, repeat the build with a fresh directory and add
+`--run-hap HDC_TARGET` using that exact target key. Use a test device where
+the app ID is available. The generator does not sign a package, uninstall a
+previous version or grant permissions. A physical phone may require a debug
+signature configured in DevEco Studio. Without `--run-hap` no install is
+attempted.
+
+Inspect `nex-mobile-project.json` in the output directory even if a later
+step failed.
+
+| Field | Evidence |
+| --- | --- |
+| `project_generated` | The Stage project and local resources were written. |
+| `native_application_built` | Hvigor produced a verified HAP. See `hap` for paths and checksums and `hap_checks` for contents. |
+| `target_executed` | HDC confirmed installation, started EntryAbility and reported an application process. |
+
+Missing build tools return `E_MOBILE_TOOL`. If the requested target is
+absent, the command returns `E_MOBILE_TARGET` and preserves the build.
+To finish the UI check, disconnect the target from the network, cold-start
+the counter and tap **+** once. Verify that **0** changes to **1** in ArkWeb.
+Neither a running process nor a Chromium test proves this interaction.
 See [ArkWeb local content](https://developer.huawei.com/consumer/cn/doc/HarmonyOS-references/arkts-basic-components-web/)
 and [Huawei command-line builds](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides-v5/ide-command-line-building-app-V5/).
 

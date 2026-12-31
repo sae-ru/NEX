@@ -546,8 +546,8 @@ def mobile_tools(task, catalogue):
     for target, terms, option, description in (
         ("hyperos", {"xiaomi", "hyperos", "redmi", "poco"}, "--mobile-features MANIFEST.json",
          "Android-compatible Xiaomi HyperOS. Use std/mobile.nex and a manifest of allowed features. See docs/mobile.md."),
-        ("harmonyos", {"harmonyos", "hap", "arkweb", "huawei"}, "--build-hap",
-         "Generate an offline HarmonyOS 5+ ArkWeb project from examples/mobile-counter/main.nex. Optional HAP build requires Huawei DevEco SDK and Hvigor. See docs/mobile.md."),
+        ("harmonyos", {"harmonyos", "hap", "arkweb", "huawei", "hdc"}, "--build-hap [--run-hap HDC_TARGET]",
+         "Generate an offline HarmonyOS 5+ ArkWeb project from examples/mobile-counter/main.nex. Build with Hvigor. Only --run-hap installs and launches on a selected target. See docs/mobile.md."),
         ("android", {"android", "capacitor", "webview"}, "--android-modules MANIFEST.json",
          "Generate a Capacitor project from examples/mobile-scanner/main.nex with --android-modules examples/mobile-scanner/android.json. Allowlisted actions, typed replies, redelivery and explicit acknowledgement. See docs/mobile.md."),
     ):
