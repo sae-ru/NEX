@@ -1890,6 +1890,9 @@ set_tests_properties(native_packages PROPERTIES TIMEOUT 800)
 add_test(NAME package_registry_https COMMAND ${Python3_EXECUTABLE} -B
   ${CMAKE_CURRENT_SOURCE_DIR}/tests/registry_search.py $<TARGET_FILE:nex>)
 set_tests_properties(package_registry_https PROPERTIES TIMEOUT 120)
+add_test(NAME quality_fixture_contracts COMMAND ${Python3_EXECUTABLE} -B
+  ${CMAKE_CURRENT_SOURCE_DIR}/tests/quality_fixture_contracts.py)
+set_tests_properties(quality_fixture_contracts PROPERTIES TIMEOUT 30)
 
 
 

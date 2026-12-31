@@ -69,6 +69,25 @@ def document(kind, data):
     return [p.text for p in Document(stream).paragraphs]
 
 
+def mysql_connection(policy):
+    options = dict(policy["connection"])
+    if "password_socket" not in policy:
+        return options
+    import socket
+    path = Path(policy["password_socket"])
+    if not path.is_absolute() or "password" in options or "passwd" in options:
+        raise ValueError("expected an absolute credential socket and one password source")
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as channel:
+        channel.settimeout(2)
+        channel.connect(str(path))
+        with channel.makefile("rb") as stream:
+            value = stream.read(513)
+    if not value or len(value) > 512:
+        raise ValueError("expected 1..512 bytes from the credential socket")
+    options["password"] = value.decode("utf-8")
+    return options
+
+
 def database(kind, policy, args):
     if not isinstance(args, list) or any(not isinstance(x, str) for x in args):
         raise ValueError("expected string parameters")
@@ -77,7 +96,7 @@ def database(kind, policy, args):
         conn = duckdb.connect(policy["database"], read_only=True, config={"enable_external_access": "false"})
     else:
         import mysql.connector
-        conn = mysql.connector.connect(**policy["connection"])
+        conn = mysql.connector.connect(**mysql_connection(policy))
     try:
         cursor = conn.cursor()
         try:

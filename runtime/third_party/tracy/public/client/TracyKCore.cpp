@@ -2,14 +2,13 @@
 
 #include <algorithm>
 #include <fcntl.h>
-#include <limits.h>
+#include <limits>
 #include <unistd.h>
 
 #include "TracyDebug.hpp"
 #include "TracyElf.hpp"
 #include "TracyKCore.hpp"
 #include "../common/TracyAlloc.hpp"
-#include "../common/TracyAssert.hpp"
 
 
 namespace tracy
@@ -24,12 +23,15 @@ KCore::KCore()
     elf_ehdr ehdr;
     if( read( m_fd, &ehdr, sizeof( ehdr ) ) != sizeof( ehdr ) ) goto err;
 
-    TRACY_ASSERT( ehdr.e_phentsize == sizeof( elf_phdr ) );
+    if( ehdr.e_phentsize != sizeof( elf_phdr ) ) goto err;
 
     for( elf_half i=0; i<ehdr.e_phnum; i++ )
     {
         elf_phdr phdr;
-        if( lseek( m_fd, ehdr.e_phoff + i * ehdr.e_phentsize, SEEK_SET ) == -1 ) goto err;
+        const auto delta = uint64_t( i ) * sizeof( elf_phdr );
+        constexpr auto maxOffset = uint64_t( std::numeric_limits<off_t>::max() );
+        if( ehdr.e_phoff > maxOffset || delta > maxOffset - ehdr.e_phoff ) goto err;
+        if( lseek( m_fd, off_t( ehdr.e_phoff + delta ), SEEK_SET ) == -1 ) goto err;
         if( read( m_fd, &phdr, sizeof( phdr ) ) != sizeof( phdr ) ) goto err;
         if( phdr.p_type != 1 ) continue;
 

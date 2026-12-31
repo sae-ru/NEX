@@ -37,10 +37,17 @@ server test fn thumbnail() -> unit !{io} {
 | XLSX, DOCX | `xlsx_rows`, `docx_text` | `root` for the active sheet up to 10,000 cells or document paragraphs |
 | SODIUM | `sodium_blake2b` | Empty settings object, 32-byte digest as hex |
 | DUCKDB | `duckdb_rows` | `database` path and fixed parameterized `query`, read-only connection |
-| MYSQL | `mysql_rows` | Connector `connection` settings and fixed `query`, use a read-only account |
+| MYSQL | `mysql_rows` | Connector `connection` settings and fixed `query`. Use a read-only account. Optional `password_socket` supplies the password at invocation time. |
 | GRPC | `grpc_unary` | `address` and `method`, TLS by default, serialized Protobuf input and output |
 | MQTT, KAFKA | `mqtt_publish`, `kafka_publish` | Fixed `topic` and client `connection` settings, single-message sends |
 | QT | `qt_text_png` | Empty settings object, offscreen rendering of a label with Qt 6 |
+
+For MySQL, set `password_socket` beside `connection` in the operator policy.
+Use an absolute Unix socket path in a private directory. The credential provider
+sends 1–512 UTF-8 bytes without a trailing newline and closes the connection.
+The worker connects once per call. Do not combine this option with `password`
+or `passwd` in `connection`. The local MySQL check uses this interface so the
+temporary password stays out of the policy and generated launcher.
 
 File operations accept a single filename under the selected root and read at most 16 MiB. Database calls accept string parameters and return at most 1,000 rows of non-null strings. Map nulls in the configured query. Keep database credentials out of version control.
 

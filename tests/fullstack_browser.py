@@ -11,8 +11,13 @@ import re
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import threading
+
+repo = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(repo / 'experiments/quality'))
+from acceptance_support import send_proxy_response
 
 parser = argparse.ArgumentParser()
 parser.add_argument('compiler', type=Path)
@@ -20,7 +25,6 @@ parser.add_argument('project', type=Path, help='built examples/fullstack/client.
 parser.add_argument('--browsers-path', type=Path)
 parser.add_argument('--api-contract', action='store_true', help='test the generated endpoint server and typed client')
 args = parser.parse_args()
-repo = Path(__file__).resolve().parents[1]
 compiler, project = args.compiler.resolve(), args.project.resolve()
 environment = dict(os.environ)
 if args.browsers_path:
@@ -67,13 +71,7 @@ with tempfile.TemporaryDirectory(prefix='nex-browser-api-') as temporary:
                 headers = {name: value for name, value in self.headers.items() if name.lower() not in ('host', 'connection')}
                 connection.request(self.command, self.path, body=body, headers=headers)
                 response = connection.getresponse(); data = response.read()
-                self.send_response(response.status)
-                for name, value in response.getheaders():
-                    if name.lower() not in ('content-length', 'transfer-encoding', 'connection'):
-                        self.send_header(name, value)
-                self.send_header('Content-Length', str(len(data))); self.end_headers()
-                if self.command != 'HEAD':
-                    self.wfile.write(data)
+                send_proxy_response(self, response, data)
             except (BrokenPipeError, ConnectionResetError):
                 pass
             finally:

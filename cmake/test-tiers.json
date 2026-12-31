@@ -284,6 +284,7 @@
     "api_find": ["extended", "sdk"],
     "native_packages": ["extended", "sdk"],
     "package_registry_https": ["extended", "sdk"],
+    "quality_fixture_contracts": ["extended", "platform"],
     "stdlib_everyday": ["extended", "browser", "platform", "sdk"],
     "stdlib_csv_streams": ["extended", "platform", "sdk"],
     "stdlib_queue_stack": ["extended", "browser", "platform"],

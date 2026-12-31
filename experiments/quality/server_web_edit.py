@@ -11,7 +11,7 @@ import traceback
 import urllib.error
 import urllib.request
 
-from acceptance_support import Evidence, checked_language, sha
+from acceptance_support import Evidence, checked_language, send_proxy_response, sha
 
 
 TRANSACTIONS = '''
@@ -144,14 +144,7 @@ def main():
                         response = connection.getresponse()
                         data = response.read(1048577)
                         assert len(data) <= 1048576
-                        self.send_response(response.status)
-                        for key, value in response.getheaders():
-                            if key.lower() not in ('content-length', 'transfer-encoding', 'connection'):
-                                self.send_header(key, value)
-                        self.send_header('Content-Length', str(len(data)))
-                        self.end_headers()
-                        if self.command != 'HEAD':
-                            self.wfile.write(data)
+                        send_proxy_response(self, response, data)
                     except (BrokenPipeError, ConnectionResetError):
                         pass
                     finally:

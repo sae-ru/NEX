@@ -116,7 +116,7 @@ The local collector bounds timeline events (default 100,000, option range 0..1,0
 
 ## Tracy
 
-The unmodified [Tracy 0.14.1 client](https://github.com/wolfpld/tracy/tree/v0.14.1/public) is pinned under `runtime/third_party/tracy`, including a SHA256 inventory and license notices. Its C API receives function zones with NEX names, frozen file/line and content hash text, and named memory pools. Native profile output contains the client; ordinary execution leaves it dormant. `nex profile` explicitly disables Tracy and produces its local report without opening a listener.
+The [Tracy 0.14.1 client](https://github.com/wolfpld/tracy/tree/v0.14.1/public) is pinned under `runtime/third_party/tracy`, including a SHA256 inventory and license notices. The local Linux patch validates the ELF entry size and checks offsets before seeking in `/proc/kcore`. Its C API receives function zones with NEX names, frozen file/line and content hash text, and named memory pools. Native profile output contains the client; ordinary execution leaves it dormant. `nex profile` explicitly disables Tracy and produces its local report without opening a listener.
 
 Build a program, then connect the matching upstream Tracy viewer or `tracy-capture`:
 

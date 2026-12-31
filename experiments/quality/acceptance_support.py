@@ -15,6 +15,28 @@ import threading
 import time
 
 
+_HEADER_NAME = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
+_HEADER_VALUE = re.compile(r"[\t\x20-\x7e\x80-\xff]*")
+
+
+def send_proxy_response(handler, response, data):
+    """Validate the complete backend header block before starting a response."""
+    headers = []
+    for name, value in response.getheaders():
+        if not _HEADER_NAME.fullmatch(name) or not _HEADER_VALUE.fullmatch(value):
+            handler.send_error(502, "Invalid backend header")
+            return
+        if name.lower() not in ('content-length', 'transfer-encoding', 'connection'):
+            headers.append((name, value))
+    handler.send_response(response.status)
+    for name, value in headers:
+        handler.send_header(name, value)
+    handler.send_header('Content-Length', str(len(data)))
+    handler.end_headers()
+    if handler.command != 'HEAD':
+        handler.wfile.write(data)
+
+
 def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
@@ -25,7 +47,7 @@ def checked_language(envelope, expected=None):
             or envelope.get('kind') != 'field' or envelope.get('field') != 'version'):
         raise ValueError('quality runner requires version discovery')
     language = envelope.get('value')
-    if language not in ('0.21', '0.28') or envelope.get('language') != language:
+    if language not in ('0.21', '0.28', '0.30') or envelope.get('language') != language:
         raise ValueError('unsupported or inconsistent quality corpus language: ' + str(language))
     if expected is not None and language != expected:
         raise ValueError('requested quality corpus language differs from compiler discovery')

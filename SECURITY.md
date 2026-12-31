@@ -1,21 +1,36 @@
-# Security Policy
+# NEX security policy
 
-## Supported Versions
+## Report a vulnerability privately
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+Use [Report a vulnerability](https://github.com/sae-ru/NEX/security/advisories/new)
+on GitHub. Keep details in the private report until disclosure is coordinated.
+Use [public issues](https://github.com/sae-ru/NEX/issues) for ordinary bugs and
+feature requests.
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+Please include the following information when available.
 
-## Reporting a Vulnerability
+- The SDK version or commit, operating system, architecture and build profile.
+- The affected component, such as the compiler, runtime, SDK tools, an adapter
+  or an application built with NEX.
+- The expected behavior, observed impact and any required configuration or
+  permissions.
+- A minimal example with synthetic data and steps to reproduce the behavior.
+  For generated binaries, include the build key or binary digest if available.
 
-Use this section to tell people how to report a vulnerability.
+Remove credentials, private keys, personal data and proprietary source code
+from logs and examples before sharing them.
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+## Versions and fixes
+
+The [latest stable SDK](https://github.com/sae-ru/NEX/releases/latest) and
+`main` are the starting points for security fixes. At SDK 2.8.0 the current
+source language is 0.30. The [compatibility policy](docs/compatibility.md)
+describes language and graph migration. It does not guarantee security
+backports to older SDKs. Reports about older versions are welcome.
+
+Maintainers use the private report to discuss reproduction, affected
+versions, mitigations and disclosure timing. Check
+[security advisories](https://github.com/sae-ru/NEX/security/advisories)
+and [release notes](https://github.com/sae-ru/NEX/releases) for published
+fixes. If a fix affects generated code or the linked runtime, rebuild and
+redeploy affected applications with the corrected SDK.
