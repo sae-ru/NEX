@@ -13,7 +13,7 @@ import unittest
 from unittest import mock
 import support as h
 
-PUBLIC=set('analyze api apply bindgen build openapi changes check context contract core cost debug declarations dep describe diagnose doc doctor emit eval explain export ffi find fmt foreign graph guide help fix bench history identities import init inspect lock lsp memcheck migrate model operations package profile project prompt recover restore run sample search snapshot subgraph task test token toolchain verify web completion'.split())
+PUBLIC=set('analyze api apply bindgen build openapi changes check context contract core cost debug declarations dep describe diagnose doc doctor emit eval explain export ffi find fmt foreign graph guide help fix bench history identities import init inspect lock lsp memcheck migrate model operations package profile project prompt recover restore run sample search snapshot subgraph task test token toolchain ui verify web completion'.split())
 
 
 class CLI(h.ToolchainCase):

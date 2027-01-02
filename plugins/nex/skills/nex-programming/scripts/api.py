@@ -12,6 +12,8 @@ import sys
 
 WEB_FIELDS = {
     "browser_bindings",
+    "browser_bindings.ui",
+    "browser_bindings.ui.oidc",
     "http_file_handlers",
     "http_file_handlers.durable_jobs",
     "http_file_handlers.realtime",

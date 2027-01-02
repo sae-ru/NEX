@@ -1,0 +1,7 @@
+module provision;
+import "std/commands.nex" as api;
+
+server fn main() -> unit !{db} {
+  discard: unwrap(api::provision("demo", "Sample", true));
+  discard: unwrap(api::provision("archive", "Read only", false));
+}

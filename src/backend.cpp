@@ -5050,7 +5050,10 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
     if(options.taskDebug){components.push_back("nex_task_debug.cpp");headers.insert(headers.end(),{"nex_task_debug.h","nex_task_debug_site.h"});}
   }
   if(wire){components.insert(components.end(),{"nex_json.cpp","wire_runtime.cpp"});headers.insert(headers.end(),{"nex_json.h","third_party/json.hpp"});}
-  if(sdkSqlRuntime){
+  // Regular HTTP hosts can opt into PostgreSQL sessions at startup. Keep
+  // libpq optional and preserve the dependency-free standalone host.
+  const bool oidcSql=server&&!fileHttp&&!options.standalone;
+  if(sdkSqlRuntime||oidcSql){
     components.insert(components.end(),{"sdk_sql.cpp","nex_external_resource.cpp","nex_resource_region.cpp","nex_resource_executor.cpp"});
     headers.insert(headers.end(),{"nex_sdk_sql.h","nex_sdk_library.h","nex_task_external.h","nex_task_protocol.h"});
   }
@@ -5067,7 +5070,7 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
     if(tasks||files||taskProviders)headers.push_back("nex_files_windows.h");
     if(foreign||server||tasks||files||taskProviders)headers.push_back("nex_host_windows.h");
   }
-  if(server){components.push_back("http_main.cpp");headers.insert(headers.end(),{"third_party/httplib.h","nex_auth.h","nex_http_queue.h"});}
+  if(server){components.push_back("http_main.cpp");headers.insert(headers.end(),{"third_party/httplib.h","nex_auth.h","nex_http_queue.h","nex_oidc.h","nex_oidc_store.h"});}
   headers.push_back("nex_incident.h");
   if(server&&apiHttpHandler(p.function(options.entry)))headers.push_back("nex_http_realtime.h");
   if(fileHttp)headers.insert(headers.end(),{"nex_http_files.h","nex_http_catalog.h","nex_http_forms.h","nex_http_media.h","nex_http_media_probe.h","nex_http_realtime.h","nex_http_jobs.h"});
@@ -5807,6 +5810,7 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
       if(options.taskDebug)arguments.push_back("-DNEX_TASK_DEBUG_ENABLED");
       if(!options.foreignCatalogue.empty())arguments.push_back("-DNEX_FOREIGN_DEFAULT="+json(options.foreignCatalogue,false));
       if(component=="http_main.cpp"){
+        if(oidcSql)arguments.push_back("-DNEX_OIDC_POSTGRES");
         if(!windows&&!foreign)arguments.insert(arguments.end(),{"-I",toolchain.opensslInclude});
         arguments.push_back("-pthread");
       }
@@ -5887,9 +5891,11 @@ BuildResult build(const Program &p,const std::string &directory,const BuildOptio
     writeFile(source,"extern \"C\" const char *nex_profile_build_info(){return "+json(identity,false)+";}\n");
     if(executeNativeBuildTool(command({"-std=c++20","-c",source,"-o",object,optimization}))!=0)throw Error("E_LINK","profile identity compilation failed");link.push_back(object);
   }
+  if(server&&!objectArchive&&driverABI.isMacOSX())
+    link.insert(link.end(),{"-framework","Security","-framework","CoreFoundation"});
   if(foreign&&!objectArchive){link.push_back(toolchain.opensslCrypto);link.push_back("-pthread");if(driverABI.isOSLinux())link.push_back("-ldl");}
   if(profiling&&!objectArchive)link.push_back("-pthread");
-  if((profiling||sdkIcuRuntime||sdkDataRuntime||sdkSqlRuntime)&&!objectArchive&&driverABI.isOSLinux()&&!foreign)link.push_back("-ldl");
+  if((profiling||sdkIcuRuntime||sdkDataRuntime||sdkSqlRuntime||oidcSql)&&!objectArchive&&driverABI.isOSLinux()&&!foreign)link.push_back("-ldl");
   // Owned cleanup uses std::thread even when source has fs/resource effects
   // without task or parallel operations. Older glibc needs explicit pthread
   // linkage; newer glibc's merged libc must not hide this runtime dependency.

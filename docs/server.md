@@ -8,6 +8,19 @@ keep their original contracts.
 
 # NEX native server and runtime capabilities
 
+The [SDK 2.9 command handler](sdk29.md#the-server-decides-which-changes-to-accept)
+combines principal-scoped storage, version checks, typed commands and retry receipts.
+The native server can authenticate [OIDC sessions with Keycloak](sdk29.md#oidc-and-keycloak)
+using `--oidc /absolute/path/to/oidc.json`. This profile handles sign-in,
+signed ID tokens, automatic renewal, roles and logout in the server process.
+Use the default memory store for one process or configure
+[shared PostgreSQL sessions](sdk29.md#multiple-server-instances) behind a load balancer.
+Only a verified login creates a session. Guests and unfinished sign-ins
+occupy no rows in either store.
+The OIDC profile requires the
+default same-origin API routes. Proxy identity and bearer login for those
+routes are disabled while it is active.
+
 Toolchain0.264 adds sequential [source030 reference request contexts](reference-http.md)
 through explicit C++ build APIs; toolchain0.265 also selects030 from ordinary
 project metadata. Reference-bearing task handlers and portable SDK/platform

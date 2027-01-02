@@ -572,6 +572,168 @@
         "std::glob::matches"
       ],
       "source": "module demo;\nimport \"std/glob.nex\" as glob;\ntest fn matches_paths() -> unit {\n  assert(unwrap(glob::matches(\"**/*.txt\", \"a/b/notes.txt\")));\n  assert(!unwrap(glob::matches(\"*.txt\", \"a/b/notes.txt\")));\n}\n"
+    },
+    {
+      "title": "Ant Design table with server paging and filtering",
+      "terms": [
+        "таблиц*",
+        "пагинац*",
+        "antd table",
+        "react table",
+        "server paging",
+        "ant design table",
+        "табличн*"
+      ],
+      "symbols": [
+        "std::ui::table",
+        "std::ui::page"
+      ],
+      "source": "module demo;\nimport \"std/ui.nex\" as ui;\n\ntest fn example() -> unit {\n  let p = ui::Page(1, 10, \"\");\n  let rows = [ui::Row(\"a\", [\"Alpha\"])];\n  let view = ui::table(ui::Table([\"Title\"], rows, p, 11), \"page\", \"select\");\n  assert(view.tag == \"binding-table\");\n  assert(unwrap(ui::page(encode_json(p))) == p);\n}\n",
+      "requirements": "Run nex ui starter --directory NEW for the React adapters. See docs/sdk29.md."
+    },
+    {
+      "title": "Ant Design form with draft and validation",
+      "terms": [
+        "формы",
+        "форму",
+        "форма",
+        "черновик*",
+        "react form",
+        "antd form",
+        "draft form",
+        "ant design form"
+      ],
+      "symbols": [
+        "std::ui::form",
+        "std::ui::validate"
+      ],
+      "source": "module demo;\nimport \"std/ui.nex\" as ui;\n\ntest fn example() -> unit {\n  let fields = [ui::Field(\"name\", \"Name\", \"\", true, 80)];\n  let editor = ui::form(ui::Form(\"user:id:1\", fields, \"Save\"), \"save\");\n  assert(editor.tag == \"binding-form\");\n  assert(!is_ok(ui::validate(fields, [ui::Input(\"name\", \"\")])));\n}\n",
+      "requirements": "Run nex ui starter --directory NEW for the React adapters. See docs/sdk29.md."
+    },
+    {
+      "title": "Localization with fallback",
+      "terms": [
+        "i18n",
+        "localization",
+        "локализац*",
+        "перевод*",
+        "многоязыч*",
+        "translate"
+      ],
+      "symbols": [
+        "std::i18n::translate",
+        "std::i18n::select_locale",
+        "std::i18n::complete"
+      ],
+      "source": "module demo;\nimport \"std/i18n.nex\" as i18n;\n\ntest fn example() -> unit {\n  let messages = [i18n::Message(\"ru\", \"save\", \"Сохранить\")];\n  assert(i18n::complete(messages, [\"ru\"], [\"save\"]));\n  let lang = unwrap(i18n::select_locale(\"hy\", [\"ru\", \"hy\"], \"ru\"));\n  assert(i18n::translate(messages,lang,\"ru\",\"save\") == \"Сохранить\");\n}\n"
+    },
+    {
+      "title": "MapLibre local tiles and markers",
+      "terms": [
+        "maplibre",
+        "маркер*",
+        "карта",
+        "карту",
+        "map tiles"
+      ],
+      "symbols": [
+        "std::ui::map_view"
+      ],
+      "source": "module demo;\nimport \"std/ui.nex\" as ui;\n\ntest fn example() -> unit {\n  let markers = [ui::Marker(\"a\", 2.0, 48.0, \"A\")];\n  let view = ui::map_view(ui::MapView(\"\", 2.0, 48.0, 4, markers), \"select\");\n  assert(view.tag == \"binding-map\");\n}\n",
+      "requirements": "Run nex ui starter --directory NEW for the React adapters. See docs/sdk29.md."
+    },
+    {
+      "title": "ECharts bar chart",
+      "terms": [
+        "echarts",
+        "график*",
+        "диаграмм*",
+        "bar chart"
+      ],
+      "symbols": [
+        "std::ui::chart"
+      ],
+      "source": "module demo;\nimport \"std/ui.nex\" as ui;\n\ntest fn example() -> unit {\n  let view = ui::chart(\"Counts\", [ui::Sample(\"A\", 7.0)]);\n  assert(view.tag == \"binding-chart\");\n}\n",
+      "requirements": "Run nex ui starter --directory NEW for the React adapters. See docs/sdk29.md."
+    },
+    {
+      "title": "Offline change delivery in Android WebView or a browser",
+      "terms": [
+        "очередь офлайн",
+        "офлайн",
+        "offline queue",
+        "offline sync",
+        "outbox"
+      ],
+      "symbols": [
+        "std::ui::outbox"
+      ],
+      "source": "module demo;\nimport \"std/ui.nex\" as ui;\n\ntest fn example() -> unit {\n  let edit = ui::Edit(\"demo\",1,\"Title\");\n  let box = ui::outbox(\"user\", \"demo-token\", edit, 1, false, \"status\");\n  assert(box.tag == \"binding-sync\");\n}\n",
+      "requirements": "Run nex ui starter --directory NEW for the React adapters. See docs/sdk29.md."
+    },
+    {
+      "title": "Client-side navigation",
+      "terms": [
+        "навигац*",
+        "маршрутизац*",
+        "react router",
+        "client routing"
+      ],
+      "symbols": [
+        "std::ui::route",
+        "std::ui::link"
+      ],
+      "source": "module demo;\nimport \"std/ui.nex\" as ui;\n\ntest fn example() -> unit {\n  let item = ui::Route(\"/items\", \"items\");\n  assert(unwrap(ui::route(\"/items?q=1\", [item])) == \"items\");\n  assert(ui::link(\"Items\",item).tag == \"a\");\n}\n",
+      "requirements": "Run nex ui starter --directory NEW for the React adapters. See docs/sdk29.md."
+    },
+    {
+      "title": "PostGIS WGS84 distance and radius",
+      "terms": [
+        "postgis",
+        "геоданн*",
+        "географ*",
+        "геокоординат*",
+        "wgs84"
+      ],
+      "symbols": [
+        "std::geo::point",
+        "std::geo::params",
+        "std::geo::distance",
+        "std::geo::within"
+      ],
+      "source": "module demo;\nimport \"std/geo.nex\" as geo;\n\ntest fn example() -> unit {\n  let p = unwrap(geo::point(2.0, 48.0));\n  assert(len(unwrap(geo::params(p))) == 2);\n}\n",
+      "requirements": "Run distance and within on the server with NEX_POSTGRES_DSN and PostGIS. See docs/sdk29.md."
+    },
+    {
+      "title": "Print a page or build a PDF report",
+      "terms": [
+        "печат*",
+        "pdf report",
+        "печать pdf",
+        "print page",
+        "отчёт pdf"
+      ],
+      "symbols": [
+        "std::ui::print_button"
+      ],
+      "source": "module demo;\nimport \"std/ui.nex\" as ui;\n\ntest fn example() -> unit {\n  assert(ui::print_button(\"Print\").tag == \"binding-print\");\n}\n",
+      "requirements": "nex ui starter --directory NEW includes report.mjs. After npm ci in WEB, run node report.mjs WEB report.json output.pdf."
+    },
+    {
+      "title": "Validate an authenticated edit on the server",
+      "terms": [
+        "api change",
+        "команда записи",
+        "guarded edit",
+        "api validation",
+        "права записи"
+      ],
+      "symbols": [
+        "std::commands::parse_change",
+        "std::commands::serve"
+      ],
+      "source": "module demo;\nimport \"std/commands.nex\" as commands;\nimport \"std/http.nex\" as http;\n\ntest fn example() -> unit {\n  let edit = commands::Change(\"op1\",\"alice\",\"demo\",1,\"New title\");\n  let post = http::Request(\"POST\", \"/api/change\", \"\", encode_json(edit), \"alice\", \"request\");\n  assert(is_ok(commands::parse_change(post)));\n  assert(!is_ok(commands::parse_change(post with {user:\"bob\"})));\n}\n",
+      "requirements": "Use commands::serve with native server authentication and request transactions. See docs/sdk29.md."
     }
   ]
 }

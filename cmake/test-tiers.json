@@ -278,6 +278,7 @@
     "opencl_dispatch": ["extended", "platform"],
     "fmt_width": ["extended", "platform"],
     "sdk27_library": ["extended", "browser", "platform", "sdk"],
+    "sdk29_ui": ["extended", "browser", "platform", "sdk"],
     "standard_library": ["extended", "browser", "platform", "sdk"],
     "stdlib_application": ["extended", "sdk"],
     "nexdoc": ["extended", "sdk"],

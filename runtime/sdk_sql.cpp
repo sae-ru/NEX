@@ -734,6 +734,35 @@ Value postgresOperation(SqlOperation operation,const std::string &statement,cons
 }
 }
 
+struct SessionSql::Impl {
+  PgPool pool;
+  explicit Impl(std::string dsn):pool(std::move(dsn),8){}
+
+  Value run(const std::string &statement,const std::vector<std::string> &inputs,bool query){
+    std::vector<Value> args;
+    for(const auto &input:inputs)args.push_back(field(Text,Value(string(input))));
+    auto lease=pool.take(5000,{},true);
+    auto result=lease->db().run(statement,args,query,{});
+    lease->recycle({});
+    return result;
+  }
+};
+SessionSql::SessionSql(std::string dsn):impl(std::make_shared<Impl>(std::move(dsn))){}
+std::optional<std::string> SessionSql::one(const std::string &statement,
+                                          const std::vector<std::string> &inputs) const {
+  const auto result=impl->run(statement,inputs,true);
+  const auto &rows=result.object->values;
+  if(rows.empty())return {};
+  if(rows.size()!=1||rows.front().object->values.size()!=1)
+    throw DataError("E_SQL","expected one session record");
+  const auto &value=rows.front().object->values.at(0).object->values.at(1);
+  if(value.object->ordinal!=Text)throw DataError("E_SQL","session payload must be text");
+  return value.object->values.at(0).object->text;
+}
+int64_t SessionSql::execute(const std::string &statement,const std::vector<std::string> &inputs) const {
+  return impl->run(statement,inputs,false).scalar;
+}
+
 namespace {
 // External I/O does not retain any source Value, Cell, closure or Handle.
 struct SqlParameter {

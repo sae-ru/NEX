@@ -1860,6 +1860,9 @@ set_tests_properties(llm_quick_reference PROPERTIES TIMEOUT 600)
 add_test(NAME sdk27_library COMMAND ${Python3_EXECUTABLE} -B
   ${CMAKE_CURRENT_SOURCE_DIR}/tests/sdk27.py $<TARGET_FILE:nex>)
 set_tests_properties(sdk27_library PROPERTIES TIMEOUT 650)
+add_test(NAME sdk29_ui COMMAND ${Python3_EXECUTABLE} -B
+  ${CMAKE_CURRENT_SOURCE_DIR}/tests/sdk29.py $<TARGET_FILE:nex>)
+set_tests_properties(sdk29_ui PROPERTIES TIMEOUT 360)
 add_test(NAME standard_library COMMAND ${Python3_EXECUTABLE} -B
   ${CMAKE_CURRENT_SOURCE_DIR}/tests/standard_library.py $<TARGET_FILE:nex>)
 set_tests_properties(standard_library PROPERTIES TIMEOUT 800)

@@ -13,6 +13,9 @@
 #include "nex_io.h"
 #include "nex_json.h"
 #include "nex_auth.h"
+#ifndef NEX_HTTP_FILE_HANDLER
+#include "nex_oidc.h"
+#endif
 #include "nex_incident.h"
 #include "nex_http_queue.h"
 #ifdef _WIN32
@@ -430,6 +433,10 @@ struct Config {
   std::string host="127.0.0.1",auth,database,assets,cert,key,foreign,filesRoot;
   bool filesWritable=false,filesWriteSpecified=false;
   std::string apiProxyKeyFile;
+#ifndef NEX_HTTP_FILE_HANDLER
+  std::string oidcFile;
+  std::shared_ptr<nex_oidc::Sessions> oidc;
+#endif
   std::optional<std::array<unsigned char,32>> apiProxyKey;
   std::set<std::string> cors;
   int maxConnections=512,keepAliveSeconds=2,keepAliveRequests=100;
@@ -575,6 +582,14 @@ Config config(int argc,char **argv){
       continue;
     }
 #endif
+#ifndef NEX_HTTP_FILE_HANDLER
+    if(option=="--oidc"){
+      if(!c.oidcFile.empty()||!fs::path(value).is_absolute())
+        throw std::runtime_error("--oidc requires one absolute configuration path");
+      c.oidcFile=value;
+      continue;
+    }
+#endif
     if(option=="--api-proxy-key"){
       if(!c.apiProxyKeyFile.empty()||!fs::path(value).is_absolute())
         throw std::runtime_error("--api-proxy-key requires one absolute key file");
@@ -694,10 +709,34 @@ Config config(int argc,char **argv){
     for(const auto &privateFile:{c.auth,c.database,c.cert,c.key,c.apiProxyKeyFile,c.metricsAuth})if(!privateFile.empty()&&inside(fs::weakly_canonical(privateFile),root))throw std::runtime_error("server credentials and database must be outside the static root");
     c.assets=root.string();
   }
+#ifndef NEX_HTTP_FILE_HANDLER
+  if(!c.oidcFile.empty()){
+    if(c.handlerAuth||!c.apiProxyKeyFile.empty()||!c.cors.empty()||!c.apiSockets.empty()||
+       !c.apiPaths.empty()||!c.apiGets.empty()||c.apiPrefixes!=std::set<std::string>{"/api"})
+      throw std::runtime_error("--oidc requires same-origin /api routes and exclusive session authentication");
+    nex_oidc::Settings settings;
+    try {
+      settings=nex_oidc::Settings::load(c.oidcFile,c.assets,corsOrigin,inside);
+    } catch(...) { throw std::runtime_error("invalid --oidc configuration or private file location"); }
+    if((settings.loopback && (c.host!="127.0.0.1" || !c.cert.empty())) ||
+       (c.cert.empty() && c.host!="127.0.0.1"))
+      throw std::runtime_error("OIDC requires TLS or the IPv4 loopback listener");
+#ifndef NEX_OIDC_POSTGRES
+    if(!settings.sessionDsn.empty())throw std::runtime_error("OIDC PostgreSQL sessions require a regular server build");
+#endif
+    try {
+      c.oidc=std::make_shared<nex_oidc::Sessions>(std::move(settings));
+    } catch(...) { throw std::runtime_error("OIDC startup failed. Check issuer discovery, libpq and session storage."); }
+  }
+#endif
   return c;
 }
 std::optional<std::string> authenticateApi(const httplib::Request &request,
-    const std::vector<Credential> &entries,const Config &config){
+    const std::vector<Credential> &entries,const Config &config,int &status){
+  status=401;
+#ifndef NEX_HTTP_FILE_HANDLER
+  if(config.oidc)return config.oidc->authorize(request,status);
+#endif
   if(!config.apiProxyKey)return authenticate(request,entries);
   if(request.remote_addr!="127.0.0.1"||request.get_header_value_count("X-NEX-Proxy-Key")!=1||
      request.get_header_value_count("X-NEX-Principal")!=1)return {};
@@ -1283,6 +1322,11 @@ int main(int argc,char **argv){
           httpStats,c.maxConnections,c.workers,c.queue,c.keepAliveSeconds,c.cert.c_str(),c.key.c_str());
     if(!server->is_valid())throw std::runtime_error("HTTP/TLS server configuration is invalid");
 #ifndef NEX_HTTP_FILE_HANDLER
+    if(c.oidc) {
+      server->set_default_headers({{"X-Content-Type-Options","nosniff"},{"X-Frame-Options","DENY"},
+                                   {"Referrer-Policy","no-referrer"}});
+      c.oidc->attach(*server);
+    }
     HttpDiagnostics diagnostics;
     const auto metricsAuth=c.metricsAuth.empty()?auth:credentials(c.metricsAuth);
 #endif
@@ -1488,7 +1532,13 @@ int main(int argc,char **argv){
           return httplib::Server::HandlerResponse::Handled;
         }
       }
-      if(apiPath(request)&&!c.handlerAuth&&!authenticateApi(request,auth,c)){error(response,401,"UNAUTHORIZED");response.set_header("WWW-Authenticate","Bearer");response.set_header("Connection","close");return httplib::Server::HandlerResponse::Handled;}
+      int authStatus=401;
+      if(apiPath(request)&&!c.handlerAuth&&!authenticateApi(request,auth,c,authStatus)){
+        error(response,authStatus,authStatus==503?"SESSION_UNAVAILABLE":authStatus==403?"FORBIDDEN":"UNAUTHORIZED");
+        if(!c.oidc)response.set_header("WWW-Authenticate","Bearer");
+        response.set_header("Connection","close");
+        return httplib::Server::HandlerResponse::Handled;
+      }
       if(apiPath(request)&&request.has_header("Content-Length")){
         auto text=request.get_header_value("Content-Length");uint64_t size=0;auto parsed=std::from_chars(text.data(),text.data()+text.size(),size);
         if(parsed.ec!=std::errc()||parsed.ptr!=text.data()+text.size()||size>c.apiLimit){error(response,size>c.apiLimit?413:400,"INVALID_BODY_LENGTH");response.set_header("Connection","close");return httplib::Server::HandlerResponse::Handled;}
@@ -1534,7 +1584,10 @@ int main(int argc,char **argv){
     auto dispatch=[&](const httplib::Request &request,httplib::Response &response,
                       const std::string &principal=std::string{}){
       auto id=std::to_string(++sequence);response.set_header("X-Request-Id",id);response.set_header("Cache-Control","no-store");
-      auto user=c.handlerAuth?std::optional<std::string>(principal):authenticateApi(request,auth,c);if(!user){error(response,401,"UNAUTHORIZED",id);return;}
+      // Recheck the session after buffering the body, before creating a transaction.
+      int authStatus=401;
+      auto user=c.handlerAuth?std::optional<std::string>(principal):authenticateApi(request,auth,c,authStatus);
+      if(!user){error(response,authStatus,authStatus==503?"SESSION_UNAVAILABLE":authStatus==403?"FORBIDDEN":"UNAUTHORIZED",id);return;}
       try{
         HttpDiagnostics::Context incident;
         if(diagnostics.enabled()){
@@ -1563,7 +1616,8 @@ int main(int argc,char **argv){
 #ifdef NEX_FOREIGN_ENABLED
         std::unique_ptr<nexrt::ForeignScope> foreignScope;if(foreign)foreignScope=std::make_unique<nexrt::ForeignScope>(foreign);
 #endif
-        bool writable=request.method!="GET"&&request.method!="HEAD"&&request.method!="OPTIONS";
+        bool writable=request.method!="GET"&&request.method!="HEAD"&&request.method!="OPTIONS"&&
+                      !(c.oidc&&c.oidc->readOnlyPost(request));
         std::optional<nexrt::Database> db;
         std::optional<nexrt::StorageScope> capability;
         if(!c.handlerAuth){

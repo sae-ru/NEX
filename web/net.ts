@@ -134,10 +134,13 @@ export class RequestRunner {
         continue;
       }
       if (command.kind === 'cancel') { active.delete(command.id); continue; }
-      if (command.kind !== 'request' && command.kind !== 'typed_request') invalid('Unsupported command kind');
+      if (command.kind !== 'request' && command.kind !== 'typed_request' && command.kind !== 'session_request') invalid('Unsupported command kind');
       if (this.pending.has(command.id) || this.queued.has(command.id) || started.has(command.id)) invalid('Request identifier is already in use');
       if (!['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'].includes(command.method)) invalid('Unsupported request method');
       if (!command.action || encoder.encode(command.action).length > 128) invalid('Invalid response action');
+      if (command.kind === 'session_request' &&
+          (this.mode !== 'same-origin' || !/^[a-f0-9]{64}$/.test(command.token)))
+        invalid('Browser sessions require a same-origin API and CSRF token');
       if (!command.path.startsWith('/api/') || /[\\\u0000-\u0020\u007f]/.test(command.path) || encoder.encode(command.path).length > 2048) invalid('Requests require an /api/ path on the configured origin');
       if (!['http:', 'https:'].includes(this.base.protocol)) invalid('Requests require an HTTP(S) application origin');
       const url = new URL(command.path, this.base);
@@ -201,8 +204,8 @@ export class RequestRunner {
       try {
         const response = await this.fetcher(new URL(command.path, this.base), {
           method: command.method, body: command.method === 'GET' || command.method === 'HEAD' ? undefined : requestBody,
-          headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...(command.token ? { Authorization: 'Bearer ' + command.token } : {}) },
-          credentials: 'omit', mode: this.mode, redirect: 'error', cache: 'no-store', referrerPolicy: 'same-origin', signal: controller.signal,
+          headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...(command.kind === 'session_request' ? { 'X-NEX-CSRF': command.token } : command.token ? { Authorization: 'Bearer ' + command.token } : {}) },
+          credentials: command.kind === 'session_request' ? 'same-origin' : 'omit', mode: this.mode, redirect: 'error', cache: 'no-store', referrerPolicy: 'same-origin', signal: controller.signal,
         });
         status = response.status;
         const length = response.headers.get('Content-Length');

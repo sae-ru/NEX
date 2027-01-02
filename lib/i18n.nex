@@ -1,0 +1,59 @@
+/// Pure, offline translation lookup. Locale and message data belong to the application.
+module std::i18n;
+
+pub struct Message {
+  locale: str;
+  key: str;
+  value: str;
+}
+
+/// Resolve exact locale, then fallback. A missing key remains visible.
+pub fn translate(messages: list<Message>, locale: str, fallback: str, key: str) -> str {
+  var value = key;
+  for message in messages {
+    if message.key == key {
+      if message.locale == locale {
+        return message.value;
+      }
+      if message.locale == fallback {
+        value = message.value;
+      }
+    }
+  }
+  return value;
+}
+
+/// Pick a supported locale without changing the application state.
+pub fn select_locale(requested: str, allowed: list<str>, fallback: str) -> result<str> {
+  var found = false;
+  for locale in allowed {
+    if locale != "" && requested == locale {
+      return ok(locale);
+    }
+    if locale != "" && fallback == locale {
+      found = true;
+    }
+  }
+  if found {
+    return ok(fallback);
+  }
+  return err<str>("E_LOCALE", "missing fallback");
+}
+
+/// Require one nonempty translation for each key and locale.
+pub fn complete(messages: list<Message>, locales: list<str>, keys: list<str>) -> bool {
+  for locale in locales {
+    for key in keys {
+      var count = 0;
+      for item in messages {
+        if item.locale == locale && item.key == key && item.value != "" {
+          count = count + 1;
+        }
+      }
+      if count != 1 {
+        return false;
+      }
+    }
+  }
+  return len(locales) > 0 && len(keys) > 0;
+}

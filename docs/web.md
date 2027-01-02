@@ -1,3 +1,12 @@
+# Web applications in SDK 2.9
+
+[Generate a React starter or typed component bindings](sdk29.md) with `nex ui`.
+The optional starter includes Ant Design, localized forms and server-side paging,
+MapLibre, ECharts, offline delivery, printing and visual tests. The base browser
+adapter keeps its own dependency lock. For [native OIDC login](sdk29.md#oidc-and-keycloak),
+generate the client with `nex ui oidc --directory portal` and run the compiled
+server with `--oidc /absolute/path/to/oidc.json`. Keep the client secret on the server.
+
 # Persistent030 UI — development0.272.0
 
 Checked030 UI entries with reachable cells or tasks now select an application
@@ -270,7 +279,7 @@ pub struct Response { id: str; status: i64; body: result<str>; }
 
 Use `net::request(id, method, path, body, token, action, timeout_ms)`, `net::cancel(id)` or `net::cancel_all()`. IDs must be nonempty, at most 128 UTF-8 bytes and unique among outstanding/queued work. Use a monotonically increasing state counter and ignore responses whose ID is no longer current. A command batch has at most 64 entries and at most 32 requests may be pending. The entire batch is checked before any external action; invalid descriptors raise `E_REQUEST`. Canceling an absent ID does nothing.
 
-Requests permit GET/HEAD/POST/PUT/PATCH/DELETE/OPTIONS, same-origin `/api/` paths up to 2048 bytes, 1..60000 millisecond timeouts and a 1 MiB body limit. GET/HEAD bodies must be empty. The adapter forbids redirects, uses no cookie credentials or response cache, and sends an optional bearer token from runtime state. It decodes response streams with strict UTF-8 and a 1 MiB byte limit. It never converts wire i64 values through JavaScript Number. The response event envelope must also fit the strict JSON wire limits; escaping can make that limit smaller than the raw response limit.
+Requests permit GET/HEAD/POST/PUT/PATCH/DELETE/OPTIONS, same-origin `/api/` paths up to 2048 bytes, 1..60000 millisecond timeouts and a 1 MiB body limit. GET/HEAD bodies must be empty. Ordinary requests forbid redirects, omit cookies, skip the response cache and can carry a bearer token from runtime state. The explicit [ui::session_request](sdk29.md#oidc-and-keycloak) command uses same-origin cookies and an X-NEX-CSRF header. It rejects external API origins. It decodes response streams with strict UTF-8 and a 1 MiB byte limit. It never converts wire i64 values through JavaScript Number. The response event envelope must also fit the strict JSON wire limits; escaping can make that limit smaller than the raw response limit.
 
 Completion dispatches `Event(action, encoded_response, current_path)`. `net::response(event)` returns `result<net::Response>` using the standard strict codec. Check the envelope, request ID, `body` result and HTTP `status`; then decode the body as the shared application model with `decode_json<T>`. HTTP 4xx/5xx are ordinary responses with their status/body. Transport failures produce body errors: `E_NETWORK`, `E_TIMEOUT`, `E_CANCELED`, `E_UTF8` or `E_LIMIT`. Their messages omit URLs, tokens and native error details. A response is delivered at most once. Unmount aborts work and suppresses late events; sign-out should clear state and issue `cancel_all`.
 

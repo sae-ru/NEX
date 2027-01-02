@@ -1,5 +1,7 @@
 # Checked source standard library
 
+[SDK 2.9 web and server modules](sdk29.md) cover `std/ui`, `std/i18n`, `std/commands` and `std/geo`.
+
 SDK 2.8 adds [mobile commands](mobile.md#sdk-28-device-apis) in `std/mobile.nex`.
 Use [the device screen](../examples/mobile-device/main.nex) to check camera, location and GPU callbacks.
 

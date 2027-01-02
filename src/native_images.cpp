@@ -190,6 +190,7 @@ void link(const NativeToolchain &tools,const fs::path &projection,const fs::path
   }else args.insert(args.end(),{"-Xlinker",darwin?"-export_dynamic":"--export-dynamic"});
   if(!darwin&&!windows)args.insert(args.end(),{"-Xlinker","--build-id=sha1"});
   args.insert(args.end(),inputs.begin(),inputs.end());
+  if(darwin&&server)args.insert(args.end(),{"-framework","Security","-framework","CoreFoundation"});
   if(windows)args.insert(args.end(),{"-lntdll","-lbcrypt","-ladvapi32","-lcrypt32","-lws2_32","-lsecur32","-ldbghelp","-ldwmapi"});
   rpaths(args,darwin,tools,storage,foreign,server);args.insert(args.end(),{"-o",output.string(),"-g"});run(std::move(args));copyCaptured(output,destination);
   if(windows&&shared)copyCaptured(output.string()+".a",destination.string()+".a");
@@ -481,6 +482,7 @@ NativeImageResults buildNativeImages(const std::string &directory,const std::vec
         auto args=flags(tools,projection,profile,stage.build.getObject("runtime_requirements")->getBoolean("foreign").value_or(false),false);
         if(!windows)args.insert(args.end(),{"-I",tools.opensslInclude});
         const auto &handler=input.program->function(input.options.entry);
+        if(components.contains("sdk_sql.cpp"))args.push_back("-DNEX_OIDC_POSTGRES");
         if(handler.params.size()==1&&handler.params[0].type==Type::record("std::http::ApiRequest"))
           args.push_back("-DNEX_HTTP_API_HANDLER");
         args.push_back("-pthread");auto object=folder/"http_main.o";compile(tools,projection/"http_main.cpp",object,args);linkInputs.push_back(object.string());

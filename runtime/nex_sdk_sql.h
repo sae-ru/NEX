@@ -3,8 +3,20 @@
 #include "nex_task_external.h"
 #include "nex_task_protocol.h"
 #include <functional>
+#include <optional>
 
 namespace nexrt {
+// A separate, bounded pool for host-owned statements. The application cannot
+// access this DSN, these leases, or the session table via its SQL capability.
+class SessionSql {
+  struct Impl;
+  std::shared_ptr<Impl> impl;
+public:
+  explicit SessionSql(std::string dsn);
+  std::optional<std::string> one(const std::string &statement,
+                                const std::vector<std::string> &inputs = {}) const;
+  int64_t execute(const std::string &statement,const std::vector<std::string> &inputs) const;
+};
 enum class SqlOperation {SqliteExecute,SqliteQuery,SqliteMigrate,PostgresExecute,PostgresQuery,PostgresMigrate};
 Value sdkSql(SqlOperation operation,const std::string &statement,const Value &inputs,int64_t version,
              const std::function<void()> &poll);

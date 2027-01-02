@@ -495,6 +495,24 @@ def jetstream_api(task, catalogue):
             "signature": row.split(" = foreign(")[0].split(" { return")[0], "description": desc}
 
 
+def ui_tools(task, catalogue):
+    if not (catalogue.parent.parent / "tools/ui29/starter.json").is_file():
+        return
+    for words, mode, info in [
+        ({"oidc", "keycloak"}, "oidc", "Native OIDC, roles and automatic token refresh. Pass --oidc CONFIG.json. For shared sessions apply oidc-postgres.sql and configure session_store. See docs/sdk29.md."),
+        ({"react", "antd", "antdesign"}, "starter", "React + Ant Design, translations, server paging, edits and offline queue. Use CONFIG.json instead of starter for your own React exports. See docs/sdk29.md."),
+    ]:
+        match = task & words
+        if mode == "starter" and {"ant", "design"} <= task:
+            match |= {"ant", "design"}
+        if match:
+            command = "nex ui " + mode
+            yield 14 if mode == "starter" else 170, command, match, None, {
+                "symbol": command, "scope": "SDK tool", "imports": [],
+                "signature": command + " --directory NEW", "description": info,
+            }
+
+
 def mobile_tools(task, catalogue):
     if not (catalogue.parent.parent / "tools/mobile_project.py").is_file():
         return
@@ -577,6 +595,7 @@ def selected_cards(nex, search, language, catalogue, project, limit, registry=No
             registries.insert(0, registry)
     candidates = list(registry_candidates(nex, search, task, registries, project))
     if language == "0.30":
+        candidates.extend(ui_tools(task, catalogue))
         candidates.extend(mobile_tools(task, catalogue))
         candidates.extend(tensor_api(task, catalogue, search))
         candidates.extend(jetstream_api(task, catalogue))

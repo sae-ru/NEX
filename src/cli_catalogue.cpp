@@ -334,6 +334,7 @@ const std::vector<CliCommand> &cliCommands(){
     add("import","FILE","Import an integrity-checked archived graph.","graph","--note --actor");
     add("migrate","[GRAPH.json]","Plan/apply an explicit history-preserving language migration.","source-contract-migration","--kind --revision --candidate --expected-revision --note --actor --language-version");
     add("lock","[FILE]","Explicitly update reviewed dependency source pins.","build","--output");
+    add("ui","starter|oidc|CONFIG.json --directory NEW","Generate typed React bindings or an Ant Design application.","web","--directory");
     add("web","[FILE] --directory PATH","Generate the browser adapter from checked reachable code.","web","--revision --directory --output");
     add("api","[FILE]","Describe or generate checked HTTP API code.","api","--revision --directory");
     add("doc","[FILE]","Generate Markdown or JSON API documentation from checked declarations and /// comments.","doc","--kind --revision --symbol --output --include-packages");

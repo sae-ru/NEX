@@ -1,0 +1,47 @@
+/// WGS84 coordinates in longitude, latitude order. Distances use metres.
+module std::geo;
+import "std/sql.nex" as sql;
+
+pub struct Point {
+  lon: f64;
+  lat: f64;
+}
+
+/// Validate lon/lat before entering a PostGIS query.
+pub fn point(lon: f64, lat: f64) -> result<Point> {
+  if lon >= -180.0 && lon <= 180.0 && lat >= -90.0 && lat <= 90.0 {
+    return ok(Point(lon, lat));
+  }
+  return err<Point>("E_GEO_COORD", "coordinates outside WGS84");
+}
+
+/// Values for ST_SetSRID(ST_MakePoint($1,$2),4326).
+pub fn params(p: Point) -> result<list<sql::Value>> {
+  let valid = point(p.lon, p.lat)?;
+  return ok([sql::Value::Real(valid.lon), sql::Value::Real(valid.lat)]);
+}
+
+/// Geodesic distance on the WGS84 spheroid using a parameterized PostGIS query.
+pub server fn distance(a: Point, b: Point) -> result<f64> !{db} {
+  let left = params(a)?;
+  let right = params(b)?;
+  let rows = sql::postgres_query("SELECT ST_Distance(ST_SetSRID(ST_MakePoint($1,$2),4326)::geography, ST_SetSRID(ST_MakePoint($3,$4),4326)::geography) AS metres", [left[0], left[1], right[0], right[1]])?;
+  if len(rows) != 1 {
+    return err<f64>("E_GEO_RESULT", "expected one distance");
+  }
+  return sql::real(rows[0], "metres");
+}
+
+/// True within the given distance, including the boundary.
+pub server fn within(a: Point, b: Point, metres: f64) -> result<bool> !{db} {
+  if metres < 0.0 {
+    return err<bool>("E_GEO_RADIUS", "negative radius");
+  }
+  let left = params(a)?;
+  let right = params(b)?;
+  let rows = sql::postgres_query("SELECT ST_DWithin(ST_SetSRID(ST_MakePoint($1,$2),4326)::geography, ST_SetSRID(ST_MakePoint($3,$4),4326)::geography,$5) AS inside", [left[0], left[1], right[0], right[1], sql::Value::Real(metres)])?;
+  if len(rows) != 1 {
+    return err<bool>("E_GEO_RESULT", "expected one answer");
+  }
+  return sql::boolean(rows[0], "inside");
+}

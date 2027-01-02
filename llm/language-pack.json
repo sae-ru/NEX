@@ -3523,7 +3523,15 @@
     "notices": "web/npm-notices.txt",
     "realm": "client",
     "checked": "typed component exports, declared callback events and locked dependencies",
-    "example": "examples/web-bindings/main.nex"
+    "example": "examples/web-bindings/main.nex",
+    "ui": {
+      "generator": "nex ui starter|oidc|CONFIG.json --directory NEW",
+      "schema": "nex.ui/1",
+      "guide": "docs/sdk29.md",
+      "session_request": "same-origin browser cookie with CSRF header",
+      "outbox": "IndexedDB, one outstanding change per object, foreground delivery",
+      "oidc": "native --oidc CONFIG.json, PKCE S256, RS256, discovery, JWKS, automatic refresh, session_store postgres via oidc-postgres.sql"
+    }
   },
   "http_file_handlers": {
     "import": "std/http_files.nex",
@@ -6587,6 +6595,95 @@
           "Contact",
           "Notice",
           "Envelope"
+        ]
+      },
+      "i18n": {
+        "execution": "portable locale lookup",
+        "functions": [
+          "translate",
+          "select_locale",
+          "complete"
+        ],
+        "guide": "docs/sdk29.md",
+        "import": "std/i18n.nex",
+        "module": "std::i18n",
+        "resource": "lib/i18n.nex",
+        "sha256": "11c7756d2bf72215a20256af85190be23377282db6e69642cce28fe2dd2cb99e",
+        "types": [
+          "Message"
+        ]
+      },
+      "ui": {
+        "execution": "portable views with generated React bindings",
+        "functions": [
+          "route",
+          "link",
+          "locale",
+          "table",
+          "page",
+          "form",
+          "validate",
+          "chart",
+          "map_view",
+          "print_button",
+          "outbox",
+          "session_request",
+          "session"
+        ],
+        "guide": "docs/sdk29.md",
+        "import": "std/ui.nex",
+        "module": "std::ui",
+        "resource": "lib/ui.nex",
+        "sha256": "2c0f785903565caa0b9ac410197b8b9eb4127fa446cb07b18f59e90eade20802",
+        "types": [
+          "Route",
+          "Page",
+          "Row",
+          "Table",
+          "Field",
+          "Input",
+          "Form",
+          "Sample",
+          "Marker",
+          "MapView",
+          "Edit"
+        ]
+      },
+      "commands": {
+        "execution": "native authenticated HTTP transaction",
+        "functions": [
+          "provision",
+          "parse_change",
+          "serve"
+        ],
+        "guide": "docs/sdk29.md",
+        "import": "std/commands.nex",
+        "module": "std::commands",
+        "resource": "lib/commands.nex",
+        "sha256": "ab0e84e060b435a845e425077052d0f52e64f945acf0726c1e601d32008b7965",
+        "types": [
+          "Record",
+          "Change",
+          "Receipt",
+          "Session",
+          "Listing"
+        ]
+      },
+      "geo": {
+        "execution": "WGS84 points and server PostGIS queries",
+        "functions": [
+          "point",
+          "params",
+          "distance",
+          "within"
+        ],
+        "guide": "docs/sdk29.md",
+        "import": "std/geo.nex",
+        "module": "std::geo",
+        "resource": "lib/geo.nex",
+        "sha256": "dc5fe71670cc784637bb83b481f8ffbb37417f32016ddee886e6d53243a077f6",
+        "types": [
+          "Point"
         ]
       }
     },

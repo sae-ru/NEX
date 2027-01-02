@@ -10,6 +10,7 @@ llvm::json::Object module(const std::string &name,const char *sha,std::initializ
           {"sha256",sha},{"functions",std::move(functions)},{"execution",execution},{"guide",name=="json"?"docs/external-json.md":(name=="dense"||name=="storage"||name=="mutable"||name=="mapped")?"docs/dense.md":"docs/stdlib-everyday.md"}};
   if(name=="packed"||name=="ranges"||name=="algorithm"||name=="binary"||name=="numeric"||
      name=="arena"||name=="recovery"||name=="matrix")capability["guide"]="docs/sdk27.md";
+  if(name=="commands"||name=="geo"||name=="i18n"||name=="ui")capability["guide"]="docs/sdk29.md";
   if(name=="mobile")capability["guide"]="docs/mobile.md";
   if(types.size()){
     llvm::json::Array exported;
@@ -27,6 +28,14 @@ llvm::json::Object standardLibraryCapability(){
     {"existing_dependency_pins_enforced",true},{"automatic_lock_updates",false},
     {"callback_effects",llvm::json::Array{"pure","io"}},{"effect_parameters","?E inferred from callable effects; caller must declare them"},{"implicit_worker_threads",false},
     {"modules",llvm::json::Object{
+      {"commands",module("commands",NEX_STDLIB_COMMANDS_SHA256,
+        {"provision","parse_change","serve"},"native authenticated HTTP transaction",{"Record","Change","Receipt","Session","Listing"})},
+      {"geo",module("geo",NEX_STDLIB_GEO_SHA256,
+        {"point","params","distance","within"},"WGS84 points and server PostGIS queries",{"Point"})},
+      {"i18n",module("i18n",NEX_STDLIB_I18N_SHA256,
+        {"translate","select_locale","complete"},"portable locale lookup",{"Message"})},
+      {"ui",module("ui",NEX_STDLIB_UI_SHA256,
+        {"route","link","locale","table","page","form","validate","chart","map_view","print_button","outbox","session_request","session"},"portable views with generated React bindings",{"Route","Page","Row","Table","Field","Input","Form","Sample","Marker","MapView","Edit"})},
       {"mobile",module("mobile",NEX_STDLIB_MOBILE_SHA256,
         {"reply","cancel","device","location","track","photo","video","gallery","scan","record","play","pick_file","share","read_chunk","release","notify","push_token","push_next","background","completed","bluetooth","ble_scan","nfc_read","usb","authenticate","secret_put","secret_get","secret_remove","acceleration","gyroscope","compass","vibrate","contact","calendar","map","route","geocode","gpu_affine","gpu_matmul","ble_read","ble_write","usb_read","usb_write"},"portable commands, mobile host required for device access",{"Position","Media","Device","Vector","Compute","Peripheral","Contact","Notice","Envelope"})},
       {"packed",module("packed",NEX_STDLIB_PACKED_SHA256,

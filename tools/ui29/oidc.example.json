@@ -1,0 +1,13 @@
+{
+  "schema": "nex.oidc/1",
+  "origin": "https://portal.example.org",
+  "issuer": "https://login.example.org/realms/example",
+  "client_id": "portal",
+  "client_secret_file": "/etc/portal/client.secret",
+  "write_role": "edit",
+  "roles_claim": "nex_roles",
+  "auto_refresh": true,
+  "refresh_before_seconds": 30,
+  "session_max_seconds": 28800,
+  "read_only_posts": ["/api/page"]
+}

@@ -1,0 +1,243 @@
+module workspace;
+import "std/commands.nex" as api;
+import "std/i18n.nex" as i18n;
+import "std/net.nex" as net;
+import "std/ui.nex" as ui;
+import "std/web.nex" as web;
+import "./ui_bindings.nex" as widgets;
+
+struct BrowserSession {
+  csrf: str;
+  can_write: bool;
+}
+
+struct State {
+  language: str;
+  screen: str;
+  token: str;
+  actor: str;
+  can_write: bool;
+  query: ui::Page;
+  data: api::Listing;
+  selected: str;
+  serial: i64;
+  waiting: str;
+  edit: ui::Edit;
+  sequence: i64;
+  status: str;
+}
+
+fn tr(language: str, key: str) -> str {
+  return i18n::translate([
+      i18n::Message("ru", "Records", "Записи"), i18n::Message("hy", "Records", "Գրառումներ"),
+      i18n::Message("ru", "Overview", "Обзор"), i18n::Message("hy", "Overview", "Ամփոփում"),
+      i18n::Message("ru", "Sign in", "Войти"), i18n::Message("hy", "Sign in", "Մուտք"),
+      i18n::Message("ru", "Sign out", "Выйти"), i18n::Message("hy", "Sign out", "Ելք"),
+      i18n::Message("ru", "Title", "Название"), i18n::Message("hy", "Title", "Անվանում"),
+      i18n::Message("ru", "Save", "Сохранить"), i18n::Message("hy", "Save", "Պահպանել"),
+      i18n::Message("ru", "Print", "Печать"), i18n::Message("hy", "Print", "Տպել"),
+      i18n::Message("ru", "Version", "Версия"), i18n::Message("hy", "Version", "Տարբերակ"),
+      i18n::Message("ru", "accepted", "Принято"), i18n::Message("hy", "accepted", "Ընդունված"),
+      i18n::Message("ru", "offline", "Сохранено на устройстве"), i18n::Message("hy", "offline", "Պահպանվել է սարքում"),
+      i18n::Message("ru", "retrying", "Связь прервалась. Повторим отправку"), i18n::Message("hy", "retrying", "Կապն ընդհատվեց։ Կփորձենք կրկին"),
+      i18n::Message("ru", "pending", "Ожидает отправки"), i18n::Message("hy", "pending", "Սպասում է ուղարկման"),
+      i18n::Message("ru", "denied", "Сервер отклонил правку"), i18n::Message("hy", "denied", "Սերվերը մերժել է փոփոխությունը"),
+      i18n::Message("ru", "storage", "Не удалось сохранить на устройстве"), i18n::Message("hy", "storage", "Չհաջողվեց պահպանել սարքում"),
+      i18n::Message("ru", "busy", "Предыдущая правка ещё не отправлена"), i18n::Message("hy", "busy", "Նախորդ փոփոխությունը դեռ չի ուղարկվել"),
+      i18n::Message("ru", "full", "Очередь заполнена"), i18n::Message("hy", "full", "Հերթը լիքն է"),
+      i18n::Message("ru", "login", "Войдите снова"), i18n::Message("hy", "login", "Նորից մուտք գործեք"),
+      i18n::Message("ru", "discarded", "Локальная правка удалена"), i18n::Message("hy", "discarded", "Տեղային փոփոխությունը ջնջվել է"),
+      i18n::Message("ru", "conflict", "Требуется сверка"), i18n::Message("hy", "conflict", "Պահանջվում է ստուգում")
+    ], language, "en", key);
+}
+
+client fn title() -> str {
+  return "NEX Workspace";
+}
+client fn initial() -> State {
+  return State("en", "records", "", "", !widgets::uses_oidc(), ui::Page(1, 10, ""), api::Listing([], 0), "", 0, "", ui::Edit("", 0, ""), 0, "");
+}
+fn fields(item: api::Record, locale: str) -> list<ui::Field> {
+  return [ui::Field("title", tr(locale, "Title"), item.value, true, 80)];
+}
+fn fetch_page(state: State, page: ui::Page) -> State {
+  return state with { serial: state.serial + 1, waiting: "rows", query: page };
+}
+
+client fn update(state: State, event: web::Event) -> State {
+  if event.name == "language" {
+    return state with { language: unwrap(i18n::select_locale(event.value, ["en", "ru", "hy"], "en")) };
+  }
+  if event.name == "route" {
+    let route = ui::route(event.path, [ui::Route("/", "records"), ui::Route("/overview", "overview"), ui::Route("/index.html", "records")]);
+    if is_ok(route) {
+      return state with { screen: unwrap(route) };
+    }
+    return state with { screen: "unknown" };
+  }
+  if event.name == "logout" {
+    return initial() with { language: state.language, screen: state.screen, serial: state.serial };
+  }
+  if event.name == "response" {
+    let result_data = net::response(event);
+    if !is_ok(result_data) {
+      return state;
+    }
+    let response = unwrap(result_data);
+    if response.id != str(state.serial) || state.waiting == "" {
+      return state;
+    }
+    if response.status == 401 && state.actor != "" {
+      return initial() with { language: state.language, screen: state.screen, serial: state.serial, status: "login" };
+    }
+    let done = state with { waiting: "" };
+    if response.status != 200 || !is_ok(response.body) {
+      return done with { status: "HTTP " + str(response.status) };
+    }
+    if state.waiting == "session" {
+      let who = decode_json<api::Session>(unwrap(response.body));
+      if is_ok(who) {
+        return fetch_page(done with { actor: unwrap(who).actor }, state.query);
+      }
+    } else {
+      let page = decode_json<api::Listing>(unwrap(response.body));
+      if is_ok(page) {
+        return done with { data: unwrap(page) };
+      }
+    }
+    return done with { status: "invalid" };
+  }
+  if state.actor == "" {
+    if widgets::uses_oidc() && event.name == "session_ready" && state.waiting == "" {
+      let session = decode_json<BrowserSession>(event.value);
+      if !is_ok(session) {
+        return state;
+      }
+      return state with { token: unwrap(session).csrf, can_write: unwrap(session).can_write, serial: state.serial + 1, waiting: "session", status: "" };
+    }
+    if widgets::uses_oidc() {
+      return state;
+    }
+    if state.waiting == "" && event.name == "token" {
+      return state with { token: event.value };
+    }
+    if state.waiting == "" && event.name == "login" && state.token != "" {
+      return state with { serial: state.serial + 1, waiting: "session", status: "" };
+    }
+    return state;
+  }
+  if event.name == "sync" {
+    if event.value == "login" {
+      return initial() with { language: state.language, screen: state.screen, serial: state.serial, status: "login" };
+    }
+    let next = state with { status: event.value };
+    if event.value == "accepted" || event.value == "discarded" {
+      return fetch_page(next, state.query);
+    }
+    return next;
+  }
+  if event.name == "page" {
+    let page = ui::page(event.value);
+    if is_ok(page) {
+      return fetch_page(state with { selected: "" }, unwrap(page));
+    }
+  }
+  for item in state.data.records {
+    if event.name == "select" && event.value == item.id {
+      return state with { selected: item.id };
+    }
+    if event.name == "save" && item.id == state.selected && state.can_write && item.writable {
+      let input = decode_json<list<ui::Input>>(event.value);
+      if is_ok(input) {
+        let form = ui::validate(fields(item, state.language), unwrap(input));
+        if is_ok(form) {
+          return state with { edit: ui::Edit(item.id, item.version, unwrap(form)[0].value), sequence: state.sequence + 1 };
+        }
+      }
+    }
+  }
+  return state;
+}
+
+client fn commands(before: State, after: State, event: web::Event) -> list<net::Command> {
+  if event.name == "logout" ||(before.actor != "" && after.actor == "") {
+    return [net::cancel_all()];
+  }
+  if before.serial == after.serial {
+    return [];
+  }
+  if widgets::uses_oidc() {
+    if after.waiting == "session" {
+      return [ui::session_request(str(after.serial), "GET", "/api/session", "", after.token, "response", 5000)];
+    }
+    return [ui::session_request(str(after.serial), "POST", "/api/page", encode_json(after.query), after.token, "response", 5000)];
+  }
+  if after.waiting == "session" {
+    return [net::request(str(after.serial), "GET", "/api/session", "", after.token, "response", 5000)];
+  }
+  return [net::request(str(after.serial), "POST", "/api/page", encode_json(after.query), after.token, "response", 5000)];
+}
+
+client fn panel(s: State) -> web::View {
+  let lang = s.language;
+  if s.actor == "" {
+    if widgets::uses_oidc() {
+      return widgets::card(title(), [ui::session("", tr(lang, "Sign in"), "session_ready", "logout")]);
+    }
+    return widgets::card(title(), [
+        web::element("input", [web::attr("type", "password"), web::attr("aria-label", "Token"), web::attr("autocomplete", "off"), web::attr("value", s.token)], [web::on("input", "token")], []),
+        widgets::button(s.waiting != "" || s.token == "", "login", [web::text(tr(lang, "Sign in"))])
+      ]);
+  }
+  if s.screen == "overview" {
+    return web::element("section", [], [], [
+        ui::chart(tr(lang, "Records"), [ui::Sample("A", 12.0), ui::Sample("B", 18.0)]),
+        ui::map_view(ui::MapView("", 0.0, 0.0, 2, [ui::Marker("origin", 0.0, 0.0, "0°")]), "marker")
+      ]);
+  }
+  if s.screen != "records" {
+    return web::text("404");
+  }
+  var rows: list<ui::Row> = [];
+  var editor = web::text("");
+  for item in s.data.records {
+    rows = push(rows, ui::Row(item.id, [item.id, item.value, str(item.version)]));
+    if s.selected == item.id && s.can_write && item.writable {
+      editor = ui::form(ui::Form(encode_json([s.actor, item.id, str(item.version)]), fields(item, lang), tr(lang, "Save")), "save");
+    }
+  }
+  return web::element("section", [], [], [
+      ui::table(ui::Table(["ID", tr(lang, "Title"), tr(lang, "Version")], rows, s.query, s.data.total), "page", "select"), editor
+    ]);
+}
+
+client fn view(s: State) -> web::View {
+  let lang = s.language;
+  var tools: list<web::View> = [];
+  if s.actor != "" {
+    var signout = widgets::button(false, "logout", [web::text(tr(lang, "Sign out"))]);
+    if widgets::uses_oidc() {
+      signout = ui::session(s.token, tr(lang, "Sign out"), "session_ready", "logout");
+    }
+    tools = [
+      ui::link(tr(lang, "Records"), ui::Route("/", "records")),
+      ui::link(tr(lang, "Overview"), ui::Route("/overview", "overview")),
+      ui::print_button(tr(lang, "Print")),
+      signout
+    ];
+  }
+  return web::element("main", [], [], [ui::locale(lang, "workspace", "language", [
+          web::element("nav", [], [], tools),
+          web::element("div", [web::attr("role", "status")], [], [web::text(tr(lang, s.status))]),
+          ui::outbox(s.actor, s.token, s.edit, s.sequence, widgets::uses_oidc(), "sync"),
+          panel(s)
+        ])]);
+}
+
+client test fn language_keeps_edits() -> unit {
+  let before = initial() with { selected: "demo", token: "sample" };
+  assert(update(before, web::Event("language", "hy", "/")) == before with { language: "hy" });
+  assert(!is_ok(ui::page(encode_json(ui::Page(1, 0, "")))));
+  assert(unwrap(ui::route("/overview?q=1#top", [ui::Route("/overview", "overview")])) == "overview");
+  assert(!is_ok(ui::validate([ui::Field("title", "Title", "", true, 80)], [ui::Input("title", "  ")])));
+}

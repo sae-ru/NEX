@@ -2637,6 +2637,11 @@ llvm::json::Value describe() {
       {"manifest","web/npm.json"},{"schema","nex.web-npm/1"},{"lock","web/package-lock.json"},
       {"sources","web/bindings"},{"notices","web/npm-notices.txt"},{"realm","client"},
       {"checked","typed component exports, declared callback events and locked dependencies"},
+      {"ui",llvm::json::Object{
+        {"generator","nex ui starter|oidc|CONFIG.json --directory NEW"},{"schema","nex.ui/1"},
+        {"guide","docs/sdk29.md"},{"oidc","native --oidc CONFIG.json, PKCE S256, RS256, discovery, JWKS, automatic refresh, session_store postgres via oidc-postgres.sql"},
+        {"session_request","same-origin browser cookie with CSRF header"},
+        {"outbox","IndexedDB, one outstanding change per object, foreground delivery"}}},
       {"example","examples/web-bindings/main.nex"}}},
     {"http_file_handlers",llvm::json::Object{
       {"import","std/http_files.nex"},{"guide","docs/http-file-handlers.md"},

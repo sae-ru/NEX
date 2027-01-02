@@ -242,6 +242,11 @@ platform acceptance.
 
 ## Development status
 
+Development **toolchain 2.9.0 / language 0.30** adds [React and Ant Design](docs/sdk29.md).
+Use `nex ui oidc --directory demo` for [native Keycloak login](docs/sdk29.md#oidc-and-keycloak),
+automatic token refresh and shared PostgreSQL sessions. No Python gateway is required.
+The native server checks object permissions and versions on each change.
+
 The [library guide](docs/sdk27.md) covers multidimensional views, lazy ranges, ranking, binary data, numeric conversion and typed arenas. [Mobile projects](docs/mobile.md) use opt-in device commands on Android, Xiaomi HyperOS and iOS. See the [device example](examples/mobile-device) for GPS, camera and GPU dispatch. HarmonyOS support is experimental. Use [nex memcheck](docs/memcheck.md) to trace live allocations and check server workloads and accelerator resources.
 
 The stable SDK reports **toolchain 2.8.0 / language 0.30 / task ABIs 7/8**.

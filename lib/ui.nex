@@ -1,0 +1,173 @@
+/// Controlled web widgets. Generate the React adapters with nex ui starter.
+module std::ui;
+import "std/web.nex" as web;
+import "std/net.nex" as net;
+import "std/text.nex" as text;
+
+pub struct Route {
+  path: str;
+  name: str;
+}
+pub struct Page {
+  index: i64;
+  size: i64;
+  filter: str;
+}
+pub struct Row {
+  id: str;
+  cells: list<str>;
+}
+pub struct Table {
+  headers: list<str>;
+  rows: list<Row>;
+  page: Page;
+  total: i64;
+}
+pub struct Field {
+  id: str;
+  label: str;
+  initial: str;
+  required: bool;
+  limit: i64;
+}
+pub struct Input {
+  id: str;
+  value: str;
+}
+pub struct Form {
+  draft: str;
+  fields: list<Field>;
+  submit: str;
+}
+pub struct Sample {
+  label: str;
+  amount: f64;
+}
+pub struct Marker {
+  id: str;
+  lon: f64;
+  lat: f64;
+  label: str;
+}
+pub struct MapView {
+  tiles: str;
+  lon: f64;
+  lat: f64;
+  zoom: i64;
+  markers: list<Marker>;
+}
+
+/// Match an exact local path, ignoring search and fragment. Unknown paths fail closed.
+pub fn route(path: str, routes: list<Route>) -> result<str> {
+  let pathname = text::split(text::split(path, "#")[0], "?")[0];
+  if text::starts_with(pathname, "/") && !text::starts_with(pathname, "//") {
+    for item in routes {
+      if pathname == item.path {
+        return ok(item.name);
+      }
+    }
+  }
+  return err<str>("E_ROUTE", "unknown route");
+}
+
+/// Link through the browser history. Handle route events in update().
+pub fn link(label: str, destination: Route) -> web::View {
+  return web::link(label, destination.path);
+}
+
+/// Supply the Ant Design locale to a subtree. The action receives the selected locale.
+pub fn locale(code: str, preference: str, action: str, children: list<web::View>) -> web::View {
+  return web::element("binding-locale", [web::attr("locale", code), web::attr("preference", preference)], [web::on("change", action)], children);
+}
+
+/// Controlled server page. Only send the visible rows to the browser.
+pub fn table(data: Table, on_page: str, on_select: str) -> web::View {
+  return web::element("binding-table", [web::attr("model", encode_json(data))], [web::on("page", on_page), web::on("select", on_select)], []);
+}
+
+/// Read a bounded page event and check it on either side of the API.
+pub fn page(value: str) -> result<Page> {
+  let p = decode_json<Page>(value)?;
+  if p.index < 1 || p.index > 1000000 || p.size < 1 || p.size > 100 || len(p.filter) > 120 {
+    return err<Page>("E_PAGE", "invalid page bounds");
+  }
+  return ok(p);
+}
+
+/// The optional draft key must include principal, resource and version. Empty disables storage.
+pub fn form(data: Form, on_submit: str) -> web::View {
+  return web::element("binding-form", [web::attr("model", encode_json(data)), web::attr("key", data.draft)], [web::on("submit", on_submit)], []);
+}
+
+/// Reject missing, extra, duplicate and invalid fields. Use a server-owned schema on the server.
+pub fn validate(fields: list<Field>, values: list<Input>) -> result<list<Input>> {
+  if len(fields) != len(values) || len(fields) > 64 {
+    return err<list<Input>>("E_FIELDS", "field count");
+  }
+  var ordered: list<Input> = [];
+  for field in fields {
+    var count = 0;
+    for previous in ordered {
+      if previous.id == field.id {
+        return err<list<Input>>("E_FIELDS", "duplicate schema key");
+      }
+    }
+    for item in values {
+      if item.id == field.id {
+        if field.id == "" || len(item.value) > field.limit ||(field.required && text::trim(item.value) == "") {
+          return err<list<Input>>("E_FIELD", field.id);
+        }
+        count = count + 1;
+        ordered = push(ordered, item);
+      }
+    }
+    if count != 1 {
+      return err<list<Input>>("E_FIELDS", field.id);
+    }
+  }
+  return ok(ordered);
+}
+
+/// Render a labelled bar chart with an accessible tabular fallback.
+pub fn chart(label: str, data: list<Sample>) -> web::View {
+  return web::element("binding-chart", [web::attr("label", label), web::attr("model", encode_json(data))], [], []);
+}
+
+/// Local raster tiles or an empty background. Selection events carry the marker ID.
+pub fn map_view(data: MapView, on_select: str) -> web::View {
+  return web::element("binding-map", [web::attr("model", encode_json(data))], [web::on("select", on_select)], []);
+}
+
+/// Print the current document with the host print dialog.
+pub fn print_button(label: str) -> web::View {
+  return web::element("binding-print", [], [], [web::text(label)]);
+}
+
+pub struct Edit {
+  target: str;
+  expected: i64;
+  value: str;
+}
+
+/// Keep one mounted queue per authenticated session. Increment sequence once per edit.
+/// Set sequence to zero to restore pending entries without enqueueing another edit.
+pub fn outbox(actor: str, token: str, edit: Edit, sequence: i64, session: bool, action: str) -> web::View {
+  var intent = "";
+  if sequence > 0 {
+    intent = encode_json(edit);
+  }
+  return web::element("binding-sync", [
+      web::attr("key", actor), web::attr("actor", actor), web::attr("token", token),
+      web::attr("session", str(session)), web::attr("intent", intent), web::attr("sequence", str(sequence))
+    ], [web::on("status", action)], []);
+}
+
+/// Explicit same-origin cookie mode. The token is a CSRF nonce from the native OIDC server.
+pub fn session_request(id: str, method: str, path: str, body: str, csrf: str, action: str, timeout: i64) -> net::Command {
+  return net::Command("session_request", id, method, path, body, csrf, action, timeout);
+}
+
+/// Sign in through the native OIDC server and return a CSRF nonce. Sign out ends the local session.
+pub fn session(csrf: str, label: str, ready: str, logout: str) -> web::View {
+  return web::element("binding-session", [web::attr("csrf", csrf), web::attr("label", label)], [web::on("ready", ready), web::on("logout", logout)], []);
+}

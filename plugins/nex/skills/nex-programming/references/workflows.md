@@ -55,7 +55,15 @@ Query only the needed selectors with `python3 <skill-dir>/scripts/api.py --nex P
 | WebSocket, SSE or long polling | `http_file_handlers.realtime` |
 | Background jobs with SQLite and retries | `http_file_handlers.durable_jobs` |
 | Browser npm dependencies and JS/TS bindings | `browser_bindings` |
+| Native OIDC / Keycloak sign-in (SDK 2.9) | `browser_bindings.ui.oidc` |
 | Streaming uploads, file replies or browser forms | `http_file_handlers` |
+
+For native sign-in, use `nex ui oidc --directory NEW`. Follow `docs/sdk29.md`
+and supply the compiled server with `--oidc /absolute/private/oidc.json`.
+Keep the secret, tokens, roles and object permissions on the server. For multiple
+instances, apply the generated `oidc-postgres.sql`, configure `session_store`
+and use the same private encryption key on each server. Check login on one node,
+renewal on another and revocation on both. Use a regular build with libpq.
 
 An older installed SDK may lack these fields. Use the guide and example
 reported by the selected SDK. Read `docs/web-realtime.md#durable-background-jobs`

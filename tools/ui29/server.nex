@@ -1,0 +1,12 @@
+module editor_server;
+import "std/commands.nex" as api;
+import "std/http.nex" as http;
+import "std/text.nex" as text;
+
+fn accept(record: api::Record, value: str) -> bool {
+  return value == text::trim(value) && len(value) <= 80 && value != record.value;
+}
+
+server fn handle(request: http::Request) -> http::Response !{db} {
+  return api::serve(request, accept);
+}

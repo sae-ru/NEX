@@ -74,6 +74,12 @@ def main():
             (scratch / "demo.nex").write_text("module scratch;\n", encoding="utf8")
         root = scratch / "case"
         root.mkdir()
+        for query, symbol in (("Ant Design таблица", "std::ui::table"), ("React форма", "std::ui::form"),
+                              ("i18n", "std::i18n::translate"), ("offline queue", "std::ui::outbox"),
+                              ("Keycloak", "nex ui oidc"), ("React", "nex ui starter"),
+                              ("PostGIS", "std::geo::point"), ("MapLibre", "std::ui::map_view")):
+            top = invoke(nex, root, "find", query, "--limit", "1")["results"][0]
+            assert top["declarations"][0]["symbol"] == symbol, top
         result = invoke(nex, root, "find", "прочитать CSV и разобрать целое число")
         assert result["schema"] == "nex.find/1" and result["language"] == "0.30", result
         assert {name for row in result["results"] for name in row["imports"]} == {"std/csv.nex", "std/decimal.nex"}, result

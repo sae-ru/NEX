@@ -20,7 +20,7 @@ install(FILES tests/fixtures/java-long/Oracle.java tests/fixtures/java-long/orac
 install(FILES tests/java_long.py tests/java_long_cases.py tests/support.py tests/standard_library.py
   tests/stdlib_csv_streams.py tests/stdlib_everyday.py tests/stdlib_application.py tests/process_streaming.py
   tests/postgres_notify.py tests/postgres_service.py tests/extended_http.py tests/task_fs_api.py tests/http_binary_service.py tests/websocket_push.py tests/http_operations.py tests/json_format.py
-  tests/model_tools.py tests/sdk23.py tests/sdk27.py tests/mobile_projects.py tests/url_policy.mjs tests/video_batches.py tests/video_colors.cpp tests/native_tensor.py tests/nexdoc.py tests/api_find.py tests/native_packages.py tests/registry_search.py DESTINATION share/nex/tests)
+  tests/model_tools.py tests/sdk23.py tests/sdk27.py tests/sdk29.py tests/sdk29_keycloak.mjs tests/sdk29_oidc.mjs tests/mobile_projects.py tests/url_policy.mjs tests/video_batches.py tests/video_colors.cpp tests/native_tensor.py tests/nexdoc.py tests/api_find.py tests/native_packages.py tests/registry_search.py DESTINATION share/nex/tests)
 install(FILES tests/ieee_numeric.cpp tests/ieee_numeric.py tests/ieee_numeric_cases.py
   tests/ieee_numeric_build.py tests/numeric_release.py DESTINATION share/nex/tests)
 install(DIRECTORY tests/fixtures/java-ieee DESTINATION share/nex/tests/fixtures PATTERN __pycache__ EXCLUDE)
@@ -77,6 +77,7 @@ install(FILES .agents/plugins/marketplace.json
   DESTINATION share/nex/.agents/plugins COMPONENT AgentTools)
 install(FILES .claude-plugin/marketplace.json
   DESTINATION share/nex/.claude-plugin COMPONENT AgentTools)
+install(DIRECTORY tools/ui29 DESTINATION share/nex/tools PATTERN .nex EXCLUDE PATTERN node_modules EXCLUDE PATTERN __pycache__ EXCLUDE)
 install(FILES tools/nex_memcheck.py tools/nex_device_memory.py tools/nex_sample.py tools/nex_dep.py tools/nex_bindgen.py tools/nex_link.py tools/nex_openapi.py
   tools/build_native_packages.py tools/nex_registry.py tools/nex_incident.py tools/nex_find.py tools/nex_model.py DESTINATION share/nex/tools)
 install(DIRECTORY registry DESTINATION share/nex FILES_MATCHING PATTERN "*.json")

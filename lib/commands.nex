@@ -1,0 +1,199 @@
+/// A bounded, principal-scoped command handler for native HTTP servers.
+/// Use in the authenticated request transaction. Only the server provisions writable objects.
+module std::commands;
+
+import "std/http.nex" as http;
+import "std/text.nex" as text;
+import "std/ui.nex" as ui;
+
+pub struct Record {
+  id: str;
+  version: i64;
+  value: str;
+  writable: bool;
+}
+pub struct Change {
+  operation: str;
+  actor: str;
+  target: str;
+  expected: i64;
+  value: str;
+}
+pub struct Receipt {
+  operation: str;
+  target: str;
+  version: i64;
+}
+pub struct Session {
+  actor: str;
+}
+pub struct Listing {
+  records: list<Record>;
+  total: i64;
+}
+struct Entry {
+  request: Change;
+  receipt: Receipt;
+}
+struct Failure {
+  code: str;
+}
+
+fn reject(status: i64, code: str) -> http::Response {
+  return http::json_response(status, encode_json(Failure(code)));
+}
+
+fn identifier(value: str) -> bool {
+  let data = utf8_bytes(value);
+  if len(data) == 0 || len(data) > 64 {
+    return false;
+  }
+  for c in data {
+    if !((c >= 48 && c <= 57) ||(c >= 65 && c <= 90) ||(c >= 97 && c <= 122) || c == 45 || c == 95) {
+      return false;
+    }
+  }
+  return true;
+}
+
+fn valid_value(value: str) -> bool {
+  if len(value) == 0 || len(value) > 256 || text::trim(value) == "" {
+    return false;
+  }
+  for c in utf8_bytes(value) {
+    if c < 32 || c == 127 {
+      return false;
+    }
+  }
+  return true;
+}
+
+/// Initial provisioning in a trusted, offline maintenance command. No HTTP create route.
+pub server fn provision(id: str, value: str, writable: bool) -> result<bool> !{db} {
+  if !identifier(id) || !valid_value(value) {
+    return err<bool>("E_RECORD", "invalid initial record");
+  }
+  let key = "records/" + id;
+  let prior = store_get(key);
+  if is_ok(prior) {
+    return ok(false);
+  }
+  if error_code(prior) != "NOT_FOUND" {
+    return err<bool>("E_STORE", "cannot read record");
+  }
+  return store_put(key, encode_json(Record(id, 1, value, writable)));
+}
+
+/// Strict wire shape. The asserted actor only guards against stale offline sessions.
+pub fn parse_change(request: http::Request) -> result<Change> {
+  if request.user == "" || request.method != "POST" || request.path != "/api/change" || request.query != "" || len(utf8_bytes(request.body)) > 4096 {
+    return err<Change>("E_REQUEST", "invalid request");
+  }
+  let change = decode_json<Change>(request.body)?;
+  if change.actor != request.user || !identifier(change.operation) || !identifier(change.target) || change.expected < 1 || !valid_value(change.value) {
+    return err<Change>("E_CHANGE", "invalid change");
+  }
+  return ok(change);
+}
+
+server fn listing(query: ui::Page) -> result<Listing> !{db} {
+  let keys = store_keys("records/")?;
+  let offset =(query.index - 1) * query.size;
+  var total = 0;
+  var out: list<Record> = [];
+  for key in keys {
+    let raw = store_get(key)?;
+    let item = decode_json<Record>(raw)?;
+    if query.filter == "" || text::find(item.value, query.filter) >= 0 || text::find(item.id, query.filter) >= 0 {
+      if total >= offset && len(out) < query.size {
+        out = push(out, item);
+      }
+      total = total + 1;
+    }
+  }
+  return ok(Listing(out, total));
+}
+
+server fn apply(change: Change, allow: fn(Record, str) -> bool) -> http::Response !{db} {
+  let key = "records/" + change.target;
+  let data = store_get(key);
+  if !is_ok(data) {
+    if error_code(data) == "NOT_FOUND" {
+      return reject(404, "NOT_FOUND");
+    }
+    return reject(503, "UNAVAILABLE");
+  }
+  let saved = decode_json<Record>(unwrap(data));
+  if !is_ok(saved) {
+    return reject(503, "UNAVAILABLE");
+  }
+  let current = unwrap(saved);
+  if !current.writable || current.id != change.target {
+    return reject(403, "DENIED");
+  }
+  let log_key = "changes/" + change.operation;
+  let prior = store_get(log_key);
+  if is_ok(prior) {
+    let entry = decode_json<Entry>(unwrap(prior));
+    if !is_ok(entry) {
+      return reject(503, "UNAVAILABLE");
+    }
+    if unwrap(entry).request != change {
+      return reject(409, "OPERATION_CONFLICT");
+    }
+    return http::json_response(200, encode_json(unwrap(entry).receipt));
+  }
+  if error_code(prior) != "NOT_FOUND" {
+    return reject(503, "UNAVAILABLE");
+  }
+  if current.version != change.expected || current.version == 9223372036854775807 {
+    return reject(409, "VERSION_CONFLICT");
+  }
+  if !allow(current, change.value) {
+    return reject(422, "INVALID_VALUE");
+  }
+  let updated = current with { version: current.version + 1, value: change.value };
+  let receipt = Receipt(change.operation, current.id, updated.version);
+  if !is_ok(store_put(key, encode_json(updated))) || !is_ok(store_put(log_key, encode_json(Entry(change, receipt)))) {
+    return reject(503, "UNAVAILABLE");
+  }
+  return http::json_response(200, encode_json(receipt));
+}
+
+/// Mount directly as the native HTTP handler. The host supplies identity and commits only 2xx.
+pub server fn serve(request: http::Request, allow: fn(Record, str) -> bool) -> http::Response !{db} {
+  if request.user == "" {
+    return reject(401, "UNAUTHENTICATED");
+  }
+  if request.query != "" {
+    return reject(400, "QUERY");
+  }
+  if request.method == "GET" && request.path == "/api/session" && request.body == "" {
+    return http::json_response(200, encode_json(Session(request.user)));
+  }
+  if request.path != "/api/page" && request.path != "/api/change" {
+    return reject(404, "NOT_FOUND");
+  }
+  if request.method != "POST" {
+    return reject(405, "METHOD");
+  }
+  if len(utf8_bytes(request.body)) > 4096 {
+    return reject(413, "TOO_LARGE");
+  }
+  if request.path == "/api/page" {
+    let page = ui::page(request.body);
+    if !is_ok(page) || unwrap(page).size > 50 {
+      return reject(400, "PAGE");
+    }
+    let rows = listing(unwrap(page));
+    if !is_ok(rows) {
+      return reject(503, "UNAVAILABLE");
+    }
+    return http::json_response(200, encode_json(unwrap(rows)));
+  }
+  let input = parse_change(request);
+  if !is_ok(input) {
+    return reject(400, "INVALID_COMMAND");
+  }
+  return apply(unwrap(input), allow);
+}

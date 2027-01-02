@@ -1,5 +1,8 @@
 # Mobile projects
 
+The [SDK 2.9 starter](sdk29.md#offline-delivery-and-android) includes a durable
+foreground queue for an Android WebView. The web API origin is part of the trusted build configuration.
+
 ## SDK 2.8 device APIs
 
 Use [std/mobile.nex](../lib/mobile.nex) for typed command construction and

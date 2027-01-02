@@ -7,6 +7,7 @@
 #include "nex/diagnostic_catalogue.h"
 #include "nex/formatting.h"
 #include "nex/cli.h"
+#include "nex/ui.h"
 #include "nex/wasm.h"
 #include "nex/metal.h"
 #include "nex/cuda.h"
@@ -88,7 +89,7 @@ Options options(int argc,char **argv) {
         o.flags.insert(a);
       }else{
         if(i+1==argc)throw Error("E_OPTION",definition->restrictionMessage.empty()?"missing value for "+a:definition->restrictionMessage);
-        if(o.values.contains(a)&&(definition->unique||a.starts_with("--task-")||o.command=="memcheck"||o.command=="cost"||o.command=="explain"||o.command=="dep"||o.command=="bindgen"||o.command=="openapi"||o.command=="model"||o.command=="sample"||o.command=="prompt"))
+        if(o.values.contains(a)&&(definition->unique||a.starts_with("--task-")||o.command=="memcheck"||o.command=="cost"||o.command=="explain"||o.command=="dep"||o.command=="ui"||o.command=="bindgen"||o.command=="openapi"||o.command=="model"||o.command=="sample"||o.command=="prompt"))
           throw Error("E_OPTION",definition->restrictionMessage.empty()?"duplicate option "+a:definition->restrictionMessage);
         o.values[a]=argv[++i];
       }
@@ -484,6 +485,13 @@ int run(const Options &o) {
       o.has("--json")?"json":"text",o.positional.empty()?"":o.positional.front(),o.get("--input"),o.get("--output")};
     args.insert(args.end(),o.extra.begin(),o.extra.end());
     return execute(args);
+  }
+  if(o.command=="ui"){
+    if(o.positional.size()!=1||!o.extra.empty()||o.get("--directory").empty()||o.values.size()!=1||
+       std::any_of(o.flags.begin(),o.flags.end(),[](const auto &flag){return flag!="--json";}))
+      throw Error("E_OPTION","ui requires starter, oidc or CONFIG.json and --directory NEW");
+    return generateUI(fs::path(resourceFile("tools/ui29/starter.json")).parent_path(),
+                      o.positional.front(), o.get("--directory"), o.has("--json"));
   }
   if(o.command=="model"){
     if(o.positional.size()!=2||!o.extra.empty()||

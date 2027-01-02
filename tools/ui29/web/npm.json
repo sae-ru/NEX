@@ -1,0 +1,14 @@
+{
+  "schema":"nex.web-npm/1",
+  "dependencies":{"antd":"6.7.5","maplibre-gl":"6.23.1","echarts":"6.1.0"},
+  "bindings":[
+    {"tag":"binding-session","source":"session.tsx","export":"Session","events":["ready","logout"]},
+    {"tag":"binding-locale","source":"controls.tsx","export":"Locale","events":["change"]},
+    {"tag":"binding-table","source":"controls.tsx","export":"Grid","events":["page","select"]},
+    {"tag":"binding-form","source":"controls.tsx","export":"Editor","events":["submit"]},
+    {"tag":"binding-print","source":"controls.tsx","export":"Print","events":[]},
+    {"tag":"binding-chart","source":"graphics.tsx","export":"Chart","events":[]},
+    {"tag":"binding-map","source":"graphics.tsx","export":"LocalMap","events":["select"]},
+    {"tag":"binding-sync","source":"sync.tsx","export":"Queue","events":["status"]}
+  ]
+}

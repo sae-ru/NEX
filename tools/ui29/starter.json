@@ -1,0 +1,9 @@
+{
+  "schema": "nex.ui/1",
+  "components": [
+    {"name":"button","package":"antd","export":"Button","props":{"disabled":"bool"},"events":{"onClick":"click"},"children":true},
+    {"name":"switch_control","package":"antd","export":"Switch","props":{"checked":"bool"},"events":{"onChange":"bool"}},
+    {"name":"input_field","package":"antd","export":"Input","props":{"value":"str","maxLength":"i64"},"events":{"onChange":"input"}},
+    {"name":"card","package":"antd","export":"Card","props":{"title":"str"},"children":true}
+  ]
+}

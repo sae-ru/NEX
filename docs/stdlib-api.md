@@ -13,6 +13,7 @@ Generated from checked SDK sources with `nex doc --kind stdlib`. See [NEXDoc](ne
 - [`std::binary`](#stdbinary)
 - [`std::buffer`](#stdbuffer)
 - [`std::cli`](#stdcli)
+- [`std::commands`](#stdcommands)
 - [`std::compute`](#stdcompute)
 - [`std::csv`](#stdcsv)
 - [`std::decimal`](#stddecimal)
@@ -26,6 +27,7 @@ Generated from checked SDK sources with `nex doc --kind stdlib`. See [NEXDoc](ne
 - [`std::float32`](#stdfloat32)
 - [`std::float_math`](#stdfloat_math)
 - [`std::fs`](#stdfs)
+- [`std::geo`](#stdgeo)
 - [`std::glob`](#stdglob)
 - [`std::hash`](#stdhash)
 - [`std::hash_map`](#stdhash_map)
@@ -35,6 +37,7 @@ Generated from checked SDK sources with `nex doc --kind stdlib`. See [NEXDoc](ne
 - [`std::http_client`](#stdhttp_client)
 - [`std::http_files`](#stdhttp_files)
 - [`std::http_stream`](#stdhttp_stream)
+- [`std::i18n`](#stdi18n)
 - [`std::insertion_ordered_map`](#stdinsertion_ordered_map)
 - [`std::integers`](#stdintegers)
 - [`std::java_int`](#stdjava_int)
@@ -76,6 +79,7 @@ Generated from checked SDK sources with `nex doc --kind stdlib`. See [NEXDoc](ne
 - [`std::time_format`](#stdtime_format)
 - [`std::time_zone`](#stdtime_zone)
 - [`std::toml`](#stdtoml)
+- [`std::ui`](#stdui)
 - [`std::unicode`](#stdunicode)
 - [`std::uuid`](#stduuid)
 - [`std::web`](#stdweb)
@@ -1193,6 +1197,203 @@ pub server fn write_stdout(value: bytes) -> result<i64> !{io}
 Write all bytes to stdout, without inserting a line separator.
 
 [Source `@std/cli.nex:34`](../lib/cli.nex#L34)
+
+## `std::commands`
+
+A bounded, principal-scoped command handler for native HTTP servers.
+Use in the authenticated request transaction. Only the server provisions writable objects.
+
+Import from `std/commands.nex`.
+
+### `std::commands::Change`
+
+```nex
+pub struct Change
+```
+
+[Source `@std/commands.nex:15`](../lib/commands.nex#L15)
+
+#### `std::commands::Change::operation`
+
+```nex
+operation: str
+```
+
+[Source `@std/commands.nex:16`](../lib/commands.nex#L16)
+
+#### `std::commands::Change::actor`
+
+```nex
+actor: str
+```
+
+[Source `@std/commands.nex:17`](../lib/commands.nex#L17)
+
+#### `std::commands::Change::target`
+
+```nex
+target: str
+```
+
+[Source `@std/commands.nex:18`](../lib/commands.nex#L18)
+
+#### `std::commands::Change::expected`
+
+```nex
+expected: i64
+```
+
+[Source `@std/commands.nex:19`](../lib/commands.nex#L19)
+
+#### `std::commands::Change::value`
+
+```nex
+value: str
+```
+
+[Source `@std/commands.nex:20`](../lib/commands.nex#L20)
+
+### `std::commands::Listing`
+
+```nex
+pub struct Listing
+```
+
+[Source `@std/commands.nex:30`](../lib/commands.nex#L30)
+
+#### `std::commands::Listing::records`
+
+```nex
+records: list<std::commands::Record>
+```
+
+[Source `@std/commands.nex:31`](../lib/commands.nex#L31)
+
+#### `std::commands::Listing::total`
+
+```nex
+total: i64
+```
+
+[Source `@std/commands.nex:32`](../lib/commands.nex#L32)
+
+### `std::commands::Receipt`
+
+```nex
+pub struct Receipt
+```
+
+[Source `@std/commands.nex:22`](../lib/commands.nex#L22)
+
+#### `std::commands::Receipt::operation`
+
+```nex
+operation: str
+```
+
+[Source `@std/commands.nex:23`](../lib/commands.nex#L23)
+
+#### `std::commands::Receipt::target`
+
+```nex
+target: str
+```
+
+[Source `@std/commands.nex:24`](../lib/commands.nex#L24)
+
+#### `std::commands::Receipt::version`
+
+```nex
+version: i64
+```
+
+[Source `@std/commands.nex:25`](../lib/commands.nex#L25)
+
+### `std::commands::Record`
+
+```nex
+pub struct Record
+```
+
+[Source `@std/commands.nex:9`](../lib/commands.nex#L9)
+
+#### `std::commands::Record::id`
+
+```nex
+id: str
+```
+
+[Source `@std/commands.nex:10`](../lib/commands.nex#L10)
+
+#### `std::commands::Record::version`
+
+```nex
+version: i64
+```
+
+[Source `@std/commands.nex:11`](../lib/commands.nex#L11)
+
+#### `std::commands::Record::value`
+
+```nex
+value: str
+```
+
+[Source `@std/commands.nex:12`](../lib/commands.nex#L12)
+
+#### `std::commands::Record::writable`
+
+```nex
+writable: bool
+```
+
+[Source `@std/commands.nex:13`](../lib/commands.nex#L13)
+
+### `std::commands::Session`
+
+```nex
+pub struct Session
+```
+
+[Source `@std/commands.nex:27`](../lib/commands.nex#L27)
+
+#### `std::commands::Session::actor`
+
+```nex
+actor: str
+```
+
+[Source `@std/commands.nex:28`](../lib/commands.nex#L28)
+
+### `std::commands::parse_change`
+
+```nex
+pub fn parse_change(request: http::Request) -> result<Change>
+```
+
+Strict wire shape. The asserted actor only guards against stale offline sessions.
+
+[Source `@std/commands.nex:88`](../lib/commands.nex#L88)
+
+### `std::commands::provision`
+
+```nex
+pub server fn provision(id: str, value: str, writable: bool) -> result<bool> !{db}
+```
+
+Initial provisioning in a trusted, offline maintenance command. No HTTP create route.
+
+[Source `@std/commands.nex:72`](../lib/commands.nex#L72)
+
+### `std::commands::serve`
+
+```nex
+pub server fn serve(request: http::Request, allow: fn(Record, str) -> bool) -> http::Response !{db}
+```
+
+Mount directly as the native HTTP handler. The host supplies identity and commits only 2xx.
+
+[Source `@std/commands.nex:164`](../lib/commands.nex#L164)
 
 ## `std::compute`
 
@@ -3537,6 +3738,76 @@ Enumerate directory entries in UTF-8 path order without following symbolic links
 
 [Source `@std/fs.nex:32`](../lib/fs.nex#L32)
 
+## `std::geo`
+
+WGS84 coordinates in longitude, latitude order. Distances use metres.
+
+Import from `std/geo.nex`.
+
+### `std::geo::Point`
+
+```nex
+pub struct Point
+```
+
+[Source `@std/geo.nex:5`](../lib/geo.nex#L5)
+
+#### `std::geo::Point::lon`
+
+```nex
+lon: f64
+```
+
+[Source `@std/geo.nex:6`](../lib/geo.nex#L6)
+
+#### `std::geo::Point::lat`
+
+```nex
+lat: f64
+```
+
+[Source `@std/geo.nex:7`](../lib/geo.nex#L7)
+
+### `std::geo::distance`
+
+```nex
+pub server fn distance(a: Point, b: Point) -> result<f64> !{db}
+```
+
+Geodesic distance on the WGS84 spheroid using a parameterized PostGIS query.
+
+[Source `@std/geo.nex:25`](../lib/geo.nex#L25)
+
+### `std::geo::params`
+
+```nex
+pub fn params(p: Point) -> result<list<sql::Value>>
+```
+
+Values for ST_SetSRID(ST_MakePoint($1,$2),4326).
+
+[Source `@std/geo.nex:19`](../lib/geo.nex#L19)
+
+### `std::geo::point`
+
+```nex
+pub fn point(lon: f64, lat: f64) -> result<Point>
+```
+
+Validate lon/lat before entering a PostGIS query.
+
+[Source `@std/geo.nex:11`](../lib/geo.nex#L11)
+
+### `std::geo::within`
+
+```nex
+pub server fn within(a: Point, b: Point, metres: f64) -> result<bool> !{db}
+```
+
+True within the given distance, including the boundary.
+
+[Source `@std/geo.nex:36`](../lib/geo.nex#L36)
+
 ## `std::glob`
 
 Portable matching of slash-separated paths.
@@ -5780,6 +6051,74 @@ pub fn validate(value: Request) -> result<bool>
 ```
 
 [Source `@std/http_stream.nex:37`](../lib/http_stream.nex#L37)
+
+## `std::i18n`
+
+Pure, offline translation lookup. Locale and message data belong to the application.
+
+Import from `std/i18n.nex`.
+
+### `std::i18n::Message`
+
+```nex
+pub struct Message
+```
+
+[Source `@std/i18n.nex:4`](../lib/i18n.nex#L4)
+
+#### `std::i18n::Message::locale`
+
+```nex
+locale: str
+```
+
+[Source `@std/i18n.nex:5`](../lib/i18n.nex#L5)
+
+#### `std::i18n::Message::key`
+
+```nex
+key: str
+```
+
+[Source `@std/i18n.nex:6`](../lib/i18n.nex#L6)
+
+#### `std::i18n::Message::value`
+
+```nex
+value: str
+```
+
+[Source `@std/i18n.nex:7`](../lib/i18n.nex#L7)
+
+### `std::i18n::complete`
+
+```nex
+pub fn complete(messages: list<Message>, locales: list<str>, keys: list<str>) -> bool
+```
+
+Require one nonempty translation for each key and locale.
+
+[Source `@std/i18n.nex:44`](../lib/i18n.nex#L44)
+
+### `std::i18n::select_locale`
+
+```nex
+pub fn select_locale(requested: str, allowed: list<str>, fallback: str) -> result<str>
+```
+
+Pick a supported locale without changing the application state.
+
+[Source `@std/i18n.nex:27`](../lib/i18n.nex#L27)
+
+### `std::i18n::translate`
+
+```nex
+pub fn translate(messages: list<Message>, locale: str, fallback: str, key: str) -> str
+```
+
+Resolve exact locale, then fallback. A missing key remains visible.
+
+[Source `@std/i18n.nex:11`](../lib/i18n.nex#L11)
 
 ## `std::insertion_ordered_map`
 
@@ -12686,6 +13025,511 @@ pub server fn to_json(value: str) -> result<str>
 Convert TOML to NEX wire JSON. Integers use decimal strings and date/time values become strings.
 
 [Source `@std/toml.nex:5`](../lib/toml.nex#L5)
+
+## `std::ui`
+
+Controlled web widgets. Generate the React adapters with nex ui starter.
+
+Import from `std/ui.nex`.
+
+### `std::ui::Edit`
+
+```nex
+pub struct Edit
+```
+
+[Source `@std/ui.nex:146`](../lib/ui.nex#L146)
+
+#### `std::ui::Edit::target`
+
+```nex
+target: str
+```
+
+[Source `@std/ui.nex:147`](../lib/ui.nex#L147)
+
+#### `std::ui::Edit::expected`
+
+```nex
+expected: i64
+```
+
+[Source `@std/ui.nex:148`](../lib/ui.nex#L148)
+
+#### `std::ui::Edit::value`
+
+```nex
+value: str
+```
+
+[Source `@std/ui.nex:149`](../lib/ui.nex#L149)
+
+### `std::ui::Field`
+
+```nex
+pub struct Field
+```
+
+[Source `@std/ui.nex:26`](../lib/ui.nex#L26)
+
+#### `std::ui::Field::id`
+
+```nex
+id: str
+```
+
+[Source `@std/ui.nex:27`](../lib/ui.nex#L27)
+
+#### `std::ui::Field::label`
+
+```nex
+label: str
+```
+
+[Source `@std/ui.nex:28`](../lib/ui.nex#L28)
+
+#### `std::ui::Field::initial`
+
+```nex
+initial: str
+```
+
+[Source `@std/ui.nex:29`](../lib/ui.nex#L29)
+
+#### `std::ui::Field::required`
+
+```nex
+required: bool
+```
+
+[Source `@std/ui.nex:30`](../lib/ui.nex#L30)
+
+#### `std::ui::Field::limit`
+
+```nex
+limit: i64
+```
+
+[Source `@std/ui.nex:31`](../lib/ui.nex#L31)
+
+### `std::ui::Form`
+
+```nex
+pub struct Form
+```
+
+[Source `@std/ui.nex:37`](../lib/ui.nex#L37)
+
+#### `std::ui::Form::draft`
+
+```nex
+draft: str
+```
+
+[Source `@std/ui.nex:38`](../lib/ui.nex#L38)
+
+#### `std::ui::Form::fields`
+
+```nex
+fields: list<std::ui::Field>
+```
+
+[Source `@std/ui.nex:39`](../lib/ui.nex#L39)
+
+#### `std::ui::Form::submit`
+
+```nex
+submit: str
+```
+
+[Source `@std/ui.nex:40`](../lib/ui.nex#L40)
+
+### `std::ui::Input`
+
+```nex
+pub struct Input
+```
+
+[Source `@std/ui.nex:33`](../lib/ui.nex#L33)
+
+#### `std::ui::Input::id`
+
+```nex
+id: str
+```
+
+[Source `@std/ui.nex:34`](../lib/ui.nex#L34)
+
+#### `std::ui::Input::value`
+
+```nex
+value: str
+```
+
+[Source `@std/ui.nex:35`](../lib/ui.nex#L35)
+
+### `std::ui::MapView`
+
+```nex
+pub struct MapView
+```
+
+[Source `@std/ui.nex:52`](../lib/ui.nex#L52)
+
+#### `std::ui::MapView::tiles`
+
+```nex
+tiles: str
+```
+
+[Source `@std/ui.nex:53`](../lib/ui.nex#L53)
+
+#### `std::ui::MapView::lon`
+
+```nex
+lon: f64
+```
+
+[Source `@std/ui.nex:54`](../lib/ui.nex#L54)
+
+#### `std::ui::MapView::lat`
+
+```nex
+lat: f64
+```
+
+[Source `@std/ui.nex:55`](../lib/ui.nex#L55)
+
+#### `std::ui::MapView::zoom`
+
+```nex
+zoom: i64
+```
+
+[Source `@std/ui.nex:56`](../lib/ui.nex#L56)
+
+#### `std::ui::MapView::markers`
+
+```nex
+markers: list<std::ui::Marker>
+```
+
+[Source `@std/ui.nex:57`](../lib/ui.nex#L57)
+
+### `std::ui::Marker`
+
+```nex
+pub struct Marker
+```
+
+[Source `@std/ui.nex:46`](../lib/ui.nex#L46)
+
+#### `std::ui::Marker::id`
+
+```nex
+id: str
+```
+
+[Source `@std/ui.nex:47`](../lib/ui.nex#L47)
+
+#### `std::ui::Marker::lon`
+
+```nex
+lon: f64
+```
+
+[Source `@std/ui.nex:48`](../lib/ui.nex#L48)
+
+#### `std::ui::Marker::lat`
+
+```nex
+lat: f64
+```
+
+[Source `@std/ui.nex:49`](../lib/ui.nex#L49)
+
+#### `std::ui::Marker::label`
+
+```nex
+label: str
+```
+
+[Source `@std/ui.nex:50`](../lib/ui.nex#L50)
+
+### `std::ui::Page`
+
+```nex
+pub struct Page
+```
+
+[Source `@std/ui.nex:11`](../lib/ui.nex#L11)
+
+#### `std::ui::Page::index`
+
+```nex
+index: i64
+```
+
+[Source `@std/ui.nex:12`](../lib/ui.nex#L12)
+
+#### `std::ui::Page::size`
+
+```nex
+size: i64
+```
+
+[Source `@std/ui.nex:13`](../lib/ui.nex#L13)
+
+#### `std::ui::Page::filter`
+
+```nex
+filter: str
+```
+
+[Source `@std/ui.nex:14`](../lib/ui.nex#L14)
+
+### `std::ui::Route`
+
+```nex
+pub struct Route
+```
+
+[Source `@std/ui.nex:7`](../lib/ui.nex#L7)
+
+#### `std::ui::Route::path`
+
+```nex
+path: str
+```
+
+[Source `@std/ui.nex:8`](../lib/ui.nex#L8)
+
+#### `std::ui::Route::name`
+
+```nex
+name: str
+```
+
+[Source `@std/ui.nex:9`](../lib/ui.nex#L9)
+
+### `std::ui::Row`
+
+```nex
+pub struct Row
+```
+
+[Source `@std/ui.nex:16`](../lib/ui.nex#L16)
+
+#### `std::ui::Row::id`
+
+```nex
+id: str
+```
+
+[Source `@std/ui.nex:17`](../lib/ui.nex#L17)
+
+#### `std::ui::Row::cells`
+
+```nex
+cells: list<str>
+```
+
+[Source `@std/ui.nex:18`](../lib/ui.nex#L18)
+
+### `std::ui::Sample`
+
+```nex
+pub struct Sample
+```
+
+[Source `@std/ui.nex:42`](../lib/ui.nex#L42)
+
+#### `std::ui::Sample::label`
+
+```nex
+label: str
+```
+
+[Source `@std/ui.nex:43`](../lib/ui.nex#L43)
+
+#### `std::ui::Sample::amount`
+
+```nex
+amount: f64
+```
+
+[Source `@std/ui.nex:44`](../lib/ui.nex#L44)
+
+### `std::ui::Table`
+
+```nex
+pub struct Table
+```
+
+[Source `@std/ui.nex:20`](../lib/ui.nex#L20)
+
+#### `std::ui::Table::headers`
+
+```nex
+headers: list<str>
+```
+
+[Source `@std/ui.nex:21`](../lib/ui.nex#L21)
+
+#### `std::ui::Table::rows`
+
+```nex
+rows: list<std::ui::Row>
+```
+
+[Source `@std/ui.nex:22`](../lib/ui.nex#L22)
+
+#### `std::ui::Table::page`
+
+```nex
+page: std::ui::Page
+```
+
+[Source `@std/ui.nex:23`](../lib/ui.nex#L23)
+
+#### `std::ui::Table::total`
+
+```nex
+total: i64
+```
+
+[Source `@std/ui.nex:24`](../lib/ui.nex#L24)
+
+### `std::ui::chart`
+
+```nex
+pub fn chart(label: str, data: list<Sample>) -> web::View
+```
+
+Render a labelled bar chart with an accessible tabular fallback.
+
+[Source `@std/ui.nex:132`](../lib/ui.nex#L132)
+
+### `std::ui::form`
+
+```nex
+pub fn form(data: Form, on_submit: str) -> web::View
+```
+
+The optional draft key must include principal, resource and version. Empty disables storage.
+
+[Source `@std/ui.nex:98`](../lib/ui.nex#L98)
+
+### `std::ui::link`
+
+```nex
+pub fn link(label: str, destination: Route) -> web::View
+```
+
+Link through the browser history. Handle route events in update().
+
+[Source `@std/ui.nex:74`](../lib/ui.nex#L74)
+
+### `std::ui::locale`
+
+```nex
+pub fn locale(code: str, preference: str, action: str, children: list<web::View>) -> web::View
+```
+
+Supply the Ant Design locale to a subtree. The action receives the selected locale.
+
+[Source `@std/ui.nex:79`](../lib/ui.nex#L79)
+
+### `std::ui::map_view`
+
+```nex
+pub fn map_view(data: MapView, on_select: str) -> web::View
+```
+
+Local raster tiles or an empty background. Selection events carry the marker ID.
+
+[Source `@std/ui.nex:137`](../lib/ui.nex#L137)
+
+### `std::ui::outbox`
+
+```nex
+pub fn outbox(actor: str, token: str, edit: Edit, sequence: i64, session: bool, action: str) -> web::View
+```
+
+Keep one mounted queue per authenticated session. Increment sequence once per edit.
+Set sequence to zero to restore pending entries without enqueueing another edit.
+
+[Source `@std/ui.nex:154`](../lib/ui.nex#L154)
+
+### `std::ui::page`
+
+```nex
+pub fn page(value: str) -> result<Page>
+```
+
+Read a bounded page event and check it on either side of the API.
+
+[Source `@std/ui.nex:89`](../lib/ui.nex#L89)
+
+### `std::ui::print_button`
+
+```nex
+pub fn print_button(label: str) -> web::View
+```
+
+Print the current document with the host print dialog.
+
+[Source `@std/ui.nex:142`](../lib/ui.nex#L142)
+
+### `std::ui::route`
+
+```nex
+pub fn route(path: str, routes: list<Route>) -> result<str>
+```
+
+Match an exact local path, ignoring search and fragment. Unknown paths fail closed.
+
+[Source `@std/ui.nex:61`](../lib/ui.nex#L61)
+
+### `std::ui::session`
+
+```nex
+pub fn session(csrf: str, label: str, ready: str, logout: str) -> web::View
+```
+
+Sign in through the native OIDC server and return a CSRF nonce. Sign out ends the local session.
+
+[Source `@std/ui.nex:171`](../lib/ui.nex#L171)
+
+### `std::ui::session_request`
+
+```nex
+pub fn session_request(id: str, method: str, path: str, body: str, csrf: str, action: str, timeout: i64) -> net::Command
+```
+
+Explicit same-origin cookie mode. The token is a CSRF nonce from the native OIDC server.
+
+[Source `@std/ui.nex:166`](../lib/ui.nex#L166)
+
+### `std::ui::table`
+
+```nex
+pub fn table(data: Table, on_page: str, on_select: str) -> web::View
+```
+
+Controlled server page. Only send the visible rows to the browser.
+
+[Source `@std/ui.nex:84`](../lib/ui.nex#L84)
+
+### `std::ui::validate`
+
+```nex
+pub fn validate(fields: list<Field>, values: list<Input>) -> result<list<Input>>
+```
+
+Reject missing, extra, duplicate and invalid fields. Use a server-owned schema on the server.
+
+[Source `@std/ui.nex:103`](../lib/ui.nex#L103)
 
 ## `std::unicode`
 
