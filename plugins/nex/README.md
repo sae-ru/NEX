@@ -7,13 +7,13 @@ Execution Language**. It discovers the installed compiler's capabilities,
 retrieves focused language guides and symbol context, then checks a coherent
 change with the compiler and relevant tests.
 
-**Development plugin 0.1.22.** For a request such as `decimal.parse_i64`, the skill
-reads the selected module once and reuses its signatures for the rest of the request.
-The [SDK 2.4.0 release](https://github.com/sae-ru/NEX/releases/tag/v2.4.0)
-includes stable plugin 0.1.21. The plugin and SDK have independent versions.
+**Development plugin 0.1.23.** On SDK 2.9, request `browser_bindings.ui.oidc`
+for [native Keycloak sign-in, token renewal and shared sessions](../../docs/sdk29.md#oidc-and-keycloak).
+The [stable SDK 2.8.0 release](https://github.com/sae-ru/NEX/releases/tag/v2.8.0)
+includes plugin 0.1.22. The plugin and SDK have independent versions.
 
-[Download the catalog ZIP](../releases/nex-developer-tools-0.1.21.zip)
-and check its [SHA256](../releases/nex-developer-tools-0.1.21.sha256).
+[Download the catalog ZIP](../releases/nex-developer-tools-0.1.23.zip)
+and check its [SHA256](../releases/nex-developer-tools-0.1.23.sha256).
 
 SDK 2.1 development builds support [native packages and generated clients](../../docs/native-packages.md). Search the local catalog before writing a wrapper. Native execution requires a separate trust decision.
 
@@ -108,7 +108,7 @@ From the NEX repository root, with Python 3.9 or newer:
 python3 tools/package_codex_plugin.py --output /absolute/path/to/artifacts
 ```
 
-This creates `nex-developer-tools-0.1.22.zip`, an inventory and a SHA256 file.
+This creates `nex-developer-tools-0.1.23.zip`, an inventory and a SHA256 file.
 The ZIP has `plugin.json` at its root and includes only the explicitly listed
 plugin files. See [PUBLISHING.md](PUBLISHING.md) for verification, submission
 steps and the remaining publisher-owned actions.
